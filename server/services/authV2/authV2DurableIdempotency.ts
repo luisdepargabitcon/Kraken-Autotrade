@@ -47,7 +47,11 @@ function payloadHash(req: Request): string {
 
 function principalOf(req: Request): string {
   const auth = (req as any).authV2;
-  return auth?.token || auth?.deviceId || "anonymous";
+  // TANGO-6 §2: la identidad durable es la identidad autenticada ESTABLE del
+  // dispositivo — nunca el token de sesión renovable, cuya rotación rompería la
+  // deduplicación exactamente-una-vez de la misma operación. El token jamás se
+  // persiste como principal.
+  return auth?.deviceId || auth?.token || "anonymous";
 }
 
 export function createDurableFinancialIdempotency(options: DurableIdempotencyOptions = {}) {
@@ -147,8 +151,14 @@ export function createDurableFinancialIdempotency(options: DurableIdempotencyOpt
     }) as Response["json"];
 
     res.on("finish", () => {
+      // TANGO-6 §2: una respuesta 5xx es INCERTIDUMBRE, no fallo terminal — el
+      // servidor pudo aplicar efectos antes de fallar. La operación permanece
+      // in_progress (incierta, consultable) hasta reconciliación; jamás expira
+      // ni se reejecuta automáticamente. Solo respuestas definitivas (<500)
+      // cierran la operación.
+      if (res.statusCode >= 500) return;
       const contentType = String(res.getHeader("content-type") || "");
-      const completed = didCapture && res.statusCode < 500;
+      const completed = didCapture;
       dbi.execute(sql`
         UPDATE nexa_idempotency_keys
         SET status=${completed ? "completed" : "failed"},

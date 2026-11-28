@@ -211,6 +211,16 @@ export function isLiveExecutionMode(mode: unknown): mode is "live" {
   return mode === "live";
 }
 
+// TANGO-6 §3: replay idempotente de conciliación. Si esta corrida no aplicó
+// ningún fill nuevo (deltaFilledQty=0), el resultado durable ya fue contabilizado
+// y comunicado en la corrida original: los callers NO deben repetir eventos,
+// PnL, telegram ni limpieza de protección. El cierre/residual durable sigue
+// gobernando el estado, pero la comunicación es exactamente-una-vez.
+export function isReplayedSellOutcome(outcome: { deltaFilledQty?: number } | null | undefined): boolean {
+  if (!outcome) return false;
+  return (outcome.deltaFilledQty ?? 0) <= 1e-12;
+}
+
 export { resolveIdcaExecutionScope } from "./IdcaExecutionScope";
 
 /**
@@ -4087,6 +4097,9 @@ async function executeTrailingExit(
     }
   }
 
+  // TANGO-6 §3: replay — no repetir comunicación ni limpieza; retorno silencioso.
+  if (mode === "live" && isReplayedSellOutcome(liveOutcome)) return;
+
   // TANGO-5: sistema único — en live la orden y la contabilidad ya las escribió la tx atómica durable.
   // Si queda residual, el ciclo NO está cerrado: no comunicar cierre ni emitir snapshot de salida.
   if (mode === "live" && liveOutcome && (liveOutcome.residualQty ?? 0) > 1e-8) {
@@ -4313,6 +4326,9 @@ async function executeBreakevenExit(
       return; // Abort — do NOT write order record
     }
   }
+
+  // TANGO-6 §3: replay — no repetir comunicación ni limpieza; retorno silencioso.
+  if (mode === "live" && isReplayedSellOutcome(liveOutcome)) return;
 
   // TANGO-5: en live, si queda residual el ciclo NO está cerrado — no comunicar cierre.
   if (mode === "live" && liveOutcome && (liveOutcome.residualQty ?? 0) > 1e-8) {
@@ -6846,6 +6862,7 @@ async function closePlusCycle(
   let liveOutcome: import("./IdcaLiveOrderReconciler").ReconciledOutcome | null = null;
   if (mode === "live") {
     liveOutcome = await executeRealSell(plusCycle, "final_sell", totalQty, true, mode);
+    if (isReplayedSellOutcome(liveOutcome)) return; // TANGO-6 §3: replay — sin repetir comunicación
     if ((liveOutcome.residualQty ?? 0) > 1e-8) {
       await createHumanEvent({
         cycleId: plusCycle.id, pair, mode,
@@ -8216,6 +8233,7 @@ async function closeRecoveryCycle(
   let liveResidual = false;
   if (mode === "live" && remainingQty > 0) {
     liveOutcome = await executeRealSell(recoveryCycle, "final_sell", remainingQty, true, mode);
+    if (isReplayedSellOutcome(liveOutcome)) return; // TANGO-6 §3: replay — sin repetir comunicación
     liveResidual = (liveOutcome.residualQty ?? 0) > 1e-8;
     if (liveResidual) {
       await createHumanEvent({

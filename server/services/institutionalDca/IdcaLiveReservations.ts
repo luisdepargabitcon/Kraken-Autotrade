@@ -42,7 +42,13 @@ export async function computePendingExposure(
   dbOrTx: any,
 ): Promise<PendingExposure> {
   // Estados fijos del módulo (constantes, no input externo): IN literales.
-  const rows = (await dbOrTx.execute(sql`SELECT pair, side, volume, reserved_quote_usd, status, engine_owner FROM order_intents WHERE status IN ('submitting','accepted_pending','uncertain','partial')`)).rows ?? [];
+  // TANGO-6 §1: estados REALES de todos los escritores de la cuenta. IDCA usa
+  // 'submitting'/'accepted_pending'/'uncertain'/'partial'; el escritor SPOT real
+  // usa 'pending'/'accepted'/'uncertain' (mapRealOrderStateToDbStatus). Omitir
+  // cualquiera deja exposición de cuenta fuera del cap. Solo cuenta reserva NO
+  // liberada (reserved_quote_usd IS NOT NULL) en modo de ejecución real
+  // (vocabulario de ambos motores: 'live' IDCA, 'REAL' SPOT).
+  const rows = (await dbOrTx.execute(sql`SELECT pair, side, volume, reserved_quote_usd, status, engine_owner, execution_mode FROM order_intents WHERE status IN ('submitting','accepted_pending','uncertain','partial','pending','accepted')`)).rows ?? [];
   let pendingBuyCountPairSide = 0;
   let pendingSellQtyAsset = 0;
   let pendingBuyReservedQuoteUsd = 0;
@@ -53,7 +59,12 @@ export async function computePendingExposure(
   for (const r of rows) {
     const v = parseFloat(String(r.volume ?? "0")) || 0;
     if (r.side === "buy") {
-      const rq = parseFloat(String(r.reserved_quote_usd ?? "0")) || 0;
+      // Reserva no liberada y ejecución real: sin reserva durable no compromete capital;
+      // SHADOW/simulación nunca consume cap de la cuenta real.
+      const em = String(r.execution_mode ?? "").toLowerCase();
+      const isRealExecution = em === "live" || em === "real";
+      const hasActiveReservation = r.reserved_quote_usd != null && isRealExecution;
+      const rq = hasActiveReservation ? (parseFloat(String(r.reserved_quote_usd ?? "0")) || 0) : 0;
       pendingBuyReservedQuoteUsdAllEngines += rq;
       if (r.engine_owner === 'IDCA') {
         pendingBuyReservedQuoteUsd += rq;

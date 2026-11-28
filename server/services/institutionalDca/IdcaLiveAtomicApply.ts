@@ -332,6 +332,16 @@ export async function applyReconciledOutcomeAtomic(
       }
     }
 
+    // TANGO-6 §3: resultado durable EXPLÍCITO incluso en replay. Cuando no hay
+    // fills nuevos que aplicar, closed/residualQty NO quedan indefinidos: se
+    // derivan de la fila de ciclo bloqueada dentro de esta transacción. Una
+    // re-conciliación de venta parcial terminal jamás se interpreta como cierre.
+    if (effect.side === "sell" && closed === undefined) {
+      const cycleClosed = String(cycle.status) === "closed";
+      closed = cycleClosed;
+      residualQty = cycleClosed ? 0 : Math.max(0, parseFloat(String(cycle.total_quantity ?? "0")) || 0);
+    }
+
     // 5. Update intent meta in the SAME transaction. INVARIANTE CRITICA:
     // fillIds/appliedQty solo avanzan cuando hubo aplicacion contable real en
     // ESTA transaccion. Los fills observados pero no aplicados (validacion
