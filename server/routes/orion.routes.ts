@@ -13,6 +13,7 @@ function rows(result: unknown): any[] {
   return Array.isArray((result as any)?.rows) ? (result as any).rows : [];
 }
 function num(v: unknown): number | null {
+  if (v == null || v === "") return null; // ausente jamás se convierte en 0
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
