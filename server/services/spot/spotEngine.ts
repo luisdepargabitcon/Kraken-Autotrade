@@ -3452,6 +3452,7 @@ async function persistAndReserveRealEntryIntentAtomic(
         AND side = 'buy'
         AND reserved_quote_usd IS NOT NULL
         AND status IN ('submitting','accepted_pending','uncertain','partial','pending','accepted')
+        AND (execution_mode = 'live' OR execution_mode = 'REAL')
     `);
     const otherEnginesPending = Number(otherEnginesRes.rows[0]?.pending_other ?? 0) || 0;
 

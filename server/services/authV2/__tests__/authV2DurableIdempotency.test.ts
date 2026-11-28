@@ -120,4 +120,38 @@ describe("idempotencia durable de operaciones financieras", () => {
       server.close();
     }
   });
+
+
+  it("TANGO-6 §2: respuesta 5xx conserva incertidumbre in_progress — nunca terminal ni reejecutable", async () => {
+    const db = await sharedDb();
+    let calls = 0;
+    const handler = vi.fn((_req, res) => { calls++; res.status(500).json({ error: "boom" }); });
+    const app = makeApp(db, handler);
+    const first = await post(app, { mode: "shadow" }, "k5xx");
+    expect(first.status).toBe(500);
+    // La fila durable permanece in_progress (incierta): reintentar con la misma
+    // clave NO reejecuta — devuelve 409 in_progress para reconciliación.
+    const retry = await post(app, { mode: "shadow" }, "k5xx");
+    expect(retry.status).toBe(409);
+    expect(String(retry.body?.error || "")).toContain("in_progress");
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("TANGO-6 §2: identidad durable ligada a deviceId — la renovación de token no rompe la deduplicación", async () => {
+    const db = await sharedDb();
+    const handler = vi.fn((_req, res) => res.json({ ok: true }));
+    // App cuyo authV2 cambia el token en cada petición pero mantiene deviceId.
+    const app = express();
+    app.use(express.json());
+    let n = 0;
+    app.use((req, _res, next) => { (req as any).authV2 = { deviceId: "dev1", token: `tok-${++n}` }; next(); });
+    app.use(createDurableFinancialIdempotency({ dbInstance: db }));
+    app.post("/api/grid-isolated/mode", handler);
+    const first = await post(app, { mode: "shadow" }, "krot");
+    expect(first.status).toBe(200);
+    const second = await post(app, { mode: "shadow" }, "krot");
+    expect(second.status).toBe(200);
+    expect(second.replay).toBe("durable");
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });

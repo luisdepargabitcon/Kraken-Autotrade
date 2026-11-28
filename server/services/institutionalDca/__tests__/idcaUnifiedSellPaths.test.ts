@@ -256,3 +256,33 @@ describe("TANGO-5 sistema único de ventas — emergency close all", () => {
     expect(closingWrites).toHaveLength(0);
   });
 });
+
+describe("TANGO-6 §3 resultado durable — replay idempotente", () => {
+  it("replay de parcial terminal (deltaFilledQty=0): NO reemite eventos ni confirma cierre", async () => {
+    // Replay: el resultado durable tiene residual pero delta cero.
+    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true });
+    await executeTrailingExitForTest(makeCycle("1"), 110, config, "live");
+    // Ni evento parcial repetido, ni cierre, ni telegram, ni escrituras.
+    expect(events).toHaveLength(0);
+    expect(telegramMessages).toHaveLength(0);
+    expect(createdOrders).toHaveLength(0);
+    expect(cycleUpdates).toHaveLength(0);
+  });
+
+  it("replay en breakeven/PLUS/recovery: silencio exactamente-una-vez", async () => {
+    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true });
+    await executeBreakevenExitForTest(makeCycle("1"), 110, config, "live");
+    await closePlusCycleForTest(makeCycle("1"), 110, config, "live", "trailing_exit");
+    await closeRecoveryCycleForTest(makeCycle("1"), 110, config, "live", "recovery_close");
+    expect(events).toHaveLength(0);
+    expect(cycleUpdates).toHaveLength(0);
+    expect(createdOrders).toHaveLength(0);
+  });
+
+  it("primera aplicación de parcial terminal SÍ comunica (control)", async () => {
+    submitMock.mockResolvedValue(outcomeFilled(0.001, 0.999));
+    await executeTrailingExitForTest(makeCycle("1"), 110, config, "live");
+    const types = events.map(e => e.eventType);
+    expect(types).toContain("exit_partial_executed");
+  });
+});

@@ -288,8 +288,10 @@ describe("reservas durables PGlite", () => {
   it("cross-motor: compra pendiente de SPOT descuenta el cap de IDCA", async () => {
     const { db } = await makeDb();
     // SPOT tiene 400 USD reservados pendientes; cap total 500 → IDCA solo puede 100.
+    // TANGO-6 §1: el fixture usa los estados/modo REALES del escritor SPOT:
+    // mapRealOrderStateToDbStatus(SUBMITTED)='pending', execution_mode='REAL'.
     await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd,reserved_quote_currency)
-      VALUES ('SPOT_buy_1_x','revolutx','ETH/USD','buy','1','accepted_pending','SPOT_buy_1_x','SPOT_CANONICAL','SPOT_P1','live','5','spot','400','USD')`);
+      VALUES ('SPOT_buy_1_x','revolutx','ETH/USD','buy','1','pending','SPOT_buy_1_x','SPOT_CANONICAL','SPOT_P1','REAL','5','spot','400','USD')`);
     const exposure = await computePendingExposure("BTC/USD", "buy", db);
     expect(exposure.pendingBuyReservedQuoteUsdAllEngines).toBeCloseTo(400, 6);
     expect(exposure.pendingBuyReservedQuoteUsd).toBeCloseTo(0, 6); // IDCA propio: nada
@@ -313,5 +315,26 @@ describe("reservas durables PGlite", () => {
     }, db);
     expect(second.inserted).toBe(false);
     expect(second.violations).toContain("quote_cap_exceeded");
+  });
+
+  it("cross-motor: estado SPOT 'accepted' (PENDING_FILL) también descuenta; SHADOW y reserva liberada NO", async () => {
+    const { db } = await makeDb();
+    // SPOT con orden aceptada pendiente de fill: 300 reservados en estado real 'accepted'.
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd,reserved_quote_currency)
+      VALUES ('SPOT_acc','revolutx','BTC/USD','buy','1','accepted','SPOT_acc','SPOT_CANONICAL','SPOT_P1','REAL','5','spot','300','USD')`);
+    // Ruido que NO debe contar: reserva liberada (NULL) y modo SHADOW.
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd,reserved_quote_currency)
+      VALUES ('SPOT_released','revolutx','BTC/USD','buy','1','pending','SPOT_released','SPOT_CANONICAL','SPOT_P1','REAL','5','spot',NULL,NULL)`);
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd,reserved_quote_currency)
+      VALUES ('SPOT_shadow','revolutx','BTC/USD','buy','1','pending','SPOT_shadow','SPOT_CANONICAL','SPOT_P1','SHADOW','5','spot','450','USD')`);
+    const exposure = await computePendingExposure("BTC/USD", "buy", db);
+    // Solo los 300 REAL con reserva activa cuentan — ni el liberado ni el SHADOW.
+    expect(exposure.pendingBuyReservedQuoteUsdAllEngines).toBeCloseTo(300, 6);
+    // Cap 500: 300+250=550 → rechazo; 300+200=500 → admisible exacto.
+    const tooMuch = await insertIntentWithReservation({ ...baseInsert, clientOrderId: "IDCA_cm1", internalIntentId: "IDCA_cm1", pair: "ETH/USD", reservedQuoteUsd: 250 }, db);
+    expect(tooMuch.inserted).toBe(false);
+    expect(tooMuch.violations).toContain("quote_cap_exceeded");
+    const fits = await insertIntentWithReservation({ ...baseInsert, clientOrderId: "IDCA_cm2", internalIntentId: "IDCA_cm2", pair: "ETH/USD", reservedQuoteUsd: 200 }, db);
+    expect(fits.inserted).toBe(true);
   });
 });

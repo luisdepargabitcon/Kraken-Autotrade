@@ -425,6 +425,24 @@ export async function reconcileIntent(
   } else {
     await store.update(updated);
   }
+  // TANGO-6 §3: resultado durable explícito en ventas. Si la aplicación atómica
+  // no dejó residual (replay sin aplicación en esta corrida, validación, etc.),
+  // la ausencia NUNCA significa "sin residual": se deriva de la verdad durable —
+  // la fila de ciclo persistida. Un replay de parcial terminal no puede
+  // convertirse en confirmación de cierre.
+  if (atomicResidualQty == null && intent.side === "sell" && (state === "filled" || state === "partial")) {
+    try {
+      const cycId = parseInt(intent.lotId, 10);
+      if (Number.isFinite(cycId)) {
+        const cycRes = await db.execute(sql`SELECT status, total_quantity FROM institutional_dca_cycles WHERE id=${cycId}`);
+        const row = cycRes.rows?.[0];
+        if (row) {
+          const cycleClosed = String(row.status) === "closed";
+          atomicResidualQty = cycleClosed ? 0 : Math.max(0, parseFloat(String(row.total_quantity ?? "0")) || 0);
+        }
+      }
+    } catch { /* derivación best-effort: residual desconocido queda indefinido y el caller no cierra */ }
+  }
   return {
     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
     intent: updated, newlyAppliedFillIds: newIds, alreadyApplied,
