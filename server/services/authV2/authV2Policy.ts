@@ -15,6 +15,12 @@ export const AUTHV2_ROUTE_POLICY: AuthV2PolicyEntry[] = [
   { path: "/api/v2/devices", permission: "admin" },
   { path: "/api/v2/auth", permission: "authenticated" },
 
+  // ORIÓN — contratos de solo lectura de la aplicación de observación.
+  // GET con rol read (viewer); las mutaciones auxiliares no financieras
+  // (suscripción push) requieren sesión autenticada válida, jamás permisos de control.
+  { method: "GET", path: "/api/orion", permission: "read" },
+  { method: "POST", path: "/api/orion/push", permission: "authenticated" },
+
   { path: "/api/scan/diagnostic", permission: "admin" },
 
   { method: "GET", path: "/api/institutional-dca/config", permission: "idca:control" },

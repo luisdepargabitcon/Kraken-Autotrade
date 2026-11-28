@@ -221,6 +221,35 @@ export async function registerRoutes(
     console.error('[startup] Failed to register auth v2 routes:', e?.message || e);
   }
 
+  // ORIÓN — aplicación de observación de solo lectura: contratos, avisos y push.
+  try {
+    const { registerOrionRoutes } = await import('./routes/orion.routes');
+    const { OrionNotificationService } = await import('./services/orion/OrionNotificationService');
+    const { OrionNotificationProducer } = await import('./services/orion/OrionNotificationProducer');
+    const { OrionPushDispatcher, createWebPushSender } = await import('./services/orion/OrionPushDispatcher');
+    const { db } = await import('./db');
+    const orionSvc = new OrionNotificationService(db);
+    const orionProducer = new OrionNotificationProducer(db, orionSvc);
+    registerOrionRoutes(app, {
+      db,
+      notificationService: orionSvc,
+      producer: orionProducer,
+      resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
+      vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
+    });
+    // Scheduler de escaneo: traduce hechos persistidos a avisos (idempotente por event_key).
+    const scanTimer = setInterval(() => { orionProducer.scan().catch(e => console.error('[orion] scan error', e?.message)); }, 5 * 60_000);
+    scanTimer.unref?.();
+    setTimeout(() => { orionProducer.scan().catch(() => {}); }, 30_000).unref?.();
+    // Dispatcher push con la app cerrada (VAPID si configurado; si no, avisos visibles al abrir).
+    const sender = await createWebPushSender();
+    const dispatcher = new OrionPushDispatcher(orionSvc, sender, 30_000);
+    dispatcher.start();
+    console.log('[startup] ORION routes + notification producer/push registered');
+  } catch (e: any) {
+    console.error('[startup] Failed to register ORION routes:', e?.message || e);
+  }
+
   // Register IDCA Hybrid Intelligent Layers routes
   try {
     const { registerIdcaHybridRoutes } = await import('./routes/idcaHybrid.routes');

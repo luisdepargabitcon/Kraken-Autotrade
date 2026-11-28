@@ -72,9 +72,16 @@ export function registerAuthV2Routes(app: Express, injectedService?: AuthV2Servi
       const { code, deviceId, publicKey, platform, label } = req.body ?? {};
       if (!deviceId || !publicKey) { res.status(400).json({ error: "device_and_key_required" }); return; }
       if (typeof publicKey !== "string" || !validAuthV2PublicKey(publicKey)) { res.status(400).json({ error: "invalid_public_key" }); return; }
-      const result = typeof code === "string"
-        ? await service.redeemPairing(code, String(deviceId), publicKey, typeof label === "string" ? label : undefined, typeof platform === "string" ? platform : undefined)
-        : null;
+      let result: { roles: string[] } | null | "conflict" = null;
+      if (typeof code === "string") {
+        // 1) Código personal permanente del propietario (ORIÓN, solo lectura);
+        //    jamás se registra su valor. 2) Código de emparejamiento de un solo uso.
+        result = await service.redeemPermanentPersonalCode(code, String(deviceId), publicKey, typeof label === "string" ? label : undefined, typeof platform === "string" ? platform : undefined);
+        if (result === null) {
+          result = await service.redeemPairing(code, String(deviceId), publicKey, typeof label === "string" ? label : undefined, typeof platform === "string" ? platform : undefined);
+        }
+      }
+      if (result === "conflict") { res.status(409).json({ error: "device_key_conflict" }); return; }
       if (!result) { res.status(403).json({ error: "invalid_or_expired_code" }); return; }
       res.json({ ok: true, roles: result.roles });
     }));

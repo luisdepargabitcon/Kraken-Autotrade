@@ -179,6 +179,44 @@ export class AuthV2Service {
     return { roles };
   }
 
+  /**
+   * Canje del código personal permanente del propietario (ORIÓN).
+   * El código se configura exclusivamente en el servidor (ORION_PERSONAL_CODE);
+   * jamás se genera, rota, registra en logs ni se expone. Es permanente y
+   * reutilizable por diseño: vincula dispositivos del propietario con rol de
+   * solo lectura ("read"). Idempotente por dispositivo: re-vincular el mismo
+   * dispositivo con la misma clave renueva el vínculo; la misma deviceId con
+   * clave distinta se rechaza (posible suplantación) salvo revocación previa.
+   */
+  async redeemPermanentPersonalCode(
+    presentedCode: string,
+    deviceId: string,
+    publicKeySpkiB64: string,
+    label?: string,
+    platform?: string,
+    env: NodeJS.ProcessEnv = process.env,
+  ): Promise<{ roles: string[] } | null | "conflict"> {
+    const configured = env.ORION_PERSONAL_CODE;
+    if (!configured || configured.length < 8) return null; // no configurado: jamás se acepta nada
+    const presented = String(presentedCode || "").trim();
+    if (!presented || !safeEqual(sha256Hex(presented), sha256Hex(configured))) return null;
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(deviceId || "")) return null;
+    if (!publicKeySpkiB64 || publicKeySpkiB64.length > 512 || !validAuthV2PublicKey(publicKeySpkiB64)) return null;
+    const existing = await this.store.getDevice(deviceId);
+    if (existing && !existing.revokedAt) {
+      if (existing.publicKeySpkiB64 !== publicKeySpkiB64) return "conflict";
+      // Re-vinculación idempotente del mismo dispositivo: vínculo ya vigente.
+      return { roles: [...existing.roles] };
+    }
+    if (!existing && (await this.store.countActiveDevices()) >= AUTHV2_MAX_DEVICES) return null;
+    await this.store.saveDevice({
+      deviceId, publicKeySpkiB64, roles: ["read"], pairedAt: this.now(), revokedAt: null,
+      label: label?.slice(0, 120), platform: platform?.slice(0, 40) || "web",
+    });
+    this.audit("pair_redeem_personal", deviceId); // jamás incluye el código
+    return { roles: ["read"] };
+  }
+
   async createChallenge(deviceId: string): Promise<{ nonce: string; expiresIn: number } | null> {
     await this.store.pruneExpired(this.now());
     const device = await this.store.getDevice(deviceId);
