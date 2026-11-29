@@ -1,16 +1,23 @@
 /**
  * OrionNotificationProducer — traduce hechos persistidos del sistema a los 4 avisos
- * obligatorios de ORIÓN. Solo observa estados ya persistidos: jamás ejecuta operaciones.
+ * obligatorios de ORIÓN usando la evidencia real del esquema del bot.
  *
- * Los 4 avisos obligatorios (orden #24):
- *  1. apertura    — apertura de posición reconciliada (ciclo activo persistido con compra aplicada)
- *  2. cierre      — cierre total confirmado (ciclo cerrado con residual cero efectivo)
- *  3. oportunidad — oportunidad de compra elegible ahora (evaluación del motor, deduplicada por día/par)
- *  4. fiscal      — operación fiscal persistida (registro FISCO confirmado)
+ * Correcciones TANGO respecto a la versión inicial:
+ *  - Separación live/simulación: cada aviso declara el entorno en título y payload;
+ *    jamás se mezclan ni se presentan simulaciones como operaciones reales.
+ *  - Evidencia de fill: una apertura requiere orden de compra con execution_status='filled'
+ *    (buy_count por sí solo no acredita compra confirmada); un cierre total requiere
+ *    venta final filled y cantidad residual VÁLIDA — la ausencia o invalidez de la
+ *    cantidad jamás equivale a cero (no se notifica cierre, queda para reconciliación).
+ *  - Watermark durable incremental (orion_notification_state): el scan procesa solo
+ *    filas nuevas desde la última marca, con paginación completa — no "últimos N".
+ *    Arranque inicial sin lluvia: el primer scan siembra el watermark sin emitir
+ *    avisos históricos masivos (solo el más reciente de cada tipo, si existe).
+ *  - Fiscal: esquema real (op_type/executed_at/created_at); la clave usa la fecha de
+ *    persistencia (created_at), no la de ejecución, para que una importación tardía
+ *    no finja antigüedad ni dispare lluvia.
  *
- * Deduplicación: la clave de evento es estable ante reinicios (derivada del identificador
- * durable del hecho, no de timestamps), por lo que re-ejecutar el productor tras un
- * reinicio o una repetición de scan no duplica avisos (ON CONFLICT DO NOTHING).
+ * Solo observa estados persistidos: jamás ejecuta ni propone operaciones.
  */
 import type { OrionNotificationService } from "./OrionNotificationService.js";
 import { OrionKeys, utcDayKey } from "./OrionNotificationService.js";
@@ -20,113 +27,233 @@ function rows(result: unknown): any[] {
   return Array.isArray((result as any)?.rows) ? (result as any).rows : [];
 }
 function usd(v: unknown): string {
+  if (v == null) return "—";
   const n = Number(v);
   return Number.isFinite(n) ? n.toLocaleString("es-ES", { style: "currency", currency: "USD" }) : "—";
+}
+function eur(v: unknown): string {
+  if (v == null) return "—";
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString("es-ES", { style: "currency", currency: "EUR" }) : "—";
+}
+function validQty(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+const WATERMARK_KEY = "producer_watermark";
+const PAGE = 200;
+
+interface Watermark {
+  initialized: boolean;
+  lastCycleEventId: number;   // máximo institutional_dca_orders.id procesado
+  lastFiscoId: number;        // máximo fisco_operations.id procesado
 }
 
 export class OrionNotificationProducer {
   constructor(private db: any, private svc: OrionNotificationService, private now: () => number = () => Date.now()) {}
 
-  /**
-   * Escaneo incremental: recorre ciclos y operaciones fiscales persistidos desde la
-   * última marca y publica los avisos correspondientes. Idempotente por event_key.
-   */
-  async scan(): Promise<{ published: number; scanned: { openings: number; closings: number; fiscal: number } }> {
-    let published = 0;
-    const stats = { openings: 0, closings: 0, fiscal: 0 };
-
-    // 1) Aperturas reconciliadas: ciclos activos con al menos una compra aplicada.
-    //    La clave es el ciclo → una sola notificación por posición aunque el scan se repita.
-    const openings = rows(await this.db.execute(sql`
-      select c.id, c.pair, c.capital_used_usd, c.buy_count, c.avg_entry_price, c.started_at, c.mode
-      from institutional_dca_cycles c
-      where c.status = 'active' and coalesce(c.buy_count, 0) > 0 and c.capital_used_usd is not null
-      order by c.started_at desc limit 50`));
-    stats.openings = openings.length;
-    for (const c of openings) {
-      const r = await this.svc.publish({
-        eventKey: OrionKeys.apertura(c.id),
-        kind: "apertura",
-        title: `Posición abierta en ${assetLabel(c.pair)}`,
-        body: `Compra inicial confirmada y reconciliada. Invertido ${usd(c.capital_used_usd)} a precio medio ${usd(c.avg_entry_price)}.`,
-        payload: { cycleId: c.id, pair: c.pair, mode: c.mode },
-        ts: c.started_at ? new Date(c.started_at).getTime() : undefined,
-      });
-      if (r.inserted) published++;
-    }
-
-    // 2) Cierres totales confirmados: ciclo cerrado con residual cero efectivo.
-    const closings = rows(await this.db.execute(sql`
-      select c.id, c.pair, c.realized_pnl_usd, c.close_reason, c.closed_at, c.capital_used_usd
-      from institutional_dca_cycles c
-      where c.status = 'closed' and coalesce(c.total_quantity, 0) < 1e-12
-        and c.closed_at is not null and c.closed_at > now() - interval '45 days'
-      order by c.closed_at desc limit 50`));
-    stats.closings = closings.length;
-    for (const c of closings) {
-      const pnl = Number(c.realized_pnl_usd);
-      const resultado = Number.isFinite(pnl)
-        ? `Resultado ${pnl >= 0 ? "+" : ""}${usd(pnl)}`
-        : "Resultado registrado en el detalle del ciclo";
-      const r = await this.svc.publish({
-        eventKey: OrionKeys.cierre(c.id),
-        kind: "cierre",
-        title: `Posición cerrada en ${assetLabel(c.pair)}`,
-        body: `Cierre total confirmado (${closeReasonLabel(c.close_reason)}). ${resultado}.`,
-        payload: { cycleId: c.id, pair: c.pair, closeReason: c.close_reason, realizedPnlUsd: Number.isFinite(pnl) ? pnl : null },
-        ts: c.closed_at ? new Date(c.closed_at).getTime() : undefined,
-      });
-      if (r.inserted) published++;
-    }
-
-    // 4) Operaciones fiscales persistidas.
-    let fiscalRows: any[] = [];
-    try {
-      fiscalRows = rows(await this.db.execute(sql`
-        select id, type, asset, platform, quantity, price, gross, ts
-        from fisco_operations
-        where ts is not null and ts > now() - interval '45 days'
-        order by ts desc limit 100`));
-    } catch {
-      fiscalRows = []; // tabla fiscal aún no presente en este despliegue: no bloquea el resto de avisos
-    }
-    stats.fiscal = fiscalRows.length;
-    for (const op of fiscalRows) {
-      const tipo = op.type === "sell" ? "Venta" : op.type === "buy" ? "Compra" : "Operación";
-      const r = await this.svc.publish({
-        eventKey: OrionKeys.fiscal(op.id),
-        kind: "fiscal",
-        title: `${tipo} registrada en el histórico fiscal`,
-        body: `${tipo} de ${op.asset ?? "activo"} persistida en ${op.platform ?? "la plataforma"} por ${usd(op.gross)}. Disponible en la sección Fiscal.`,
-        payload: { operationId: op.id, type: op.type, asset: op.asset, platform: op.platform },
-        ts: op.ts ? new Date(op.ts).getTime() : undefined,
-      });
-      if (r.inserted) published++;
-    }
-
-    return { published, scanned: stats };
+  private async loadWatermark(): Promise<Watermark> {
+    const w = await this.svc.getState(WATERMARK_KEY);
+    return {
+      initialized: !!w?.initialized,
+      lastCycleEventId: Number(w?.lastCycleEventId ?? 0),
+      lastFiscoId: Number(w?.lastFiscoId ?? 0),
+    };
+  }
+  private async saveWatermark(w: Watermark): Promise<void> {
+    await this.svc.setState(WATERMARK_KEY, w);
   }
 
   /**
-   * 3) Oportunidad de compra elegible ahora. El motor decide la elegibilidad: este método
-   * solo publica el aviso cuando el motor la señala, deduplicada por par y día UTC para
-   * no repetir el aviso en cada evaluación del mismo día.
+   * Escaneo incremental por watermark. Primera ejecución: siembra la marca con los
+   * máximos actuales y emite únicamente el aviso vigente más reciente de cada tipo
+   * (si existe), evitando la lluvia de avisos históricos.
+   */
+  async scan(): Promise<{ published: number; scanned: { cycleEvents: number; fiscal: number }; initialized: boolean }> {
+    let published = 0;
+    const wm = await this.loadWatermark();
+    const firstRun = !wm.initialized;
+
+    // ── Eventos de ciclo nuevos: órdenes filled ligadas a ciclos ──
+    // Apertura: primera compra filled del ciclo. Cierre: ciclo closed con venta final
+    // filled y residual válido cero. Ambos con evidencia execution_status='filled'.
+    let maxOrderId = wm.lastCycleEventId;
+    let scannedEvents = 0;
+    for (;;) {
+      const batch = rows(await this.db.execute(sql`
+        select o.id as order_id, o.cycle_id, o.side, o.order_type, o.mode, o.price, o.executed_at,
+               c.pair, c.status as cycle_status, c.capital_used_usd, c.avg_entry_price,
+               c.realized_pnl_usd, c.close_reason, c.total_quantity, c.started_at, c.closed_at
+        from institutional_dca_orders o
+        join institutional_dca_cycles c on c.id = o.cycle_id
+        where o.id > ${maxOrderId}
+          and o.execution_status = 'filled'
+          and o.voided_at is null
+        order by o.id asc
+        limit ${PAGE}`));
+      if (!batch.length) break;
+      scannedEvents += batch.length;
+      for (const ev of batch) {
+        maxOrderId = Math.max(maxOrderId, Number(ev.order_id));
+        if (!firstRun) {
+          published += await this.publishFromCycleEvent(ev);
+        }
+      }
+      if (batch.length < PAGE) break;
+    }
+
+    // ── Operaciones fiscales nuevas por persistencia (created_at), no ejecución ──
+    let maxFiscoId = wm.lastFiscoId;
+    let scannedFiscal = 0;
+    try {
+      for (;;) {
+        const batch = rows(await this.db.execute(sql`
+          select id, op_type, asset, exchange, amount, total_eur, executed_at, created_at
+          from fisco_operations
+          where id > ${maxFiscoId}
+          order by id asc
+          limit ${PAGE}`));
+        if (!batch.length) break;
+        scannedFiscal += batch.length;
+        for (const op of batch) {
+          maxFiscoId = Math.max(maxFiscoId, Number(op.id));
+          if (!firstRun) {
+            const tipo = opTypeLabel(op.op_type);
+            const r = await this.svc.publish({
+              eventKey: OrionKeys.fiscal(op.id),
+              kind: "fiscal",
+              title: `${tipo} registrada en el histórico fiscal`,
+              body: `${tipo} de ${op.asset ?? "activo"} persistida desde ${op.exchange ?? "la plataforma"}${op.total_eur != null ? ` por ${eur(op.total_eur)}` : ""}. Disponible en la sección Fiscal.`,
+              payload: { operationId: op.id, type: op.op_type, asset: op.asset, platform: op.exchange },
+              ts: op.created_at ? new Date(op.created_at).getTime() : undefined,
+            });
+            if (r.inserted) published++;
+          }
+        }
+        if (batch.length < PAGE) break;
+      }
+    } catch {
+      // tabla fiscal ausente en este despliegue: no bloquea el resto de avisos
+    }
+
+    if (firstRun) {
+      // Arranque sin lluvia: solo el aviso vigente más reciente de cada tipo, si existe.
+      published += await this.seedLatestRelevant();
+    }
+
+    await this.saveWatermark({ initialized: true, lastCycleEventId: maxOrderId, lastFiscoId: maxFiscoId });
+    return { published, scanned: { cycleEvents: scannedEvents, fiscal: scannedFiscal }, initialized: firstRun };
+  }
+
+  /** Emite el aviso correspondiente a un evento de ciclo con evidencia filled. */
+  private async publishFromCycleEvent(ev: any): Promise<number> {
+    let published = 0;
+    const env = envLabel(ev.mode);
+
+    // Apertura: la PRIMERA compra filled del ciclo (order_type base_buy o buy inicial).
+    if (ev.side === "buy" && (ev.order_type === "base_buy" || ev.order_type === "initial_buy")) {
+      const prior = rows(await this.db.execute(sql`
+        select count(*)::int as c from institutional_dca_orders
+        where cycle_id = ${ev.cycle_id} and side = 'buy' and execution_status = 'filled'
+          and voided_at is null and id < ${ev.order_id}`))[0];
+      if (Number(prior?.c ?? 0) === 0) {
+        const r = await this.svc.publish({
+          eventKey: OrionKeys.apertura(ev.cycle_id),
+          kind: "apertura",
+          title: `Posición abierta en ${assetLabel(ev.pair)}${env}`,
+          body: `Compra inicial confirmada y reconciliada${ev.mode === "live" ? " en operación real" : " en simulación"}. Invertido ${usd(ev.capital_used_usd)} a precio medio ${usd(ev.avg_entry_price)}.`,
+          payload: { cycleId: ev.cycle_id, pair: ev.pair, mode: ev.mode, orderId: ev.order_id },
+          ts: ev.executed_at ? new Date(ev.executed_at).getTime() : undefined,
+        });
+        if (r.inserted) published++;
+      }
+    }
+
+    // Cierre total confirmado: ciclo closed + venta final filled + residual VÁLIDO cero.
+    // Cantidad ausente o inválida jamás equivale a cero: no se notifica (queda pendiente).
+    if (ev.side === "sell" && ev.cycle_status === "closed") {
+      const residual = validQty(ev.total_quantity);
+      if (residual !== null && residual < 1e-12) {
+        const pnl = ev.realized_pnl_usd != null ? Number(ev.realized_pnl_usd) : null;
+        const resultado = pnl != null && Number.isFinite(pnl)
+          ? `Resultado ${pnl >= 0 ? "+" : ""}${usd(pnl)}`
+          : "Resultado registrado en el detalle del ciclo";
+        const r = await this.svc.publish({
+          eventKey: OrionKeys.cierre(ev.cycle_id),
+          kind: "cierre",
+          title: `Posición cerrada en ${assetLabel(ev.pair)}${env}`,
+          body: `Cierre total confirmado (${closeReasonLabel(ev.close_reason)})${ev.mode === "live" ? " en operación real" : " en simulación"}. ${resultado}.`,
+          payload: { cycleId: ev.cycle_id, pair: ev.pair, mode: ev.mode, closeReason: ev.close_reason, realizedPnlUsd: pnl },
+          ts: ev.executed_at ? new Date(ev.executed_at).getTime() : undefined,
+        });
+        if (r.inserted) published++;
+      }
+      // residual null o inválido o > 0: NO es cierre total confirmado — sin aviso.
+    }
+    return published;
+  }
+
+  /** Siembra de arranque: solo el aviso vigente más reciente por tipo (sin lluvia). */
+  private async seedLatestRelevant(): Promise<number> {
+    let published = 0;
+    // Apertura más reciente: ciclo activo con compra filled confirmada.
+    const opening = rows(await this.db.execute(sql`
+      select c.id, c.pair, c.mode, c.capital_used_usd, c.avg_entry_price, c.started_at
+      from institutional_dca_cycles c
+      where c.status = 'active'
+        and exists (select 1 from institutional_dca_orders o
+                    where o.cycle_id = c.id and o.side = 'buy'
+                      and o.execution_status = 'filled' and o.voided_at is null)
+      order by c.started_at desc nulls last limit 1`))[0];
+    if (opening) {
+      const r = await this.svc.publish({
+        eventKey: OrionKeys.apertura(opening.id),
+        kind: "apertura",
+        title: `Posición abierta en ${assetLabel(opening.pair)}${envLabel(opening.mode)}`,
+        body: `Compra inicial confirmada y reconciliada. Invertido ${usd(opening.capital_used_usd)} a precio medio ${usd(opening.avg_entry_price)}.`,
+        payload: { cycleId: opening.id, pair: opening.pair, mode: opening.mode },
+        ts: opening.started_at ? new Date(opening.started_at).getTime() : undefined,
+      });
+      if (r.inserted) published++;
+    }
+    return published;
+  }
+
+  /**
+   * 3) Oportunidad de compra elegible ahora. Solo la invoca el evaluador del motor
+   * tras superar TODOS los gates; la identidad incluye par/nivel/entorno para que la
+   * vigencia efectiva la determine el propio evaluador (puede revocarla publicando
+   * una nueva evaluación), no un TTL ciego. El TTL de seguridad es un límite máximo.
    */
   async publishOpportunity(input: {
     pair: string;
+    level?: number | string | null;
+    mode?: string | null;
     price?: number | null;
     reason?: string | null;
+    evaluationId?: string | null;
     ts?: number;
   }): Promise<{ inserted: boolean }> {
     const ts = input.ts ?? this.now();
-    return this.svc.publish({
-      eventKey: OrionKeys.oportunidad(input.pair, utcDayKey(ts)),
+    const env = input.mode ? envLabel(input.mode) : "";
+    // Identidad: par/nivel/entorno/día — una repetición de la misma evaluación no duplica,
+    // pero una nueva evaluación del mismo nivel el mismo día tampoco inunda.
+    const levelPart = input.level != null ? `:n${input.level}` : "";
+    const envPart = input.mode ? `:${input.mode}` : "";
+    const r = await this.svc.publish({
+      eventKey: `oportunidad:${input.pair}${envPart}${levelPart}:${utcDayKey(ts)}`,
       kind: "oportunidad",
-      title: `Oportunidad de compra en ${assetLabel(input.pair)}`,
-      body: `El motor considera elegible una compra ahora${input.price ? ` cerca de ${usd(input.price)}` : ""}. El sistema actúa según su configuración; este aviso es informativo.`,
-      payload: { pair: input.pair, price: input.price ?? null, reason: input.reason ?? null },
+      title: `Oportunidad de compra en ${assetLabel(input.pair)}${env}`,
+      body: `El motor considera elegible una compra ahora${input.price ? ` cerca de ${usd(input.price)}` : ""}${input.mode === "simulation" ? " (evaluación en simulación)" : ""}. El sistema actúa según su configuración; este aviso es informativo.`,
+      payload: {
+        pair: input.pair, price: input.price ?? null, reason: input.reason ?? null,
+        level: input.level ?? null, mode: input.mode ?? null, evaluationId: input.evaluationId ?? null,
+      },
       ts,
     });
+    return r;
   }
 }
 
@@ -143,4 +270,19 @@ function closeReasonLabel(reason: unknown): string {
     stop_loss: "stop-loss", recovery: "recuperación",
   };
   return m[String(reason ?? "")] ?? String(reason ?? "cierre");
+}
+function envLabel(mode: unknown): string {
+  if (mode === "live") return "";
+  if (mode === "simulation" || mode === "sim") return " · simulación";
+  return mode ? ` · ${String(mode)}` : "";
+}
+function opTypeLabel(t: unknown): string {
+  // Valores reales del esquema 015: 'trade_buy' | 'trade_sell' | 'deposit' |
+  // 'withdrawal' | 'conversion' | 'staking'
+  const m: Record<string, string> = {
+    trade_buy: "Compra", trade_sell: "Venta", buy: "Compra", sell: "Venta",
+    conversion: "Conversión", trade: "Intercambio", deposit: "Depósito",
+    withdrawal: "Retirada", staking: "Staking", transfer: "Transferencia",
+  };
+  return m[String(t ?? "")] ?? "Operación";
 }

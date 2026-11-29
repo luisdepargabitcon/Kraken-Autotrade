@@ -230,6 +230,8 @@ export async function registerRoutes(
     const { db } = await import('./db');
     const orionSvc = new OrionNotificationService(db);
     const orionProducer = new OrionNotificationProducer(db, orionSvc);
+    const { setOrionProducer } = await import('./services/orion/OrionRuntime');
+    setOrionProducer(orionProducer);
     registerOrionRoutes(app, {
       db,
       notificationService: orionSvc,

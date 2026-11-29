@@ -89,11 +89,13 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     // Nunca se inventan cifras: si no hay datos, los campos van a null y el cliente muestra "—".
     const cyc = rows(await db.execute(sql`
       select count(*)::int as active_count,
-             coalesce(sum(capital_used_usd), 0)::float8 as invested_usd,
-             coalesce(sum(unrealized_pnl_usd), 0)::float8 as unrealized_usd
-      from institutional_dca_cycles where status = 'active'`))[0] ?? {};
-    const invested = num(cyc.invested_usd);
-    const unr = num(cyc.unrealized_usd);
+             coalesce(sum(capital_used_usd) filter (where mode='live'), 0)::float8 as invested_live_usd,
+             coalesce(sum(unrealized_pnl_usd) filter (where mode='live'), 0)::float8 as unrealized_live_usd,
+             coalesce(sum(capital_used_usd) filter (where mode='simulation'), 0)::float8 as invested_sim_usd,
+             coalesce(sum(unrealized_pnl_usd) filter (where mode='simulation'), 0)::float8 as unrealized_sim_usd
+      from institutional_dca_cycles where status in ('active','tp_armed','trailing_active')`))[0] ?? {};
+    const invested = num(cyc.invested_live_usd);
+    const unr = num(cyc.unrealized_live_usd);
     const totalValue = invested != null && unr != null ? invested + unr : null;
     res.json({
       activePositions: num(cyc.active_count) ?? 0,
@@ -101,8 +103,11 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       unrealizedPnlUsd: unr,
       unrealizedPnlPct: invested && invested > 0 && unr != null ? (unr / invested) * 100 : null,
       totalValueUsd: totalValue,
-      totalValueEur: null, // sin tipo de cambio EUR/USD confirmado en backend: no se inventa
-      note: "Agregado de posiciones IDCA activas. No incluye saldos fuera del motor.",
+      simulation: {
+        investedUsd: num(cyc.invested_sim_usd),
+        unrealizedPnlUsd: num(cyc.unrealized_sim_usd),
+      },
+      scopeNote: "Solo posiciones reales (live) del motor IDCA en el agregado principal; la simulación se muestra aparte. No incluye saldos fuera del motor.",
       ts: new Date().toISOString(),
     });
   }));
@@ -114,10 +119,15 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     if (!(await requireDevice(req, res))) return;
     const rs = rows(await db.execute(sql`
       select id, pair, mode, status, started_at, closed_at, close_reason, buy_count,
-             capital_used_usd, avg_entry_price, total_quantity,
-             unrealized_pnl_usd, unrealized_pnl_pct, realized_pnl_usd
+             capital_used_usd, avg_entry_price, total_quantity, current_price,
+             unrealized_pnl_usd, unrealized_pnl_pct, realized_pnl_usd,
+             tp_target_price, next_buy_price, tp_target_pct, trailing_pct,
+             market_score, highest_price_after_tp, last_buy_at, max_drawdown_pct,
+             plus_cycles_completed
       from institutional_dca_cycles
       order by coalesce(closed_at, started_at) desc nulls last limit 200`));
+    // Los estados de protección (tp_armed, trailing_active, paused, blocked) son
+    // posiciones abiertas reales: el cliente los muestra como abiertas con su estado.
     res.json({ cycles: rs.map(c => ({
       id: c.id, pair: c.pair, mode: c.mode, status: c.status,
       startedAt: c.started_at ? new Date(c.started_at).toISOString() : null,
@@ -127,19 +137,38 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       capitalUsedUsd: num(c.capital_used_usd),
       avgEntryPrice: num(c.avg_entry_price),
       totalQuantity: num(c.total_quantity),
+      currentPrice: num(c.current_price),
       unrealizedPnlUsd: num(c.unrealized_pnl_usd),
       unrealizedPnlPct: num(c.unrealized_pnl_pct),
       realizedPnlUsd: num(c.realized_pnl_usd),
-      currentPrice: null, // se resuelve por ticker en cliente; el ciclo no lo persiste
-      tpTargetPrice: null, nextBuyPrice: null,
+      tpTargetPrice: num(c.tp_target_price),
+      tpTargetPct: num(c.tp_target_pct),
+      nextBuyPrice: num(c.next_buy_price),
+      trailingPct: num(c.trailing_pct),
+      marketScore: num(c.market_score),
+      highestPriceAfterTp: num(c.highest_price_after_tp),
+      lastBuyAt: c.last_buy_at ? new Date(c.last_buy_at).toISOString() : null,
+      maxDrawdownPct: num(c.max_drawdown_pct),
+      plusCyclesCompleted: num(c.plus_cycles_completed),
     })), serverTime: new Date().toISOString() });
   }));
 
   app.get("/api/orion/v1/idca/status", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
+    // Estados de posición abierta reales: el motor usa active/tp_armed/trailing_active/paused.
     const r = rows(await db.execute(sql`
-      select count(*)::int as active from institutional_dca_cycles where status='active'`))[0] ?? {};
-    res.json({ running: true, activePositions: num(r.active) ?? 0, ts: new Date().toISOString() });
+      select count(*) filter (where status in ('active','tp_armed','trailing_active'))::int as open_positions,
+             count(*) filter (where mode='live' and status in ('active','tp_armed','trailing_active'))::int as live_open,
+             count(*) filter (where mode='simulation' and status in ('active','tp_armed','trailing_active'))::int as sim_open,
+             max(coalesce(last_buy_at, started_at)) as last_activity
+      from institutional_dca_cycles`))[0] ?? {};
+    res.json({
+      openPositions: num(r.open_positions) ?? 0,
+      liveOpenPositions: num(r.live_open) ?? 0,
+      simulationOpenPositions: num(r.sim_open) ?? 0,
+      lastActivityAt: r.last_activity ? new Date(r.last_activity).toISOString() : null,
+      ts: new Date().toISOString(),
+    });
   }));
 
   // Mercado: ticker y velas vía el servicio central auditado (venue de datos configurado).
@@ -173,45 +202,129 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     }
   }));
 
-  // Fiscal: operaciones y resumen adaptados a nombres estables.
+  // Fiscal: esquema real FISCO (EUR, matching FIFO persistido por el motor).
+  // Columnas reales: exchange/external_id/op_type/amount/price_eur/total_eur/fee_eur/
+  // pair/executed_at + fisco_summary (gain/loss EUR real por año) + fisco_disposals/lots.
+  // Jamás convertir EUR a USD por formato; un fallo de consulta es error explícito, no lista vacía.
   app.get("/api/orion/v1/fiscal/operations", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
-    let rs: any[] = [];
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    let rs: any[];
     try {
       rs = rows(await db.execute(sql`
-        select id, type, asset, platform, quantity, price, currency, gross, fee, net, ts, status, sync_ts
-        from fisco_operations order by ts desc nulls last limit 300`));
-    } catch { rs = []; }
+        select id, exchange, external_id, op_type, asset, amount, price_eur, total_eur,
+               fee_eur, counter_asset, pair, executed_at, created_at
+        from fisco_operations order by executed_at desc limit ${limit} offset ${offset}`));
+    } catch (e: any) {
+      res.status(503).json({ error: "fiscal_unavailable", detail: "El registro fiscal no está disponible en este momento." });
+      return;
+    }
     res.json({ operations: rs.map(o => ({
-      id: o.id, type: o.type, asset: o.asset, platform: o.platform,
-      quantity: num(o.quantity), price: num(o.price), currency: o.currency ?? null,
-      gross: num(o.gross), fee: num(o.fee), net: num(o.net),
-      ts: o.ts ? new Date(o.ts).toISOString() : null,
-      status: o.status ?? null,
-      syncTs: o.sync_ts ? new Date(o.sync_ts).toISOString() : null,
+      id: o.id,
+      type: o.op_type ?? null,
+      asset: o.asset ?? null,
+      platform: o.exchange ?? null,
+      pair: o.pair ?? null,
+      quantity: num(o.amount),
+      priceEur: num(o.price_eur),
+      totalEur: num(o.total_eur),
+      feeEur: num(o.fee_eur),
+      counterAsset: o.counter_asset ?? null,
+      ts: o.executed_at ? new Date(o.executed_at).toISOString() : null,
+      persistedAt: o.created_at ? new Date(o.created_at).toISOString() : null,
+      externalId: o.external_id ?? null,
     })), serverTime: new Date().toISOString() });
   }));
 
   app.get("/api/orion/v1/fiscal/summary", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
-    let agg: any = {};
+    let yearRows: any[], opCount: any, lotStats: any;
     try {
-      agg = rows(await db.execute(sql`
-        select count(*)::int as operations,
-               coalesce(sum(fee), 0)::float8 as fees,
-               coalesce(sum(case when type='sell' then net - coalesce(gross,0) * 0 else 0 end), 0)::float8 as sell_net
-        from fisco_operations`))[0] ?? {};
-    } catch { agg = {}; }
+      yearRows = rows(await db.execute(sql`
+        select fiscal_year, asset, total_acquisitions, total_disposals,
+               total_cost_basis_eur, total_proceeds_eur, total_gain_loss_eur, total_fees_eur
+        from fisco_summary order by fiscal_year desc, asset asc`));
+      opCount = rows(await db.execute(sql`select count(*)::int as c from fisco_operations`))[0] ?? {};
+      lotStats = rows(await db.execute(sql`
+        select count(*)::int as total,
+               count(*) filter (where is_closed) ::int as closed
+        from fisco_lots`))[0] ?? {};
+    } catch (e: any) {
+      res.status(503).json({ error: "fiscal_unavailable", detail: "El registro fiscal no está disponible en este momento." });
+      return;
+    }
+    const byYear = new Map<number, any>();
+    for (const r of yearRows) {
+      const y = Number(r.fiscal_year);
+      if (!byYear.has(y)) byYear.set(y, { year: y, assets: [], totalGainLossEur: 0, totalFeesEur: 0 });
+      const entry = byYear.get(y);
+      entry.assets.push({
+        asset: r.asset,
+        acquisitions: num(r.total_acquisitions),
+        disposals: num(r.total_disposals),
+        costBasisEur: num(r.total_cost_basis_eur),
+        proceedsEur: num(r.total_proceeds_eur),
+        gainLossEur: num(r.total_gain_loss_eur),
+        feesEur: num(r.total_fees_eur),
+      });
+      entry.totalGainLossEur += num(r.total_gain_loss_eur) ?? 0;
+      entry.totalFeesEur += num(r.total_fees_eur) ?? 0;
+    }
     res.json({
-      operationCount: num(agg.operations) ?? 0,
-      totalFeesUsd: num(agg.fees),
-      realizedPnlUsd: null, // el PnL realizado fiscal requiere matching FIFO; no se inventa aquí
-      note: "Agregado simple del registro fiscal persistido. El resultado realizado por matching FIFO se muestra en el detalle del motor.",
+      operationCount: num(opCount.c) ?? 0,
+      years: [...byYear.values()],
+      lots: { total: num(lotStats.total) ?? 0, closed: num(lotStats.closed) ?? 0 },
+      note: "Resultado realizado por matching FIFO persistido por el motor, en EUR. Registro informativo; no constituye asesoramiento fiscal.",
       ts: new Date().toISOString(),
     });
   }));
 
-  // ── Salud del contrato (diagnóstico sin datos sensibles) ──
+  // Detalle de una operación con sus disposiciones FIFO (coste y ganancia reales).
+  app.get("/api/orion/v1/fiscal/operations/:id", asyncRoute(async (req, res) => {
+    if (!(await requireDevice(req, res))) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "invalid_id" }); return; }
+    let op: any, disposals: any[];
+    try {
+      op = rows(await db.execute(sql`
+        select id, exchange, external_id, op_type, asset, amount, price_eur, total_eur,
+               fee_eur, counter_asset, pair, executed_at, created_at
+        from fisco_operations where id = ${id}`))[0];
+      if (!op) { res.status(404).json({ error: "not_found" }); return; }
+      disposals = rows(await db.execute(sql`
+        select d.quantity, d.proceeds_eur, d.cost_basis_eur, d.gain_loss_eur, d.disposed_at,
+               l.unit_cost_eur, l.acquired_at as lot_acquired_at
+        from fisco_disposals d join fisco_lots l on l.id = d.lot_id
+        where d.sell_operation_id = ${id} order by l.acquired_at`));
+    } catch (e: any) {
+      res.status(503).json({ error: "fiscal_unavailable" });
+      return;
+    }
+    res.json({
+      operation: {
+        id: op.id, type: op.op_type ?? null, asset: op.asset ?? null,
+        platform: op.exchange ?? null, pair: op.pair ?? null,
+        quantity: num(op.amount), priceEur: num(op.price_eur), totalEur: num(op.total_eur),
+        feeEur: num(op.fee_eur), counterAsset: op.counter_asset ?? null,
+        ts: op.executed_at ? new Date(op.executed_at).toISOString() : null,
+        persistedAt: op.created_at ? new Date(op.created_at).toISOString() : null,
+        externalId: op.external_id ?? null,
+      },
+      disposals: disposals.map(d => ({
+        quantity: num(d.quantity),
+        proceedsEur: num(d.proceeds_eur),
+        costBasisEur: num(d.cost_basis_eur),
+        gainLossEur: num(d.gain_loss_eur),
+        disposedAt: d.disposed_at ? new Date(d.disposed_at).toISOString() : null,
+        lotUnitCostEur: num(d.unit_cost_eur),
+        lotAcquiredAt: d.lot_acquired_at ? new Date(d.lot_acquired_at).toISOString() : null,
+      })),
+      serverTime: new Date().toISOString(),
+    });
+  }));
+
+  // ── Salud del contrato (diagnóstico sin datos sensibles) ──  // ── Salud del contrato (diagnóstico sin datos sensibles) ──
   app.get("/api/orion/health", asyncRoute(async (_req, res) => {
     res.json({ ok: true, service: "orion", version: 1 });
   }));

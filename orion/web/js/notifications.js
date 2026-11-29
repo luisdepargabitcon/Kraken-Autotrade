@@ -43,20 +43,32 @@ export function upsertNotice(notice) {
   return true;
 }
 
+// Instante del aviso: el servidor expone createdAt (única fuente de verdad);
+// se acepta ts solo por compatibilidad con avisos antiguos ya almacenados.
+export function noticeTs(n) {
+  return n?.createdAt || n?.ts || null;
+}
+
 export function noticeVisible(n) {
   if (!n) return false;
   const dismissed = loadDismissed();
   if (dismissed.has(n.eventKey)) return false;
+  // Vigencia: el servidor envía expiresAt calculado; si está presente manda él.
+  if (n.expiresAt) {
+    const exp = Date.parse(n.expiresAt);
+    if (!isNaN(exp) && Date.now() > exp) return false;
+    return true;
+  }
   const ttl = VALIDITY_MS[n.kind];
   if (ttl > 0) {
-    const t = Date.parse(n.ts || '');
+    const t = Date.parse(noticeTs(n) || '');
     if (!isNaN(t) && Date.now() - t > ttl) return false;
   }
   return true;
 }
 
 export function visibleNotices() {
-  return loadNotices().filter(noticeVisible).sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0));
+  return loadNotices().filter(noticeVisible).sort((a, b) => Date.parse(noticeTs(b) || 0) - Date.parse(noticeTs(a) || 0));
 }
 export function unreadCount() {
   return visibleNotices().filter(n => !n.read).length;

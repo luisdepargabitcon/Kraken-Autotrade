@@ -152,6 +152,29 @@ export interface ReconciledOutcome {
   /** Cantidad que permanece en el ciclo tras una venta con fill parcial
    *  terminal o dust: el cierre no se consumo y el ciclo sigue activo. */
   residualQty?: number;
+  /** TANGO backend: la ausencia o invalidez del residual JAMÁS equivale a
+   *  cierre. Si una venta filled/partial no pudo determinar el residual (fallo
+   *  de lectura, aplicación omitida, replay sin evidencia), esta marca es true
+   *  y ningún caller puede consumar cierre: el ciclo permanece activo y se
+   *  exige conciliación. */
+  residualUnknown?: boolean;
+}
+
+/** Semántica única de cierre para TODAS las rutas de venta: una venta solo
+ *  permite consumar cierre cuando el residual es un número finito y cero
+ *  efectivo. Residual ausente, inválido o desconocido BLOQUEA el cierre —
+ *  nunca lo confirma. */
+export function sellPermitsClosure(outcome: { residualQty?: number; residualUnknown?: boolean } | null | undefined): boolean {
+  if (!outcome) return false;
+  if (outcome.residualUnknown === true) return false;
+  const rq = outcome.residualQty;
+  if (rq == null || !Number.isFinite(rq)) return false;
+  return rq <= 1e-8;
+}
+
+/** true si la venta debe bloquear el cierre: residual positivo o indeterminado. */
+export function sellBlocksClosure(outcome: { residualQty?: number; residualUnknown?: boolean } | null | undefined): boolean {
+  return !sellPermitsClosure(outcome);
 }
 
 const TERMINAL_ZERO = new Set(["CANCELLED","CANCELED","EXPIRED","REJECTED","FAILED"]);
@@ -443,11 +466,20 @@ export async function reconcileIntent(
       }
     } catch { /* derivación best-effort: residual desconocido queda indefinido y el caller no cierra */ }
   }
+  // TANGO backend: venta que afirma fill sin residual determinable = INCIERTA.
+  // La indeterminación se propaga explícita; los callers no pueden cerrar.
+  const residualUnknown = intent.side === "sell"
+    && (state === "filled" || state === "partial")
+    && (atomicResidualQty == null || !Number.isFinite(atomicResidualQty));
+  if (residualUnknown) {
+    emitIntentCriticalEvent(intent, "idca_residual_indeterminate", `Venta ${state} sin residual determinable: el ciclo NO se cerrará hasta conciliar la cantidad remanente. Ausencia de dato jamás equivale a cierre.`, { state });
+  }
   return {
     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
     intent: updated, newlyAppliedFillIds: newIds, alreadyApplied,
     deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd,
     residualQty: atomicResidualQty,
+    residualUnknown,
   };
 }
 

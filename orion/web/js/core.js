@@ -92,26 +92,13 @@ export async function devicePublicKeyJwk() {
   return { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y };
 }
 export async function signChallenge(privateKey, nonceText) {
+  // WebCrypto ECDSA P-256 ya produce raw IEEE-P1363 (r||s, 64 bytes) — exactamente
+  // el formato que el servidor verifica con dsaEncoding:"ieee-p1363". NO convertir:
+  // cualquier transformación DER corrompe la firma (defecto detectado por TANGO).
   const data = new TextEncoder().encode(nonceText);
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, data);
-  // DER → raw r||s (64 bytes) para el contrato v2
-  const der = new Uint8Array(sig);
-  return derToRawB64(der);
-}
-function derToRawB64(der) {
-  // Parseo DER mínimo: SEQ( INT r, INT s )
-  let i = 2; // saltar SEQ+len (asumiendo longitud corta)
-  if (der[1] & 0x80) i = 3;
-  const rLen = der[i + 1];
-  let r = der.slice(i + 2, i + 2 + rLen);
-  i = i + 2 + rLen;
-  const sLen = der[i + 1];
-  let s = der.slice(i + 2, i + 2 + sLen);
-  if (r.length > 32) r = r.slice(r.length - 32);
-  if (s.length > 32) s = s.slice(s.length - 32);
-  const raw = new Uint8Array(64);
-  raw.set(r, 32 - r.length);
-  raw.set(s, 64 - s.length);
+  const raw = new Uint8Array(sig);
+  if (raw.length !== 64) throw new Error('formato de firma inesperado');
   return b64encode(raw);
 }
 function b64encode(bytes) {

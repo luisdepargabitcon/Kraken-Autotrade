@@ -49,7 +49,14 @@ export function normCycle(raw) {
     unrealizedPnlPct: num(raw.unrealizedPnlPct ?? raw.unrealized_pnl_pct),
     realizedPnlUsd: num(raw.realizedPnlUsd ?? raw.realized_pnl_usd),
     tpTargetPrice: num(raw.tpTargetPrice ?? raw.tp_target_price),
+    tpTargetPct: num(raw.tpTargetPct ?? raw.tp_target_pct),
     nextBuyPrice: num(raw.nextBuyPrice ?? raw.next_buy_price),
+    trailingPct: num(raw.trailingPct ?? raw.trailing_pct),
+    marketScore: num(raw.marketScore ?? raw.market_score),
+    highestPriceAfterTp: num(raw.highestPriceAfterTp ?? raw.highest_price_after_tp),
+    maxDrawdownPct: num(raw.maxDrawdownPct ?? raw.max_drawdown_pct),
+    plusCyclesCompleted: num(raw.plusCyclesCompleted ?? raw.plus_cycles_completed),
+    lastBuyAt: asTs(raw.lastBuyAt ?? raw.last_buy_at),
   };
 }
 
@@ -76,20 +83,21 @@ export function normTicker(raw) {
 
 export function normFiscoOperation(raw) {
   if (!raw || typeof raw !== 'object') return null;
+  // Esquema real FISCO: EUR nativo, op_type del exchange, persistencia en created_at.
   return {
-    id: raw.id ?? raw.operationId ?? null,
-    type: raw.type ?? raw.kind ?? null,
-    asset: raw.asset ?? raw.pair ?? null,
-    platform: raw.platform ?? raw.exchange ?? raw.source ?? null,
-    quantity: num(raw.quantity ?? raw.qty ?? raw.amount),
-    price: num(raw.price ?? raw.unitPrice),
-    currency: raw.currency ?? raw.quoteCurrency ?? null,
-    gross: num(raw.gross ?? raw.grossValue ?? raw.grossAmount),
-    fee: num(raw.fee ?? raw.feeAmount ?? raw.fees),
-    net: num(raw.net ?? raw.netValue ?? raw.netAmount),
-    ts: asTs(raw.ts ?? raw.executedAt ?? raw.date ?? raw.timestamp),
-    status: raw.status ?? null,
-    syncTs: asTs(raw.syncTs ?? raw.syncedAt ?? raw.importedAt),
+    id: raw.id ?? null,
+    type: raw.type ?? null,
+    asset: raw.asset ?? null,
+    platform: raw.platform ?? null,
+    pair: raw.pair ?? null,
+    quantity: num(raw.quantity),
+    priceEur: num(raw.priceEur),
+    totalEur: num(raw.totalEur),
+    feeEur: num(raw.feeEur),
+    counterAsset: raw.counterAsset ?? null,
+    ts: asTs(raw.ts),
+    persistedAt: asTs(raw.persistedAt),
+    externalId: raw.externalId ?? null,
   };
 }
 

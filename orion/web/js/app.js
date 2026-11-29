@@ -2,7 +2,7 @@
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName } from './core.js';
 import { R, loadAll, normCycle, normTicker, normFiscoOperation } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
-import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice } from './notifications.js';
+import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs } from './notifications.js';
 
 const $ = (s) => document.querySelector(s);
 const screens = { home: $('#scr-home'), idca: $('#scr-idca'), market: $('#scr-market'), fiscal: $('#scr-fiscal') };
@@ -39,49 +39,120 @@ function freshness(ts) {
   return '<span class="pill coral">hace ' + Math.round(age / 3600e3) + ' h</span>';
 }
 
-// ── INICIO
+// ── INICIO — fiel al prototipo: posiciones abiertas primero, gráfica después.
+const OPEN_STATES = ['active', 'tp_armed', 'trailing_active', 'paused'];
+const PROTECTED_STATES = ['tp_armed', 'trailing_active'];
+
 async function renderHome() {
   const el = screens.home;
   el.innerHTML = '<div class="empty"><span class="spinner"></span> Consultando…</div>';
-  const [status, cycles, tickers] = await Promise.all([
-    apiGet(R.idcaStatus),
+  const [cyclesRes, snapshot] = await Promise.all([
     apiGet(R.idcaCycles),
     apiGet('/orion/market/snapshot'),
   ]);
-  let html = `<p class="eyebrow">Resumen</p><h1 class="title">Tu observación</h1>`;
-  // Cartera consolidada
-  if (tickers.state === 'ok' && tickers.data) {
-    const p = tickers.data;
-    html += `<div class="surface">
-      <div class="row"><span class="muted small">Valor estimado de la cartera</span>${freshness(p.ts)}</div>
-      <div class="big cyan" style="margin-top:8px">${fmtUsd(p.totalValueUsd)}</div>
-      <div class="small muted" style="margin-top:4px">${p.totalValueEur != null ? '≈ ' + fmtUsd(p.totalValueEur).replace('US$', '').trim() + ' €' : ''}</div>
-      <div class="divider"></div>
-      <div class="row"><span class="small muted">Resultado no realizado</span><span class="strong ${(p.unrealizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(p.unrealizedPnlUsd)} (${fmtPct(p.unrealizedPnlPct)})</span></div>
-      ${p.note ? `<p class="small muted" style="margin:8px 0 0">${esc(p.note)}</p>` : ''}
-    </div>`;
+
+  let html = `<p class="eyebrow">Inicio</p><h1 class="title">Tus posiciones</h1>`;
+
+  // ── 1) POSICIONES ABIERTAS primero (protagonistas del prototipo)
+  if (cyclesRes.state === 'ok') {
+    const raw = Array.isArray(cyclesRes.data) ? cyclesRes.data : (cyclesRes.data?.cycles ?? []);
+    const cycles = raw.map(normCycle).filter(Boolean);
+    const open = cycles.filter(c => OPEN_STATES.includes(c.status));
+    if (!open.length) {
+      html += `<div class="surface"><div class="empty">No hay posiciones abiertas en este momento.<br>Cuando el motor abra una, aparecerá aquí con sus datos reales.</div></div>`;
+    }
+    for (const c of open) {
+      const sim = c.mode !== 'live';
+      const estado = PROTECTED_STATES.includes(c.status) ? 'protegida' : c.status === 'paused' ? 'en pausa' : 'abierta';
+      html += `<div class="surface position" data-go-idca>
+        <div class="row topalign"><div><span class="asset-name">${esc(assetName(c.pair))}</span> <span class="muted small">${esc(c.pair || '')}</span></div>
+        <span class="pill ${sim ? 'gold' : ''}">${sim ? 'simulación' : estado}</span></div>
+        <div class="figures">
+          <div><span class="small muted">Invertido</span><b>${fmtUsd(c.capitalUsedUsd)}</b></div>
+          <div><span class="small muted">Resultado actual</span><b class="${(c.unrealizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(c.unrealizedPnlUsd)}</b></div>
+        </div>
+        <div class="row small muted"><span>Medio ${fmtUsd(c.avgEntryPrice)}</span><span>Actual ${fmtUsd(c.currentPrice)}</span><span>Objetivo ${fmtUsd(c.tpTargetPrice)}</span></div>
+      </div>`;
+    }
   } else {
-    html += cardState(tickers, 'Cartera') || '';
+    html += cardState(cyclesRes, 'Posiciones');
   }
-  // IDCA resumen
-  if (status.state === 'ok' && status.data) {
-    const s = status.data;
-    const active = Array.isArray(cycles.data) ? cycles.data.filter(c => c.status === 'active').length : null;
-    html += `<div class="surface compact">
-      <div class="row"><span class="strong">Inversión programada (IDCA)</span><span class="pill ${s.running ? '' : 'coral'}">${s.running ? 'en marcha' : 'detenido'}</span></div>
-      <p class="small muted" style="margin:8px 0 0">${active != null ? active + (active === 1 ? ' posición abierta' : ' posiciones abiertas') : 'Estado de posiciones no disponible'}</p>
-    </div>`;
-  } else {
-    html += cardState(status, 'IDCA');
-  }
-  // Avisos recientes
+
+  // ── 2) GRÁFICA DE PRECIOS después (segunda protagonista del prototipo)
+  html += `<div class="section"><div class="section-heading"><h2>Mercado</h2><button class="subtle" data-go-market>Ver en detalle</button></div><div id="home-chart"><div class="surface compact"><span class="spinner"></span> <span class="small muted">Cargando precios…</span></div></div></div>`;
+
+  // ── 3) Avisos recientes
   const notes = visibleNotices().slice(0, 4);
   if (notes.length) {
     html += `<div class="section"><div class="section-heading"><h2>Avisos recientes</h2><button class="subtle" id="home-seeall">Ver todos</button></div><div class="surface" style="padding:6px 12px">` +
-      notes.map(n => `<div class="notif-item ${esc(n.kind)}"><span class="small strong">${esc(n.title)}</span><div class="small muted">${esc(n.body || '')}</div><small>${fmtTs(n.ts)}</small></div>`).join('') + '</div></div>';
+      notes.map(n => `<div class="notif-item ${esc(n.kind)}"><span class="small strong">${esc(n.title)}</span><div class="small muted">${esc(n.body || '')}</div><small>${fmtTs(noticeTs(n))}</small></div>`).join('') + '</div></div>';
   }
+
   el.innerHTML = html;
   $('#home-seeall')?.addEventListener('click', openNotifications);
+  el.querySelectorAll('[data-go-idca]').forEach(c => c.addEventListener('click', () => show('idca')));
+  el.querySelectorAll('[data-go-market]').forEach(c => c.addEventListener('click', () => show('market')));
+  renderHomeChart();
+
+  // snapshot agregado (live separado de simulación) — información, no protagonista
+  if (snapshot.state === 'ok' && snapshot.data && snapshot.data.investedUsd != null) {
+    const p = snapshot.data;
+    const sim = p.simulation;
+    const agg = `<div class="surface compact" style="margin-top:16px">
+      <div class="row"><span class="small muted">Resultado no realizado (real)</span><span class="strong ${(p.unrealizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(p.unrealizedPnlUsd)} (${fmtPct(p.unrealizedPnlPct)})</span></div>
+      ${sim && sim.investedUsd ? `<div class="row small muted" style="margin-top:6px"><span>Simulación</span><span>${fmtUsd(sim.unrealizedPnlUsd)}</span></div>` : ''}
+      <p class="small muted" style="margin:8px 0 0">${esc(p.scopeNote || '')}</p>
+    </div>`;
+    el.insertAdjacentHTML('beforeend', agg);
+  }
+}
+
+async function renderHomeChart() {
+  const box = $('#home-chart');
+  if (!box) return;
+  const pair = 'BTC/USD';
+  const [tick, candles] = await Promise.all([
+    apiGet(R.marketTicker(pair)),
+    apiGet(R.marketCandles(pair, '1h', 72)),
+  ]);
+  const t = tick.state === 'ok' ? normTicker(tick.data) : null;
+  const rows = candles.state === 'ok' ? normalizeCandles(candles.data) : [];
+  if (!rows.length) {
+    box.innerHTML = `<div class="surface compact"><span class="small muted">No se pudieron cargar las velas de Bitcoin en este momento.</span></div>`;
+    return;
+  }
+  const svg = sparkline(rows, 600, 130);
+  const last = rows[rows.length - 1].c;
+  const first = rows[0].c;
+  const chg = first ? ((last - first) / first) * 100 : null;
+  const src = t?.ts ? fmtTs(t.ts) : null;
+  box.innerHTML = `<div class="surface chart-card">
+    <div class="chart-head"><strong>Bitcoin</strong> <span class="muted small">${esc(pair)}</span>
+      <div class="chart-value">${fmtUsd(t?.price ?? last)}</div>
+      <div class="small ${chg != null && chg >= 0 ? 'mint' : 'coral'}">${chg != null ? fmtPct(chg) + ' en 72 h' : ''}</div>
+    </div>
+    <div class="chart-area" style="height:130px">${svg}</div>
+    <p class="small muted" style="margin:6px 4px 0">${rows.length} velas de 1 h${src ? ' · precio de las ' + src : ''}</p>
+  </div>`;
+}
+
+function normalizeCandles(data) {
+  const arr = Array.isArray(data?.candles) ? data.candles : Array.isArray(data) ? data : [];
+  return arr.map(r => ({ t: r.t ?? r.ts, c: Number(r.c ?? r.close) }))
+    .filter(r => r.t && Number.isFinite(r.c))
+    .sort((a, b) => new Date(a.t) - new Date(b.t));
+}
+function sparkline(rows, W, H) {
+  if (rows.length < 2) return '';
+  const P = 4;
+  const min = Math.min(...rows.map(r => r.c)), max = Math.max(...rows.map(r => r.c));
+  const span = max - min || 1;
+  const step = (W - P * 2) / (rows.length - 1);
+  const xy = rows.map((r, i) => [P + i * step, H - P - ((r.c - min) / span) * (H - P * 2)]);
+  const path = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const up = rows[rows.length - 1].c >= rows[0].c;
+  const col = up ? '#5bd4ad' : '#fa8494';
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${path} L${xy[xy.length-1][0].toFixed(1)},${H} L${xy[0][0].toFixed(1)},${H} Z" fill="${col}22"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/></svg>`;
 }
 
 // ── IDCA
@@ -92,8 +163,9 @@ async function renderIdca() {
   let html = `<div class="headerline"><div><p class="eyebrow">Inversión programada</p><h1 class="title">IDCA</h1></div></div>`;
   if (cyclesRes.state !== 'ok') { el.innerHTML = html + cardState(cyclesRes, 'Posiciones'); return; }
   const cycles = (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data?.cycles || []).map(normCycle).filter(Boolean);
-  const active = cycles.filter(c => c.status === 'active');
-  const hist = cycles.filter(c => c.status !== 'active');
+  // Los estados de protección son posiciones abiertas reales, no historial.
+  const active = cycles.filter(c => OPEN_STATES.includes(c.status));
+  const hist = cycles.filter(c => !OPEN_STATES.includes(c.status) && c.status !== 'idle' && c.status !== 'waiting_entry');
   if (!active.length && !hist.length) {
     html += `<div class="surface"><div class="empty">Todavía no hay posiciones registradas.<br>Cuando el motor abra una posición aparecerá aquí con sus datos reales.</div></div>`;
   }
@@ -101,13 +173,13 @@ async function renderIdca() {
     const open = idcaState.open[c.id];
     html += `<div class="surface position" data-cyc="${esc(c.id)}">
       <div class="row topalign"><div><span class="asset-name">${esc(assetName(c.pair))}</span> <span class="muted small">${esc(c.pair || '')}</span></div>
-      <span class="pill">${c.mode === 'live' ? 'real' : esc(c.mode || 'simulado')}</span></div>
+      <span class="pill">${(c.mode === 'live' ? 'real' : 'simulación') + (c.status === 'tp_armed' ? ' · protección' : c.status === 'trailing_active' ? ' · trailing' : '')}</span></div>
       <div class="figures">
         <div><span class="small muted">Invertido</span><b>${fmtUsd(c.capitalUsedUsd)}</b></div>
         <div><span class="small muted">Resultado actual</span><b class="${(c.unrealizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(c.unrealizedPnlUsd)}</b></div>
       </div>
       <div class="row small muted"><span>Precio medio ${fmtUsd(c.avgEntryPrice)}</span><span>Actual ${fmtUsd(c.currentPrice)}</span></div>
-      <div class="small muted" style="margin-top:6px">${c.buyCount ?? '—'} compras · abierta ${fmtDate(c.startedAt)}</div>
+      <div class="small muted" style="margin-top:6px">${c.buyCount ?? '—'} compras · abierta ${fmtDate(c.startedAt)}${c.lastBuyAt ? ' · última compra ' + fmtTs(c.lastBuyAt) : ''}</div>
       <div class="detail" ${open ? '' : 'hidden'}></div>
     </div>`;
   }
@@ -135,7 +207,7 @@ async function renderIdca() {
     const zone = zoneInfo(c, ctx.state === 'ok' ? ctx.data : null);
     detail.innerHTML = `<div class="divider"></div>
       <div class="small muted" style="margin-bottom:4px">Zona de mercado según el motor</div>
-      <div class="zone-bar"><div class="zone-pin" style="left:${zone.pct}%"></div></div>
+      <div class="zone-bar">${zone.pct != null ? `<div class="zone-pin" style="left:${zone.pct}%"></div>` : ""}</div>
       <div class="zone-labels"><span>fría</span><span>templada</span><span>caliente</span><span>euforia</span></div>
       <div class="mini-grid" style="margin-top:12px">
         <div class="mini-cell"><span class="small muted">Próxima compra en</span><strong>${fmtUsd(c?.nextBuyPrice)}</strong></div>
@@ -147,15 +219,16 @@ async function renderIdca() {
   }));
 }
 function zoneInfo(c, ctx) {
-  if (!c) return { pct: 50, distPct: null, note: 'Datos de contexto no disponibles en este momento.' };
-  const avg = c.avgEntryPrice, cur = c.currentPrice, tp = c.tpTargetPrice;
-  let pct = 50;
-  if (avg && cur) {
-    const ratio = cur / avg;
-    pct = Math.max(2, Math.min(98, 50 + (ratio - 1) * 250));
-  }
+  // La barra usa el marketScore real del motor (0-100) cuando existe.
+  // Sin dato real NO se dibuja un pin ficticio: la barra se muestra vacía con explicación.
+  if (!c) return { pct: null, distPct: null, note: 'Datos de contexto no disponibles en este momento.' };
+  const cur = c.currentPrice, tp = c.tpTargetPrice;
+  const score = c.marketScore;
+  const pct = score != null && Number.isFinite(score) ? Math.max(2, Math.min(98, score)) : null;
   const distPct = (cur && tp) ? ((tp - cur) / cur) * 100 : null;
-  const note = ctx?.regimeNote || 'La barra sitúa el precio actual respecto a tu precio medio. No es una recomendación: solo contexto de lo que el motor está observando.';
+  const note = pct != null
+    ? 'La barra refleja la puntuación de mercado que el motor calcula para esta posición (0 = fría, 100 = euforia). Es el contexto real de su decisión, no una recomendación.'
+    : 'El motor no tiene puntuación de mercado registrada para esta posición en este momento.';
   return { pct, distPct, note };
 }
 
@@ -237,58 +310,87 @@ async function loadChart() {
   svg.onpointerleave = () => { tip.style.display = 'none'; };
 }
 
-// ── FISCAL
+// ── FISCAL — esquema real: EUR nativo, matching FIFO persistido por el motor.
+function fmtEur(v, dash = '—') {
+  if (v == null || v === '') return dash;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return dash;
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+}
+function opTypeLabel(t) {
+  const m = { trade_buy: 'Compra', trade_sell: 'Venta', buy: 'Compra', sell: 'Venta', deposit: 'Depósito', withdrawal: 'Retirada', conversion: 'Conversión', staking: 'Staking', transfer: 'Transferencia' };
+  return m[t] || 'Operación';
+}
+
 async function renderFiscal() {
   const el = screens.fiscal;
   el.innerHTML = '<div class="empty"><span class="spinner"></span> Consultando…</div>';
   const [sum, ops] = await Promise.all([apiGet(R.fiscoSummary), apiGet(R.fiscoOperations)]);
   let html = `<div class="headerline"><div><p class="eyebrow">Registro</p><h1 class="title">Fiscal</h1></div></div>`;
+
+  // Error de consulta = explícito, jamás lista vacía disfrazada
+  if (sum.state === 'error' && sum.data?.error === 'fiscal_unavailable') {
+    el.innerHTML = html + `<div class="surface"><div class="pill coral">Registro no disponible</div><p class="small muted" style="margin:8px 0 0">${esc(sum.data.detail || 'El registro fiscal no está disponible en este momento.')}</p></div>`;
+    return;
+  }
+
   if (sum.state === 'ok' && sum.data) {
     const s = sum.data;
-    html += `<div class="surface">
-      <div class="row"><span class="small muted">Operaciones registradas</span><span class="strong">${fmtNum(s.operationCount, 0)}</span></div>
-      <div class="divider"></div>
-      <div class="fact"><span class="muted small">Resultado realizado acumulado</span><span class="strong ${(s.realizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(s.realizedPnlUsd)}</span></div>
-      <div class="fact"><span class="muted small">Comisiones registradas</span><span class="strong">${fmtUsd(s.totalFeesUsd)}</span></div>
-      ${s.note ? `<p class="small muted" style="margin:10px 0 0">${esc(s.note)}</p>` : ''}
-      <p class="small muted" style="margin:10px 0 0">Registro informativo de operaciones persistidas. No constituye asesoramiento fiscal.</p>
-    </div>`;
-  } else html += cardState(sum, 'Resumen fiscal');
+    const years = Array.isArray(s.years) ? s.years : [];
+    if (!years.length && !(s.operationCount > 0)) {
+      html += `<div class="surface"><div class="empty">Todavía no hay operaciones registradas.<br>Cuando el motor las sincronice desde las plataformas aparecerán aquí con su detalle real.</div></div>`;
+    } else {
+      html += `<div class="surface">
+        <div class="row"><span class="small muted">Operaciones registradas</span><span class="strong">${fmtNum(s.operationCount, 0)}</span></div>`;
+      for (const y of years) {
+        html += `<div class="divider"></div>
+        <div class="fact"><span class="muted small">Ejercicio ${esc(String(y.year))}</span><span class="strong small ${(y.totalGainLossEur ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtEur(y.totalGainLossEur)}</span></div>
+        <div class="fact"><span class="muted small">Comisiones ${esc(String(y.year))}</span><span class="small">${fmtEur(y.totalFeesEur)}</span></div>` +
+        (Array.isArray(y.assets) ? y.assets.map(a => `<div class="fact"><span class="muted small" style="padding-left:10px">${esc(a.asset || '')}</span><span class="small ${(a.gainLossEur ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtEur(a.gainLossEur)}</span></div>`).join('') : '');
+      }
+      html += `<p class="small muted" style="margin:10px 0 0">${esc(s.note || '')}</p></div>`;
+    }
+  } else if (sum.state !== 'ok') {
+    html += cardState(sum, 'Resumen fiscal');
+  }
+
   if (ops.state === 'ok') {
     const list = (Array.isArray(ops.data) ? ops.data : ops.data?.operations || []).map(normFiscoOperation).filter(Boolean);
-    if (!list.length) html += `<div class="surface"><div class="empty">Sin operaciones registradas todavía.</div></div>`;
-    else {
+    if (list.length) {
       html += `<div class="section"><div class="section-heading"><h2>Operaciones</h2></div><div class="surface" style="padding:4px 14px">` +
         list.sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0)).slice(0, 100).map(o => `<button class="list-btn" data-op="${esc(o.id)}">
-          <div class="row"><div><span class="strong small">${esc(o.type === 'sell' ? 'Venta' : o.type === 'buy' ? 'Compra' : o.type || 'Operación')} · ${esc(o.asset || '')}</span>
+          <div class="row"><div><span class="strong small">${esc(opTypeLabel(o.type))} · ${esc(o.asset || '')}</span>
           <div class="small muted">${fmtTs(o.ts)} · ${esc(o.platform || '')}</div></div>
-          <span class="strong small">${fmtUsd(o.net ?? o.gross)}</span></div>
+          <span class="strong small">${fmtEur(o.totalEur)}</span></div>
         </button>`).join('') + '</div></div>';
     }
     el.innerHTML = html;
-    el.querySelectorAll('.list-btn').forEach(b => b.addEventListener('click', () => {
-      const list2 = (Array.isArray(ops.data) ? ops.data : ops.data?.operations || []).map(normFiscoOperation).filter(Boolean);
-      const o = list2.find(x => String(x.id) === b.dataset.op);
-      if (o) openFiscalDetail(o);
+    el.querySelectorAll('.list-btn').forEach(b => b.addEventListener('click', async () => {
+      const detail = await apiGet(`/orion/v1/fiscal/operations/${b.dataset.op}`);
+      if (detail.state === 'ok' && detail.data?.operation) openFiscalDetail(detail.data.operation, detail.data.disposals || []);
     }));
     return;
   }
-  html += cardState(ops, 'Operaciones');
+  if (ops.state !== 'ok' && sum.state === 'ok') html += cardState(ops, 'Operaciones');
   el.innerHTML = html;
 }
-function openFiscalDetail(o) {
+
+function openFiscalDetail(o, disposals) {
   const sheet = $('#sheet');
-  sheet.innerHTML = `<div class="fiscal-detail-head"><h2>${esc(o.type === 'sell' ? 'Venta' : o.type === 'buy' ? 'Compra' : 'Operación')} · ${esc(o.asset || '')}</h2><button class="fiscal-close" id="fclose">✕</button></div>
-    <div class="fiscal-detail-total">${fmtUsd(o.net ?? o.gross)}</div>
-    <div class="fiscal-detail-subtitle">${fmtDate(o.ts)} · ${esc(o.platform || 'plataforma no indicada')}</div>
+  const gainTotal = disposals.reduce((acc, d) => acc + (d.gainLossEur ?? 0), 0);
+  sheet.innerHTML = `<div class="fiscal-detail-head"><h2>${esc(opTypeLabel(o.type))} · ${esc(o.asset || '')}</h2><button class="fiscal-close" id="fclose">✕</button></div>
+    <div class="fiscal-detail-total">${fmtEur(o.totalEur)}</div>
+    <div class="fiscal-detail-subtitle">${fmtDate(o.ts)} · ${esc(o.platform || 'plataforma no indicada')}${o.pair ? ' · ' + esc(o.pair) : ''}</div>
     <div class="fact"><span class="muted">Cantidad</span><span>${fmtNum(o.quantity, 8)}</span></div>
-    <div class="fact"><span class="muted">Precio unitario</span><span>${fmtUsd(o.price)}</span></div>
-    <div class="fact"><span class="muted">Importe bruto</span><span>${fmtUsd(o.gross)}</span></div>
-    <div class="fact"><span class="muted">Comisión</span><span>${fmtUsd(o.fee)}</span></div>
-    <div class="fact"><span class="muted">Importe neto</span><span class="strong">${fmtUsd(o.net)}</span></div>
-    <div class="fact"><span class="muted">Estado</span><span>${esc(o.status || '—')}</span></div>
-    <div class="fact"><span class="muted">Sincronizada</span><span>${fmtTs(o.syncTs)}</span></div>
-    <div class="fiscal-detail-note">Registro informativo persistido por el sistema. Verifica los datos con tu asesor fiscal; ORIÓN no calcula obligaciones tributarias.</div>`;
+    <div class="fact"><span class="muted">Precio unitario</span><span>${fmtEur(o.priceEur)}</span></div>
+    <div class="fact"><span class="muted">Comisión</span><span>${fmtEur(o.feeEur)}</span></div>
+    <div class="fact"><span class="muted">Persistida</span><span>${fmtTs(o.persistedAt)}</span></div>
+    <div class="fact"><span class="muted">Referencia externa</span><span class="micro">${esc(o.externalId || '—')}</span></div>
+    ${disposals.length ? `<div class="divider"></div>
+    <div class="small strong" style="margin-bottom:6px">Casación FIFO (coste real por lote)</div>` +
+    disposals.map(d => `<div class="fact"><span class="muted small">lote del ${fmtTs(d.lotAcquiredAt)} a ${fmtEur(d.lotUnitCostEur)}</span><span class="small ${(d.gainLossEur ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtEur(d.gainLossEur)}</span></div>`).join('') +
+    `<div class="fact"><span class="muted strong">Ganancia/pérdida realizada</span><span class="strong ${gainTotal >= 0 ? 'mint' : 'coral'}">${fmtEur(gainTotal)}</span></div>` : ''}
+    <div class="fiscal-detail-note">Registro informativo persistido por el sistema desde las plataformas, en EUR, con casación FIFO real. Verifica los datos con tu asesor fiscal; ORIÓN no calcula obligaciones tributarias.</div>`;
   $('#modal').classList.add('on');
   $('#fclose').addEventListener('click', closeModal);
 }
@@ -300,7 +402,7 @@ function openNotifications() {
   sheet.innerHTML = `<div class="fiscal-detail-head"><h2>Avisos</h2><button class="fiscal-close" id="fclose">✕</button></div>` +
     (notes.length ? notes.map(n => `<div class="notif-item ${esc(n.kind)}">
       <div class="row topalign"><span class="small strong">${esc(n.title)}</span><button class="subtle" data-dismiss="${esc(n.eventKey)}">descartar</button></div>
-      <div class="small muted">${esc(n.body || '')}</div><small>${fmtTs(n.ts)}</small></div>`).join('') +
+      <div class="small muted">${esc(n.body || '')}</div><small>${fmtTs(noticeTs(n))}</small></div>`).join('') +
       `<button class="btn ghost" id="notif-clear">Descartar todos</button>`
       : '<div class="empty">No hay avisos. Los eventos relevantes de tu cuenta aparecerán aquí.</div>');
   $('#modal').classList.add('on');
