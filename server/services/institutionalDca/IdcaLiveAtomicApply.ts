@@ -62,11 +62,34 @@ export interface AtomicApplyParams {
   effect: AtomicSellInput | AtomicBuyInput;
 }
 
+export type DurableSellSettlement =
+  | { kind: "indeterminate"; reason: string }
+  | { kind: "applied" | "replay"; closed: boolean; residualQty: number };
+
+export function resolveDurableSellSettlement(quantity: unknown, status: unknown, appliedQty: unknown, applied: boolean): DurableSellSettlement {
+  const validNumber = (value: unknown): number | null => {
+    if (typeof value !== "number" && typeof value !== "string") return null;
+    if (typeof value === "string" && !value.trim()) return null;
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const residualQty = validNumber(quantity);
+  const evidence = validNumber(appliedQty);
+  if (residualQty === null) return { kind: "indeterminate", reason: "invalid_cycle_quantity" };
+  if (evidence === null || evidence <= 0) return { kind: "indeterminate", reason: "no_applied_fill_evidence" };
+  const closed = status === "closed";
+  if ((closed && residualQty !== 0) || (!closed && residualQty === 0)) {
+    return { kind: "indeterminate", reason: "inconsistent_cycle_state" };
+  }
+  return { kind: applied ? "applied" : "replay", closed, residualQty };
+}
+
 export interface AtomicApplyResult {
   applied: boolean;
   alreadyApplied: boolean;
   skippedReason?: string;
   quantityApplied: number;
+  sellSettlement?: DurableSellSettlement;
   closed?: boolean;
   residualQty?: number;
 }
@@ -97,7 +120,9 @@ export interface SellComputation {
 export function computeSellApplication(cycle: any, e: AtomicSellInput): SellComputation | null {
   if (!(e.deltaQty > 0)) return null;
   if (!cycle || cycle.status === "closed") return null;
-  const oldQty = num(cycle.total_quantity ?? cycle.totalQuantity);
+  const rawQty = cycle.total_quantity !== undefined ? cycle.total_quantity : cycle.totalQuantity;
+  const oldQty = (typeof rawQty === "string" && rawQty.trim()) || typeof rawQty === "number" ? Number(rawQty) : NaN;
+  if (!Number.isFinite(oldQty) || oldQty < 0) throw new Error("IDCA_INVALID_CYCLE_QUANTITY");
   const oldCapitalUsed = num(cycle.capital_used_usd ?? cycle.capitalUsedUsd);
   if (!(oldQty > 0)) return null;
 
@@ -337,9 +362,11 @@ export async function applyReconciledOutcomeAtomic(
     // derivan de la fila de ciclo bloqueada dentro de esta transacción. Una
     // re-conciliación de venta parcial terminal jamás se interpreta como cierre.
     if (effect.side === "sell" && closed === undefined) {
-      const cycleClosed = String(cycle.status) === "closed";
-      closed = cycleClosed;
-      residualQty = cycleClosed ? 0 : Math.max(0, parseFloat(String(cycle.total_quantity ?? "0")) || 0);
+      const settlement = resolveDurableSellSettlement(cycle.total_quantity, cycle.status, appliedQtyPrev, false);
+      if (settlement.kind !== "indeterminate") {
+        closed = settlement.closed;
+        residualQty = settlement.residualQty;
+      }
     }
 
     // 5. Update intent meta in the SAME transaction. INVARIANTE CRITICA:
@@ -386,6 +413,11 @@ export async function applyReconciledOutcomeAtomic(
       alreadyApplied: skipped === "no_new_fills" || skipped === "nothing_to_apply",
       skippedReason: skipped,
       quantityApplied,
+      sellSettlement: effect.side === "sell"
+        ? resolveDurableSellSettlement(quantityApplied > 0 ? residualQty : cycle.total_quantity,
+            quantityApplied > 0 ? (closed ? "closed" : cycle.status) : cycle.status,
+            newAppliedQty, quantityApplied > 0)
+        : undefined,
       closed,
       residualQty,
     };

@@ -87,6 +87,7 @@ function filledOutcomeWithResidual(residualQty: number, filledQty: number) {
     state: "filled", filledQty, grossFilledQty: filledQty, netFilledQty: filledQty,
     avgPrice: 110, feesUsd: 0.05, feeSource: "venue", remainingQty: 0, terminal: true,
     residualQty,
+    sellSettlement: { kind: "applied", closed: residualQty === 0, residualQty },
     intent: { clientOrderId: "IDCA_sell_77_x", exchangeOrderId: "o1" },
     newlyAppliedFillIds: ["f1"], alreadyApplied: false,
     deltaFilledQty: filledQty, deltaGrossValueUsd: filledQty * 110, deltaFeesUsd: 0.05,
@@ -122,6 +123,25 @@ describe("executeExit caller-level: salida con residual NO es cierre (TANGO 10.1
     // Telegram comunica salida parcial, no venta total.
     expect(telegramMessages.some(m => /SALIDA PARCIAL/i.test(m))).toBe(true);
     expect(telegramMessages.some(m => /TAKE PROFIT alcanzado|CICLO CERRADO/i.test(m))).toBe(false);
+  });
+
+  it.each(["invalid_cycle_quantity", "inconsistent_cycle_state", "cycle_missing", "read_failed", "no_applied_fill_evidence"])("resultado indeterminado %s nunca comunica cierre", async reason => {
+    submitMock.mockResolvedValue({ ...filledOutcomeWithResidual(0, 1),
+      sellSettlement: { kind: "indeterminate", reason } });
+    await executeExit(makeCycle("1"), makeSignal(), config, assetConfig, "live");
+    expect(events.map(e => e.eventType)).not.toContain("exit_executed");
+    expect(clearedCycles).toHaveLength(0);
+    expect(cycleUpdates).toHaveLength(0);
+    expect(createdOrders).toHaveLength(0);
+  });
+
+  it("replay durable no repite cierre ni notificaciones", async () => {
+    submitMock.mockResolvedValue({ ...filledOutcomeWithResidual(0, 1), alreadyApplied: true, deltaFilledQty: 0,
+      sellSettlement: { kind: "replay", closed: true, residualQty: 0 } });
+    await executeExit(makeCycle("1"), makeSignal(), config, assetConfig, "live");
+    expect(events).toHaveLength(0);
+    expect(telegramMessages).toHaveLength(0);
+    expect(clearedCycles).toHaveLength(0);
   });
 
   it("fill 1/1 exacto sin residual: flujo de cierre normal (control)", async () => {

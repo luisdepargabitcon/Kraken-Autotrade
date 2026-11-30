@@ -15,6 +15,16 @@
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
 
+## Continuidad ORIÓN — revisión TANGO 7250461298 / backend 7250461608
+
+Trabajo parcial sobre la rama `feature/orion-apk-20261128`, base `5f5392330b88ac5d34b7577df1e7f6c4c61c3fec`. Sin nuevas fusiones entre ramas. Las correcciones nuevas están en el worktree ORIÓN; no se han trasladado a la rama de PR #23 ni publicado todavía.
+
+- Contrato de venta durable `DurableSellSettlement`: aplicado, replay o indeterminado. Un residual nulo, ilegible, negativo o incoherente con el estado no confirma cierre; se exige evidencia contable aplicada. Los callers rechazan resultados indeterminados antes de comunicar cierres. Replay en executeExit, emergencia, manual y TP parcial no repite efectos de cierre. Corregido además el fallback de emergencia live con cantidad inválida que entraba en la rama de cierre sin venta; las protecciones live solo se cancelan tras cierre confirmado, no antes de intentar vender.
+- Verificación dirigida con recursos limitados: `npx vitest run server/services/institutionalDca/__tests__/idcaAtomicApplyPglite.test.ts server/services/institutionalDca/__tests__/idcaResidualExitCaller.test.ts server/services/institutionalDca/__tests__/idcaUnifiedSellPaths.test.ts server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts --maxWorkers=1 --silent`: 71/71 antes de los cinco casos adicionales de emergencia inválida. Tras estos cambios, repetición de las dos suites de callers: 36/36. Test adicional dirigido de fallo de lectura de ciclo dentro de transacción PGlite: 1/1 (31 omitidos por filtro); verifica rollback, cero órdenes y cantidad/estado/intención intactos. Pairing criptográfico: 4/4; TypeScript sin errores. PGlite usa migraciones reales; no sustituye PostgreSQL multiconexión ni una comparación completa baseline/candidato.
+- Eliminada la aserción inválida de que una firma raw no puede empezar por 0x30; la prueba verifica longitud y firma real.
+- Pendientes de esta orden: completar pruebas/contrato de reconciliación y reservas cross-motor, seguridad nativa y HTTP integral de vinculación, FCM y eventos causales, Mercado/IDCA/Fiscal completos, comparación controlada de suites, APK 0.3.0 y prueba de actualización. No se ha generado ni publicado ORIÓN 0.3.0.
+- Publicación GitHub pendiente de autenticación de `gh`; no extraer credenciales ni códigos personales. Ningún cambio en VPS, datos reales, despliegue, REAL u órdenes. NEXA móvil abandonada. Estado SIN APROBAR.
+
 ## Consolidación de Correcciones y Actualizaciones
 
 ### DEPLOY

@@ -44,7 +44,9 @@ test('la firma tiene exactamente 64 bytes raw (ieee-p1363), no DER', async () =>
   const sig = await core.signChallenge(pair.privateKey, 'nonce');
   const raw = Buffer.from(sig, 'base64');
   assert.equal(raw.length, 64, 'raw r||s = 64 bytes; DER sería 70-72');
-  assert.notEqual(raw[0], 0x30, 'no debe ser DER (SEQUENCE)');
+  assert.equal(await crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, raw, new TextEncoder().encode('nonce'),
+  ), true);
 });
 
 test('firma inválida (nonce distinto) es rechazada', async () => {

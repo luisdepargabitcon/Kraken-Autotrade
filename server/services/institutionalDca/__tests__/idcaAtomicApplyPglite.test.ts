@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { sql } from "drizzle-orm";
-import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
+import { applyReconciledOutcomeAtomic, resolveDurableSellSettlement } from "../IdcaLiveAtomicApply";
+import { sellPermitsClosure } from "../IdcaLiveOrderReconciler";
 import { insertIntentWithReservation, computePendingExposure } from "../IdcaLiveReservations";
 
 function mig(name: string): string {
@@ -83,6 +84,101 @@ function sellParams(cycleId: number, clientOrderId: string, over: Record<string,
     ...over,
   } as any;
 }
+
+describe("resultado durable de venta", () => {
+  it.each([null, undefined, "", " ", "invalid", "0oops", NaN, Infinity, -1])("rechaza cantidad inválida %s incluso con estado cerrado", quantity => {
+    const sellSettlement = resolveDurableSellSettlement(quantity, "closed", 1, false);
+    expect(sellSettlement.kind).toBe("indeterminate");
+    expect(sellPermitsClosure({ sellSettlement })).toBe(false);
+  });
+
+  it.each([["closed", 0.001], ["active", 0]])("rechaza incoherencia estado %s/cantidad %s", (status, quantity) => {
+    expect(resolveDurableSellSettlement(quantity, status, 1, false).kind).toBe("indeterminate");
+  });
+
+  it("cero sin evidencia de fill aplicado no confirma cierre", () => {
+    expect(resolveDurableSellSettlement(0, "closed", 0, false).kind).toBe("indeterminate");
+    expect(sellPermitsClosure({})).toBe(false);
+  });
+
+  it("confirma cierre aplicado y replay solo con evidencia durable", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      await seedIntent(db, "IDCA_durable_close", cycleId);
+      const params = sellParams(cycleId, "IDCA_durable_close", {
+        effect: { ...sellParams(cycleId, "IDCA_durable_close").effect,
+          cumulativeFilledQty: 1, cumulativeGrossValueUsd: 110, cumulativeFeesUsd: 0.1,
+          deltaQty: 1, deltaGrossValueUsd: 110, deltaFeesUsd: 0.1 },
+      });
+      const first = await applyReconciledOutcomeAtomic(params, db);
+      const replay = await applyReconciledOutcomeAtomic(params, db);
+      expect(first.sellSettlement).toEqual({ kind: "applied", closed: true, residualQty: 0 });
+      expect(replay.sellSettlement).toEqual({ kind: "replay", closed: true, residualQty: 0 });
+      expect(sellPermitsClosure(first)).toBe(true);
+      const orders = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`);
+      expect(orders.rows).toHaveLength(1);
+    } finally { await pg.close(); }
+  });
+
+  it("fallo al leer el ciclo revierte la transacción sin contabilizar ni confirmar cierre", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      await seedIntent(db, "IDCA_durable_read_failure", cycleId);
+      const failingDb = { transaction: (fn: (tx: any) => Promise<unknown>) => db.transaction(async tx => {
+        let reads = 0;
+        return fn({ execute: (query: any) => {
+          if (++reads === 2) throw new Error("cycle_read_failed");
+          return tx.execute(query);
+        } });
+      }) };
+      await expect(applyReconciledOutcomeAtomic(sellParams(cycleId, "IDCA_durable_read_failure"), failingDb)).rejects.toThrow("cycle_read_failed");
+      const orders = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`);
+      const cycle = await db.execute(sql`SELECT total_quantity, status FROM institutional_dca_cycles WHERE id=${cycleId}`);
+      const intent = await db.execute(sql`SELECT status FROM order_intents WHERE client_order_id='IDCA_durable_read_failure'`);
+      expect(orders.rows).toHaveLength(0);
+      expect(Number(cycle.rows[0].total_quantity)).toBe(1);
+      expect(cycle.rows[0].status).toBe("active");
+      expect(intent.rows[0].status).toBe("accepted_pending");
+    } finally { await pg.close(); }
+  });
+
+  it("DB real: nulo e incoherencias no confirman cierre en replay", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      await seedIntent(db, "IDCA_durable_invalid", cycleId);
+      const params = sellParams(cycleId, "IDCA_durable_invalid");
+      await applyReconciledOutcomeAtomic(params, db);
+      await pg.exec("ALTER TABLE institutional_dca_cycles ALTER COLUMN total_quantity DROP NOT NULL");
+      for (const [quantity, status] of [[null, "closed"], ["NaN", "closed"], ["0.5", "closed"], ["0", "active"]]) {
+        await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity=${quantity}, status=${status} WHERE id=${cycleId}`);
+        const replay = await applyReconciledOutcomeAtomic(params, db);
+        expect(replay.sellSettlement?.kind).toBe("indeterminate");
+        expect(sellPermitsClosure(replay)).toBe(false);
+        expect(replay.quantityApplied).toBe(0);
+      }
+      const orders = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`);
+      expect(orders.rows).toHaveLength(1);
+    } finally { await pg.close(); }
+  });
+
+  it("replay con cantidad negativa no se convierte en cero", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      await seedIntent(db, "IDCA_durable_negative", cycleId);
+      const params = sellParams(cycleId, "IDCA_durable_negative");
+      await applyReconciledOutcomeAtomic(params, db);
+      await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity='-1' WHERE id=${cycleId}`);
+      const replay = await applyReconciledOutcomeAtomic(params, db);
+      expect(replay.sellSettlement).toEqual({ kind: "indeterminate", reason: "invalid_cycle_quantity" });
+      expect(sellPermitsClosure(replay)).toBe(false);
+      expect(replay.quantityApplied).toBe(0);
+    } finally { await pg.close(); }
+  });
+});
 
 describe("aplicación atómica PGlite", () => {
   it("aplica fill de venta: orden + ciclo + meta en una transacción", async () => {

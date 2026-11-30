@@ -216,9 +216,8 @@ export function isLiveExecutionMode(mode: unknown): mode is "live" {
 // y comunicado en la corrida original: los callers NO deben repetir eventos,
 // PnL, telegram ni limpieza de protección. El cierre/residual durable sigue
 // gobernando el estado, pero la comunicación es exactamente-una-vez.
-export function isReplayedSellOutcome(outcome: { deltaFilledQty?: number } | null | undefined): boolean {
-  if (!outcome) return false;
-  return (outcome.deltaFilledQty ?? 0) <= 1e-12;
+export function isReplayedSellOutcome(outcome: Pick<ReconciledOutcome, "sellSettlement"> | null | undefined): boolean {
+  return outcome?.sellSettlement?.kind === "replay";
 }
 
 export { resolveIdcaExecutionScope } from "./IdcaExecutionScope";
@@ -281,6 +280,10 @@ export async function executeExit(
       if (outcome.state !== "filled") {
         throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}; cycle remains active`);
       }
+      if (!outcome.sellSettlement || outcome.sellSettlement.kind === "indeterminate") {
+        throw new Error("IDCA_SELL_SETTLEMENT_INDETERMINATE");
+      }
+      if (isReplayedSellOutcome(outcome)) return;
       liveOutcome = outcome;
       sellOrder = { success: true, orderId: outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId };
     } else {
@@ -1250,7 +1253,7 @@ export async function emergencyCloseAll(): Promise<number> {
 
   // ─── Lote 4: Cancel all pending exit instructions before bulk close ───
   try {
-    for (const c of scopedCycles) {
+    for (const c of mode === "live" ? [] : scopedCycles) {
       await exitRepo.cancelActiveExitInstructionForCycle(c.id, "emergency_close_all");
     }
   } catch (cancelErr: any) {
@@ -1260,9 +1263,13 @@ export async function emergencyCloseAll(): Promise<number> {
   let closed = 0;
   for (const cycle of scopedCycles) {
     try {
-      if (mode === "live" && parseFloat(String(cycle.totalQuantity)) > 0) {
+      if (mode === "live") {
+        const rawQty = cycle.totalQuantity;
+        const quantity = typeof rawQty === "string" && rawQty.trim() ? Number(rawQty) : NaN;
+        if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("IDCA_INVALID_CYCLE_QUANTITY");
         // TANGO-5: contar como cerrado solo si la tx atómica confirmó cierre sin remanente.
         const outcome = await executeRealSell(cycle, "emergency_sell", parseFloat(String(cycle.totalQuantity)), true, mode);
+        if (isReplayedSellOutcome(outcome)) continue;
         if (sellBlocksClosure(outcome)) {
           const rUnknown = outcome.residualUnknown === true;
           await createHumanEvent({
@@ -1276,6 +1283,7 @@ export async function emergencyCloseAll(): Promise<number> {
           }, { eventType: "exit_partial_executed", pair: cycle.pair, mode, cycleId: cycle.id, quantity: outcome.filledQty });
         } else {
           closed++;
+          await exitRepo.cancelActiveExitInstructionForCycle(cycle.id, "emergency_close_all");
         }
       } else {
         const price = prices[cycle.pair] || 0;
@@ -3923,7 +3931,8 @@ async function armTakeProfit(
   }
 
   if (mode === "live") {
-    await executeRealSell(cycle, "partial_sell", partialQty, false, mode);
+    const outcome = await executeRealSell(cycle, "partial_sell", partialQty, false, mode);
+    if (isReplayedSellOutcome(outcome)) return;
   }
 
   const remainingQty = totalQty - partialQty;
@@ -5394,6 +5403,7 @@ async function performEntryCheck(
 
 export const performEntryCheckForTest = performEntryCheck;
 // TANGO-5: aliases de prueba para verificar las rutas de venta unificadas.
+export const armTakeProfitForTest = armTakeProfit;
 export const executeTrailingExitForTest = executeTrailingExit;
 export const executeBreakevenExitForTest = executeBreakevenExit;
 export const closePlusCycleForTest = closePlusCycle;
@@ -6148,6 +6158,11 @@ async function executeSafetyBuyLiveSafe(
 }
 
 async function executeRealSell(cycle: InstitutionalDcaCycle, orderType: string, quantity: number, isFullClose: boolean = false, requestedMode: unknown = cycle.mode): Promise<ReconciledOutcome> {
+  const rawHeldQty = cycle.totalQuantity;
+  const heldQty = typeof rawHeldQty === "string" && rawHeldQty.trim() ? Number(rawHeldQty) : NaN;
+  if (!Number.isFinite(heldQty) || heldQty <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+    throw new Error("IDCA_INVALID_CYCLE_QUANTITY");
+  }
   const scope = resolveIdcaExecutionScope(cycle, requestedMode);
   if (!scope.ok) {
     await emitInvalidExecutionScopeEvent(cycle, requestedMode, scope.reason, "executeRealSell");
@@ -6196,6 +6211,9 @@ async function executeRealSell(cycle: InstitutionalDcaCycle, orderType: string, 
     if (outcome.state !== "filled") {
       console.error(`${TAG}[LIVE][SELL] Order not reconciled as filled: ${cycle.pair} type=${orderType} state=${outcome.state}`);
       throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}`);
+    }
+    if (!outcome.sellSettlement || outcome.sellSettlement.kind === "indeterminate") {
+      throw new Error("IDCA_SELL_SETTLEMENT_INDETERMINATE");
     }
     console.log(`${TAG}[LIVE][SELL] Order reconciled filled: ${cycle.pair} type=${orderType} qty=${outcome.filledQty.toFixed(8)} avg=${outcome.avgPrice.toFixed(8)}`);
     return outcome;
@@ -8256,7 +8274,7 @@ async function closeRecoveryCycle(
   // TANGO-5: en live ejecutar PRIMERO — jamás precontabilizar; la tx atómica escribe orden y cierre.
   let liveOutcome: import("./IdcaLiveOrderReconciler").ReconciledOutcome | null = null;
   let liveResidual = false;
-  if (mode === "live" && remainingQty > 0) {
+  if (mode === "live") {
     liveOutcome = await executeRealSell(recoveryCycle, "final_sell", remainingQty, true, mode);
     if (isReplayedSellOutcome(liveOutcome)) return; // TANGO-6 §3: replay — sin repetir comunicación
     liveResidual = sellBlocksClosure(liveOutcome);
@@ -8394,6 +8412,15 @@ export async function manualCloseCycle(cycleId: number): Promise<{
   if (mode === "live") {
     const outcome = await executeRealSell(cycle, "manual_sell", totalQty, true, mode);
     if (outcome.state !== "filled") throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}`);
+    if (isReplayedSellOutcome(outcome)) {
+      const durableCycle = await repo.getCycleById(cycle.id);
+      if (!durableCycle) throw new Error("IDCA_CYCLE_MISSING_AFTER_REPLAY");
+      const realizedPnlUsd = Number(durableCycle.realizedPnlUsd);
+      const basis = Number(durableCycle.totalCostBasisUsd);
+      return { cycle: durableCycle, sellPrice: outcome.avgPrice, quantity: 0,
+        grossValueUsd: 0, netValueUsd: 0, realizedPnlUsd,
+        realizedPnlPct: basis > 0 ? realizedPnlUsd / basis * 100 : 0 };
+    }
     const quantitySold = outcome.filledQty;
     const sellPrice = outcome.avgPrice || currentPrice;
     const grossValue = quantitySold * sellPrice;
