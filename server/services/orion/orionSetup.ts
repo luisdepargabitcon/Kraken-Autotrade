@@ -33,10 +33,16 @@ export async function setupOrion(app: Express, deps: OrionSetupDeps): Promise<Or
     registerOrionRoutes(app, { db: deps.db, resolveDevice, vapidPublicKey: deps.vapidPublicKey });
     return { notifications: false };
   }
-  const { OrionNotificationService } = await import("./OrionNotificationService.js");
-  const { OrionNotificationProducer } = await import("./OrionNotificationProducer.js");
-  const { OrionPushDispatcher, createWebPushSender } = await import("./OrionPushDispatcher.js");
-  const { setOrionProducer } = await import("./OrionRuntime.js");
+  // Especificadores variables: la variante trasplantada de solo lectura compila
+  // y arranca sin que existan los archivos de la etapa C (avisos/push).
+  const svcSpec = "./OrionNotificationService.js";
+  const prodSpec = "./OrionNotificationProducer.js";
+  const pushSpec = "./OrionPushDispatcher.js";
+  const runtimeSpec = "./OrionRuntime.js";
+  const { OrionNotificationService } = await import(svcSpec);
+  const { OrionNotificationProducer } = await import(prodSpec);
+  const { OrionPushDispatcher, createWebPushSender } = await import(pushSpec);
+  const { setOrionProducer } = await import(runtimeSpec);
   const svc = new OrionNotificationService(deps.db);
   const producer = new OrionNotificationProducer(deps.db, svc);
   setOrionProducer(producer);

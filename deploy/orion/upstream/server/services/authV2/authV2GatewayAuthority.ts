@@ -19,9 +19,13 @@ export class AuthV2GatewayAuthority {
   private origin: string;
   constructor(origin: string, private fetchImpl: typeof fetch = fetch, private now: () => number = Date.now) {
     const url = new URL(origin);
-    if (url.protocol !== "http:" || !["127.0.0.1", "[::1]", "localhost"].includes(url.hostname)
+    const h = url.hostname;
+    const a = h.split(".").map(Number);
+    const priv = a.length === 4 && a.every((n) => n >= 0 && n <= 255) &&
+      (a[0] === 127 || a[0] === 10 || (a[0] === 172 && a[1] >= 16 && a[1] <= 31) || (a[0] === 192 && a[1] === 168));
+    if (url.protocol !== "http:" || !(["[::1]", "localhost"].includes(h) || priv)
       || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-      throw new Error("AUTHORITY_MUST_BE_LOOPBACK_ORIGIN");
+      throw new Error("AUTHORITY_MUST_BE_PRIVATE_ORIGIN");
     }
     this.origin = url.origin;
   }

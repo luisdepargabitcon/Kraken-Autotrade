@@ -339,5 +339,14 @@ if(process.argv[1]&&import.meta.url===new URL('file://'+path.resolve(process.arg
     const port=Number(process.env.NXV2_PORT||3101);
     if(!(port>0 && port<65536))throw new Error('Invalid NXV2_PORT');
     app.listen(port,'127.0.0.1',()=>console.log('NEXA read-only BFF on 127.0.0.1:'+port));
+    // ORION: listener adicional SOLO en la IP de bridge docker indicada (p.ej. 172.19.0.1),
+    // para que el upstream contenedor valide sesiones sin exponer el BFF públicamente.
+    const bind=process.env.NXV2_CONTAINER_BIND;
+    if(bind){
+      const a=bind.split('.').map(Number);
+      const priv=a.length===4&&a.every(n=>n>=0&&n<=255)&&(a[0]===10||(a[0]===172&&a[1]>=16&&a[1]<=31)||(a[0]===192&&a[1]===168)||a[0]===127);
+      if(!priv)throw new Error('NXV2_CONTAINER_BIND debe ser IPv4 privada/loopback');
+      app.listen(port,bind,()=>console.log('NEXA read-only BFF container bind on '+bind+':'+port));
+    }
   }catch(e){console.error('NEXA read-only BFF startup blocked: '+e.message);process.exitCode=1;}
 }

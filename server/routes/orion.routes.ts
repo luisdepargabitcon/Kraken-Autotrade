@@ -4,8 +4,20 @@
  * Autenticación: sesión auth v2 con permiso de lectura (deny-by-default vía enforcement global).
  */
 import type { Express, Request, Response } from "express";
-import type { OrionNotificationService } from "../services/orion/OrionNotificationService.js";
-import type { OrionNotificationProducer } from "../services/orion/OrionNotificationProducer.js";
+// Tipos estructurales de avisos: la variante de solo lectura trasplantada se
+// compila sin los módulos de notificaciones (etapa C). El servicio real debe
+// ser compatible con estas firmas.
+export interface OrionNotificationServiceLike {
+  listActive(limit: number): Promise<unknown>;
+  countActive(): Promise<number>;
+  saveSubscription(deviceId: string, subscription: unknown, platform: string): Promise<unknown>;
+  removeSubscriptionForDevice(deviceId: string, endpoint: string): Promise<unknown>;
+  pushPreferences(deviceId: string): Promise<unknown>;
+  savePushPreferences(deviceId: string, prefs: unknown): Promise<unknown>;
+}
+export interface OrionNotificationProducerLike {
+  scan?: () => Promise<unknown>;
+}
 import { sql } from "drizzle-orm";
 import { MarketDataService } from "../services/MarketDataService.js";
 
@@ -30,8 +42,8 @@ export interface OrionRoutesDeps {
   /** Avisos/push: si no se inyectan (variante de solo lectura), las rutas de
    *  avisos devuelven 503 honesto y las de push no se registran — sin tocar
    *  ninguna tabla ni programar trabajo. */
-  notificationService?: OrionNotificationService;
-  producer?: OrionNotificationProducer;
+  notificationService?: OrionNotificationServiceLike;
+  producer?: OrionNotificationProducerLike;
   /** Devuelve el deviceId autenticado de la sesión, o null. Inyectado para tests. */
   resolveDevice: (req: Request) => Promise<{ deviceId: string; roles: string[] } | null>;
   vapidPublicKey?: string | null;
@@ -221,7 +233,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       // bases antiguas sin ese método se degrada al snapshot fresco del ticker
       // con los mismos campos honestos (providerTs queda null).
       const point = typeof (MarketDataService as any).getPricePoint === "function"
-        ? await MarketDataService.getPricePoint(pair)
+        ? await (MarketDataService as any).getPricePoint(pair)
         : await (async () => {
             const s = await (MarketDataService as any).getFreshTickerSnapshot(pair);
             return {
