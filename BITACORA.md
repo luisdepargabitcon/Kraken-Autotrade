@@ -15,6 +15,15 @@
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
 
+## Continuidad ORIÓN — revisión TANGO 7324885664 (commits `8aeaccd`, `fa6babd`)
+
+- Cursor causal implementado: `OrionNotificationProducer` consume `orion_domain_events` (outbox por transición: `order_filled`, `cycle_closed`, `fiscal_persisted`) creado por triggers de la **migración 097** (`097_orion_notification_domain_outbox.sql`; renumerada desde 094 por colisión con `094_grid_protective_taker_fallback`). Fill tardío, cierre post-fill, reinicio del productor y siembra sin lluvia probados en PGlite con migraciones reales.
+- Push durable por aviso+dispositivo: `orion_notification_deliveries` con estado independiente, reintentos, poda 404/410, `orion_push_preferences` por dispositivo. Un éxito en un terminal ya no marca el aviso global.
+- Transporte FCM nativo preparado (contrato, no entrega verificada): permiso Android 13+ vía plugin Capacitor, 4 canales privados por tipo, token FCM con timeout, listeners de recepción/acción con `eventKey`, baja durable. `@capacitor/push-notifications@6.0.3` sincronizado; `google-services.json` y credenciales FCM/VAPID fuera del repo.
+- `orion/PLAN_SERVIDOR.md`: requisitos servidor (migración 097, VAPID/FCM, pairing UUID+P1363 único), prechecks y rollback — documentado, NO ejecutado.
+- Verificación: PGlite ORIÓN 29/29 · cliente `orion/` 23/23 (incl. 3 tests de contrato FCM con adaptador mock — no equivalen a recepción con app cerrada) · `idcaAtomicApplyPglite` 32/32 (cross-motor) · authV2+portfolioGlobal 87/87 · `tsc` exit 0.
+- Pendiente que el código no cierra: prueba física Pixel 9 (permiso, recepción app cerrada, baja, deep link), despliegue de migración 097 + VAPID/FCM (requiere autorización), compatibilidad contra gateway real. Push Android declarado **preparado, pendiente de prueba física**. SIN APROBAR, PR #25 draft, sin merge/despliegue.
+
 ## Continuidad ORIÓN — revisión TANGO 7250461298 / backend 7250461608
 
 Trabajo parcial sobre la rama `feature/orion-apk-20261128`, base `5f5392330b88ac5d34b7577df1e7f6c4c61c3fec`. Sin nuevas fusiones entre ramas. Las correcciones nuevas están en el worktree ORIÓN; no se han trasladado a la rama de PR #23 ni publicado todavía.
