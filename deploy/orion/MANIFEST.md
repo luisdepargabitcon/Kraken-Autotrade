@@ -58,17 +58,17 @@ El upstream desplegado **no tiene ningún código ORIÓN ni authV2**: el paquete
 añade los archivos completos y el parche acotado — no modifica ningún archivo
 existente salvo `server/routes.ts` (vía parche).
 
-Archivos nuevos a instalar (contenido = esta rama, SHA-256 completos):
+Archivos nuevos a instalar (contenido = blobs git de esta rama con normalización LF, SHA-256 completos):
 
 | Archivo destino | SHA-256 |
 |---|---|
-| `server/services/authV2/authV2GatewayAuthority.ts` | `e09ffd45ba580f643d0792e823380a021b9dfaf57bb25c4ccaa6527b7506fe61` |
+| `server/services/authV2/authV2GatewayAuthority.ts` | `a2a11eaa7feb8b9d4099075b1b12362107cfd8f1d79623fe957ae7e2da63df59` |
 | `server/services/authV2/authV2Enforcement.ts` | `c62e65c5232b888295a56ce3d272e8faed97e2216c25e501ba3a42061696e003` |
 | `server/services/authV2/authV2Policy.ts` | `1ca2f8b55af14fd7ec2865b8985b3b2a6d808a7aef4d8227b507eb679a43d490` |
 | `server/services/authV2/authV2Service.ts` | `ca9b1f5fe1962fe1b7a59938f4fb8f8b84386725900036cf5599dd008acb2836` |
 | `server/services/authV2/authV2Runtime.ts` | `d81a8ea10fb879b2741256914bf3be8850afbbcd6176d21005fb866f22180f95` |
 | `server/services/authV2/authV2DrizzleStore.ts` | `9cf3a7a096f3f99682dc0ce9f0b0183892f616c750d07e7d1febee54b1022848` |
-| `server/services/orion/orionSetup.ts` | `71bf973f634410a2d2538870e651e3b5253b3ae9808628aae7e809e1667c7de5` |
+| `server/services/orion/orionSetup.ts` | `f5a8d738a34a73811f7bee534e9c8066acd5e9875cd03fc518c0fa86704ec4b9` |
 | `server/routes/orion.routes.ts` | `779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85` |
 | `routes.ts.patch` (1 hunk en `server/routes.ts`) | `e73528f8140fdd5a7c9a90f7b62f29e23fa5423ede82bf560a1585acaf04e68a` |
 
