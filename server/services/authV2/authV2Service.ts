@@ -265,6 +265,7 @@ export class AuthV2Service {
     if (!permission) return false;
     if (roles.includes("admin") || roles.includes("*")) return true;
     if (permission === "admin") return false;
+    if (permission === "fisco:read") return roles.includes("fisco:read");
     if (roles.includes(permission)) return true;
     if (method === "GET" || method === "HEAD") {
       if (roles.includes("read")) return true;

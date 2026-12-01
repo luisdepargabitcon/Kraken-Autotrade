@@ -1,5 +1,5 @@
 // ORIÓN app — navegación, pantallas y ciclo de actualización. Solo lectura.
-import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName } from './core.js';
+import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
 import { R, loadAll, normCycle, normTicker, normFiscoOperation } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
 import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs } from './notifications.js';
@@ -426,12 +426,12 @@ function openConfig() {
     <p class="note">Al desvincular se revoca la sesión y este dispositivo deja de recibir datos y avisos.</p>`;
   $('#modal').classList.add('on');
   $('#fclose').addEventListener('click', closeModal);
-  $('#cfg-save-server').addEventListener('click', () => {
+  $('#cfg-save-server').addEventListener('click', async () => {
     try {
-      const v = $('#cfg-server').value;
-      localStorage.setItem('orion.apiBase', v);
-      CONFIG.apiBase = v;
-      $('#cfg-push-state').textContent = 'Servidor actualizado.';
+      const v = validateApiBase($('#cfg-server').value);
+      if ((v !== CONFIG.apiBase || !CONFIG.destinationConfirmed) && !window.confirm('¿Cambiar el servidor de confianza? Se cerrará la sesión local, conservando la clave y los datos. No se enviarán credenciales al destino nuevo hasta vincularlo.')) return;
+      await changeApiBase(v, true);
+      location.reload();
     } catch (e) { $('#cfg-push-state').textContent = String(e.message || e); }
   });
   $('#cfg-push').addEventListener('click', async () => {
@@ -441,8 +441,9 @@ function openConfig() {
     const r = await registerPushSubscription();
     $('#cfg-push-state').textContent = r.ok ? 'Avisos activados en este dispositivo.' : 'No se pudieron activar: ' + r.reason;
   });
-  $('#cfg-unpair').addEventListener('click', () => {
-    unpair();
+  $('#cfg-unpair').addEventListener('click', async () => {
+    const result = await unpair();
+    if (!result.ok) { $('#cfg-push-state').textContent = result.error; return; }
     closeModal();
     location.reload();
   });
@@ -474,6 +475,7 @@ function render() {
 }
 
 async function boot() {
+  if (!paired) paired = await refreshSessionIfNeeded();
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
   $('#btn-notifs').addEventListener('click', openNotifications);
   $('#btn-config').addEventListener('click', openConfig);
@@ -489,7 +491,13 @@ async function boot() {
       err.hidden = true;
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span> Vinculando…';
-      const r = await pairWithPersonalCode($('#pair-server').value, $('#pair-code').value);
+      let r;
+      try {
+        const destination = validateApiBase($('#pair-server').value);
+        const approved = destination === CONFIG.apiBase && CONFIG.destinationConfirmed || window.confirm('¿Confiar en este servidor para vincular ORIÓN? Introduce tu código solo en el servidor autorizado.');
+        r = approved ? await pairWithPersonalCode(destination, $('#pair-code').value, { confirmServerChange: true })
+          : { ok: false, error: 'Cambio de servidor cancelado. No se han enviado credenciales.' };
+      } catch (e) { r = { ok: false, error: String(e.message || e) }; }
       btn.disabled = false;
       btn.textContent = 'Vincular';
       if (!r.ok) {
@@ -503,12 +511,7 @@ async function boot() {
     });
     return;
   }
-  const ok = await refreshSessionIfNeeded();
-  if (!ok) {
-    session.clear();
-    location.reload();
-    return;
-  }
+  await refreshSessionIfNeeded();
   enterApp();
 }
 

@@ -18,6 +18,7 @@ export const AUTHV2_ROUTE_POLICY: AuthV2PolicyEntry[] = [
   // ORIÓN — contratos de solo lectura de la aplicación de observación.
   // GET con rol read (viewer); las mutaciones auxiliares no financieras
   // (suscripción push) requieren sesión autenticada válida, jamás permisos de control.
+  { method: "GET", path: "/api/orion/v1/fiscal", permission: "fisco:read" },
   { method: "GET", path: "/api/orion", permission: "read" },
   { method: "POST", path: "/api/orion/push", permission: "authenticated" },
 

@@ -9,6 +9,11 @@ import net from 'node:net';
 
 const READ_ROUTES = [
   /^\/api\/health$/,
+  /^\/api\/orion\/v1\/idca\/(?:cycles|status)$/,
+  /^\/api\/orion\/v1\/market\/(?:ticker|candles)\/[A-Z0-9._%-]+$/,
+  /^\/api\/orion\/v1\/fiscal\/(?:summary|operations|lots|reports)$/,
+  /^\/api\/orion\/v1\/fiscal\/operations\/[0-9]+$/,
+  /^\/api\/orion\/(?:notifications|notifications\/unread-count|market\/snapshot|health)$/,
   /^\/api\/institutional-dca\/(?:controls|config|config\/effective|asset-configs|summary|cycles|cycles\/active|orders|events|performance|exchange-fee-presets|importable-status|simulation\/wallet|price-context|market-data-health|entry-diagnostics)$/,
   /^\/api\/institutional-dca\/cycles\/[0-9]+$/,
   /^\/api\/institutional-dca\/cycles\/[0-9]+\/exit-instructions$/, // GET only, POST/DELETE remain blocked
@@ -28,7 +33,7 @@ const READ_ROUTES = [
   /^\/api\/notifications$/,
   /^\/api\/fisco\/(?:summary|meta|lots|disposals|operations|annual-report|finalization-status|control-status)$/
 ];
-const FISCO = /^\/api\/fisco\//;
+const FISCO = /^\/api\/(?:fisco\/|orion\/v1\/fiscal\/)/;
 const MAX_REQUEST_BYTES = 16384;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const DEVICE_TTL = 60 * 1000;
@@ -39,7 +44,7 @@ const LIMIT = 40;
 function isReadPath(v){
   if(typeof v!=='string' || v.length>400 || v.includes('\\') || /%2f|%5c|%00/i.test(v)) {
     // Market pair uses encoded "/" as a SINGLE segment; only that case is accepted.
-    if(!/^\/api\/market\/[A-Z0-9._-]+%2F[A-Z0-9._-]+$/i.test(v||''))return false;
+    if(!/^\/api\/(?:market\/[A-Z0-9._-]+%2F[A-Z0-9._-]+|orion\/v1\/market\/(?:ticker|candles)\/[A-Z0-9._-]+%2FUSD)$/i.test(v||''))return false;
   }
   if(v.includes('..') || v.includes('//') || /%2e/i.test(v))return false;
   return READ_ROUTES.some(r=>r.test(v));
@@ -52,7 +57,7 @@ function getToken(req){
   const h=req.get('Authorization')||'';
   return /^Bearer [A-Za-z0-9_-]{30,256}$/.test(h)?h.slice(7):null;
 }
-function isUuid(s){return typeof s==='string' && /^[0-9a-f]{8}-[0-9a-f-]{27,36}$/i.test(s);}
+function isUuid(s){return typeof s==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);}
 function rateLimited(map,key,now,limit=LIMIT,period=60000){
   const item=map.get(key);
   const cur=!item||now-item.since>period?{count:1,since:now}:{count:item.count+1,since:item.since};
@@ -89,7 +94,8 @@ export async function createReadOnlyServer({
   stateDir=process.env.NXV2_STATE_DIR,
   bootstrapCode=process.env.NXV2_BOOTSTRAP_CODE,
   allowedOrigins=process.env.NXV2_CORS_ORIGINS||'https://localhost',
-  fetchImpl=globalThis.fetch
+  fetchImpl=globalThis.fetch,
+  now=()=>Date.now()
 }={}){
   if(!upstream)throw new Error('NXV2_UPSTREAM obligatorio');
   const upstreamOrigin=validateUpstream(upstream);
@@ -139,7 +145,7 @@ export async function createReadOnlyServer({
       res.set('Access-Control-Allow-Origin',origin);
       res.set('Vary','Origin');
       res.set('Access-Control-Allow-Methods','GET,POST,OPTIONS');
-      res.set('Access-Control-Allow-Headers','Content-Type,Authorization,X-Bootstrap-Code');
+      res.set('Access-Control-Allow-Headers','Content-Type,Authorization,X-Bootstrap-Code,X-Orion-Contract');
       res.set('Access-Control-Max-Age','300');
     }
     if(req.method==='OPTIONS')return res.status(204).end();
@@ -148,16 +154,17 @@ export async function createReadOnlyServer({
   app.use(express.json({limit:MAX_REQUEST_BYTES,strict:true}));
   function rate(req,res,next){
     const key=String(req.socket.remoteAddress||'unknown')+':'+req.path;
-    if(rateLimited(attempts,key,Date.now(),20))return res.status(429).json({error:'too_many_requests'});
+    if(rateLimited(attempts,key,now(),20))return res.status(429).json({error:'too_many_requests'});
     next();
   }
   function auth(req,res,next){
     const tok=getToken(req),s=tok&&sessions.get(tok);
-    if(!s || s.expiresAt<=Date.now() || devices.get(s.deviceId)?.revoked){
+    const device=s&&devices.get(s.deviceId);
+    if(!s || !device || s.expiresAt<=now() || device.revoked){
       if(tok)sessions.delete(tok);
       return res.status(401).json({error:'auth_required'});
     }
-    req.nexaSession=s;
+    req.nexaSession={...s,roles:device.roles};
     next();
   }
   // Issue is deliberately protected by a high-entropy secret and MUST be blocked by public nginx.
@@ -169,7 +176,7 @@ export async function createReadOnlyServer({
     if(!Array.isArray(roles)||!roles.length||roles.some(x=>!ALLOWED_ROLES.has(x)))
       return res.status(400).json({error:'only_read_roles_allowed'});
     const code=crypto.randomBytes(12).toString('hex').toUpperCase();
-    pairCodes.set(code,{expiresAt:Date.now()+PAIR_TTL,roles,used:false});
+    pairCodes.set(code,{expiresAt:now()+PAIR_TTL,roles,used:false});
     res.json({code,expiresIn:PAIR_TTL/1000});
   });
   // Código personal PERMANENTE y reutilizable del propietario. Misma protección
@@ -198,11 +205,19 @@ export async function createReadOnlyServer({
     res.json({enabled:!!(personal&&personal.hash),
       createdAt:personal?.createdAt??null,rotatedAt:personal?.rotatedAt??null});
   });
-  app.post('/api/v2/pair/redeem',rate,async(req,res)=>{
+  let pairingWork=Promise.resolve();
+  function serializePair(handler){
+    return (req,res,next)=>{
+      const result=pairingWork.then(()=>handler(req,res));
+      pairingWork=result.catch(()=>{});
+      result.catch(next);
+    };
+  }
+  app.post('/api/v2/pair/redeem',rate,serializePair(async(req,res)=>{
     const {code,deviceId,publicKey,label,platform}=req.body||{};
-    const codeStr=code?String(code).toUpperCase():null;
+    const codeStr=typeof code==='string'?code.trim().toUpperCase():null;
     let rec=codeStr&&pairCodes.get(codeStr);
-    if(rec&&(rec.used||rec.expiresAt<=Date.now()))rec=null;
+    if(rec&&(rec.used||rec.expiresAt<=now()))rec=null;
     let roles;
     if(rec){
       roles=rec.roles;
@@ -221,28 +236,32 @@ export async function createReadOnlyServer({
       if(key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails?.namedCurve!=='prime256v1')
         throw new Error('not P-256');
     }catch{return res.status(400).json({error:'invalid_public_key'});}
-    if(devices.has(deviceId)&&!devices.get(deviceId).revoked)
-      return res.status(409).json({error:'device_already_registered'});
-    if(rec){rec.used=true;pairCodes.delete(codeStr);}
-    devices.set(deviceId,{publicKeyB64:publicKey,roles,label:String(label||'').slice(0,80),
-      platform:String(platform||'android').slice(0,20),revoked:false,createdAt:new Date().toISOString()});
-    try{await persist();}catch(e){
-      devices.delete(deviceId);return res.status(503).json({error:'persistence_failed'});
+    const previous=devices.get(deviceId);
+    if(previous&&!previous.revoked){
+      if(previous.publicKeyB64!==publicKey)return res.status(409).json({error:'device_key_conflict'});
+      return res.status(200).json({ok:true,roles:previous.roles});
     }
+    devices.set(deviceId,{publicKeyB64:publicKey,roles,label:String(label||'').slice(0,80),
+      platform:String(platform||'android').slice(0,20),revoked:false,createdAt:previous?.createdAt??new Date().toISOString()});
+    try{await persist();}catch(e){
+      if(previous)devices.set(deviceId,previous);else devices.delete(deviceId);
+      return res.status(503).json({error:'persistence_failed'});
+    }
+    if(rec){rec.used=true;pairCodes.delete(codeStr);}
     res.status(200).json({ok:true,roles});
-  });
+  }));
   app.post('/api/v2/session/challenge',rate,(req,res)=>{
     const id=req.body?.deviceId,dev=isUuid(id)&&devices.get(id);
     if(!dev||dev.revoked)return res.status(403).json({error:'device_unknown_or_revoked'});
     const nonce=crypto.randomBytes(32).toString('hex');
-    challenges.set(nonce,{deviceId:id,expiresAt:Date.now()+DEVICE_TTL});
+    challenges.set(nonce,{deviceId:id,expiresAt:now()+DEVICE_TTL});
     res.json({nonce,expiresIn:DEVICE_TTL/1000});
   });
   app.post('/api/v2/session/redeem',rate,(req,res)=>{
     const {deviceId,nonce,signature}=req.body||{};
     const ch=challenges.get(nonce);challenges.delete(nonce);
     const dev=isUuid(deviceId)&&devices.get(deviceId);
-    if(!ch||ch.deviceId!==deviceId||ch.expiresAt<=Date.now()||!dev||dev.revoked)
+    if(!ch||ch.deviceId!==deviceId||ch.expiresAt<=now()||!dev||dev.revoked)
       return res.status(401).json({error:'challenge_invalid'});
     let valid=false;
     try{
@@ -252,29 +271,44 @@ export async function createReadOnlyServer({
     }catch{}
     if(!valid)return res.status(401).json({error:'signature_invalid'});
     const token=crypto.randomBytes(32).toString('base64url');
-    const expiresAt=Date.now()+SESSION_TTL;
+    const expiresAt=now()+SESSION_TTL;
     sessions.set(token,{deviceId,roles:dev.roles,expiresAt});
     res.json({token,expiresAt,roles:dev.roles,csrf:null});
   });
   app.get('/api/v2/auth/session',auth,(req,res)=>{
-    res.json({user:'device:'+req.nexaSession.deviceId.slice(0,8),
+    res.json({user:'device:'+req.nexaSession.deviceId.slice(0,8),deviceId:req.nexaSession.deviceId,
       roles:req.nexaSession.roles,expiresAt:req.nexaSession.expiresAt});
   });
   app.post('/api/v2/auth/logout',auth,(req,res)=>{
     sessions.delete(getToken(req));
     res.json({ok:true});
   });
+  app.post('/api/v2/auth/unpair',auth,serializePair(async(req,res)=>{
+    const id=req.nexaSession.deviceId;
+    const previous=devices.get(id);
+    devices.set(id,{...previous,revoked:true});
+    try{await persist();}catch{
+      devices.set(id,previous);return res.status(503).json({error:'persistence_failed'});
+    }
+    for(const [token,s]of sessions)if(s.deviceId===id)sessions.delete(token);
+    for(const [nonce,ch]of challenges)if(ch.deviceId===id)challenges.delete(nonce);
+    res.json({ok:true});
+  }));
   // Explicitly block every write action to trading routes, regardless of any UI mistakes.
   app.all('/api/*',async(req,res)=>{
     if(req.method!=='GET')return res.status(405).json({error:'read_only',message:'No se permiten operaciones ni cambios de trading'});
-    const token=getToken(req),session=token&&sessions.get(token);
-    if(!session||session.expiresAt<=Date.now()||devices.get(session.deviceId)?.revoked)
+    const token=getToken(req),storedSession=token&&sessions.get(token);
+    const device=storedSession&&devices.get(storedSession.deviceId);
+    if(!storedSession||!device||storedSession.expiresAt<=now()||device.revoked)
       return res.status(401).json({error:'auth_required'});
+    const session={...storedSession,roles:device.roles};
     const relative=new URL(req.originalUrl,'http://localhost');
     const requested=relative.pathname;
     if(!isReadPath(requested))return res.status(403).json({error:'route_not_allowed'});
     if(FISCO.test(requested)&&!session.roles.includes('fisco:read'))
       return res.status(403).json({error:'fisco_read_permission_required'});
+    if(requested.startsWith('/api/orion/')&&!FISCO.test(requested)&&!session.roles.includes('read'))
+      return res.status(403).json({error:'read_permission_required'});
     if(relative.search.length>1024)return res.status(400).json({error:'query_too_long'});
     // Lectura acotada: evitar consultas gigantes o filtros no auditados.
     if(requested==='/api/trades/closed'){
@@ -289,7 +323,8 @@ export async function createReadOnlyServer({
     }
     try{
       const remote=new URL(relative.pathname+relative.search,upstreamOrigin);
-      const up=await fetchImpl(remote,{method:'GET',redirect:'manual',headers:{'Accept':'application/json'},
+      const up=await fetchImpl(remote,{method:'GET',redirect:'manual',headers:{'Accept':'application/json',
+        ...(requested.startsWith('/api/orion/')?{Authorization:`Bearer ${token}`}:{})},
         signal:AbortSignal.timeout(9000)});
       if(up.status>=300 && up.status<400)return res.status(502).json({error:'upstream_redirect_blocked'});
       const typ=up.headers.get('content-type')||'';

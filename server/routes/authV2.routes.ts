@@ -68,6 +68,7 @@ export function registerAuthV2Routes(app: Express, injectedService?: AuthV2Servi
 
     app.post("/api/v2/pair/redeem", asyncRoute(async (req, res) => {
       if (limited(req, res, limiter)) return;
+      if (req.get("X-Orion-Contract") === "v1") { res.status(503).json({ error: "pairing_authority_unavailable" }); return; }
       const service = await serviceOf();
       const { code, deviceId, publicKey, platform, label } = req.body ?? {};
       if (!deviceId || !publicKey) { res.status(400).json({ error: "device_and_key_required" }); return; }

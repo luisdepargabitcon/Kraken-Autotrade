@@ -1,5 +1,11 @@
 // ORION core — configuración, sesión v2 y transporte autenticado.
 // Reutiliza el contrato de pairing/sesión auditado (auth v2) sin controles de trading.
+import { nativeSecurity, showFailure } from './native-security.js';
+
+if (nativeSecurity) {
+  try { await nativeSecurity.initialize(); }
+  catch (error) { showFailure(error); await new Promise(() => {}); }
+}
 const qp = new URLSearchParams(location.search);
 const native = !!window.Capacitor?.isNativePlatform?.();
 
@@ -20,12 +26,11 @@ try {
   const saved = localStorage.getItem('orion.apiBase');
   if (saved) initial = validateApiBase(saved);
 } catch { localStorage.removeItem('orion.apiBase'); }
-if (qp.has('api')) {
-  try { initial = validateApiBase(qp.get('api')); localStorage.setItem('orion.apiBase', initial); } catch { }
-}
+
 
 export const CONFIG = {
   apiBase: initial,
+  destinationConfirmed: initial === '/api' || initial === DEFAULT_API || localStorage.getItem('orion.apiBase.confirmed') === initial || nativeSecurity?.session?.apiBase === initial,
   sessionKey: 'orion.session',
   deviceKeyKey: 'orion.deviceKey',
 };
@@ -33,26 +38,48 @@ export const CONFIG = {
 // ── Sesión: token opaco en memoria+localStorage, deviceId estable de dispositivo.
 export const session = {
   get() {
+    if (nativeSecurity) return nativeSecurity.session;
     try { return JSON.parse(localStorage.getItem(CONFIG.sessionKey) || 'null'); } catch { return null; }
   },
-  set(s) { localStorage.setItem(CONFIG.sessionKey, JSON.stringify(s)); },
-  clear() { localStorage.removeItem(CONFIG.sessionKey); },
+  set(s) { const value = { ...s, apiBase: CONFIG.apiBase }; if (nativeSecurity) return nativeSecurity.saveSession(value); localStorage.setItem(CONFIG.sessionKey, JSON.stringify(value)); },
+  clear() { if (nativeSecurity) return nativeSecurity.clearSession(); localStorage.removeItem(CONFIG.sessionKey); },
 };
+
+export async function changeApiBase(input, confirmed = false) {
+  const base = validateApiBase(input);
+  if (base === CONFIG.apiBase && CONFIG.destinationConfirmed) return base;
+  if (!confirmed) throw new Error('Confirma el cambio de servidor antes de enviar credenciales.');
+  await session.clear();
+  localStorage.setItem('orion.apiBase', base);
+  localStorage.setItem('orion.apiBase.confirmed', base);
+  localStorage.removeItem('orion.pairing');
+  CONFIG.apiBase = base;
+  CONFIG.destinationConfirmed = true;
+  return base;
+}
 
 function newKeyMaterial() {
   return `${Date.now().toString(36)}-${crypto.getRandomValues(new Uint32Array(2))[0].toString(36)}${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
 }
 export function deviceInstanceId() {
-  try {
-    let id = localStorage.getItem('orion.device-instance');
-    if (!id) { id = newKeyMaterial(); localStorage.setItem('orion.device-instance', id); }
-    return localStorage.getItem('orion.device-instance') || id;
-  } catch { return 'no-storage'; }
+  const key = 'orion.device-instance';
+  const previous = localStorage.getItem(key);
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(previous || '')) return previous;
+  if (previous && !localStorage.getItem(key + '.legacy')) localStorage.setItem(key + '.legacy', previous);
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  localStorage.setItem(key, id);
+  if (localStorage.getItem(key) !== id) throw new Error('No se pudo conservar la identidad del dispositivo. No se ha enviado ninguna solicitud.');
+  return id;
 }
 
 // ── Clave ECDSA P-256 del dispositivo (contrato pairing v2, no exportable).
 let keyPairPromise = null;
 export function deviceKeyPair() {
+  if (nativeSecurity) return Promise.resolve({ privateKey: { orionNative: true } });
   if (!keyPairPromise) {
     keyPairPromise = (async () => {
       const stored = localStorage.getItem(CONFIG.deviceKeyKey);
@@ -77,6 +104,7 @@ export function deviceKeyPair() {
   return keyPairPromise;
 }
 export async function devicePublicKeySpkiB64() {
+  if (nativeSecurity) return nativeSecurity.publicKey;
   const pair = await deviceKeyPair();
   const spki = await crypto.subtle.exportKey('spki', pair.publicKey);
   return b64encode(new Uint8Array(spki));
@@ -92,6 +120,7 @@ export async function devicePublicKeyJwk() {
   return { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y };
 }
 export async function signChallenge(privateKey, nonceText) {
+  if (nativeSecurity) return nativeSecurity.sign(nonceText);
   // WebCrypto ECDSA P-256 ya produce raw IEEE-P1363 (r||s, 64 bytes) — exactamente
   // el formato que el servidor verifica con dsaEncoding:"ieee-p1363". NO convertir:
   // cualquier transformación DER corrompe la firma (defecto detectado por TANGO).
@@ -109,15 +138,19 @@ function b64encode(bytes) {
 
 // ── Transporte autenticado de solo lectura.
 export async function apiGet(path, { timeoutMs = 12000 } = {}) {
+  if (nativeSecurity?.locked) return { state: 'locked', status: 0, data: null };
+  if (!CONFIG.destinationConfirmed) return { state: 'destination', status: 0, data: null };
   const s = session.get();
+  if (s?.token && (s.apiBase || (native ? DEFAULT_API : '/api')) !== CONFIG.apiBase) return { state: 'destination', status: 0, data: null };
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(CONFIG.apiBase + path, {
       headers: {
-        'Accept': 'application/json',
+        'Accept': 'application/json', 'X-Orion-Contract': 'v1',
         ...(s?.token ? { 'Authorization': `Bearer ${s.token}` } : {}),
       },
+      redirect: 'error',
       signal: ctrl.signal,
     });
     let data = null;
@@ -133,17 +166,22 @@ export async function apiGet(path, { timeoutMs = 12000 } = {}) {
 
 // Mutaciones auxiliares NO financieras: únicamente pairing, sesión, registro de dispositivo y avisos.
 export async function apiPost(path, body, { timeoutMs = 12000 } = {}) {
+  if (nativeSecurity?.locked) return { state: 'locked', status: 0, data: null };
+  if (!CONFIG.destinationConfirmed) return { state: 'destination', status: 0, data: null };
   const s = session.get();
+  if (s?.token && (s.apiBase || (native ? DEFAULT_API : '/api')) !== CONFIG.apiBase) return { state: 'destination', status: 0, data: null };
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(CONFIG.apiBase + path, {
       method: 'POST',
       headers: {
-        'Accept': 'application/json', 'Content-Type': 'application/json',
+        'Accept': 'application/json', 'X-Orion-Contract': 'v1', 'Content-Type': 'application/json',
+        ...(s?.csrf ? { 'X-CSRF-Token': s.csrf } : {}),
         ...(s?.token ? { 'Authorization': `Bearer ${s.token}` } : {}),
       },
       body: JSON.stringify(body ?? {}),
+      redirect: 'error',
       signal: ctrl.signal,
     });
     let data = null;

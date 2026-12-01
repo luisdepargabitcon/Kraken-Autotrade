@@ -105,7 +105,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.use(createAuthV2Enforcement({ service: await getAuthV2Service() }));
+  const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
+  const gatewayAuthority = configuredGatewayAuthority();
+  if (gatewayAuthority) app.use(gatewayAuthority.proxy());
+  app.use(createAuthV2Enforcement({ service: await getAuthV2Service(), gatewayAuthority }));
   // Durable identity for financial operations first (fail-closed without the
   // store); the memory layer remains as optimization for everything else.
   app.use(createDurableFinancialIdempotency());
