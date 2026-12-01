@@ -1,6 +1,6 @@
 // ORION avisos — centro local persistente, deduplicación, vigencia y push.
 // Solo lectura de operaciones: ningún aviso propone ni ejecuta operaciones.
-import { apiPost, session } from './core.js';
+import { apiGet, apiPost, session } from './core.js';
 
 const KEY = 'orion.notices.v1';
 const DISMISS_KEY = 'orion.notices.dismissed';
@@ -89,9 +89,50 @@ export function clearAll() {
   saveDismissed(d);
 }
 
-// ── Push con la app cerrada: Web Push en navegador; canal nativo en Android vía Capacitor.
+// ── Push con la app cerrada: Web Push en navegador; FCM nativo en Android.
+// El plugin Capacitor es el adaptador de transporte; las credenciales FCM del
+// servidor quedan fuera del cliente y solo se configuran tras autorización.
+function nativePush() {
+  return window.Capacitor?.isNativePlatform?.() ? window.Capacitor?.Plugins?.PushNotifications : null;
+}
+function isNativeAndroid() {
+  return !!nativePush() && window.Capacitor?.getPlatform?.() === 'android';
+}
+export async function configureNativeChannels(PushNotifications) {
+  // Canales separados por tipo para que Android pueda controlar preferencias.
+  // visibility Private: texto genérico en pantalla de bloqueo, sin datos sensibles.
+  const channels = [
+    ['orion-apertura', 'Aperturas de posición'],
+    ['orion-cierre', 'Cierres de posición'],
+    ['orion-oportunidad', 'Oportunidades'],
+    ['orion-fiscal', 'Registros fiscales'],
+  ];
+  for (const [id, name] of channels) {
+    try {
+      await PushNotifications.createChannel({ id, name, description: `Avisos ORIÓN: ${name}`, importance: 4, visibility: 0 });
+    } catch { /* canal ya existente o plugin mock */ }
+  }
+}
+async function waitFcmToken(PushNotifications, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (fn, value) => { if (!done) { done = true; fn(value); } };
+    PushNotifications.addListener('registration', token => finish(resolve, token.value)).catch(reject);
+    PushNotifications.addListener('registrationError', err => finish(reject, new Error(err?.error || 'registro FCM fallido'))).catch(reject);
+    setTimeout(() => finish(reject, new Error('tiempo de espera FCM agotado')), timeoutMs);
+    PushNotifications.register();
+  });
+}
 export async function ensurePushPermission() {
   try {
+    const PushNotifications = nativePush();
+    if (PushNotifications) {
+      const current = await PushNotifications.checkPermissions();
+      if (current.receive === 'granted') return 'granted';
+      if (current.receive === 'denied') return 'denied';
+      const req = await PushNotifications.requestPermissions();
+      return req.receive === 'granted' ? 'granted' : 'denied';
+    }
     if (!('Notification' in window)) return 'unsupported';
     if (Notification.permission === 'granted') return 'granted';
     if (Notification.permission === 'denied') return 'denied';
@@ -104,6 +145,29 @@ export async function registerPushSubscription() {
   const s = session.get();
   if (!s?.token) return { ok: false, reason: 'sin sesión' };
   try {
+    const PushNotifications = nativePush();
+    if (PushNotifications) {
+      await configureNativeChannels(PushNotifications);
+      const token = await waitFcmToken(PushNotifications);
+      const endpoint = `fcm:${token}`;
+      const r = await apiPost('/orion/push/subscribe', {
+        subscription: { endpoint, transport: 'fcm', tokenPreview: token.slice(-8) },
+        platform: 'android-fcm',
+      });
+      if (r.state === 'ok') {
+        try { localStorage.setItem('orion.push.endpoint', endpoint); } catch { }
+        PushNotifications.addListener('pushNotificationReceived', n => {
+          const data = n?.data || {};
+          if (data.eventKey) upsertNotice({ ...data, title: n.title || data.title, body: n.body || data.body });
+        }).catch(() => { });
+        PushNotifications.addListener('pushNotificationActionPerformed', action => {
+          const key = action?.notification?.data?.eventKey;
+          if (key) window.dispatchEvent(new CustomEvent('orion:open-notice', { detail: key }));
+        }).catch(() => { });
+      }
+      return r.state === 'ok' ? { ok: true } : { ok: false, reason: `servidor ${r.status}` };
+    }
+
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return { ok: false, reason: 'push no soportado en esta plataforma' };
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
@@ -125,6 +189,14 @@ export async function registerPushSubscription() {
 }
 export async function unregisterPush() {
   try {
+    const PushNotifications = nativePush();
+    if (PushNotifications) {
+      const endpoint = localStorage.getItem('orion.push.endpoint');
+      if (endpoint) await apiPost('/orion/push/unsubscribe', { endpoint });
+      await PushNotifications.removeAllListeners().catch(() => { });
+      try { localStorage.removeItem('orion.push.endpoint'); } catch { }
+      return { ok: true };
+    }
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
@@ -134,8 +206,16 @@ export async function unregisterPush() {
     return { ok: true };
   } catch (e) { return { ok: false, reason: String(e?.message || e) }; }
 }
+export async function getPushPreferences() {
+  const r = await apiGet('/orion/push/preferences');
+  return r.state === 'ok' ? r.data?.preferences : null;
+}
+export async function savePushPreferences(preferences) {
+  const r = await apiPost('/orion/push/preferences', { preferences });
+  return r.state === 'ok' ? r.data?.preferences : null;
+}
 function platformTag() {
-  return window.Capacitor?.isNativePlatform?.() ? 'android-capacitor' : 'web';
+  return isNativeAndroid() ? 'android-fcm' : 'web';
 }
 function urlB64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);

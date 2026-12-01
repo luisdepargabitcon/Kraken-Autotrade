@@ -10,7 +10,7 @@ export const R = {
   marketTicker: (pair) => `/orion/v1/market/ticker/${encodeURIComponent(pair)}`,
   marketCandles: (pair, tf, limit) => `/orion/v1/market/candles/${encodeURIComponent(pair)}?timeframe=${tf}`,
   fiscoSummary: '/orion/v1/fiscal/summary',
-  fiscoOperations: '/orion/v1/fiscal/operations',
+  fiscoOperations: (query = '') => `/orion/v1/fiscal/operations${query}`,
   fiscoLots: '/orion/v1/fiscal/operations',
   orionNotifications: '/orion/notifications',
   orionNotificationCount: '/orion/notifications/unread-count',

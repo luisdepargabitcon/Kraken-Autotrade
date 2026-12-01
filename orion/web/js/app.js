@@ -2,14 +2,15 @@
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
 import { R, loadAll, normCycle, normTicker, normFiscoOperation } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
-import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs } from './notifications.js';
+import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs, getPushPreferences, savePushPreferences } from './notifications.js';
 
 const $ = (s) => document.querySelector(s);
 const screens = { home: $('#scr-home'), idca: $('#scr-idca'), market: $('#scr-market'), fiscal: $('#scr-fiscal') };
 let current = 'home';
 let paired = !!session.get();
-let marketState = { pair: 'BTC/USD', tf: '1h', range: null };
-let idcaState = { open: {}, historyShown: false };
+let marketState = { pair: 'BTC/USD', tf: '1h', range: null, zoom: 1 };
+let idcaState = { open: {}, historyShown: false, pair: 'all', tab: 'summary' };
+let fiscalState = { year: '', asset: '', type: '', page: 0, pageSize: 50 };
 
 function show(name) {
   current = name;
@@ -160,12 +161,29 @@ async function renderIdca() {
   const el = screens.idca;
   el.innerHTML = '<div class="empty"><span class="spinner"></span> Consultando…</div>';
   const [cyclesRes, statusRes] = await Promise.all([apiGet(R.idcaCycles), apiGet(R.idcaStatus)]);
-  let html = `<div class="headerline"><div><p class="eyebrow">Inversión programada</p><h1 class="title">IDCA</h1></div></div>`;
+  let html = `<div class="headerline"><div><p class="eyebrow">Inversión programada</p><h1 class="title">IDCA</h1></div></div>
+    <div class="chips" id="idca-pairs">${[['all','Todos'],['BTC/USD','Bitcoin'],['ETH/USD','Ethereum']].map(([v,l]) => `<button class="${idcaState.pair===v?'on':''}" data-pair="${v}">${l}</button>`).join('')}</div>
+    <div class="chips" id="idca-tabs" style="margin-top:8px">${[['summary','Resumen'],['cycles','Ciclos'],['activity','Actividad']].map(([v,l]) => `<button class="${idcaState.tab===v?'on':''}" data-tab="${v}">${l}</button>`).join('')}</div>`;
   if (cyclesRes.state !== 'ok') { el.innerHTML = html + cardState(cyclesRes, 'Posiciones'); return; }
-  const cycles = (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data?.cycles || []).map(normCycle).filter(Boolean);
+  const allCycles = (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data?.cycles || []).map(normCycle).filter(Boolean);
+  const cycles = idcaState.pair === 'all' ? allCycles : allCycles.filter(c => c.pair === idcaState.pair);
   // Los estados de protección son posiciones abiertas reales, no historial.
   const active = cycles.filter(c => OPEN_STATES.includes(c.status));
   const hist = cycles.filter(c => !OPEN_STATES.includes(c.status) && c.status !== 'idle' && c.status !== 'waiting_entry');
+  if (idcaState.tab === 'summary') {
+    const st = statusRes.state === 'ok' ? statusRes.data : null;
+    html += `<div class="surface">
+      <div class="fact"><span class="muted">Posiciones abiertas</span><span class="strong">${fmtNum(st?.openPositions ?? active.length, 0)}</span></div>
+      <div class="fact"><span class="muted">Operación real</span><span>${fmtNum(st?.liveOpenPositions ?? active.filter(c => c.mode === 'live').length, 0)}</span></div>
+      <div class="fact"><span class="muted">Simulación</span><span>${fmtNum(st?.simulationOpenPositions ?? active.filter(c => c.mode !== 'live').length, 0)}</span></div>
+      <div class="fact"><span class="muted">Última actividad</span><span>${fmtTs(st?.lastActivityAt)}</span></div>
+      <p class="small muted" style="margin:10px 0 0">La decisión mostrada usa estados y objetivos persistidos por el motor; no hay recomendaciones ni controles de trading.</p>
+    </div>`;
+  } else if (idcaState.tab === 'activity') {
+    const recent = [...cycles].sort((a, b) => Date.parse(b.lastBuyAt || b.startedAt || 0) - Date.parse(a.lastBuyAt || a.startedAt || 0)).slice(0, 20);
+    html += recent.length ? `<div class="surface" style="padding:4px 14px">` + recent.map(c => `<div class="fact"><span class="small">${esc(assetName(c.pair))} · ${esc(c.status || '')}</span><span class="small muted">${fmtTs(c.lastBuyAt || c.startedAt)}</span></div>`).join('') + '</div>'
+      : `<div class="surface"><div class="empty">Sin actividad registrada para este filtro.</div></div>`;
+  } else {
   if (!active.length && !hist.length) {
     html += `<div class="surface"><div class="empty">Todavía no hay posiciones registradas.<br>Cuando el motor abra una posición aparecerá aquí con sus datos reales.</div></div>`;
   }
@@ -193,7 +211,10 @@ async function renderIdca() {
     }
     html += '</div>';
   }
+  }
   el.innerHTML = html;
+  el.querySelectorAll('#idca-pairs button').forEach(b => b.addEventListener('click', () => { idcaState.pair = b.dataset.pair; renderIdca(); }));
+  el.querySelectorAll('#idca-tabs button').forEach(b => b.addEventListener('click', () => { idcaState.tab = b.dataset.tab; renderIdca(); }));
   $('#idca-hist')?.addEventListener('click', () => { idcaState.historyShown = !idcaState.historyShown; renderIdca(); });
   el.querySelectorAll('.position').forEach(card => card.addEventListener('click', async () => {
     const id = card.dataset.cyc;
@@ -246,13 +267,18 @@ async function renderMarket() {
       <div class="chart-controls">
         <div class="chips" id="mkt-tfs">${['15m', '1h', '4h', '1d'].map(t => `<button class="${t === marketState.tf ? 'on' : ''}" data-tf="${t}">${t}</button>`).join('')}</div>
         <div class="date-range"><input type="date" id="mkt-from"><span>→</span><input type="date" id="mkt-to"><button class="subtle" id="mkt-clear-range">restablecer</button></div>
+        <div class="chips"><button id="mkt-zoom-out" title="Alejar">−</button><button id="mkt-zoom-reset">${marketState.zoom.toFixed(1)}×</button><button id="mkt-zoom-in" title="Acercar">+</button></div>
       </div>
       <div class="chart-area"><div class="tip" id="mkt-tip"></div><svg id="mkt-svg" preserveAspectRatio="none"></svg></div>
       <p class="small muted" id="mkt-meta" style="margin:8px 4px 0"></p>
     </div>`;
   el.querySelectorAll('#mkt-pairs button').forEach(b => b.addEventListener('click', () => { marketState.pair = b.dataset.pair; renderMarket(); }));
   el.querySelectorAll('#mkt-tfs button').forEach(b => b.addEventListener('click', () => { marketState.tf = b.dataset.tf; renderMarket(); }));
-  $('#mkt-clear-range')?.addEventListener('click', () => { marketState.range = null; renderMarket(); });
+  if (marketState.range) { $('#mkt-from').value = marketState.range.from; $('#mkt-to').value = marketState.range.to; }
+  $('#mkt-clear-range')?.addEventListener('click', () => { marketState.range = null; marketState.zoom = 1; renderMarket(); });
+  $('#mkt-zoom-in')?.addEventListener('click', () => { marketState.zoom = Math.min(8, marketState.zoom * 1.5); renderMarket(); });
+  $('#mkt-zoom-out')?.addEventListener('click', () => { marketState.zoom = Math.max(1, marketState.zoom / 1.5); renderMarket(); });
+  $('#mkt-zoom-reset')?.addEventListener('click', () => { marketState.zoom = 1; renderMarket(); });
   const applyRange = () => {
     const f = $('#mkt-from').value, t = $('#mkt-to').value;
     marketState.range = (f && t) ? { from: f, to: t } : null;
@@ -281,31 +307,51 @@ async function loadChart() {
     meta.textContent = candles.state === 'ok' ? 'Sin velas disponibles en este intervalo.' : 'No se pudieron cargar las velas.';
     return;
   }
-  const rows = (candles.data.candles ?? candles.data).map(r => ({ t: r.t ?? r.ts, c: Number(r.c ?? r.close) })).filter(r => r.t && Number.isFinite(r.c));
-  if (rows.length < 2) { svg.innerHTML = ''; meta.textContent = 'Sin datos suficientes para este intervalo.'; return; }
-  rows.sort((a, b) => new Date(a.t) - new Date(b.t));
-  const W = 600, H = 225, P = 8;
-  const min = Math.min(...rows.map(r => r.c)), max = Math.max(...rows.map(r => r.c));
+  const allRows = (candles.data.candles ?? candles.data).map(r => ({
+    t: r.t ?? r.ts,
+    o: Number(r.o ?? r.open), h: Number(r.h ?? r.high), l: Number(r.l ?? r.low),
+    c: Number(r.c ?? r.close), v: Number(r.v ?? r.volume ?? 0),
+  })).filter(r => r.t && [r.o, r.h, r.l, r.c].every(Number.isFinite));
+  if (allRows.length < 2) { svg.innerHTML = ''; meta.textContent = 'Sin datos suficientes para este intervalo.'; return; }
+  allRows.sort((a, b) => new Date(a.t) - new Date(b.t));
+  const visibleCount = Math.max(12, Math.ceil(allRows.length / marketState.zoom));
+  const rows = allRows.slice(-visibleCount);
+  const W = 600, H = 245, P = 8, VOL_H = 42;
+  const min = Math.min(...rows.map(r => r.l)), max = Math.max(...rows.map(r => r.h));
+  const maxVol = Math.max(...rows.map(r => Number.isFinite(r.v) ? r.v : 0), 1);
   const span = max - min || 1;
-  const step = (W - P * 2) / (rows.length - 1);
-  const xy = rows.map((r, i) => [P + i * step, H - P - ((r.c - min) / span) * (H - P * 2)]);
-  const path = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-  const area = path + ` L${xy[xy.length - 1][0].toFixed(1)},${H} L${xy[0][0].toFixed(1)},${H} Z`;
-  const up = rows[rows.length - 1].c >= rows[0].c;
-  const col = up ? '#5bd4ad' : '#fa8494';
+  const step = (W - P * 2) / rows.length;
+  const y = v => P + (max - v) / span * (H - VOL_H - P * 2);
+  const bodyW = Math.max(1.5, Math.min(7, step * 0.68));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<path d="${area}" fill="${col}22"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  const candlesSvg = rows.map((r, i) => {
+    const x = P + i * step + step / 2;
+    const up = r.c >= r.o;
+    const col = up ? '#5bd4ad' : '#fa8494';
+    const top = y(Math.max(r.o, r.c)), bottom = y(Math.min(r.o, r.c));
+    const volH = Number.isFinite(r.v) ? (r.v / maxVol) * (VOL_H - 6) : 0;
+    return `<line x1="${x}" y1="${y(r.h)}" x2="${x}" y2="${y(r.l)}" stroke="${col}" stroke-width="1"/>` +
+      `<rect x="${x - bodyW / 2}" y="${top}" width="${bodyW}" height="${Math.max(1, bottom - top)}" fill="${col}" opacity=".9"/>` +
+      `<rect x="${x - bodyW / 2}" y="${H - 4 - volH}" width="${bodyW}" height="${volH}" fill="${col}" opacity=".28"/>`;
+  }).join('');
+  svg.innerHTML = candlesSvg + `<line x1="${P}" y1="${H - VOL_H - 3}" x2="${W - P}" y2="${H - VOL_H - 3}" stroke="#ffffff18"/>`;
   const first = rows[0].t, last = rows[rows.length - 1].t;
-  meta.innerHTML = `${rows.length} velas · ${fmtDate(first)} — ${fmtDate(last)} ${t?.ts ? '· ' + freshness(t.ts) : ''}`;
-  // interacción: sonda táctil
+  const coverage = candles.data?.coverage;
+  meta.innerHTML = `${rows.length} de ${allRows.length} velas · ${fmtDate(first)} — ${fmtDate(last)} ${t?.ts ? '· ' + freshness(t.ts) : ''}${coverage?.historyLimited ? ' · histórico disponible limitado por el proveedor' : ''}`;
   const tip = $('#mkt-tip');
   svg.onpointermove = (ev) => {
     const rect = svg.getBoundingClientRect();
     const x = (ev.clientX - rect.left) / rect.width * W;
-    const i = Math.max(0, Math.min(rows.length - 1, Math.round((x - P) / step)));
+    const i = Math.max(0, Math.min(rows.length - 1, Math.floor((x - P) / step)));
     const r = rows[i];
     tip.style.display = 'block';
-    tip.textContent = `${fmtUsd(r.c)} · ${fmtTs(r.t)}`;
+    tip.textContent = `A ${fmtUsd(r.o)} · Máx ${fmtUsd(r.h)} · Mín ${fmtUsd(r.l)} · C ${fmtUsd(r.c)} · Vol ${fmtNum(r.v, 4)} · ${fmtTs(r.t)}`;
+  };
+  svg.onwheel = (ev) => {
+    ev.preventDefault();
+    marketState.zoom = Math.max(1, Math.min(8, marketState.zoom * (ev.deltaY < 0 ? 1.25 : 0.8)));
+    const label = $('#mkt-zoom-reset'); if (label) label.textContent = marketState.zoom.toFixed(1) + '×';
+    loadChart();
   };
   svg.onpointerleave = () => { tip.style.display = 'none'; };
 }
@@ -325,7 +371,13 @@ function opTypeLabel(t) {
 async function renderFiscal() {
   const el = screens.fiscal;
   el.innerHTML = '<div class="empty"><span class="spinner"></span> Consultando…</div>';
-  const [sum, ops] = await Promise.all([apiGet(R.fiscoSummary), apiGet(R.fiscoOperations)]);
+  const q = new URLSearchParams();
+  if (fiscalState.year) q.set('year', fiscalState.year);
+  if (fiscalState.asset) q.set('asset', fiscalState.asset);
+  if (fiscalState.type) q.set('type', fiscalState.type);
+  q.set('limit', String(fiscalState.pageSize));
+  q.set('offset', String(fiscalState.page * fiscalState.pageSize));
+  const [sum, ops] = await Promise.all([apiGet(R.fiscoSummary), apiGet(R.fiscoOperations('?' + q.toString()))]);
   let html = `<div class="headerline"><div><p class="eyebrow">Registro</p><h1 class="title">Fiscal</h1></div></div>`;
 
   // Error de consulta = explícito, jamás lista vacía disfrazada
@@ -354,17 +406,37 @@ async function renderFiscal() {
     html += cardState(sum, 'Resumen fiscal');
   }
 
+  html += `<div class="surface compact" style="margin-top:12px">
+    <div class="row"><input class="inp" id="fiscal-year" type="number" min="1900" max="2200" placeholder="Ejercicio" value="${esc(fiscalState.year)}">
+    <input class="inp" id="fiscal-asset" placeholder="Activo" value="${esc(fiscalState.asset)}" style="text-transform:uppercase">
+    <select class="inp" id="fiscal-type">
+      <option value="">Todos</option>
+      ${[['trade_buy','Compras'],['trade_sell','Ventas'],['deposit','Depósitos'],['withdrawal','Retiradas'],['conversion','Conversiones'],['staking','Staking']].map(([v,l]) => `<option value="${v}" ${fiscalState.type===v?'selected':''}>${l}</option>`).join('')}
+    </select></div>
+    <button class="btn ghost" id="fiscal-apply" style="margin-top:8px">Aplicar filtros</button>
+  </div>`;
+
   if (ops.state === 'ok') {
     const list = (Array.isArray(ops.data) ? ops.data : ops.data?.operations || []).map(normFiscoOperation).filter(Boolean);
+    const total = Number(ops.data?.total ?? list.length);
+    const pages = Math.max(1, Math.ceil(total / fiscalState.pageSize));
+    html += `<div class="section"><div class="section-heading"><h2>Operaciones</h2><span class="small muted">${fmtNum(total, 0)} registros</span></div>`;
     if (list.length) {
-      html += `<div class="section"><div class="section-heading"><h2>Operaciones</h2></div><div class="surface" style="padding:4px 14px">` +
-        list.sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0)).slice(0, 100).map(o => `<button class="list-btn" data-op="${esc(o.id)}">
+      html += `<div class="surface" style="padding:4px 14px">` +
+        list.sort((a, b) => Date.parse(b.ts || 0) - Date.parse(a.ts || 0)).map(o => `<button class="list-btn" data-op="${esc(o.id)}">
           <div class="row"><div><span class="strong small">${esc(opTypeLabel(o.type))} · ${esc(o.asset || '')}</span>
           <div class="small muted">${fmtTs(o.ts)} · ${esc(o.platform || '')}</div></div>
           <span class="strong small">${fmtEur(o.totalEur)}</span></div>
-        </button>`).join('') + '</div></div>';
-    }
+        </button>`).join('') + '</div>';
+    } else html += `<div class="surface"><div class="empty">No hay operaciones que coincidan con estos filtros.</div></div>`;
+    html += `<div class="row" style="margin-top:10px"><button class="subtle" id="fiscal-prev" ${fiscalState.page===0?'disabled':''}>← anterior</button><span class="small muted">página ${fiscalState.page+1} de ${pages}</span><button class="subtle" id="fiscal-next" ${fiscalState.page>=pages-1?'disabled':''}>siguiente →</button></div></div>`;
     el.innerHTML = html;
+    $('#fiscal-apply')?.addEventListener('click', () => {
+      fiscalState = { ...fiscalState, year: $('#fiscal-year').value.trim(), asset: $('#fiscal-asset').value.trim().toUpperCase(), type: $('#fiscal-type').value, page: 0 };
+      renderFiscal();
+    });
+    $('#fiscal-prev')?.addEventListener('click', () => { fiscalState.page = Math.max(0, fiscalState.page - 1); renderFiscal(); });
+    $('#fiscal-next')?.addEventListener('click', () => { fiscalState.page += 1; renderFiscal(); });
     el.querySelectorAll('.list-btn').forEach(b => b.addEventListener('click', async () => {
       const detail = await apiGet(`/orion/v1/fiscal/operations/${b.dataset.op}`);
       if (detail.state === 'ok' && detail.data?.operation) openFiscalDetail(detail.data.operation, detail.data.disposals || []);
@@ -421,6 +493,12 @@ function openConfig() {
     <div class="divider"></div>
     <button class="btn ghost" id="cfg-push">Activar avisos en este dispositivo</button>
     <p class="small muted" id="cfg-push-state" style="margin-top:6px"></p>
+    <div class="push-prefs" id="push-prefs">
+      <label class="small"><input type="checkbox" data-pref="apertura"> Aperturas</label>
+      <label class="small"><input type="checkbox" data-pref="cierre"> Cierres</label>
+      <label class="small"><input type="checkbox" data-pref="oportunidad"> Oportunidades</label>
+      <label class="small"><input type="checkbox" data-pref="fiscal"> Registros fiscales</label>
+    </div>
     <div class="divider"></div>
     <button class="btn ghost" id="cfg-unpair" style="border-color:#7a4450;color:#fa9aa8">Desvincular este dispositivo</button>
     <p class="note">Al desvincular se revoca la sesión y este dispositivo deja de recibir datos y avisos.</p>`;
@@ -441,6 +519,14 @@ function openConfig() {
     const r = await registerPushSubscription();
     $('#cfg-push-state').textContent = r.ok ? 'Avisos activados en este dispositivo.' : 'No se pudieron activar: ' + r.reason;
   });
+  getPushPreferences().then(prefs => {
+    const p = prefs || { apertura: true, cierre: true, oportunidad: true, fiscal: true };
+    sheet.querySelectorAll('[data-pref]').forEach(box => { box.checked = p[box.dataset.pref] !== false; });
+  });
+  sheet.querySelectorAll('[data-pref]').forEach(box => box.addEventListener('change', async () => {
+    const saved = await savePushPreferences({ [box.dataset.pref]: box.checked });
+    if (saved) $('#cfg-push-state').textContent = 'Preferencias de avisos actualizadas.';
+  }));
   $('#cfg-unpair').addEventListener('click', async () => {
     const result = await unpair();
     if (!result.ok) { $('#cfg-push-state').textContent = result.error; return; }
@@ -479,6 +565,7 @@ async function boot() {
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
   $('#btn-notifs').addEventListener('click', openNotifications);
   $('#btn-config').addEventListener('click', openConfig);
+  window.addEventListener('orion:open-notice', () => { if (paired) openNotifications(); });
   $('#modal').addEventListener('click', (e) => { if (e.target === $('#modal')) closeModal(); });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => { });
