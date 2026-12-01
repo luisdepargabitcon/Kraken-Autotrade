@@ -137,22 +137,47 @@ function b64encode(bytes) {
 }
 
 // ── Transporte autenticado de solo lectura.
+// Capacidad CORS del destino: si el gateway desplegado no incluye
+// X-Orion-Contract en Access-Control-Allow-Headers, el preflight del WebView
+// rechaza la petición antes de llegar al servidor ("Sin conexión"). Se
+// reintenta una vez sin la cabecera y se recuerda la capacidad del origen.
+let contractHeaderOk = true;
+async function orionFetch(path, init, timeoutMs) {
+  const attempt = async (withContract) => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const headers = { ...init.headers };
+      if (withContract) headers['X-Orion-Contract'] = 'v1';
+      return await fetch(CONFIG.apiBase + path, { ...init, headers, redirect: 'error', signal: ctrl.signal });
+    } finally { clearTimeout(t); }
+  };
+  if (contractHeaderOk) {
+    try { return await attempt(true); }
+    catch (e) {
+      if (e?.name === 'AbortError') throw e;
+      contractHeaderOk = false;
+      // Si el reintento sin cabecera también falla, no era un rechazo CORS:
+      // la caída es de transporte y se conserva la capacidad para después.
+      try { return await attempt(false); }
+      catch (e2) { contractHeaderOk = true; throw e2; }
+    }
+  }
+  return attempt(false);
+}
+
 export async function apiGet(path, { timeoutMs = 12000 } = {}) {
   if (nativeSecurity?.locked) return { state: 'locked', status: 0, data: null };
   if (!CONFIG.destinationConfirmed) return { state: 'destination', status: 0, data: null };
   const s = session.get();
   if (s?.token && (s.apiBase || (native ? DEFAULT_API : '/api')) !== CONFIG.apiBase) return { state: 'destination', status: 0, data: null };
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(CONFIG.apiBase + path, {
+    const res = await orionFetch(path, {
       headers: {
-        'Accept': 'application/json', 'X-Orion-Contract': 'v1',
+        'Accept': 'application/json',
         ...(s?.token ? { 'Authorization': `Bearer ${s.token}` } : {}),
       },
-      redirect: 'error',
-      signal: ctrl.signal,
-    });
+    }, timeoutMs);
     let data = null;
     try { data = await res.json(); } catch { }
     if (res.status === 401) return { state: 'auth', status: 401, data: null };
@@ -161,7 +186,7 @@ export async function apiGet(path, { timeoutMs = 12000 } = {}) {
     return { state: 'ok', status: res.status, data };
   } catch (e) {
     return { state: e?.name === 'AbortError' ? 'timeout' : 'unreachable', status: 0, data: null };
-  } finally { clearTimeout(t); }
+  }
 }
 
 // Mutaciones auxiliares NO financieras: únicamente pairing, sesión, registro de dispositivo y avisos.
@@ -170,26 +195,22 @@ export async function apiPost(path, body, { timeoutMs = 12000 } = {}) {
   if (!CONFIG.destinationConfirmed) return { state: 'destination', status: 0, data: null };
   const s = session.get();
   if (s?.token && (s.apiBase || (native ? DEFAULT_API : '/api')) !== CONFIG.apiBase) return { state: 'destination', status: 0, data: null };
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(CONFIG.apiBase + path, {
+    const res = await orionFetch(path, {
       method: 'POST',
       headers: {
-        'Accept': 'application/json', 'X-Orion-Contract': 'v1', 'Content-Type': 'application/json',
+        'Accept': 'application/json', 'Content-Type': 'application/json',
         ...(s?.csrf ? { 'X-CSRF-Token': s.csrf } : {}),
         ...(s?.token ? { 'Authorization': `Bearer ${s.token}` } : {}),
       },
       body: JSON.stringify(body ?? {}),
-      redirect: 'error',
-      signal: ctrl.signal,
-    });
+    }, timeoutMs);
     let data = null;
     try { data = await res.json(); } catch { }
     return { state: res.ok ? 'ok' : 'error', status: res.status, data };
   } catch (e) {
     return { state: e?.name === 'AbortError' ? 'timeout' : 'unreachable', status: 0, data: null };
-  } finally { clearTimeout(t); }
+  }
 }
 
 // ── Formato español honesto: nunca null/undefined/NaN en pantalla.
