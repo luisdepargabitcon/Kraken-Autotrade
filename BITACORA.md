@@ -15,6 +15,14 @@
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
 
+## Continuidad ORIÓN — Pixel 9 vinculado, orden 7327851166 (commit `f55cc58`, release orion-v0.3.2-qa)
+
+- **FLAG_SECURE retirado** (autorizado): capturas en primer plano; el bloqueo de sesión sigue ocultando contenido en segundo plano/recientes.
+- **Acceso rediseñado**: biometría automática primero cuando está activada (un intento por pantalla, sin bucles), PIN 6–12 inmediato como alternativa, alta única con confirmación + opción biométrica, estado de espera con `retryAfter`, CSS ORIÓN con safe areas sin solapes.
+- **Transporte**: `X-Orion-Contract` se detecta con lectura inocua ANTES del POST; un POST jamás se reenvía tras fallo de transporte (evita doble canje por respuesta perdida). 4 tests CORS/reenvío.
+- **Datos reales — diagnóstico solo lectura en vivo**: todas las rutas `/api/orion/*` responden 401 en el gateway desplegado → existen y requieren sesión (no 404). Si el upstream no tiene montado `orion.routes.ts` (rama candidata), los datos no existen server-side; intervención documentada en `PLAN_SERVIDOR.md`, requiere autorización. Cliente ahora muestra errores específicos con detalle, hora y reintento; «sin posiciones» solo con payload reconocido.
+- Candidata 0.3.2-qa: versionCode 5, `com.orion.autotrade.qa`, firma QA idéntica. APK SHA-256 `a2033f79588c6a8c87a2a2808c4902d01905be494f4d2b78741faa46847692c3`. Suite cliente 27/27. SIN APROBAR.
+
 ## Continuidad ORIÓN — P0 vinculación Pixel 9 (commit `3a14c9d`, release orion-v0.3.1-qa)
 
 - Incidencia: «Sin conexión con el servidor» tras introducir el código permanente. Diagnóstico en vivo solo lectura: DNS y TLS correctos, origen `https://localhost` permitido, pero el `OPTIONS` del gateway desplegado responde `Access-Control-Allow-Headers: Content-Type,Authorization,X-Bootstrap-Code` — **sin `X-Orion-Contract`**. El preflight del WebView rechazaba todas las peticiones. Causa: CORS, no el código personal.
