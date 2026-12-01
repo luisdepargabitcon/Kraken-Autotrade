@@ -12,6 +12,7 @@ export const R = {
   fiscoSummary: '/orion/v1/fiscal/summary',
   fiscoOperations: (query = '') => `/orion/v1/fiscal/operations${query}`,
   fiscoLots: '/orion/v1/fiscal/lots',
+  fiscoReports: (year = '') => `/orion/v1/fiscal/reports${year ? `?year=${encodeURIComponent(year)}` : ''}`,
   orionNotifications: '/orion/notifications',
   orionNotificationCount: '/orion/notifications/unread-count',
 };

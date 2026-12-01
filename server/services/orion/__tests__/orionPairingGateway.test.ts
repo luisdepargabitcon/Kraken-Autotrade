@@ -19,6 +19,7 @@ import { createReadOnlyServer } from "../../../../nexa-v2/bff/read-only-server.m
 
 vi.mock("../../MarketDataService", () => ({ MarketDataService: {
   getPrice: vi.fn(async () => 95000), getCandles: vi.fn(async () => []),
+  getPricePoint: vi.fn(async () => ({ price: 95000, providerTs: "2026-01-02T00:00:00Z", receivedAt: "2026-01-02T00:00:00Z", validity: "fresh", ageMs: 0, source: "test" })),
 } }));
 
 const code = "SYNTHETIC-PERSISTED-PERSONAL";
@@ -122,6 +123,45 @@ describe("ORIÓN HTTP real: autoridad persistida → gateway → backend candida
     const fiscal = await fetch(gateway.base + "/api/orion/v1/fiscal/summary", { headers });
     expect(fiscal.status).toBe(200);
     expect((await fiscal.json()).operationCount).toBe(0);
+  });
+
+  it("fiscal: lots y reports devuelven el registro real, validan filtros y distinguen vacío de ausente", async () => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const op = (await db.execute(sql`
+      insert into fisco_operations (exchange, external_id, op_type, asset, amount, price_eur, total_eur, executed_at)
+      values ('kraken','lot-op-1','trade_buy','BTC','0.5','40000','20000','2025-03-01T10:00:00Z') returning id`)).rows[0] as any;
+    await db.execute(sql`
+      insert into fisco_lots (operation_id, asset, quantity, remaining_qty, cost_eur, unit_cost_eur, fee_eur, acquired_at, is_closed)
+      values (${op.id},'BTC','0.5','0.3','20000','40000','10','2025-03-01T10:00:00Z', false)`);
+    await db.execute(sql`
+      insert into fisco_summary (fiscal_year, asset, total_acquisitions, total_disposals, total_cost_basis_eur, total_proceeds_eur, total_gain_loss_eur, total_fees_eur)
+      values (2025,'BTC','0.5','0.2','20000','9000','-1000','25')`);
+
+    const lots = await fetch(gateway.base + "/api/orion/v1/fiscal/lots", { headers });
+    expect(lots.status).toBe(200);
+    const lotsBody = await lots.json();
+    expect(lotsBody.total).toBe(1);
+    expect(lotsBody.lots[0].remainingQty).toBe(0.3);
+    expect(lotsBody.lots[0].isClosed).toBe(false);
+    expect((await fetch(gateway.base + "/api/orion/v1/fiscal/lots?closed=closed", { headers })).status).toBe(200);
+    expect(((await (await fetch(gateway.base + "/api/orion/v1/fiscal/lots?closed=closed", { headers })).json()).lots)).toHaveLength(0);
+    expect((await fetch(gateway.base + "/api/orion/v1/fiscal/lots?asset=!!", { headers })).status).toBe(400);
+    expect((await fetch(gateway.base + "/api/orion/v1/fiscal/lots?closed=maybe", { headers })).status).toBe(400);
+    expect((await fetch(gateway.base + "/api/orion/v1/fiscal/lots")).status).toBe(401);
+
+    const report = await fetch(gateway.base + "/api/orion/v1/fiscal/reports?year=2025", { headers });
+    expect(report.status).toBe(200);
+    const reportBody = await report.json();
+    expect(reportBody.year).toBe(2025);
+    expect(reportBody.assets).toHaveLength(1);
+    expect(reportBody.assets[0].gainLossEur).toBe(-1000);
+    expect(reportBody.totals.gainLossEur).toBe(-1000);
+    const empty = await fetch(gateway.base + "/api/orion/v1/fiscal/reports?year=1999", { headers });
+    expect(empty.status).toBe(200);
+    const emptyBody = await empty.json();
+    expect(emptyBody.assets).toEqual([]);
+    expect(emptyBody.totals).toBeNull();
+    expect((await fetch(gateway.base + "/api/orion/v1/fiscal/reports?year=abc", { headers })).status).toBe(400);
   });
 
   it("fisco:read se exige también al acceder directamente al candidato", async () => {

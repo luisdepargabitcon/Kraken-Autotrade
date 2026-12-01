@@ -190,7 +190,7 @@ export async function apiGet(path, { timeoutMs = 12000 } = {}) {
     let data = null;
     try { data = await res.json(); } catch { }
     if (res.status === 401) return { state: 'auth', status: 401, data: null };
-    if (res.status === 403) return { state: 'forbidden', status: 403, data };
+    if (res.status === 403) return { state: data?.error === 'route_not_allowed' ? 'unavailable' : 'forbidden', status: 403, data };
     if (!res.ok) return { state: 'error', status: res.status, data };
     return { state: 'ok', status: res.status, data };
   } catch (e) {

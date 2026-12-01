@@ -55,6 +55,19 @@ test('POST con respuesta perdida tras llegar al servidor: NUNCA se reenvía', as
   assert.deepEqual(calls, ['GET', 'POST'], 'un solo POST: el sondeo no cuenta como reenvío');
 });
 
+test('403 route_not_allowed se distingue de forbidden: estado unavailable, no "sin permiso"', async () => {
+  globalThis.fetch = async (url, init) => {
+    if (url.includes('route-not-allowed')) return new Response('{"error":"route_not_allowed"}', { status: 403, headers: { 'Content-Type': 'application/json' } });
+    return new Response('{"error":"fisco_read_permission_required"}', { status: 403, headers: { 'Content-Type': 'application/json' } });
+  };
+  const { apiGet } = await import('../web/js/core.js?route-not-allowed');
+  const r = await apiGet('/orion/v1/route-not-allowed');
+  assert.equal(r.state, 'unavailable');
+  assert.equal(r.data.error, 'route_not_allowed');
+  const f = await apiGet('/orion/v1/fiscal/summary');
+  assert.equal(f.state, 'forbidden');
+});
+
 test('gateway compatible: la cabecera se sigue enviando en GET y POST', async () => {
   const calls = [];
   globalThis.fetch = async (url, init) => { calls.push(init?.headers || {}); return okRes(); };

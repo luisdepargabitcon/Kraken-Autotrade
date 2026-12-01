@@ -47,13 +47,21 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
   app.get("/api/orion/notifications", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
-    const notifications = await svc.listActive(limit);
-    res.json({ notifications, serverTime: new Date().toISOString() });
+    try {
+      const notifications = await svc.listActive(limit);
+      res.json({ notifications, serverTime: new Date().toISOString() });
+    } catch (e: any) {
+      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+    }
   }));
 
   app.get("/api/orion/notifications/unread-count", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
-    res.json({ count: await svc.countActive() });
+    try {
+      res.json({ count: await svc.countActive() });
+    } catch (e: any) {
+      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+    }
   }));
 
   // ── Push ───────────────────────────────────────────────────────
@@ -86,7 +94,11 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
   app.get("/api/orion/push/preferences", asyncRoute(async (req, res) => {
     const d = await requireDevice(req, res);
     if (!d) return;
-    res.json({ preferences: await svc.pushPreferences(d.deviceId) });
+    try {
+      res.json({ preferences: await svc.pushPreferences(d.deviceId) });
+    } catch (e: any) {
+      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+    }
   }));
 
   app.post("/api/orion/push/preferences", asyncRoute(async (req, res) => {
@@ -341,6 +353,105 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     });
   }));
 
+  // Lotes FIFO del registro fiscal: cantidad pendiente y coste real por lote.
+  app.get("/api/orion/v1/fiscal/lots", asyncRoute(async (req, res) => {
+    if (!(await requireDevice(req, res))) return;
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
+    const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const asset = req.query.asset ? String(req.query.asset).toUpperCase() : null;
+    const closed = req.query.closed ? String(req.query.closed) : "open";
+    if ((asset && !/^[A-Z0-9]{1,16}$/.test(asset)) || !["open","closed","all"].includes(closed)) {
+      res.status(400).json({ error: "invalid_fiscal_filter" });
+      return;
+    }
+    let rs: any[];
+    let total = 0;
+    try {
+      let where = sql`where 1=1`;
+      if (asset) where = sql`${where} and upper(asset) = ${asset}`;
+      if (closed === "open") where = sql`${where} and is_closed = false`;
+      if (closed === "closed") where = sql`${where} and is_closed = true`;
+      total = Number(rows(await db.execute(sql`select count(*)::int as c from fisco_lots ${where}`))[0]?.c ?? 0);
+      rs = rows(await db.execute(sql`
+        select id, operation_id, asset, quantity, remaining_qty, cost_eur, unit_cost_eur,
+               fee_eur, acquired_at, is_closed, created_at
+        from fisco_lots ${where} order by acquired_at asc limit ${limit} offset ${offset}`));
+    } catch (e: any) {
+      res.status(503).json({ error: "fiscal_unavailable", detail: "El registro fiscal no está disponible en este momento." });
+      return;
+    }
+    res.json({ total, limit, offset, filters: { asset, closed }, lots: rs.map(l => ({
+      id: l.id,
+      operationId: l.operation_id ?? null,
+      asset: l.asset ?? null,
+      quantity: num(l.quantity),
+      remainingQty: num(l.remaining_qty),
+      costEur: num(l.cost_eur),
+      unitCostEur: num(l.unit_cost_eur),
+      feeEur: num(l.fee_eur),
+      acquiredAt: l.acquired_at ? new Date(l.acquired_at).toISOString() : null,
+      isClosed: l.is_closed === true,
+      persistedAt: l.created_at ? new Date(l.created_at).toISOString() : null,
+    })), serverTime: new Date().toISOString() });
+  }));
+
+  // Informe fiscal anual agregado por activo desde fisco_summary (registro real del motor).
+  app.get("/api/orion/v1/fiscal/reports", asyncRoute(async (req, res) => {
+    if (!(await requireDevice(req, res))) return;
+    const year = req.query.year ? Number(req.query.year) : null;
+    if (req.query.year && (!Number.isInteger(year) || (year as number) < 1900 || (year as number) > 2200)) {
+      res.status(400).json({ error: "invalid_year" });
+      return;
+    }
+    let yearRows: any[], totalsRow: any;
+    try {
+      if (year != null) {
+        yearRows = rows(await db.execute(sql`
+          select fiscal_year, asset, total_acquisitions, total_disposals,
+                 total_cost_basis_eur, total_proceeds_eur, total_gain_loss_eur, total_fees_eur,
+                 updated_at
+          from fisco_summary where fiscal_year = ${year} order by asset asc`));
+        totalsRow = rows(await db.execute(sql`
+          select count(*)::int as operation_count from fisco_operations
+          where extract(year from executed_at)::int = ${year}`))[0] ?? {};
+      } else {
+        yearRows = rows(await db.execute(sql`
+          select fiscal_year, asset, total_acquisitions, total_disposals,
+                 total_cost_basis_eur, total_proceeds_eur, total_gain_loss_eur, total_fees_eur,
+                 updated_at
+          from fisco_summary order by fiscal_year desc, asset asc`));
+        totalsRow = rows(await db.execute(sql`select count(*)::int as operation_count from fisco_operations`))[0] ?? {};
+      }
+    } catch (e: any) {
+      res.status(503).json({ error: "fiscal_unavailable", detail: "El registro fiscal no está disponible en este momento." });
+      return;
+    }
+    const assets = yearRows.map(r => ({
+      asset: r.asset,
+      acquisitions: num(r.total_acquisitions),
+      disposals: num(r.total_disposals),
+      costBasisEur: num(r.total_cost_basis_eur),
+      proceedsEur: num(r.total_proceeds_eur),
+      gainLossEur: num(r.total_gain_loss_eur),
+      feesEur: num(r.total_fees_eur),
+    }));
+    const sum = (k: keyof typeof assets[number]) => assets.reduce((a, r) => a + (num(r[k]) ?? 0), 0);
+    res.json({
+      year,
+      operationCount: num(totalsRow.operation_count) ?? 0,
+      assets,
+      totals: assets.length ? {
+        costBasisEur: sum("costBasisEur"),
+        proceedsEur: sum("proceedsEur"),
+        gainLossEur: sum("gainLossEur"),
+        feesEur: sum("feesEur"),
+      } : null,
+      updatedAt: yearRows.length && yearRows[0].updated_at ? new Date(yearRows[0].updated_at).toISOString() : null,
+      note: "Agregado anual persistido por el motor fiscal (matching FIFO), en EUR. Registro informativo; no constituye asesoramiento fiscal. Sin resumen persistido para el año se devuelve assets vacío y totals null.",
+      serverTime: new Date().toISOString(),
+    });
+  }));
+
   // Detalle de una operación con sus disposiciones FIFO (coste y ganancia reales).
   app.get("/api/orion/v1/fiscal/operations/:id", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
@@ -385,7 +496,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     });
   }));
 
-  // ── Salud del contrato (diagnóstico sin datos sensibles) ──  // ── Salud del contrato (diagnóstico sin datos sensibles) ──
+  // ── Salud del contrato (diagnóstico sin datos sensibles) ──
   app.get("/api/orion/health", asyncRoute(async (_req, res) => {
     res.json({ ok: true, service: "orion", version: 1 });
   }));

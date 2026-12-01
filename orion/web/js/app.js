@@ -29,10 +29,20 @@ function cardState(res, label) {
     unreachable: 'Sin conexión con el servidor.',
     error: `El servidor respondió con un error${res.status ? ` (${res.status})` : ''}.`,
     partial: 'El servidor devolvió una respuesta incompleta.',
+    unavailable: 'El servidor todavía no ofrece esta sección.',
     locked: 'ORIÓN está bloqueada. Desbloquéala para consultar.',
     destination: 'El destino configurado no coincide con el vínculo.',
   };
-  const detail = res.data?.error ? ` Detalle: ${esc(String(res.data.error)).slice(0, 120)}` : '';
+  const serverMessages = {
+    route_not_allowed: 'El servidor todavía no ofrece esta sección.',
+    fisco_read_permission_required: 'Este dispositivo no tiene permiso de lectura fiscal.',
+    auth_required: 'El servidor no reconoce la sesión actual.',
+    fiscal_unavailable: 'El registro fiscal no está disponible en este momento.',
+    notifications_unavailable: 'El servidor todavía no ofrece los avisos.',
+    not_found: 'No encontrado en el registro.',
+  };
+  const code = res.data?.error ? String(res.data.error) : null;
+  const detail = code ? ` ${esc(serverMessages[code] || `Detalle: ${code}`.slice(0, 120))}` : '';
   return `<div class="surface compact"><div class="pill coral">${esc(label)}</div>
     <p class="small muted" style="margin:8px 0 0">${msgs[res.state] || msgs.error}${detail}</p>
     <div class="row" style="margin-top:10px"><small class="muted">${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</small>
@@ -391,7 +401,7 @@ async function renderFiscal() {
   if (fiscalState.type) q.set('type', fiscalState.type);
   q.set('limit', String(fiscalState.pageSize));
   q.set('offset', String(fiscalState.page * fiscalState.pageSize));
-  const [sum, ops] = await Promise.all([apiGet(R.fiscoSummary), apiGet(R.fiscoOperations('?' + q.toString()))]);
+  const [sum, ops, lotsRes, report] = await Promise.all([apiGet(R.fiscoSummary), apiGet(R.fiscoOperations('?' + q.toString())), apiGet(R.fiscoLots + (fiscalState.asset ? `?asset=${encodeURIComponent(fiscalState.asset)}&closed=all` : '?closed=open')), apiGet(R.fiscoReports(fiscalState.year))]);
   let html = `<div class="headerline"><div><p class="eyebrow">Registro</p><h1 class="title">Fiscal</h1></div></div>`;
 
   // Error de consulta = explícito, jamás lista vacía disfrazada
@@ -418,6 +428,36 @@ async function renderFiscal() {
     }
   } else if (sum.state !== 'ok') {
     html += cardState(sum, 'Resumen fiscal');
+  }
+
+  if (report.state === 'ok' && report.data) {
+    const r = report.data;
+    if (r.totals) {
+      html += `<div class="surface"><div class="section-heading"><h2>Informe ${esc(String(r.year ?? 'consolidado'))}</h2>${freshness(r.updatedAt)}</div>
+        <div class="fact"><span class="muted small">Operaciones del ejercicio</span><span class="small">${fmtNum(r.operationCount, 0)}</span></div>
+        <div class="fact"><span class="muted small">Base de coste</span><span class="small">${fmtEur(r.totals.costBasisEur)}</span></div>
+        <div class="fact"><span class="muted small">Valor de transmisión</span><span class="small">${fmtEur(r.totals.proceedsEur)}</span></div>
+        <div class="fact"><span class="muted small">Resultado realizado</span><span class="small ${(r.totals.gainLossEur ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtEur(r.totals.gainLossEur)}</span></div>
+        <div class="fact"><span class="muted small">Comisiones</span><span class="small">${fmtEur(r.totals.feesEur)}</span></div>
+        <p class="small muted" style="margin:10px 0 0">${esc(r.note || '')}</p></div>`;
+    } else {
+      html += `<div class="surface"><div class="empty">No hay resumen persistido para el ejercicio ${esc(String(r.year ?? ''))}. El motor lo genera al sincronizar el registro.</div></div>`;
+    }
+  } else {
+    html += cardState(report, 'Informe anual');
+  }
+
+  if (lotsRes.state === 'ok') {
+    const lots = (Array.isArray(lotsRes.data?.lots) ? lotsRes.data.lots : []).filter(l => l && (l.remainingQty ?? 0) > 0);
+    html += `<div class="section"><div class="section-heading"><h2>Lotes abiertos (FIFO)</h2><span class="small muted">${fmtNum(lotsRes.data?.total ?? lots.length, 0)}</span></div>`;
+    if (lots.length) {
+      html += `<div class="surface" style="padding:4px 14px">` + lots.map(l => `<div class="row" style="padding:8px 0">
+        <div><span class="strong small">${esc(l.asset || '')}</span><div class="small muted">${fmtTs(l.acquiredAt)} · coste ${fmtEur(l.unitCostEur)}/u</div></div>
+        <span class="strong small">${fmtNum(l.remainingQty)}</span></div>`).join('') + '</div>';
+    } else html += `<div class="surface"><div class="empty">No hay lotes abiertos con estos filtros.</div></div>`;
+    html += `</div>`;
+  } else if (lotsRes.state !== 'ok') {
+    html += cardState(lotsRes, 'Lotes');
   }
 
   html += `<div class="surface compact" style="margin-top:12px">
