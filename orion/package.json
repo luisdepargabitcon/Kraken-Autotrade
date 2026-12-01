@@ -1,6 +1,6 @@
 {
   "name": "orion",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "NEXA Control Tower V2 — panel web y APK de gestión real",
   "scripts": {

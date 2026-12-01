@@ -11,7 +11,7 @@ export const R = {
   marketCandles: (pair, tf, limit) => `/orion/v1/market/candles/${encodeURIComponent(pair)}?timeframe=${tf}`,
   fiscoSummary: '/orion/v1/fiscal/summary',
   fiscoOperations: (query = '') => `/orion/v1/fiscal/operations${query}`,
-  fiscoLots: '/orion/v1/fiscal/operations',
+  fiscoLots: '/orion/v1/fiscal/lots',
   orionNotifications: '/orion/notifications',
   orionNotificationCount: '/orion/notifications/unread-count',
 };

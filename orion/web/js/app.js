@@ -27,9 +27,16 @@ function cardState(res, label) {
     forbidden: 'Este dispositivo no tiene permiso para ver estos datos.',
     timeout: 'El servidor tardó demasiado en responder.',
     unreachable: 'Sin conexión con el servidor.',
-    error: `El servidor respondió con un error (${res.status}).`,
+    error: `El servidor respondió con un error${res.status ? ` (${res.status})` : ''}.`,
+    partial: 'El servidor devolvió una respuesta incompleta.',
+    locked: 'ORIÓN está bloqueada. Desbloquéala para consultar.',
+    destination: 'El destino configurado no coincide con el vínculo.',
   };
-  return `<div class="surface compact"><div class="pill coral">${esc(label)}</div><p class="small muted" style="margin:8px 0 0">${msgs[res.state] || msgs.error}</p></div>`;
+  const detail = res.data?.error ? ` Detalle: ${esc(String(res.data.error)).slice(0, 120)}` : '';
+  return `<div class="surface compact"><div class="pill coral">${esc(label)}</div>
+    <p class="small muted" style="margin:8px 0 0">${msgs[res.state] || msgs.error}${detail}</p>
+    <div class="row" style="margin-top:10px"><small class="muted">${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</small>
+    <button class="subtle" data-retry>Reintentar</button></div></div>`;
 }
 function freshness(ts) {
   if (!ts) return '<span class="pill coral">sin hora</span>';
@@ -55,8 +62,11 @@ async function renderHome() {
   let html = `<p class="eyebrow">Inicio</p><h1 class="title">Tus posiciones</h1>`;
 
   // ── 1) POSICIONES ABIERTAS primero (protagonistas del prototipo)
-  if (cyclesRes.state === 'ok') {
-    const raw = Array.isArray(cyclesRes.data) ? cyclesRes.data : (cyclesRes.data?.cycles ?? []);
+  // "Sin posiciones" solo se declara con cobertura completa verificada:
+  // respuesta ok Y forma de contrato reconocida (array u objeto con cycles).
+  const recognized = Array.isArray(cyclesRes.data) || Array.isArray(cyclesRes.data?.cycles);
+  if (cyclesRes.state === 'ok' && recognized) {
+    const raw = Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data.cycles;
     const cycles = raw.map(normCycle).filter(Boolean);
     const open = cycles.filter(c => OPEN_STATES.includes(c.status));
     if (!open.length) {
@@ -76,7 +86,7 @@ async function renderHome() {
       </div>`;
     }
   } else {
-    html += cardState(cyclesRes, 'Posiciones');
+    html += cardState(cyclesRes.state === 'ok' ? { ...cyclesRes, state: 'partial' } : cyclesRes, 'Posiciones');
   }
 
   // ── 2) GRÁFICA DE PRECIOS después (segunda protagonista del prototipo)
@@ -164,8 +174,12 @@ async function renderIdca() {
   let html = `<div class="headerline"><div><p class="eyebrow">Inversión programada</p><h1 class="title">IDCA</h1></div></div>
     <div class="chips" id="idca-pairs">${[['all','Todos'],['BTC/USD','Bitcoin'],['ETH/USD','Ethereum']].map(([v,l]) => `<button class="${idcaState.pair===v?'on':''}" data-pair="${v}">${l}</button>`).join('')}</div>
     <div class="chips" id="idca-tabs" style="margin-top:8px">${[['summary','Resumen'],['cycles','Ciclos'],['activity','Actividad']].map(([v,l]) => `<button class="${idcaState.tab===v?'on':''}" data-tab="${v}">${l}</button>`).join('')}</div>`;
-  if (cyclesRes.state !== 'ok') { el.innerHTML = html + cardState(cyclesRes, 'Posiciones'); return; }
-  const allCycles = (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data?.cycles || []).map(normCycle).filter(Boolean);
+  const recognizedCycles = Array.isArray(cyclesRes.data) || Array.isArray(cyclesRes.data?.cycles);
+  if (cyclesRes.state !== 'ok' || !recognizedCycles) {
+    el.innerHTML = html + cardState(cyclesRes.state === 'ok' ? { ...cyclesRes, state: 'partial' } : cyclesRes, 'Posiciones');
+    return;
+  }
+  const allCycles = (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data.cycles).map(normCycle).filter(Boolean);
   const cycles = idcaState.pair === 'all' ? allCycles : allCycles.filter(c => c.pair === idcaState.pair);
   // Los estados de protección son posiciones abiertas reales, no historial.
   const active = cycles.filter(c => OPEN_STATES.includes(c.status));
@@ -563,6 +577,8 @@ function render() {
 async function boot() {
   if (!paired) paired = await refreshSessionIfNeeded();
   document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+  // Reintento genérico de tarjetas de error (delegado: los botones se recrean).
+  document.addEventListener('click', e => { if (e.target.closest('[data-retry]')) { refreshSessionIfNeeded(); render(); } });
   $('#btn-notifs').addEventListener('click', openNotifications);
   $('#btn-config').addEventListener('click', openConfig);
   window.addEventListener('orion:open-notice', () => { if (paired) openNotifications(); });

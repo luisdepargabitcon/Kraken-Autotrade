@@ -24,6 +24,12 @@ servidor real requiere autorización explícita del propietario.
    literales de error del contrato (`invalid_or_expired_code`).
 5. **Permisos de solo lectura**: los dispositivos ORIÓN solo llevan `read` y
    `fisco:read`. Ninguna ruta ORIÓN reenvía escrituras financieras.
+6. **Rutas de datos en el upstream**: el gateway desplegado ya acepta las rutas
+   ORIÓN (todas responden 401 sin sesión — comprobado en vivo el 01/12/2026)
+   y las reenvía al backend upstream. Si ese upstream no tiene montado
+   `server/routes/orion.routes.ts` (código de esta rama), los datos reales no
+   existen server-side: la intervención exacta es desplegar el backend
+   candidato detrás del gateway, no cambiar rutas cliente.
 
 ## Prechecks antes de desplegar (requieren autorización)
 

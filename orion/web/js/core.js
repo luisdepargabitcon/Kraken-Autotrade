@@ -139,28 +139,37 @@ function b64encode(bytes) {
 // ── Transporte autenticado de solo lectura.
 // Capacidad CORS del destino: si el gateway desplegado no incluye
 // X-Orion-Contract en Access-Control-Allow-Headers, el preflight del WebView
-// rechaza la petición antes de llegar al servidor ("Sin conexión"). Se
-// reintenta una vez sin la cabecera y se recuerda la capacidad del origen.
-let contractHeaderOk = true;
+// rechaza la petición antes de llegar al servidor ("Sin conexión"). La
+// compatibilidad se detecta con una lectura inocua ANTES de cualquier POST:
+// jamás se reenvía un POST tras un fallo de transporte, porque la primera
+// petición pudo llegar al servidor y perder solo su respuesta (doble canje).
+// null = capacidad desconocida; true/false = detectada.
+let contractHeaderOk = null;
 async function orionFetch(path, init, timeoutMs) {
-  const attempt = async (withContract) => {
+  const attempt = async (withContract, override = null) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const headers = { ...init.headers };
+      const headers = { ...(override?.headers ?? init.headers) };
       if (withContract) headers['X-Orion-Contract'] = 'v1';
-      return await fetch(CONFIG.apiBase + path, { ...init, headers, redirect: 'error', signal: ctrl.signal });
+      return await fetch(CONFIG.apiBase + path, { ...(override ?? init), headers, redirect: 'error', signal: ctrl.signal });
     } finally { clearTimeout(t); }
   };
-  if (contractHeaderOk) {
+  const isPost = (init.method || 'GET') === 'POST';
+  if (isPost && contractHeaderOk === null) {
+    // Sondeo inocuo: GET sin cuerpo sobre la misma ruta no tiene efectos en el
+    // servidor (responderá 401/404/405) y revela si el origen admite la cabecera.
+    try { await attempt(true, { headers: init.headers }); contractHeaderOk = true; }
+    catch (e) { if (e?.name === 'AbortError') throw e; contractHeaderOk = false; }
+  }
+  if (isPost) return attempt(contractHeaderOk !== false);
+  if (contractHeaderOk !== false) {
     try { return await attempt(true); }
     catch (e) {
       if (e?.name === 'AbortError') throw e;
       contractHeaderOk = false;
-      // Si el reintento sin cabecera también falla, no era un rechazo CORS:
-      // la caída es de transporte y se conserva la capacidad para después.
       try { return await attempt(false); }
-      catch (e2) { contractHeaderOk = true; throw e2; }
+      catch (e2) { contractHeaderOk = null; throw e2; } // caída de transporte real: capacidad de nuevo desconocida
     }
   }
   return attempt(false);

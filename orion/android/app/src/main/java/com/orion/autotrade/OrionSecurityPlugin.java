@@ -8,7 +8,6 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.security.keystore.KeyProtection;
 import android.util.Base64;
-import android.view.WindowManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -49,9 +48,10 @@ public class OrionSecurityPlugin extends Plugin {
 
     private SharedPreferences preferences() { return getContext().getSharedPreferences("orion.security", 0); }
 
-    @Override public void load() {
-        getActivity().runOnUiThread(() -> getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE));
-    }
+    // FLAG_SECURE retirado por decisión del propietario (01/12/2026): la app
+    // permite capturas en primer plano. La privacidad en segundo plano la
+    // cubre el bloqueo de sesión (contenido oculto + overlay de desbloqueo).
+    @Override public void load() { }
 
     @Override protected void handleOnResume() { foreground = true; }
 
