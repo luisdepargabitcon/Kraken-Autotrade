@@ -4,8 +4,8 @@
  * Autenticación: sesión auth v2 con permiso de lectura (deny-by-default vía enforcement global).
  */
 import type { Express, Request, Response } from "express";
-import { OrionNotificationService } from "../services/orion/OrionNotificationService.js";
-import { OrionNotificationProducer } from "../services/orion/OrionNotificationProducer.js";
+import type { OrionNotificationService } from "../services/orion/OrionNotificationService.js";
+import type { OrionNotificationProducer } from "../services/orion/OrionNotificationProducer.js";
 import { sql } from "drizzle-orm";
 import { MarketDataService } from "../services/MarketDataService.js";
 
@@ -27,8 +27,11 @@ function asyncRoute(fn: (req: Request, res: Response) => Promise<void>) {
 
 export interface OrionRoutesDeps {
   db: any;
-  notificationService: OrionNotificationService;
-  producer: OrionNotificationProducer;
+  /** Avisos/push: si no se inyectan (variante de solo lectura), las rutas de
+   *  avisos devuelven 503 honesto y las de push no se registran — sin tocar
+   *  ninguna tabla ni programar trabajo. */
+  notificationService?: OrionNotificationService;
+  producer?: OrionNotificationProducer;
   /** Devuelve el deviceId autenticado de la sesión, o null. Inyectado para tests. */
   resolveDevice: (req: Request) => Promise<{ deviceId: string; roles: string[] } | null>;
   vapidPublicKey?: string | null;
@@ -44,27 +47,35 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
   };
 
   // ── Avisos ─────────────────────────────────────────────────────
+  // Variante de solo lectura (sin notificationService): las rutas de avisos
+  // responden 503 honesto y las de push no se registran. No se toca ninguna
+  // tabla ni se programa trabajo (sin productor, scan ni dispatcher).
+  const notificationsDisabled = (res: Response) =>
+    res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
   app.get("/api/orion/notifications", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
+    if (!svc) { notificationsDisabled(res); return; }
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
     try {
       const notifications = await svc.listActive(limit);
       res.json({ notifications, serverTime: new Date().toISOString() });
     } catch (e: any) {
-      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+      notificationsDisabled(res);
     }
   }));
 
   app.get("/api/orion/notifications/unread-count", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
+    if (!svc) { notificationsDisabled(res); return; }
     try {
       res.json({ count: await svc.countActive() });
     } catch (e: any) {
-      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+      notificationsDisabled(res);
     }
   }));
 
-  // ── Push ───────────────────────────────────────────────────────
+  // ── Push (solo con avisos habilitados) ──────────────────────────
+  if (svc) {
   app.post("/api/orion/push/vapid-key", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
     res.json({ publicKey: deps.vapidPublicKey ?? null });
@@ -97,7 +108,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     try {
       res.json({ preferences: await svc.pushPreferences(d.deviceId) });
     } catch (e: any) {
-      res.status(503).json({ error: "notifications_unavailable", detail: "El servicio de avisos no está habilitado en este servidor." });
+      notificationsDisabled(res);
     }
   }));
 
@@ -109,6 +120,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     await svc.savePushPreferences(d.deviceId, prefs);
     res.json({ ok: true, preferences: await svc.pushPreferences(d.deviceId) });
   }));
+  }
 
   // ── Snapshot de cartera consolidado (solo lectura, agregado defensivo) ──
   app.get("/api/orion/market/snapshot", asyncRoute(async (req, res) => {

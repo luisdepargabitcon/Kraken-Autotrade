@@ -1,0 +1,82 @@
+// Variante B (solo lectura): el arranque NO instancia ni importa el servicio de
+// avisos, el productor ni el dispatcher; no programa timers; las rutas de datos
+// funcionan sin tablas de avisos y las de avisos responden 503 honesto.
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import express from "express";
+import type { Server } from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+
+// Si la variante de solo lectura importara cualquiera de estos módulos, la
+// factoría lanzaría y el test fallaría.
+vi.mock("../OrionNotificationService", () => { throw new Error("OrionNotificationService no debe cargarse en solo lectura"); });
+vi.mock("../OrionNotificationProducer", () => { throw new Error("OrionNotificationProducer no debe cargarse en solo lectura"); });
+vi.mock("../OrionPushDispatcher", () => { throw new Error("OrionPushDispatcher no debe cargarse en solo lectura"); });
+vi.mock("../OrionRuntime", () => { throw new Error("OrionRuntime no debe cargarse en solo lectura"); });
+vi.mock("../../MarketDataService", () => ({ MarketDataService: {
+  getPricePoint: vi.fn(async () => ({ price: 1, providerTs: null, receivedAt: null, validity: "fresh", ageMs: 0, source: "test" })),
+  getCandles: vi.fn(async () => []),
+} }));
+
+const start = (app: express.Express): Promise<{ server: Server; base: string }> => new Promise(resolve => {
+  const server = app.listen(0, "127.0.0.1", () => resolve({ server, base: `http://127.0.0.1:${(server.address() as any).port}` }));
+});
+
+describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
+  let pg: PGlite, db: ReturnType<typeof drizzle>, srv: { server: Server; base: string };
+  const device = { deviceId: "00000000-0000-4000-8000-000000000001", roles: ["read", "fisco:read"] };
+  const headers = { Authorization: "Bearer test" };
+
+  beforeAll(async () => {
+    pg = new PGlite();
+    db = drizzle(pg);
+    // Solo datos: IDCA + FISCO. Deliberadamente SIN tablas de avisos.
+    for (const name of ["019_institutional_dca.sql", "021_idca_dynamic_tp.sql", "015_fisco_tables.sql"]) {
+      await pg.exec(await readFile(path.resolve("db/migrations", name), "utf8"));
+    }
+    const intervalSpy = vi.spyOn(globalThis, "setInterval");
+    const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
+    const { setupOrion } = await import("../orionSetup");
+    const app = express();
+    app.use(express.json());
+    const result = await setupOrion(app, {
+      db,
+      notificationsEnabled: false,
+      resolveDevice: async () => device,
+    });
+    expect(result.notifications).toBe(false);
+    expect(result.producer).toBeUndefined();
+    expect(result.dispatcher).toBeUndefined();
+    expect(intervalSpy).not.toHaveBeenCalled();
+    expect(timeoutSpy).not.toHaveBeenCalled();
+    intervalSpy.mockRestore();
+    timeoutSpy.mockRestore();
+    srv = await start(app);
+  }, 30000);
+
+  afterAll(async () => {
+    if (srv) await new Promise<void>((r, j) => srv.server.close(e => e ? j(e) : r()));
+    if (pg) await pg.close();
+  });
+
+  it("rutas de datos responden 200 sin ninguna tabla de avisos", async () => {
+    for (const route of ["/api/orion/v1/idca/status", "/api/orion/v1/idca/cycles", "/api/orion/v1/fiscal/summary", "/api/orion/v1/fiscal/lots", "/api/orion/v1/fiscal/reports", "/api/orion/market/snapshot", "/api/orion/health"]) {
+      const res = await fetch(srv.base + route, { headers });
+      expect(res.status, route).toBe(200);
+    }
+  });
+
+  it("avisos responden 503 notifications_unavailable y push no existe", async () => {
+    const list = await fetch(srv.base + "/api/orion/notifications", { headers });
+    expect(list.status).toBe(503);
+    expect((await list.json()).error).toBe("notifications_unavailable");
+    const count = await fetch(srv.base + "/api/orion/notifications/unread-count", { headers });
+    expect(count.status).toBe(503);
+    // Las rutas de escritura push ni siquiera se registran.
+    const sub = await fetch(srv.base + "/api/orion/push/subscribe", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}" });
+    expect(sub.status).toBe(404);
+  });
+});

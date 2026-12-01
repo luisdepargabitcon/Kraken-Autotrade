@@ -2,110 +2,87 @@
 
 Documento de despliegue preparado para autorización expresa del propietario.
 **Nada de esto está desplegado ni ejecutado en VPS o base de datos reales.**
+El paquete concreto, checksums, pasos de aplicación y rollback viven en
+`deploy/orion/MANIFEST.md`.
 
 ## Diagnóstico real del estado desplegado (evidencia Pixel 9, 02/12/2026)
 
-- El gateway BFF desplegado es la versión anterior a ORIÓN. Su `READ_ROUTES`
-  no incluye ninguna ruta `/api/orion/*` ni `X-Orion-Contract` en
-  `Access-Control-Allow-Headers`.
-- Flujo real observado: sesión válida → `isReadPath` falso →
-  `403 {"error":"route_not_allowed"}` en Inicio, IDCA y Fiscal.
+- El gateway BFF desplegado corresponde al commit `5f53923` (WP4): su
+  `READ_ROUTES` no incluye `/api/orion/*` ni `X-Orion-Contract` en CORS.
+  Flujo real: sesión válida → `isReadPath` falso → `403 route_not_allowed`.
 - Corrección de un diagnóstico previo erróneo: un **401 sin sesión NO prueba
   que la ruta exista** — la autenticación se evalúa antes que la allowlist.
-- La APK 0.3.2 ya corrige el mensaje: `route_not_allowed` se muestra como
-  «El servidor todavía no ofrece esta sección», distinto de permiso denegado
-  (`forbidden`), sesión inválida (`auth`) y sin conexión (`unreachable`).
+- El **upstream** desplegado (mismo SHA `5f53923`) ya contiene
+  `orion.routes.ts` y authV2 base, pero (a) no puede validar sesiones del
+  gateway (falta `authV2GatewayAuthority`), (b) arranca productor/scan/
+  dispatcher de avisos **incondicionalmente**, y (c) no tiene
+  `fiscal/lots` ni `fiscal/reports`.
+- La APK 0.3.3 muestra `route_not_allowed` como «El servidor todavía no
+  ofrece esta sección», distinto de permiso denegado, sesión inválida y sin
+  conexión. (La 0.3.2 anterior NO contenía este cambio.)
 
-## Separación de etapas
+## Variante de solo lectura: sin avisos ni push de verdad
 
-### Etapa A — Gateway BFF (`nexa-v2/bff/read-only-server.mjs`)
+`server/services/orion/orionSetup.ts` registra ORIÓN en dos modos:
 
-- Cambio: sustituir el archivo desplegado por la versión candidata de esta
-  rama (`feature/orion-apk-20261128`).
-- Diff efectivo: `READ_ROUTES` + rutas `/api/orion/*` (idca, market, fiscal
-  incl. `lots`/`reports`, notifications, snapshot, health), roles `read` /
-  `fisco:read`, `X-Orion-Contract` en CORS, forward del `Authorization` al
-  upstream para `/api/orion/*`.
-- Dependencias: ninguna nueva (Node + express ya presentes).
-- Afecta solo al proceso del BFF; el bot real no cambia.
+- **`notificationsEnabled` falso** (`ORION_NOTIFICATIONS` sin definir):
+  solo rutas GET de datos. No instancia ni importa
+  `OrionNotificationService/Producer/PushDispatcher/OrionRuntime`, no
+  programa `setInterval`/`setTimeout`, no escribe en ninguna tabla.
+  Las rutas de avisos responden `503 notifications_unavailable` y las de
+  push no se registran. Probado por `orionReadOnlySetup.test.ts` (arranque
+  sin tablas de avisos, cero timers, 200 en datos, 503 en avisos, 404 en
+  push).
+- **`notificationsEnabled` = true** (`ORION_NOTIFICATIONS=1`): además
+  servicio de avisos, productor causal y dispatcher (etapa C).
 
-### Etapa B — Upstream de solo lectura (proceso del bot)
+## Etapas (detalle y checksums en `deploy/orion/MANIFEST.md`)
 
-- Cambio: desplegar el código candidato que monta `registerOrionRoutes`
-  (`server/routes.ts`) + middleware authV2 (`authV2Enforcement`,
-  `authV2GatewayAuthority`) con `NXV2_GATEWAY_AUTHORITY_ORIGIN` apuntando al
-  gateway desplegado (su `/api/v2/auth/session` valida la sesión).
-- Alcance mínimo: rutas GET de datos (idca, market, fiscal completo,
-  snapshot, health). **No** requiere la migración 097 ni las tablas de
-  avisos: `orion.routes.ts` no las toca en rutas de datos; las rutas de
-  avisos responden `503 notifications_unavailable` si las tablas no existen.
-  Opción recomendada: aplicar también `migrations/add_orion_notifications.sql`
-  (idempotente, 3 tablas aisladas de ORIÓN) para que la lista de avisos ya
-  funcione — sin outbox causal ni push.
-- Dependencia de esquema: solo tablas ya existentes
-  (`institutional_dca_cycles`, `fisco_operations`, `fisco_lots`,
-  `fisco_disposals`, `fisco_summary`) + `MarketDataService`.
-- **NO incluye** el motor IDCA ni cambios de concurrencia de esta rama.
-- Impacto en el bot real: reinicio del proceso upstream en ventana acordada;
-  las rutas nuevas son GET de solo lectura y el scan de avisos es best-effort
-  (errores en log, nunca bloquea el runtime).
+- **A — Gateway**: `deploy/orion/read-only-server.orion-readonly.mjs`,
+  construido sobre la versión desplegada con solo 6 cambios indispensables;
+  pairing/sesiones/`devices.json` byte a byte igual. Diferidos: `unpair`,
+  re-canje idempotente, `serializePair`.
+- **B — Upstream de solo lectura**: 6 archivos trasplantados +
+  `routes.ts.patch` (2 hunks) sobre `5f53923`. Sin migraciones, sin motor
+  IDCA, sin avisos. Requiere `NXV2_GATEWAY_AUTHORITY_ORIGIN`.
+- **C — Avisos/push**: `add_orion_notifications.sql` + migración 097 +
+  `ORION_NOTIFICATIONS=1` + VAPID/FCM. Autorización específica aparte.
 
-### Etapa C — Avisos y push (separada, autorización aparte)
+## Prechecks (SOLO LECTURA — nada de escrituras ni backups todavía)
 
-- `migrations/add_orion_notifications.sql` (si no se aplicó en B) +
-  `db/migrations/097_orion_notification_domain_outbox.sql` (outbox causal,
-  entrega por dispositivo, preferencias) + VAPID/FCM + dispatcher.
-- 097 solo **añade** tablas; rollback = desactivar productor/dispatcher y,
-  si se requiere, `DROP` exclusivo de las tablas nuevas.
-
-### Fuera de alcance
-
-- Motor IDCA / concurrencia de esta rama: **no se despliega**.
-- #26 (Market Intelligence, noticias): diferido, no se ejecuta.
-
-## Prechecks (solo lectura, antes de cualquier cambio)
-
-- [ ] Identificar proceso/servicio del BFF y del upstream (systemd/pm2), puertos y archivo desplegado; `sha256sum` comparado con el candidato.
-- [ ] `GET /api/health` del upstream; estado del bot real.
-- [ ] Backup del archivo BFF actual (`.bak`) y de `devices.json` (registro permanente — nunca se toca ni rota).
+- [ ] `sha256sum` del BFF y del build desplegados == base `5f53923`
+      (BFF esperado: `c64bd137…45ac`). Si difieren → regenerar el paquete.
+- [ ] Identificar proceso/servicio del BFF y del upstream, puertos, rutas y
+      método de arranque; `GET /api/health` del upstream; estado del bot.
+- [ ] Confirmar que `devices.json` existe y es legible (sin copiarlo).
+- [ ] Verificar capacidad de backup (espacio/permisos), sin crear copias.
 - [ ] Confirmar `NXV2_GATEWAY_AUTHORITY_ORIGIN` resoluble desde el upstream.
 
-## Orden de despliegue propuesto
+## Aplicación y rollback (tras autorización)
 
-1. Etapa A (gateway) → reinicio del proceso BFF.
-2. Etapa B (upstream) → reinicio del proceso del bot en ventana acordada.
-3. Matriz de rutas (abajo) → si todo verde, fin de la intervención.
-4. Etapa C solo con autorización posterior.
+Orden: backups verificados → A (BFF) → matriz de rutas → B (upstream) →
+matriz completa. C solo con autorización aparte. Umbrales de parada:
+upstream no arranca, bot alterado, 5xx sostenidos o vínculo roto →
+restaurar `.bak` / revertir transplante (`patch -R` + archivos
+respaldados) y reiniciar. `devices.json` y código permanente intactos en
+cualquier escenario. Detalle exacto en `deploy/orion/MANIFEST.md`.
 
 ## Matriz de verificación post-despliegue (por ruta, con sesión real)
 
 | Ruta | Esperado |
 |---|---|
 | `/api/orion/v1/idca/cycles`, `/idca/status` | 200 + JSON + `ts` fresco |
-| `/api/orion/v1/market/ticker/BTC%2FUSD`, `/candles/BTC%2FUSD` | 200 (par codificado) o `price:null` honesto |
-| `/api/orion/v1/fiscal/summary|operations|lots|reports`, `/operations/:id` | 200 + datos reales; 400 en filtros inválidos; 404 en id ausente |
-| `/api/orion/notifications`, `/unread-count` | 200 o `503 notifications_unavailable` honesto |
+| `/api/orion/v1/market/ticker|candles/BTC%2FUSD` | 200 (par codificado) o `price:null` honesto |
+| `/api/orion/v1/fiscal/summary|operations|lots|reports`, `/operations/:id` | 200 + datos reales; 400 filtros; 404 id ausente |
+| `/api/orion/notifications`, `/unread-count` | `503 notifications_unavailable` (etapa B sin avisos) |
 | `/api/orion/market/snapshot`, `/api/orion/health` | 200 |
-| Sin token → | 401 en todas |
-| Sin `fisco:read` → rutas fiscal | 403 `fisco_read_permission_required` |
-| Ruta no listada | 403 `route_not_allowed` (gateway) / 404 upstream |
-
-## Umbrales de parada
-
-- El bot real se comporta distinto, el upstream no arranca, 5xx sostenidos,
-  o pérdida del vínculo → **parar y revertir inmediatamente**.
-
-## Rollback
-
-- A: restaurar `read-only-server.mjs.bak` + reiniciar BFF.
-- B: redeploy del build anterior + reinicio. Sin cambios de esquema en esta
-  etapa (o solo la migración aditiva de avisos).
-- `devices.json` y el código permanente **no se tocan ni rotan** en ningún
-  paso; el vínculo del Pixel 9 queda conservado.
-- La APK conserva paquete y firma QA; no se requiere desinstalar.
+| Sin token | 401 en todas |
+| Sin `fisco:read` → fiscal | 403 `fisco_read_permission_required` |
+| Sin `read` → resto orion | 403 `read_permission_required` |
+| Ruta no listada | 403 `route_not_allowed` / 404 upstream |
 
 ## Estado
 
 **SIN APROBAR** hasta nueva revisión TANGO y validación del propietario en
-Pixel 9. Este paquete está preparado y probado en aislamiento; su ejecución
-requiere autorización expresa.
+Pixel 9. Paquete preparado y probado en aislamiento; ejecución pendiente de
+autorización expresa.
