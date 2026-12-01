@@ -16,8 +16,10 @@ vi.mock("../OrionNotificationService", () => { throw new Error("OrionNotificatio
 vi.mock("../OrionNotificationProducer", () => { throw new Error("OrionNotificationProducer no debe cargarse en solo lectura"); });
 vi.mock("../OrionPushDispatcher", () => { throw new Error("OrionPushDispatcher no debe cargarse en solo lectura"); });
 vi.mock("../OrionRuntime", () => { throw new Error("OrionRuntime no debe cargarse en solo lectura"); });
+// La base desplegada (3ae1831) no tiene getPricePoint: solo
+// getFreshTickerSnapshot. Se simula exactamente esa forma.
 vi.mock("../../MarketDataService", () => ({ MarketDataService: {
-  getPricePoint: vi.fn(async () => ({ price: 1, providerTs: null, receivedAt: null, validity: "fresh", ageMs: 0, source: "test" })),
+  getFreshTickerSnapshot: vi.fn(async () => ({ ticker: { last: 95123 }, source: "KRAKEN_MARKET_DATA", fresh: true, ageMs: 500, fetchedAt: new Date("2026-01-02T00:00:00Z"), cached: false })),
   getCandles: vi.fn(async () => []),
 } }));
 
@@ -67,6 +69,12 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
       const res = await fetch(srv.base + route, { headers });
       expect(res.status, route).toBe(200);
     }
+    // Ticker sobre la base desplegada (sin getPricePoint): snapshot real.
+    const ticker = await fetch(srv.base + "/api/orion/v1/market/ticker/BTC%2FUSD", { headers });
+    expect(ticker.status).toBe(200);
+    const body = await ticker.json();
+    expect(body.price).toBe(95123);
+    expect(body.providerTs).toBeNull(); // nunca se inventa timestamp del proveedor
   });
 
   it("avisos responden 503 notifications_unavailable y push no existe", async () => {

@@ -81,8 +81,24 @@ describe("Gateway mínimo ORIÓN sobre la versión desplegada", () => {
     // Llamadas NO orion siguen sin Bearer al upstream (contrato desplegado intacto).
     await fetch(gw.base + "/api/health", { headers });
     expect(upstreamCalls.at(-1)?.auth).toBeNull();
-    // unpair no existe en la variante mínima: POST bloqueado como toda escritura.
-    expect((await post(gw.base, "/api/v2/auth/unpair", {}, token)).status).toBe(405);
+  });
+
+  it("desvinculación revocable: revoca en devices.json, purga sesión y permite re-vincular con el mismo código", async () => {
+    const unpair = await post(gw.base, "/api/v2/auth/unpair", {}, token);
+    expect(unpair.status).toBe(200);
+    // Token y desafíos invalidados de inmediato.
+    expect((await fetch(gw.base + "/api/orion/v1/idca/status", { headers: { Authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await post(gw.base, "/api/v2/session/challenge", { deviceId })).status).toBe(403);
+    const state = JSON.parse(await readFile(file, "utf8"));
+    expect(state.devices[deviceId].revoked).toBe(true);
+    expect(state.personal).toEqual(personal); // código permanente intacto
+    // El mismo código permanente re-vincula el mismo dispositivo sin rotación.
+    expect((await post(gw.base, "/api/v2/pair/redeem", { code, deviceId, publicKey })).status).toBe(200);
+    const challenge = await (await post(gw.base, "/api/v2/session/challenge", { deviceId })).json();
+    const signature = Buffer.from(await webcrypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(challenge.nonce))).toString("base64");
+    const session = await post(gw.base, "/api/v2/session/redeem", { deviceId, nonce: challenge.nonce, signature });
+    expect(session.status).toBe(200);
+    token = (await session.json()).token;
   });
 
   it("sin fisco:read las rutas fiscales ORIÓN devuelven fisco_read_permission_required", async () => {

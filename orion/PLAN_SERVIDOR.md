@@ -1,88 +1,64 @@
 # ORIÓN — Plan de intervención de servidor (paquete revisable, NO ejecutado)
 
 Documento de despliegue preparado para autorización expresa del propietario.
-**Nada de esto está desplegado ni ejecutado en VPS o base de datos reales.**
-El paquete concreto, checksums, pasos de aplicación y rollback viven en
-`deploy/orion/MANIFEST.md`.
+**Nada desplegado ni ejecutado en VPS o base de datos.** Paquete concreto,
+checksums completos, pasos y rollback: `deploy/orion/MANIFEST.md`.
 
-## Diagnóstico real del estado desplegado (evidencia Pixel 9, 02/12/2026)
+## Estado desplegado verificado (prechecks de solo lectura, 03/12/2026)
 
-- El gateway BFF desplegado corresponde al commit `5f53923` (WP4): su
-  `READ_ROUTES` no incluye `/api/orion/*` ni `X-Orion-Contract` en CORS.
-  Flujo real: sesión válida → `isReadPath` falso → `403 route_not_allowed`.
-- Corrección de un diagnóstico previo erróneo: un **401 sin sesión NO prueba
-  que la ruta exista** — la autenticación se evalúa antes que la allowlist.
-- El **upstream** desplegado (mismo SHA `5f53923`) ya contiene
-  `orion.routes.ts` y authV2 base, pero (a) no puede validar sesiones del
-  gateway (falta `authV2GatewayAuthority`), (b) arranca productor/scan/
-  dispatcher de avisos **incondicionalmente**, y (c) no tiene
-  `fiscal/lots` ni `fiscal/reports`.
-- La APK 0.3.3 muestra `route_not_allowed` como «El servidor todavía no
-  ofrece esta sección», distinto de permiso denegado, sesión inválida y sin
-  conexión. (La 0.3.2 anterior NO contenía este cambio.)
+- **Gateway BFF**: `nexa-readonly.service` en `/opt/nexa-ro/bff`, puerto
+  `127.0.0.1:3101`. Su SHA-256 es **idéntico** al blob de `5f53923` →
+  confirma que el `403 route_not_allowed` del Pixel 9 viene de su
+  `READ_ROUTES` (sin `/api/orion/*`, sin `X-Orion-Contract` en CORS).
+- **Upstream** (destino `NXV2_UPSTREAM=http://127.0.0.1:3020`): contenedor
+  `krakenbot-staging-app` (`/opt/krakenbot-staging`), fuente **`3ae1831`**.
+  **No tiene ORIÓN montado** (`/api/orion/health` → 404) ni authV2 ni
+  `getPricePoint`. Es el bot de *staging* al que apunta el BFF; el bot de
+  producción (`kraken-bot-app`, :3000) no forma parte del paquete.
+- `devices.json` en `/var/lib/nexa-ro` legible (600 `nexa-ro`), sin mostrar.
+- Corrección: la base real del upstream es `3ae1831`, no `5f53923` — el
+  paquete fue **regenerado** desde esa base.
 
-## Variante de solo lectura: sin avisos ni push de verdad
+## Etapas
 
-`server/services/orion/orionSetup.ts` registra ORIÓN en dos modos:
+- **A — Gateway**: `deploy/orion/read-only-server.orion-readonly.mjs`
+  construido sobre la versión desplegada verificada. 7 cambios:
+  allowlist `/api/orion/*`, roles `read`/`fisco:read`, par codificado, CORS
+  `X-Orion-Contract`, `deviceId` en `/api/v2/auth/session`, forward del
+  Bearer solo en orion, y **`/api/v2/auth/unpair` revocable** (revoca y
+  purga sesiones; el código permanente no se consume ni rota — la APK
+  0.3.3 ya llama a esta ruta y con ella «Desvincular» funciona).
+- **B — Upstream**: 8 archivos nuevos (authV2 authority/enforcement/
+  policy/service/runtime/drizzle-store, `orionSetup`, `orion.routes.ts`) +
+  `routes.ts.patch` (1 hunk: enforcement acotado a `/api/orion/*` +
+  `setupOrion`). Sin migraciones, sin motor IDCA, sin avisos
+  (`ORION_NOTIFICATIONS` sin definir → cero productor/scan/dispatcher).
+  Requiere `NXV2_GATEWAY_AUTHORITY_ORIGIN=http://127.0.0.1:3101`.
+- **C — Avisos/push**: fuera de este paquete; autorización específica.
 
-- **`notificationsEnabled` falso** (`ORION_NOTIFICATIONS` sin definir):
-  solo rutas GET de datos. No instancia ni importa
-  `OrionNotificationService/Producer/PushDispatcher/OrionRuntime`, no
-  programa `setInterval`/`setTimeout`, no escribe en ninguna tabla.
-  Las rutas de avisos responden `503 notifications_unavailable` y las de
-  push no se registran. Probado por `orionReadOnlySetup.test.ts` (arranque
-  sin tablas de avisos, cero timers, 200 en datos, 503 en avisos, 404 en
-  push).
-- **`notificationsEnabled` = true** (`ORION_NOTIFICATIONS=1`): además
-  servicio de avisos, productor causal y dispatcher (etapa C).
+## Variante de solo lectura verificada
 
-## Etapas (detalle y checksums en `deploy/orion/MANIFEST.md`)
+`orionSetup(notificationsEnabled:false)`: no instancia ni importa los
+módulos de avisos, cero timers, cero escrituras. Avisos → `503
+notifications_unavailable`, push → no registrado. `orion.routes.ts`
+degrada a `getFreshTickerSnapshot` en la base `3ae1831` (`providerTs:null`
+honesto). Probado: `orionReadOnlySetup.test.ts` + `orionGatewayMinimal.test.ts`.
 
-- **A — Gateway**: `deploy/orion/read-only-server.orion-readonly.mjs`,
-  construido sobre la versión desplegada con solo 6 cambios indispensables;
-  pairing/sesiones/`devices.json` byte a byte igual. Diferidos: `unpair`,
-  re-canje idempotente, `serializePair`.
-- **B — Upstream de solo lectura**: 6 archivos trasplantados +
-  `routes.ts.patch` (2 hunks) sobre `5f53923`. Sin migraciones, sin motor
-  IDCA, sin avisos. Requiere `NXV2_GATEWAY_AUTHORITY_ORIGIN`.
-- **C — Avisos/push**: `add_orion_notifications.sql` + migración 097 +
-  `ORION_NOTIFICATIONS=1` + VAPID/FCM. Autorización específica aparte.
+## Prechecks
 
-## Prechecks (SOLO LECTURA — nada de escrituras ni backups todavía)
+Ya ejecutados en solo lectura (resultado en MANIFEST). Antes de la
+aplicación solo queda: backups verificados por checksum (post-autorización)
+y confirmación del arranque/restart del servicio app del compose.
 
-- [ ] `sha256sum` del BFF y del build desplegados == base `5f53923`
-      (BFF esperado: `c64bd137…45ac`). Si difieren → regenerar el paquete.
-- [ ] Identificar proceso/servicio del BFF y del upstream, puertos, rutas y
-      método de arranque; `GET /api/health` del upstream; estado del bot.
-- [ ] Confirmar que `devices.json` existe y es legible (sin copiarlo).
-- [ ] Verificar capacidad de backup (espacio/permisos), sin crear copias.
-- [ ] Confirmar `NXV2_GATEWAY_AUTHORITY_ORIGIN` resoluble desde el upstream.
+## Aplicación y rollback
 
-## Aplicación y rollback (tras autorización)
-
-Orden: backups verificados → A (BFF) → matriz de rutas → B (upstream) →
-matriz completa. C solo con autorización aparte. Umbrales de parada:
-upstream no arranca, bot alterado, 5xx sostenidos o vínculo roto →
-restaurar `.bak` / revertir transplante (`patch -R` + archivos
-respaldados) y reiniciar. `devices.json` y código permanente intactos en
-cualquier escenario. Detalle exacto en `deploy/orion/MANIFEST.md`.
-
-## Matriz de verificación post-despliegue (por ruta, con sesión real)
-
-| Ruta | Esperado |
-|---|---|
-| `/api/orion/v1/idca/cycles`, `/idca/status` | 200 + JSON + `ts` fresco |
-| `/api/orion/v1/market/ticker|candles/BTC%2FUSD` | 200 (par codificado) o `price:null` honesto |
-| `/api/orion/v1/fiscal/summary|operations|lots|reports`, `/operations/:id` | 200 + datos reales; 400 filtros; 404 id ausente |
-| `/api/orion/notifications`, `/unread-count` | `503 notifications_unavailable` (etapa B sin avisos) |
-| `/api/orion/market/snapshot`, `/api/orion/health` | 200 |
-| Sin token | 401 en todas |
-| Sin `fisco:read` → fiscal | 403 `fisco_read_permission_required` |
-| Sin `read` → resto orion | 403 `read_permission_required` |
-| Ruta no listada | 403 `route_not_allowed` / 404 upstream |
+Orden: backups → A (restart `nexa-readonly`) → matriz → B (archivos +
+patch + `NXV2_GATEWAY_AUTHORITY_ORIGIN` + rebuild/restart del contenedor
+staging) → matriz completa. Parar si: upstream no arranca/healthy, bot
+alterado, 5xx sostenidos o vínculo roto. Rollback: `.bak` + restart (A);
+`git apply -R` + borrar archivos nuevos + rebuild + restart (B).
+`devices.json` y código permanente intactos en cualquier escenario.
 
 ## Estado
 
-**SIN APROBAR** hasta nueva revisión TANGO y validación del propietario en
-Pixel 9. Paquete preparado y probado en aislamiento; ejecución pendiente de
-autorización expresa.
+**SIN APROBAR** hasta TANGO y validación del propietario en Pixel 9.

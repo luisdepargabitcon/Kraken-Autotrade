@@ -269,6 +269,20 @@ export async function createReadOnlyServer({
     sessions.delete(getToken(req));
     res.json({ok:true});
   });
+  // Desvinculación revocable: marca el dispositivo como revocado y purga sus
+  // sesiones y desafíos. El código permanente NO se consume ni rota: el mismo
+  // código permite re-vincular el mismo u otro dispositivo.
+  app.post('/api/v2/auth/unpair',auth,async(req,res)=>{
+    const id=req.nexaSession.deviceId;
+    const previous=devices.get(id);
+    devices.set(id,{...previous,revoked:true});
+    try{await persist();}catch{
+      devices.set(id,previous);return res.status(503).json({error:'persistence_failed'});
+    }
+    for(const [token,s]of sessions)if(s.deviceId===id)sessions.delete(token);
+    for(const [nonce,ch]of challenges)if(ch.deviceId===id)challenges.delete(nonce);
+    res.json({ok:true});
+  });
   // Explicitly block every write action to trading routes, regardless of any UI mistakes.
   app.all('/api/*',async(req,res)=>{
     if(req.method!=='GET')return res.status(405).json({error:'read_only',message:'No se permiten operaciones ni cambios de trading'});

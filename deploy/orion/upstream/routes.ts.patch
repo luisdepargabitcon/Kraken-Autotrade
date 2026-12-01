@@ -1,58 +1,38 @@
-diff --git a/server/routes.ts b/server/routes.ts
-index b8cf800..57c3283 100644
 --- a/server/routes.ts
 +++ b/server/routes.ts
-@@ -105,7 +105,10 @@ export async function registerRoutes(
-   httpServer: Server,
-   app: Express
- ): Promise<Server> {
--  app.use(createAuthV2Enforcement({ service: await getAuthV2Service() }));
-+  const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
-+  const gatewayAuthority = configuredGatewayAuthority();
-+  if (gatewayAuthority) app.use(gatewayAuthority.proxy());
-+  app.use(createAuthV2Enforcement({ service: await getAuthV2Service(), gatewayAuthority }));
-   // Durable identity for financial operations first (fail-closed without the
-   // store); the memory layer remains as optimization for everything else.
-   app.use(createDurableFinancialIdempotency());
-@@ -221,33 +224,20 @@ export async function registerRoutes(
-     console.error('[startup] Failed to register auth v2 routes:', e?.message || e);
+@@ -200,7 +200,34 @@ export async function registerRoutes(
+     console.log('[startup] Institutional DCA routes registered');
+   } catch (e: any) {
+     console.error('[startup] Failed to register Institutional DCA routes:', e?.message || e);
    }
  
--  // ORIÓN — aplicación de observación de solo lectura: contratos, avisos y push.
-+  // ORIÓN — aplicación de observación de solo lectura: contratos de datos.
-+  // Los avisos/push son opt-in vía ORION_NOTIFICATIONS=1 y requieren las
-+  // migraciones de avisos (etapa C del plan de servidor); sin el flag el
-+  // arranque es de solo lectura: cero productor, scan, dispatcher o escrituras.
-   try {
--    const { registerOrionRoutes } = await import('./routes/orion.routes');
--    const { OrionNotificationService } = await import('./services/orion/OrionNotificationService');
--    const { OrionNotificationProducer } = await import('./services/orion/OrionNotificationProducer');
--    const { OrionPushDispatcher, createWebPushSender } = await import('./services/orion/OrionPushDispatcher');
++  // ORIÓN — aplicación de observación de solo lectura. El enforcement va
++  // ACOTADO a /api/orion/*: el resto de rutas conserva el comportamiento
++  // previo (el BFF autentica; el upstream no exige sesión en rutas legacy).
++  // Avisos/push opt-in vía ORION_NOTIFICATIONS=1 (etapa C); sin el flag el
++  // arranque no instancia productor, scan ni dispatcher.
++  try {
++    const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
++    const { createAuthV2Enforcement } = await import('./services/authV2/authV2Enforcement');
++    const { getAuthV2Service } = await import('./services/authV2/authV2Runtime');
++    const orionEnforcement = createAuthV2Enforcement({
++      service: await getAuthV2Service(),
++      gatewayAuthority: configuredGatewayAuthority(),
++    });
++    app.use((req: any, res: any, next: any) =>
++      req.path.startsWith("/api/orion/") ? orionEnforcement(req, res, next) : next());
 +    const { setupOrion } = await import('./services/orion/orionSetup');
-     const { db } = await import('./db');
--    const orionSvc = new OrionNotificationService(db);
--    const orionProducer = new OrionNotificationProducer(db, orionSvc);
--    const { setOrionProducer } = await import('./services/orion/OrionRuntime');
--    setOrionProducer(orionProducer);
--    registerOrionRoutes(app, {
++    const { db } = await import('./db');
 +    const { notifications } = await setupOrion(app, {
-       db,
--      notificationService: orionSvc,
--      producer: orionProducer,
-       resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
++      db,
++      resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
 +      notificationsEnabled: process.env.ORION_NOTIFICATIONS === '1',
-       vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
-     });
--    // Scheduler de escaneo: traduce hechos persistidos a avisos (idempotente por event_key).
--    const scanTimer = setInterval(() => { orionProducer.scan().catch(e => console.error('[orion] scan error', e?.message)); }, 5 * 60_000);
--    scanTimer.unref?.();
--    setTimeout(() => { orionProducer.scan().catch(() => {}); }, 30_000).unref?.();
--    // Dispatcher push con la app cerrada (VAPID si configurado; si no, avisos visibles al abrir).
--    const sender = await createWebPushSender();
--    const dispatcher = new OrionPushDispatcher(orionSvc, sender, 30_000);
--    dispatcher.start();
--    console.log('[startup] ORION routes + notification producer/push registered');
++      vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
++    });
 +    console.log(`[startup] ORION routes registered (notifications ${notifications ? 'enabled' : 'read-only'})`);
-   } catch (e: any) {
-     console.error('[startup] Failed to register ORION routes:', e?.message || e);
-   }
++  } catch (e: any) {
++    console.error('[startup] Failed to register ORION routes:', e?.message || e);
++  }
+   // Register IDCA Hybrid Intelligent Layers routes
+   try {
+     const { registerIdcaHybridRoutes } = await import('./routes/idcaHybrid.routes');

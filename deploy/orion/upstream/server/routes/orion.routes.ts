@@ -217,7 +217,22 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     const pair = String(req.params.pair || "");
     if (!/^[A-Z0-9]{1,12}\/USD$/.test(pair)) { res.status(400).json({ error: "invalid_pair" }); return; }
     try {
-      const point = await MarketDataService.getPricePoint(pair);
+      // getPricePoint expone validez/timestamps completos; en despliegues sobre
+      // bases antiguas sin ese método se degrada al snapshot fresco del ticker
+      // con los mismos campos honestos (providerTs queda null).
+      const point = typeof (MarketDataService as any).getPricePoint === "function"
+        ? await MarketDataService.getPricePoint(pair)
+        : await (async () => {
+            const s = await (MarketDataService as any).getFreshTickerSnapshot(pair);
+            return {
+              price: s?.ticker?.last ?? null,
+              providerTs: null,
+              receivedAt: s?.fetchedAt ?? null,
+              validity: s ? (s.fresh ? "valid" : "stale") : "unknown",
+              ageMs: s?.ageMs ?? null,
+              source: s?.source ?? null,
+            };
+          })();
       const observedAt = point.providerTs ?? point.receivedAt ?? null;
       res.json({
         pair,
