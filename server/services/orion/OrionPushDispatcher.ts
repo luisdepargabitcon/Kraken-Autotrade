@@ -13,12 +13,19 @@ export interface PushSender {
   (subscription: any, payload: string): Promise<void>;
 }
 
+export interface PushTransports {
+  web?: PushSender | null;
+  android?: PushSender | null;
+  fcm?: PushSender | null;
+  default?: PushSender | null;
+}
+
 export class OrionPushDispatcher {
   private timer?: NodeJS.Timeout;
   private running = false;
   constructor(
     private svc: OrionNotificationService,
-    private sendPush: PushSender | null,
+    private sendPush: PushSender | PushTransports | null,
     private intervalMs = 30_000,
   ) {}
 
@@ -38,51 +45,60 @@ export class OrionPushDispatcher {
     this.running = true;
     const out = { sent: 0, failed: 0, disabled: 0 };
     try {
-      const pending = await this.svc.pendingPush(20);
-      if (!pending.length) return out;
-      const subs = await this.svc.activeSubscriptions();
-      for (const notice of pending) {
-        if (!this.sendPush || !subs.length) {
-          await this.svc.markPushDisabled(notice.id);
-          out.disabled++;
+      // Materializa trabajos por dispositivo y desactiva solo los avisos que no
+      // tienen ningún destinatario elegible. El aviso permanece visible en app.
+      await this.svc.preparePushDeliveries(200);
+      out.disabled += await this.svc.disableUndeliveredNotices();
+      const jobs = await this.svc.claimPushDeliveries(50);
+      for (const job of jobs) {
+        const sender = this.senderFor(job.platform);
+        if (!sender) {
+          if (job.attempts >= 4) {
+            await this.svc.failDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`);
+            out.failed++;
+          } else {
+            await this.svc.requeueDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`);
+          }
           continue;
         }
         const payload = JSON.stringify({
-          title: notice.title,
-          body: notice.body,
-          eventKey: notice.eventKey,
-          kind: notice.kind,
+          title: job.title,
+          body: job.body,
+          eventKey: job.event_key,
+          kind: job.kind,
+          createdAt: job.created_at,
+          data: { eventKey: job.event_key, kind: job.kind, deepLink: "orion://notifications" },
         });
-        let anySent = false;
-        let lastError = "";
-        for (const sub of subs) {
-          try {
-            await this.sendPush(sub.subscription, payload);
-            anySent = true;
-          } catch (e: any) {
-            const status = Number(e?.statusCode ?? e?.status ?? 0);
-            if (status === 404 || status === 410) {
-              await this.svc.pruneSubscription(sub.endpoint).catch(() => {});
-            }
-            lastError = String(e?.message ?? e).slice(0, 200);
-          }
-        }
-        if (anySent) {
-          await this.svc.markPushSent(notice.id);
+        try {
+          await sender(job.subscription, payload);
+          await this.svc.markDeliverySent(job.delivery_id);
           out.sent++;
-        } else if (notice.attempts >= 4) {
-          // Reintentos agotados: fallo durable explícito; el aviso sigue visible en la app.
-          await this.svc.markPushFailed(notice.id, lastError || "all_subscriptions_failed");
-          out.failed++;
-        } else {
-          // Fallo transitorio: reintento en el siguiente ciclo (acotado por attempts).
-          await this.svc.requeuePush(notice.id, lastError || "retry");
+        } catch (e: any) {
+          const status = Number(e?.statusCode ?? e?.status ?? 0);
+          if (status === 404 || status === 410) {
+            await this.svc.pruneSubscription(job.endpoint).catch(() => {});
+          }
+          const msg = String(e?.message ?? e).slice(0, 200);
+          if (job.attempts >= 4 || status === 404 || status === 410) {
+            await this.svc.failDelivery(job.delivery_id, msg || `status_${status}`);
+            out.failed++;
+          } else {
+            await this.svc.requeueDelivery(job.delivery_id, msg || "retry");
+          }
         }
       }
       return out;
     } finally {
       this.running = false;
     }
+  }
+
+  private senderFor(platform: unknown): PushSender | null {
+    if (typeof this.sendPush === "function") return this.sendPush;
+    const p = String(platform || "web").toLowerCase();
+    if (!this.sendPush) return null;
+    if (p.includes("android") || p.includes("fcm")) return this.sendPush.android ?? this.sendPush.fcm ?? this.sendPush.default ?? null;
+    return this.sendPush.web ?? this.sendPush.default ?? null;
   }
 }
 

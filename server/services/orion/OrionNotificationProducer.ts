@@ -9,10 +9,10 @@
  *    (buy_count por sí solo no acredita compra confirmada); un cierre total requiere
  *    venta final filled y cantidad residual VÁLIDA — la ausencia o invalidez de la
  *    cantidad jamás equivale a cero (no se notifica cierre, queda para reconciliación).
- *  - Watermark durable incremental (orion_notification_state): el scan procesa solo
- *    filas nuevas desde la última marca, con paginación completa — no "últimos N".
- *    Arranque inicial sin lluvia: el primer scan siembra el watermark sin emitir
- *    avisos históricos masivos (solo el más reciente de cada tipo, si existe).
+ *  - Outbox causal durable (orion_domain_events): los triggers registran la
+ *    transición persistida (fill, cierre, persistencia fiscal) en orden de commit.
+ *    Una orden antigua que se confirma tarde genera una transición nueva; el cursor
+ *    nunca la descarta por tener un ID inferior a la marca previa.
  *  - Fiscal: esquema real (op_type/executed_at/created_at); la clave usa la fecha de
  *    persistencia (created_at), no la de ejecución, para que una importación tardía
  *    no finja antigüedad ni dispare lluvia.
@@ -47,8 +47,7 @@ const PAGE = 200;
 
 interface Watermark {
   initialized: boolean;
-  lastCycleEventId: number;   // máximo institutional_dca_orders.id procesado
-  lastFiscoId: number;        // máximo fisco_operations.id procesado
+  lastDomainEventId: number;  // cursor causal durable sobre orion_domain_events
 }
 
 export class OrionNotificationProducer {
@@ -58,8 +57,7 @@ export class OrionNotificationProducer {
     const w = await this.svc.getState(WATERMARK_KEY);
     return {
       initialized: !!w?.initialized,
-      lastCycleEventId: Number(w?.lastCycleEventId ?? 0),
-      lastFiscoId: Number(w?.lastFiscoId ?? 0),
+      lastDomainEventId: Number(w?.lastDomainEventId ?? w?.lastCycleEventId ?? 0),
     };
   }
   private async saveWatermark(w: Watermark): Promise<void> {
@@ -67,75 +65,34 @@ export class OrionNotificationProducer {
   }
 
   /**
-   * Escaneo incremental por watermark. Primera ejecución: siembra la marca con los
-   * máximos actuales y emite únicamente el aviso vigente más reciente de cada tipo
-   * (si existe), evitando la lluvia de avisos históricos.
+   * Escaneo causal sobre el outbox durable de transiciones. El cursor consume
+   * orion_domain_events.id (orden de commit del hecho), no el ID de la orden:
+   * una orden antigua que pasa a filled tarde emite una transición nueva y jamás
+   * queda fuera por estar por debajo del último ID observado.
    */
   async scan(): Promise<{ published: number; scanned: { cycleEvents: number; fiscal: number }; initialized: boolean }> {
     let published = 0;
     const wm = await this.loadWatermark();
     const firstRun = !wm.initialized;
-
-    // ── Eventos de ciclo nuevos: órdenes filled ligadas a ciclos ──
-    // Apertura: primera compra filled del ciclo. Cierre: ciclo closed con venta final
-    // filled y residual válido cero. Ambos con evidencia execution_status='filled'.
-    let maxOrderId = wm.lastCycleEventId;
+    let maxDomainEventId = wm.lastDomainEventId;
     let scannedEvents = 0;
+    let scannedFiscal = 0;
+
     for (;;) {
       const batch = rows(await this.db.execute(sql`
-        select o.id as order_id, o.cycle_id, o.side, o.order_type, o.mode, o.price, o.executed_at,
-               c.pair, c.status as cycle_status, c.capital_used_usd, c.avg_entry_price,
-               c.realized_pnl_usd, c.close_reason, c.total_quantity, c.started_at, c.closed_at
-        from institutional_dca_orders o
-        join institutional_dca_cycles c on c.id = o.cycle_id
-        where o.id > ${maxOrderId}
-          and o.execution_status = 'filled'
-          and o.voided_at is null
-        order by o.id asc
+        select id, event_type, aggregate_id
+        from orion_domain_events
+        where id > ${maxDomainEventId}
+        order by id asc
         limit ${PAGE}`));
       if (!batch.length) break;
-      scannedEvents += batch.length;
-      for (const ev of batch) {
-        maxOrderId = Math.max(maxOrderId, Number(ev.order_id));
-        if (!firstRun) {
-          published += await this.publishFromCycleEvent(ev);
-        }
+      for (const event of batch) {
+        maxDomainEventId = Math.max(maxDomainEventId, Number(event.id));
+        if (event.event_type === "fiscal_persisted") scannedFiscal++;
+        else scannedEvents++;
+        if (!firstRun) published += await this.consumeDomainEvent(event);
       }
       if (batch.length < PAGE) break;
-    }
-
-    // ── Operaciones fiscales nuevas por persistencia (created_at), no ejecución ──
-    let maxFiscoId = wm.lastFiscoId;
-    let scannedFiscal = 0;
-    try {
-      for (;;) {
-        const batch = rows(await this.db.execute(sql`
-          select id, op_type, asset, exchange, amount, total_eur, executed_at, created_at
-          from fisco_operations
-          where id > ${maxFiscoId}
-          order by id asc
-          limit ${PAGE}`));
-        if (!batch.length) break;
-        scannedFiscal += batch.length;
-        for (const op of batch) {
-          maxFiscoId = Math.max(maxFiscoId, Number(op.id));
-          if (!firstRun) {
-            const tipo = opTypeLabel(op.op_type);
-            const r = await this.svc.publish({
-              eventKey: OrionKeys.fiscal(op.id),
-              kind: "fiscal",
-              title: `${tipo} registrada en el histórico fiscal`,
-              body: `${tipo} de ${op.asset ?? "activo"} persistida desde ${op.exchange ?? "la plataforma"}${op.total_eur != null ? ` por ${eur(op.total_eur)}` : ""}. Disponible en la sección Fiscal.`,
-              payload: { operationId: op.id, type: op.op_type, asset: op.asset, platform: op.exchange },
-              ts: op.created_at ? new Date(op.created_at).getTime() : undefined,
-            });
-            if (r.inserted) published++;
-          }
-        }
-        if (batch.length < PAGE) break;
-      }
-    } catch {
-      // tabla fiscal ausente en este despliegue: no bloquea el resto de avisos
     }
 
     if (firstRun) {
@@ -143,8 +100,57 @@ export class OrionNotificationProducer {
       published += await this.seedLatestRelevant();
     }
 
-    await this.saveWatermark({ initialized: true, lastCycleEventId: maxOrderId, lastFiscoId: maxFiscoId });
+    await this.saveWatermark({ initialized: true, lastDomainEventId: maxDomainEventId });
     return { published, scanned: { cycleEvents: scannedEvents, fiscal: scannedFiscal }, initialized: firstRun };
+  }
+
+  /** Traduce una transición durable del dominio al aviso correspondiente. */
+  private async consumeDomainEvent(event: any): Promise<number> {
+    if (event.event_type === "order_filled") {
+      const ev = rows(await this.db.execute(sql`
+        select o.id as order_id, o.cycle_id, o.side, o.order_type, o.mode, o.price, o.executed_at,
+               c.pair, c.status as cycle_status, c.capital_used_usd, c.avg_entry_price,
+               c.realized_pnl_usd, c.close_reason, c.total_quantity, c.started_at, c.closed_at
+        from institutional_dca_orders o
+        join institutional_dca_cycles c on c.id = o.cycle_id
+        where o.id = ${event.aggregate_id}`))[0];
+      return ev ? this.publishFromCycleEvent(ev) : 0;
+    }
+
+    if (event.event_type === "cycle_closed") {
+      // El cierre puede persistir después del fill de venta. Reevaluamos el ciclo
+      // con su última venta filled; event_key deduplica repeticiones.
+      const ev = rows(await this.db.execute(sql`
+        select o.id as order_id, o.cycle_id, o.side, o.order_type, o.mode, o.price, o.executed_at,
+               c.pair, c.status as cycle_status, c.capital_used_usd, c.avg_entry_price,
+               c.realized_pnl_usd, c.close_reason, c.total_quantity, c.started_at, c.closed_at
+        from institutional_dca_cycles c
+        left join lateral (
+          select * from institutional_dca_orders x
+          where x.cycle_id = c.id and x.side = 'sell' and x.execution_status = 'filled' and x.voided_at is null
+          order by x.id desc limit 1
+        ) o on true
+        where c.id = ${event.aggregate_id}`))[0];
+      return ev?.order_id ? this.publishFromCycleEvent(ev) : 0;
+    }
+
+    if (event.event_type === "fiscal_persisted") {
+      const op = rows(await this.db.execute(sql`
+        select id, op_type, asset, exchange, amount, total_eur, executed_at, created_at
+        from fisco_operations where id = ${event.aggregate_id}`))[0];
+      if (!op) return 0;
+      const tipo = opTypeLabel(op.op_type);
+      const r = await this.svc.publish({
+        eventKey: OrionKeys.fiscal(op.id),
+        kind: "fiscal",
+        title: `${tipo} registrada en el histórico fiscal`,
+        body: `${tipo} de ${op.asset ?? "activo"} persistida desde ${op.exchange ?? "la plataforma"}${op.total_eur != null ? ` por ${eur(op.total_eur)}` : ""}. Disponible en la sección Fiscal.`,
+        payload: { operationId: op.id, type: op.op_type, asset: op.asset, platform: op.exchange },
+        ts: op.created_at ? new Date(op.created_at).getTime() : undefined,
+      });
+      return r.inserted ? 1 : 0;
+    }
+    return 0;
   }
 
   /** Emite el aviso correspondiente a un evento de ciclo con evidencia filled. */

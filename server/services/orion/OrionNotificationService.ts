@@ -108,25 +108,173 @@ export class OrionNotificationService {
     await this.db.execute(sql`update orion_notifications set push_last_error=${String(error).slice(0, 300)}, push_attempts=push_attempts+1 where id=${id}`);
   }
 
-  // ── Suscripciones push ──────────────────────────────────────────
+  // ── Suscripciones push y entrega por dispositivo ────────────────
   async saveSubscription(deviceId: string, subscription: unknown, platform: string): Promise<void> {
     const endpoint = (subscription as any)?.endpoint;
     if (typeof endpoint !== "string" || endpoint.length < 10 || endpoint.length > 1000) throw new Error("invalid_endpoint");
-    await this.db.execute(sql`
+    const saved = rows(await this.db.execute(sql`
       insert into orion_push_subscriptions (device_id, endpoint, subscription, platform)
       values (${deviceId}, ${endpoint}, ${JSON.stringify(subscription)}::jsonb, ${platform.slice(0, 40)})
-      on conflict (endpoint) do update set device_id=excluded.device_id, subscription=excluded.subscription, platform=excluded.platform, revoked_at=null`);
+      on conflict (endpoint) do update set device_id=excluded.device_id, subscription=excluded.subscription, platform=excluded.platform, revoked_at=null
+      returning id`))[0];
+    // Un dispositivo nuevo o reactivado puede recibir avisos vigentes existentes.
+    await this.ensureDeliveriesForSubscription(Number(saved.id));
   }
   async removeSubscription(endpoint: string): Promise<void> {
     await this.db.execute(sql`update orion_push_subscriptions set revoked_at=now() where endpoint=${endpoint}`);
   }
-  async activeSubscriptions(): Promise<{ id: number; deviceId: string; endpoint: string; subscription: any }[]> {
+  async removeSubscriptionForDevice(deviceId: string, endpoint: string): Promise<void> {
+    await this.db.execute(sql`update orion_push_subscriptions set revoked_at=now() where endpoint=${endpoint} and device_id=${deviceId}`);
+  }
+  async activeSubscriptions(): Promise<{ id: number; deviceId: string; endpoint: string; subscription: any; platform: string }[]> {
     return rows(await this.db.execute(sql`
-      select id, device_id, endpoint, subscription from orion_push_subscriptions where revoked_at is null`))
-      .map(r => ({ id: Number(r.id), deviceId: r.device_id, endpoint: r.endpoint, subscription: r.subscription }));
+      select id, device_id, endpoint, subscription, platform from orion_push_subscriptions where revoked_at is null`))
+      .map(r => ({ id: Number(r.id), deviceId: r.device_id, endpoint: r.endpoint, subscription: r.subscription, platform: r.platform }));
   }
   async pruneSubscription(endpoint: string): Promise<void> {
     await this.db.execute(sql`delete from orion_push_subscriptions where endpoint=${endpoint}`);
+  }
+
+  /** Preferencias autenticadas por dispositivo para los cuatro tipos obligatorios. */
+  async savePushPreferences(deviceId: string, prefs: Partial<Record<OrionNoticeKind, boolean>>): Promise<void> {
+    for (const kind of ["apertura", "cierre", "oportunidad", "fiscal"] as const) {
+      if (typeof prefs[kind] !== "boolean") continue;
+      await this.db.execute(sql`
+        insert into orion_push_preferences (device_id, kind, enabled, updated_at)
+        values (${deviceId}, ${kind}, ${prefs[kind]}, now())
+        on conflict (device_id, kind) do update set enabled=excluded.enabled, updated_at=now()`);
+    }
+    // Reevalúa entregas: desactivadas => disabled; reactivadas => pendientes.
+    await this.db.execute(sql`
+      update orion_notification_deliveries d set status='disabled', updated_at=now()
+      from orion_push_subscriptions s, orion_notifications n, orion_push_preferences p
+      where d.subscription_id=s.id and d.notification_id=n.id and p.device_id=s.device_id and p.kind=n.kind
+        and s.device_id=${deviceId} and p.enabled=false and d.status in ('pending','sending')`);
+    await this.preparePushDeliveries(500);
+  }
+  async pushPreferences(deviceId: string): Promise<Record<OrionNoticeKind, boolean>> {
+    const rs = rows(await this.db.execute(sql`select kind, enabled from orion_push_preferences where device_id=${deviceId}`));
+    const out = { apertura: true, cierre: true, oportunidad: true, fiscal: true } as Record<OrionNoticeKind, boolean>;
+    for (const r of rs) if (out.hasOwnProperty(r.kind)) out[r.kind as OrionNoticeKind] = !!r.enabled;
+    return out;
+  }
+
+  /**
+   * Materializa trabajos pendientes por aviso+suscripción respetando preferencias.
+   * Dedup por UNIQUE(notification_id, subscription_id).
+   */
+  async preparePushDeliveries(limit = 200): Promise<number> {
+    const rs = rows(await this.db.execute(sql`
+      insert into orion_notification_deliveries (notification_id, subscription_id)
+      select n.id, s.id
+      from orion_notifications n
+      join orion_push_subscriptions s on s.revoked_at is null
+      left join orion_push_preferences p on p.device_id = s.device_id and p.kind = n.kind
+      where n.push_status = 'pending'
+        and (n.expires_at is null or n.expires_at > ${new Date(this.now())})
+        and coalesce(p.enabled, true) = true
+      order by n.created_at asc
+      limit ${limit}
+      on conflict (notification_id, subscription_id) do nothing
+      returning id`));
+    return rs.length;
+  }
+
+  private async ensureDeliveriesForSubscription(subscriptionId: number): Promise<void> {
+    const rs = rows(await this.db.execute(sql`
+      insert into orion_notification_deliveries (notification_id, subscription_id)
+      select n.id, ${subscriptionId}
+      from orion_notifications n
+      join orion_push_subscriptions s on s.id=${subscriptionId} and s.revoked_at is null
+      left join orion_push_preferences p on p.device_id=s.device_id and p.kind=n.kind
+      where (n.expires_at is null or n.expires_at > ${new Date(this.now())})
+        and coalesce(p.enabled, true)=true
+      on conflict (notification_id, subscription_id) do update
+        set status = case when orion_notification_deliveries.status in ('failed','disabled') then 'pending' else orion_notification_deliveries.status end,
+            updated_at = now()
+      returning notification_id`));
+    if (rs.length) {
+      await this.db.execute(sql`
+        update orion_notifications n set push_status='pending'
+        where n.id in (select notification_id from orion_notification_deliveries where subscription_id=${subscriptionId} and status='pending')`);
+    }
+  }
+
+  /** Avisos vigentes sin ningún dispositivo elegible: conservados, no empujables. */
+  async disableUndeliveredNotices(): Promise<number> {
+    const rs = rows(await this.db.execute(sql`
+      update orion_notifications set push_status='disabled'
+      where id in (
+        select n.id from orion_notifications n
+        where n.push_status='pending'
+          and (n.expires_at is null or n.expires_at > ${new Date(this.now())})
+          and not exists (
+            select 1 from orion_notification_deliveries d
+            join orion_push_subscriptions s on s.id=d.subscription_id and s.revoked_at is null
+            where d.notification_id=n.id and d.status in ('pending','sending','sent','failed')
+          )
+      )
+      returning id`));
+    return rs.length;
+  }
+
+  /** Reclama trabajos de forma segura entre procesos (SKIP LOCKED). */
+  async claimPushDeliveries(limit = 50): Promise<any[]> {
+    return rows(await this.db.execute(sql`
+      with picked as (
+        select d2.id, d2.notification_id, d2.subscription_id, d2.attempts,
+               n.event_key, n.kind, n.title, n.body, n.payload, n.created_at,
+               s.endpoint, s.subscription, s.platform, s.device_id
+        from orion_notification_deliveries d2
+        join orion_notifications n on n.id=d2.notification_id
+        join orion_push_subscriptions s on s.id=d2.subscription_id and s.revoked_at is null
+        where (d2.status='pending' or (d2.status='sending' and d2.updated_at < now() - interval '5 minutes'))
+          and (n.expires_at is null or n.expires_at > ${new Date(this.now())})
+        order by d2.id asc
+        limit ${limit}
+        for update skip locked
+      )
+      update orion_notification_deliveries d set status='sending', updated_at=now()
+      from picked p
+      where d.id = p.id
+      returning d.id as delivery_id, p.notification_id, p.subscription_id, p.attempts,
+                p.event_key, p.kind, p.title, p.body, p.payload, p.created_at,
+                p.endpoint, p.subscription, p.platform, p.device_id`));
+  }
+  async markDeliverySent(deliveryId: number): Promise<void> {
+    await this.db.execute(sql`update orion_notification_deliveries set status='sent', sent_at=now(), attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+    await this.refreshNoticePushStatus(deliveryId);
+  }
+  async requeueDelivery(deliveryId: number, error: string): Promise<void> {
+    await this.db.execute(sql`update orion_notification_deliveries set status='pending', last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+    await this.refreshNoticePushStatus(deliveryId);
+  }
+  async failDelivery(deliveryId: number, error: string): Promise<void> {
+    await this.db.execute(sql`update orion_notification_deliveries set status='failed', last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+    await this.refreshNoticePushStatus(deliveryId);
+  }
+  async disableDelivery(deliveryId: number): Promise<void> {
+    await this.db.execute(sql`update orion_notification_deliveries set status='disabled', updated_at=now() where id=${deliveryId}`);
+    await this.refreshNoticePushStatus(deliveryId);
+  }
+
+  /** Estado agregado honesto: sent solo cuando todas las entregas activas terminaron. */
+  private async refreshNoticePushStatus(deliveryId: number): Promise<void> {
+    const n = rows(await this.db.execute(sql`select notification_id from orion_notification_deliveries where id=${deliveryId}`))[0];
+    if (!n) return;
+    await this.db.execute(sql`
+      update orion_notifications n set push_status = coalesce((
+        select case
+          when count(*) filter (where d.status in ('pending','sending')) > 0 then 'pending'
+          when count(*) filter (where d.status = 'failed') > 0 then 'failed'
+          when count(*) filter (where d.status = 'sent') > 0 then 'sent'
+          else 'disabled'
+        end
+        from orion_notification_deliveries d
+        join orion_push_subscriptions s on s.id=d.subscription_id and s.revoked_at is null
+        where d.notification_id = ${n.notification_id}
+      ), 'pending')
+      where n.id=${n.notification_id}`);
   }
 
   // ── Estado auxiliar durable (p. ej. última evaluación de oportunidad) ──

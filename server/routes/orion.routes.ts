@@ -76,10 +76,26 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
   }));
 
   app.post("/api/orion/push/unsubscribe", asyncRoute(async (req, res) => {
-    if (!(await requireDevice(req, res))) return;
+    const d = await requireDevice(req, res);
+    if (!d) return;
     const endpoint = req.body?.endpoint;
-    if (typeof endpoint === "string") await svc.removeSubscription(endpoint);
+    if (typeof endpoint === "string") await svc.removeSubscriptionForDevice(d.deviceId, endpoint);
     res.json({ ok: true });
+  }));
+
+  app.get("/api/orion/push/preferences", asyncRoute(async (req, res) => {
+    const d = await requireDevice(req, res);
+    if (!d) return;
+    res.json({ preferences: await svc.pushPreferences(d.deviceId) });
+  }));
+
+  app.post("/api/orion/push/preferences", asyncRoute(async (req, res) => {
+    const d = await requireDevice(req, res);
+    if (!d) return;
+    const prefs = req.body?.preferences;
+    if (!prefs || typeof prefs !== "object") { res.status(400).json({ error: "preferences_required" }); return; }
+    await svc.savePushPreferences(d.deviceId, prefs);
+    res.json({ ok: true, preferences: await svc.pushPreferences(d.deviceId) });
   }));
 
   // ── Snapshot de cartera consolidado (solo lectura, agregado defensivo) ──
@@ -177,11 +193,21 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     const pair = String(req.params.pair || "");
     if (!/^[A-Z0-9]{1,12}\/USD$/.test(pair)) { res.status(400).json({ error: "invalid_pair" }); return; }
     try {
-      const price = await MarketDataService.getPrice(pair);
-      const valid = Number.isFinite(price) && price > 0;
-      res.json({ pair, price: valid ? price : null, ts: new Date().toISOString(), source: valid ? "market-data-service" : null });
+      const point = await MarketDataService.getPricePoint(pair);
+      const observedAt = point.providerTs ?? point.receivedAt ?? null;
+      res.json({
+        pair,
+        price: point.price,
+        ts: observedAt ? new Date(observedAt).toISOString() : null,
+        providerTs: point.providerTs ? new Date(point.providerTs).toISOString() : null,
+        receivedAt: point.receivedAt ? new Date(point.receivedAt).toISOString() : null,
+        validity: point.validity,
+        ageMs: point.ageMs,
+        source: point.source,
+        serverTime: new Date().toISOString(),
+      });
     } catch {
-      res.json({ pair, price: null, ts: new Date().toISOString(), source: null });
+      res.json({ pair, price: null, ts: null, source: null, validity: "unknown", serverTime: new Date().toISOString() });
     }
   }));
 
@@ -190,15 +216,35 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     const pair = String(req.params.pair || "");
     if (!/^[A-Z0-9]{1,12}\/USD$/.test(pair)) { res.status(400).json({ error: "invalid_pair" }); return; }
     const tf = ["15m", "1h", "4h", "1d"].includes(String(req.query.timeframe)) ? String(req.query.timeframe) as any : "1h";
+    const fromMs = req.query.from ? Date.parse(String(req.query.from)) : null;
+    const toMs = req.query.to ? Date.parse(String(req.query.to)) : null;
+    if ((req.query.from && !Number.isFinite(fromMs)) || (req.query.to && !Number.isFinite(toMs)) || (fromMs != null && toMs != null && fromMs > toMs)) {
+      res.status(400).json({ error: "invalid_range" });
+      return;
+    }
     try {
       const ohlc = await MarketDataService.getCandles(pair, tf);
-      const candles = (Array.isArray(ohlc) ? ohlc : []).map(c => ({
+      const all = (Array.isArray(ohlc) ? ohlc : []).map(c => ({
         t: typeof c.time === "number" ? new Date(c.time * (c.time < 1e12 ? 1000 : 1)).toISOString() : null,
         o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
       })).filter(c => c.t && Number.isFinite(c.c));
-      res.json({ candles, pair, timeframe: tf, serverTime: new Date().toISOString() });
+      const toExclusive = toMs != null ? toMs + 24 * 3600e3 : null; // selector de fecha incluye el día completo
+      const candles = all.filter(c => (fromMs == null || Date.parse(c.t!) >= fromMs) && (toExclusive == null || Date.parse(c.t!) < toExclusive));
+      res.json({
+        candles,
+        pair,
+        timeframe: tf,
+        requestedRange: fromMs != null || toMs != null ? { from: req.query.from ?? null, to: req.query.to ?? null } : null,
+        coverage: {
+          availableCandles: all.length,
+          returnedCandles: candles.length,
+          historyLimited: candles.length === all.length,
+          note: "El histórico disponible es el del proveedor/caché del servicio de mercado; el intervalo solicitado se aplica sobre esa serie real.",
+        },
+        serverTime: new Date().toISOString(),
+      });
     } catch {
-      res.json({ candles: [], pair, timeframe: tf, serverTime: new Date().toISOString() });
+      res.json({ candles: [], pair, timeframe: tf, coverage: { availableCandles: 0, returnedCandles: 0, historyLimited: false }, serverTime: new Date().toISOString() });
     }
   }));
 
@@ -210,17 +256,32 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     if (!(await requireDevice(req, res))) return;
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 300);
     const offset = Math.max(Number(req.query.offset) || 0, 0);
+    const year = req.query.year ? Number(req.query.year) : null;
+    const asset = req.query.asset ? String(req.query.asset).toUpperCase() : null;
+    const type = req.query.type ? String(req.query.type) : null;
+    if ((req.query.year && (!Number.isInteger(year) || (year as number) < 1900 || (year as number) > 2200)) ||
+        (type && !["trade_buy","trade_sell","deposit","withdrawal","conversion","staking"].includes(type)) ||
+        (asset && !/^[A-Z0-9]{1,16}$/.test(asset))) {
+      res.status(400).json({ error: "invalid_fiscal_filter" });
+      return;
+    }
     let rs: any[];
+    let total = 0;
     try {
+      let where = sql`where 1=1`;
+      if (year != null) where = sql`${where} and extract(year from executed_at)::int = ${year}`;
+      if (type) where = sql`${where} and op_type = ${type}`;
+      if (asset) where = sql`${where} and upper(asset) = ${asset}`;
+      total = Number(rows(await db.execute(sql`select count(*)::int as c from fisco_operations ${where}`))[0]?.c ?? 0);
       rs = rows(await db.execute(sql`
         select id, exchange, external_id, op_type, asset, amount, price_eur, total_eur,
                fee_eur, counter_asset, pair, executed_at, created_at
-        from fisco_operations order by executed_at desc limit ${limit} offset ${offset}`));
+        from fisco_operations ${where} order by executed_at desc limit ${limit} offset ${offset}`));
     } catch (e: any) {
       res.status(503).json({ error: "fiscal_unavailable", detail: "El registro fiscal no está disponible en este momento." });
       return;
     }
-    res.json({ operations: rs.map(o => ({
+    res.json({ total, limit, offset, filters: { year, asset, type }, operations: rs.map(o => ({
       id: o.id,
       type: o.op_type ?? null,
       asset: o.asset ?? null,

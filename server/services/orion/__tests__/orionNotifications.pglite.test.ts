@@ -55,6 +55,8 @@ async function makeDb() {
   try { await pg.exec(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g])); } catch { }
   // Esquema REAL fiscal (migración 015)
   await pg.exec(mig("015_fisco_tables.sql"));
+  // Outbox causal ORIÓN: debe aplicarse después de las tablas del dominio reales.
+  await pg.exec(mig("097_orion_notification_domain_outbox.sql"));
   return { pg, db: drizzle(pg) };
 }
 function mig2(name: string): string {
@@ -229,6 +231,34 @@ describe("OrionPushDispatcher — entrega durable", () => {
     expect(sent).toBe(0);
   });
 
+  it("preferencias por dispositivo: un tipo desactivado no se empuja pero sigue visible", async () => {
+    const { db } = await makeDb();
+    const svc = new OrionNotificationService(db);
+    await svc.saveSubscription("dev1", { endpoint: "https://push.example/abc", keys: {} }, "web");
+    await svc.savePushPreferences("dev1", { apertura: false, cierre: true });
+    await svc.publish({ eventKey: "ap-off", kind: "apertura", title: "t" });
+    let sent = 0;
+    const disp = new OrionPushDispatcher(svc, async () => { sent++; }, 60e3);
+    await disp.tick();
+    expect(sent).toBe(0);
+    expect((await svc.listActive()).length).toBe(1);
+  });
+
+  it("suscripción nueva recibe aviso vigente existente sin duplicar dispositivos ya servidos", async () => {
+    const { db } = await makeDb();
+    const svc = new OrionNotificationService(db);
+    await svc.publish({ eventKey: "k1", kind: "cierre", title: "t" });
+    await svc.saveSubscription("dev1", { endpoint: "https://push.example/one", keys: {} }, "web");
+    const sentTo: string[] = [];
+    const disp = new OrionPushDispatcher(svc, async sub => { sentTo.push(sub.endpoint); }, 60e3);
+    await disp.tick();
+    await svc.saveSubscription("dev2", { endpoint: "https://push.example/two", keys: {} }, "web");
+    await disp.tick();
+    expect(sentTo).toEqual(["https://push.example/one", "https://push.example/two"]);
+    const deliveries = await db.execute(sql`select status, count(*)::int c from orion_notification_deliveries group by status`);
+    expect(deliveries.rows.find((r: any) => r.status === "sent")?.c).toBe(2);
+  });
+
   it("dos dispositivos: fallo en uno no impide entrega en el otro", async () => {
     const { db } = await makeDb();
     const svc = new OrionNotificationService(db);
@@ -239,6 +269,14 @@ describe("OrionPushDispatcher — entrega durable", () => {
       if (sub.endpoint.includes("bad")) throw new Error("fail");
     }, 60e3);
     expect((await disp.tick()).sent).toBe(1);
+    // Un solo dispositivo entregado NO marca el aviso como enviado globalmente.
+    const r = await db.execute(sql`select push_status from orion_notifications where event_key='k1'`);
+    expect((r.rows[0] as any).push_status).toBe("pending");
+    for (let i = 0; i < 4; i++) await disp.tick();
+    const deliveries = await db.execute(sql`select status from orion_notification_deliveries order by id`);
+    expect(deliveries.rows.map((x: any) => x.status).sort()).toEqual(["failed", "sent"]);
+    const final = await db.execute(sql`select push_status from orion_notifications where event_key='k1'`);
+    expect((final.rows[0] as any).push_status).toBe("failed");
   });
 });
 
@@ -331,6 +369,40 @@ describe("OrionNotificationProducer — evidencia real del esquema del bot", () 
     await seedOrder(db, { id: 601, cycle_id: 6, side: "sell", order_type: "final_sell", execution_status: "filled" });
     await prod.scan();
     expect((await svc.listActive()).find(n => n.kind === "cierre")).toBeUndefined();
+  });
+
+  it("cursor causal: una orden antigua que se confirma tarde no se pierde", async () => {
+    const { db } = await makeDb();
+    await seedCycle(db, { id: 70, status: "active" });
+    await seedCycle(db, { id: 71, status: "active" });
+    const svc = new OrionNotificationService(db);
+    const prod = new OrionNotificationProducer(db, svc);
+    await prod.scan();
+
+    // Se confirma primero una orden de ID superior; luego se reordena una orden
+    // pendiente de ID inferior. El outbox registra su transición tardía.
+    await seedOrder(db, { id: 900, cycle_id: 70, side: "buy", execution_status: "filled" });
+    await prod.scan();
+    await seedOrder(db, { id: 100, cycle_id: 71, side: "buy", execution_status: "pending" });
+    await db.execute(sql`UPDATE institutional_dca_orders SET execution_status='filled', reconciled_at=now() WHERE id=100`);
+    await prod.scan();
+
+    const openings = (await svc.listActive()).filter(n => n.kind === "apertura");
+    expect(openings.map(n => n.payload?.cycleId)).toEqual(expect.arrayContaining([70, 71]));
+  });
+
+  it("cursor causal: cierre persistido después del fill de venta también se detecta", async () => {
+    const { db } = await makeDb();
+    await seedCycle(db, { id: 72, status: "active" });
+    const svc = new OrionNotificationService(db);
+    const prod = new OrionNotificationProducer(db, svc);
+    await prod.scan();
+    await seedOrder(db, { id: 920, cycle_id: 72, side: "buy", execution_status: "filled" });
+    await seedOrder(db, { id: 921, cycle_id: 72, side: "sell", order_type: "final_sell", execution_status: "filled" });
+    await prod.scan(); // todavía no hay ciclo cerrado: no debe emitir cierre
+    await db.execute(sql`UPDATE institutional_dca_cycles SET status='closed', total_quantity='0', realized_pnl_usd='3', close_reason='take_profit', closed_at=now() WHERE id=72`);
+    await prod.scan();
+    expect((await svc.listActive()).find(n => n.kind === "cierre")).toBeDefined();
   });
 
   it("watermark: scan repetido no duplica; scan tras reinicio del productor tampoco", async () => {
