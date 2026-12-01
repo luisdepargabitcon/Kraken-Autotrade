@@ -15,6 +15,13 @@
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
 
+## Continuidad ORIÓN — P0 vinculación Pixel 9 (commit `3a14c9d`, release orion-v0.3.1-qa)
+
+- Incidencia: «Sin conexión con el servidor» tras introducir el código permanente. Diagnóstico en vivo solo lectura: DNS y TLS correctos, origen `https://localhost` permitido, pero el `OPTIONS` del gateway desplegado responde `Access-Control-Allow-Headers: Content-Type,Authorization,X-Bootstrap-Code` — **sin `X-Orion-Contract`**. El preflight del WebView rechazaba todas las peticiones. Causa: CORS, no el código personal.
+- Corrección solo cliente (`core.js` `orionFetch`): reintento sin la cabecera ante rechazo de transporte y capacidad recordada; si el reintento también falla, se restaura (pérdida de respuesta ≠ fallo CORS). 2 tests nuevos; suite cliente 25/25; `tsc` exit 0.
+- Candidata 0.3.1-qa publicada: versionCode 4, `com.orion.autotrade.qa`, firma QA idéntica (`febafa0b…3b13a`) → actualización válida sobre 0.3.0. APK SHA-256 `6c6250febf69474dbb594aa63417b864672a86b272b20905bb596f355de710dc`. Release/tag `orion-v0.3.1-qa` → `3a14c9d`. Comentario #24: 7327350241.
+- Pendiente: vinculación real en Pixel 9 (propietario), push FCM físico, migración 097 en servidor (autorización). SIN APROBAR.
+
 ## Continuidad ORIÓN — revisión TANGO 7324885664 (commits `8aeaccd`, `fa6babd`)
 
 - Cursor causal implementado: `OrionNotificationProducer` consume `orion_domain_events` (outbox por transición: `order_filled`, `cycle_closed`, `fiscal_persisted`) creado por triggers de la **migración 097** (`097_orion_notification_domain_outbox.sql`; renumerada desde 094 por colisión con `094_grid_protective_taker_fallback`). Fill tardío, cierre post-fill, reinicio del productor y siembra sin lluvia probados en PGlite con migraciones reales.
