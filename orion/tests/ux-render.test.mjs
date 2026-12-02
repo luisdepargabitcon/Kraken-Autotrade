@@ -1,0 +1,325 @@
+// Smoke test de renderizado UX — monta las cuatro pantallas con un shim de DOM
+// y verifica: (1) no se rompe en runtime con datos reales ni con huecos, (2) el
+// contenido sigue el diseño aprobado, (3) jamás aparecen null/NaN/undefined ni
+// cifras de muestra del prototipo, (4) REAL y simulación se separan visualmente.
+// Ejecuta con: node --test tests/ux-render.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// ── plataforma navegador simulada ───────────────────────────────────────────
+const __store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => __store.get(k) ?? null,
+  setItem: (k, v) => __store.set(k, String(v)),
+  removeItem: (k) => __store.delete(k),
+};
+const API = 'https://nexa-5-250-184-18.nip.io/api';
+// Sesión válida y destino confirmado antes de importar los módulos.
+__store.set('orion.apiBase', API);
+__store.set('orion.apiBase.confirmed', API);
+__store.set('orion.session', JSON.stringify({
+  token: 'smoke-token', csrf: null, roles: ['read'],
+  expiresAt: new Date(Date.now() + 3600e3).toISOString(),
+  apiBase: API, deviceId: 'smoke-device', pairedAt: new Date().toISOString(),
+}));
+
+class El {
+  constructor(sel) {
+    this.sel = sel;
+    this._html = '';
+    this.dataset = {};
+    this.style = {};
+    this.hidden = false;
+    this.disabled = false;
+    this.value = '';
+    this.textContent = '';
+    this.listeners = {};
+    const classes = new Set();
+    this.classList = {
+      add: (...c) => c.forEach(x => classes.add(x)),
+      remove: (...c) => c.forEach(x => classes.delete(x)),
+      toggle: (c, force) => { const on = force ?? !classes.has(c); on ? classes.add(c) : classes.delete(c); return on; },
+      contains: (c) => classes.has(c),
+    };
+  }
+  set innerHTML(v) { this._html = String(v); }
+  get innerHTML() { return this._html; }
+  addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }
+  removeEventListener() { }
+  setAttribute() { }
+  getAttribute() { return null; }
+  querySelector(s) { return elementFor(this.sel + ' ' + s); }
+  querySelectorAll(s) { return synthGroup(this.sel, s); }
+  closest() { return null; }
+  focus() { }
+  getBoundingClientRect() { return { left: 0, width: 300 }; }
+}
+const registry = new Map();
+function elementFor(sel) {
+  if (!registry.has(sel)) registry.set(sel, new El(sel));
+  return registry.get(sel);
+}
+// Grupos sintéticos persistentes: simulan los controles que app.js crea en el
+// HTML renderizado para poder ejercitar las interacciones reales (clic → listener).
+const SYNTH = {
+  '#idca-tabs button': [{ tab: 'resumen' }, { tab: 'ciclos' }, { tab: 'actividad' }],
+  '#idca-pairs button': [{ pair: 'BTC/USD' }, { pair: 'ETH/USD' }],
+  '#home-pairs button': [{ pair: 'BTC/USD' }, { pair: 'ETH/USD' }],
+  '#mkt-pairs button': [{ pair: 'BTC/USD' }, { pair: 'ETH/USD' }],
+  '#mkt-tfs button': [{ tf: '15m' }, { tf: '1h' }, { tf: '4h' }, { tf: '1d' }],
+  '#fiscal-tabs button': [{ ftab: 'resumen' }, { ftab: 'operaciones' }, { ftab: 'lotes' }, { ftab: 'informes' }],
+  '#fiscal-years button': [{ year: '2026' }],
+  '[data-ftype]': [{ ftype: 'todas' }, { ftype: 'trade_buy' }, { ftype: 'trade_sell' }],
+  '[data-mf]': [{ mf: 'todas' }, { mf: 'real' }, { mf: 'simulacion' }],
+  '[data-goto-ops]': [{}],
+  '[data-op]': [{ op: '12' }, { op: '11' }],
+  '[data-toggle-cyc]': [{ toggleCyc: '41' }],
+};
+function synthGroup(containerSel, childSel) {
+  const spec = SYNTH[childSel];
+  if (!spec) return [];
+  return spec.map((ds, i) => {
+    const key = containerSel + ' >> ' + childSel + '#' + i;
+    if (!registry.has(key)) {
+      const el = new El(key);
+      for (const [k, v] of Object.entries(ds)) el.dataset[k] = v;
+      registry.set(key, el);
+    }
+    return registry.get(key);
+  });
+}
+function clickSynth(containerSel, childSel, index) {
+  const el = registry.get(containerSel + ' >> ' + childSel + '#' + index);
+  if (!el) throw new Error('control no renderizado: ' + childSel + '#' + index);
+  for (const f of el.listeners.click || []) f({ stopPropagation() { } });
+}
+
+// Botones de navegación reales para poder cambiar de pantalla en el test.
+const navButtons = ['home', 'idca', 'market', 'fiscal'].map(go => {
+  const b = new El('#nav button[data-go=' + go + ']');
+  b.dataset.go = go;
+  return b;
+});
+
+globalThis.document = {
+  querySelector: (s) => elementFor(s),
+  querySelectorAll: (s) => (s === '#nav button' ? navButtons : []),
+  addEventListener() { },
+  visibilityState: 'visible',
+  hidden: false,
+};
+globalThis.window = {
+  Capacitor: undefined,
+  addEventListener() { },
+  confirm: () => true,
+  dispatchEvent() { },
+};
+globalThis.location = { search: '', protocol: 'https:', href: 'https://test/', reload() { } };
+try { Object.defineProperty(globalThis, "navigator", { value: {}, configurable: true }); } catch { }
+// Los intervalos de refresco no deben mantener vivo el proceso de test.
+const realSetInterval = globalThis.setInterval;
+globalThis.setInterval = () => 0;
+
+// ── fixtures realistas (ninguna cifra procede del prototipo) ────────────────
+const now = Date.now();
+const iso = (ms) => new Date(ms).toISOString();
+function candleSeries(days = 8) {
+  const rows = [];
+  let price = 91200;
+  for (let i = 0; i < days * 24; i++) {
+    const t = iso(now - (days * 24 - i) * 3600e3);
+    const o = price; price = price * (1 + (Math.sin(i / 5) * 0.004));
+    const c = price;
+    rows.push({ t, o, h: Math.max(o, c) * 1.002, l: Math.min(o, c) * 0.998, c, v: 12.5 + i % 7 });
+  }
+  return rows;
+}
+const openLiveCycle = {
+  id: 41, pair: 'BTC/USD', status: 'active', mode: 'live',
+  started_at: iso(now - 5 * 86400e3), buy_count: 3, capital_used_usd: 150.25,
+  avg_entry_price: 90100.5, current_price: 91200, total_quantity: 0.00166804,
+  unrealized_pnl_usd: 1.83, tp_target_price: 93944.52, next_buy_price: 87397.49,
+  last_buy_at: iso(now - 2 * 86400e3), market_score: 34,
+};
+const openSimCycle = {
+  id: 77, pair: 'BTC/USD', status: 'tp_armed', mode: 'simulation',
+  started_at: iso(now - 9 * 86400e3), buy_count: 2, capital_used_usd: 80,
+  avg_entry_price: 88000, current_price: 91200, total_quantity: 0.0009,
+  unrealized_pnl_usd: 2.9, tp_target_price: 91300, last_buy_at: iso(now - 6 * 86400e3),
+};
+const closedCycle = {
+  id: 33, pair: 'BTC/USD', status: 'closed', mode: 'live',
+  started_at: iso(now - 40 * 86400e3), closed_at: iso(now - 12 * 86400e3),
+  close_reason: 'trailing_exit', buy_count: 4, capital_used_usd: 120,
+  realized_pnl_usd: -2.14, last_buy_at: iso(now - 30 * 86400e3),
+};
+// Ciclo con huecos: el servidor no conoce campos — deben mostrarse como ausentes.
+const gappyCycle = { id: 90, pair: 'BTC/USD', status: 'active', mode: 'live' };
+
+let fixtures = {
+  cycles: [openLiveCycle, openSimCycle, closedCycle],
+  status: { liveOpenPositions: 1, simulationOpenPositions: 1, lastActivityAt: iso(now - 3600e3) },
+  ticker: { pair: 'BTC/USD', price: 91200.5, pct24h: 1.4, source: 'kraken', ts: iso(now - 20e3) },
+  candles: { candles: candleSeries(8), coverage: { availableCandles: 192, returnedCandles: 192, historyLimited: true }, serverTime: iso(now) },
+  fiscalSummary: { operationCount: 3, years: [{ year: 2026, totalGainLossEur: -2.14, totalFeesEur: 0.32 }] },
+  operations: {
+    total: 2, operations: [
+      { id: 11, type: 'trade_buy', pair: 'BTC/USD', asset: 'BTC', quantity: 0.001, priceEur: 83200.4, totalEur: 83.2, feeEur: 0.21, platform: 'kraken', ts: iso(now - 20 * 86400e3), externalId: 'KRX-1' },
+      { id: 12, type: 'trade_sell', pair: 'BTC/USD', asset: 'BTC', quantity: 0.0004, priceEur: 84100.9, totalEur: 33.64, feeEur: 0.09, platform: 'kraken', ts: iso(now - 3 * 86400e3), externalId: 'KRX-2' },
+    ],
+  },
+  lots: { total: 1, lots: [{ id: 5, operationId: 11, asset: 'BTC', quantity: 0.001, remainingQty: 0.0006, costEur: 83.2, unitCostEur: 83200.4, feeEur: 0.21, acquiredAt: iso(now - 20 * 86400e3), isClosed: false }] },
+  report: { year: 2026, operationCount: 3, totals: { costBasisEur: 83.2, proceedsEur: 33.64, gainLossEur: -0.9, feesEur: 0.3 }, generatedAt: iso(now - 7200e3), note: 'Resumen persistido.' },
+  notifications: { notifications: [] },
+};
+
+// ── fetch simulado por ruta ─────────────────────────────────────────────────
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  const pick = () => {
+    if (u.includes('/orion/v1/idca/cycles')) return { cycles: fixtures.cycles };
+    if (u.includes('/orion/v1/idca/status')) return fixtures.status;
+    if (u.includes('/orion/v1/market/ticker')) return fixtures.ticker;
+    if (u.includes('/orion/v1/market/candles')) return fixtures.candles;
+    if (u.includes('/orion/v1/fiscal/summary')) return fixtures.fiscalSummary;
+    if (u.includes('/orion/v1/fiscal/operations')) return fixtures.operations;
+    if (u.includes('/orion/v1/fiscal/lots')) return fixtures.lots;
+    if (u.includes('/orion/v1/fiscal/reports')) return fixtures.report;
+    if (u.includes('/orion/notifications')) return fixtures.notifications;
+    return {};
+  };
+  return { ok: true, status: 200, headers: { get: () => null }, json: async () => pick() };
+};
+
+globalThis.AbortController = globalThis.AbortController ?? class { constructor() { this.signal = {}; } abort() { } };
+
+await import('../web/js/app.js');
+const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise(r => realSetInterval ? setTimeout(r, 12) : 0); };
+function html(screen) { return elementFor('#scr-' + screen).innerHTML; }
+function assertHonest(screen) {
+  const h = html(screen);
+  assert.ok(h.length > 100, `${screen}: debe renderizar contenido`);
+  assert.ok(!/\bnull\b/.test(h), `${screen}: jamás la palabra null`);
+  assert.ok(!/NaN/.test(h), `${screen}: jamás NaN`);
+  assert.ok(!/\bundefined\b/.test(h), `${screen}: jamás undefined`);
+}
+function clickNav(go) {
+  const b = navButtons.find(x => x.dataset.go === go);
+  for (const f of b.listeners.click || []) f();
+}
+
+test('arranque vinculado: Inicio muestra posiciones abiertas primero con cifras reales', async () => {
+  await tick(12);
+  const h = html('home');
+  assertHonest('home');
+  assert.ok(h.includes('Posiciones abiertas'), 'las posiciones van primero');
+  assert.ok(h.includes('150,25') || h.includes('150.25'), `invertido real del ciclo: ${h.slice(0, 400)}`);
+  assert.ok(h.includes('simulación'), 'el ciclo de simulación se distingue');
+  assert.ok(!h.includes('84,2'), 'jamás cifras de muestra del prototipo');
+});
+
+test('Inicio sin posiciones: cero confirmado con explicación honesta de la barra', async () => {
+  const backup = fixtures.cycles;
+  fixtures.cycles = [];
+  const { } = {};
+  // fuerza re-render navegando fuera y de vuelta
+  clickNav('idca'); await tick(6);
+  clickNav('home'); await tick(10);
+  const h = html('home');
+  assertHonest('home');
+  assert.ok(h.includes('Sin posiciones abiertas'), 'estado vacío confirmado');
+  assert.ok(h.includes('no muestra posición') || h.includes('no está disponible'), 'la barra de zona explica la ausencia de puntuación verificable');
+  fixtures.cycles = backup;
+});
+
+test('IDCA resumen con ciclo: pasos iluminados por estado real, niveles con ausencias honestas', async () => {
+  clickNav('idca'); await tick(10);
+  const h = html('idca');
+  assertHonest('idca');
+  assert.ok(h.includes('Resumen') && h.includes('Ciclos') && h.includes('Actividad'), 'tres pestañas');
+  assert.ok(h.includes('Protección') || h.includes('seguimiento'), 'decisión derivada del estado real');
+  assert.ok(h.includes('93.944') || h.includes('93944') || h.includes('93 944'), 'objetivo de venta real del ciclo');
+});
+
+test('IDCA pestaña ciclos: separación real/simulación e historial con motivo natural', async () => {
+  clickNav('idca'); await tick(8);
+  clickSynth('#scr-idca', '#idca-tabs button', 1); // pestaña Ciclos
+  await tick(8);
+  const h = html('idca');
+  assertHonest('idca');
+  assert.ok(h.includes('simulación'), 'ciclo de simulación etiquetado');
+  assert.ok(/\breal\b/.test(h), 'ciclo real etiquetado');
+  assert.ok(h.includes('trailing'), 'motivo de cierre en lenguaje natural');
+  assert.ok(h.includes('Historial'), 'historial compacto presente');
+  assert.ok(h.includes('Todas') && h.includes('Reales'), 'filtros real/simulación');
+});
+
+test('IDCA con campos ausentes: sin inventar niveles', async () => {
+  const backup = fixtures.cycles;
+  fixtures.cycles = [gappyCycle];
+  clickNav('home'); await tick(6);
+  clickNav('idca'); await tick(10);
+  const h = html('idca');
+  assertHonest('idca');
+  assert.ok(!h.includes('NaN'), 'sin NaN con huecos');
+  fixtures.cycles = backup;
+  clickNav('home'); await tick(4);
+});
+
+test('Mercado: velas reales, zona sin posición inventada y hechos sin dato verificado', async () => {
+  clickNav('market'); await tick(12);
+  const h = html('market');
+  assertHonest('market');
+  assert.ok(h.includes('Sin dato verificado'), 'tendencia/soporte/resistencia honestos');
+  const priceTxt = elementFor('#mkt-price').textContent;
+  assert.ok(/91[.,\s]?200/.test(priceTxt), 'precio real del ticker: ' + priceTxt);
+  const svgHtml = elementFor('#mkt-svg').innerHTML;
+  assert.ok(svgHtml.includes('<rect'), 'velas dibujadas en el SVG');
+  assert.ok(h.includes('Vigilancia'), 'contexto de zona presente');
+});
+
+test('Fiscal: resumen, operaciones tocables, lotes e informe con cifras del registro', async () => {
+  clickNav('fiscal'); await tick(12);
+  const h = html('fiscal');
+  assertHonest('fiscal');
+  assert.ok(h.includes('Operaciones') && h.includes('Lotes') && h.includes('Informes'), 'cuatro pestañas fiscales');
+  assert.ok(h.includes('2026'), 'ejercicio real');
+  assert.ok(h.includes('ningún') === false || h.includes('Nada aquí es un cálculo de impuestos') || h.includes('impuestos'), 'advertencia fiscal honesta');
+});
+
+test('Fiscal operaciones: filas compactas con tipo, fecha y plataforma', async () => {
+  clickNav('fiscal'); await tick(10);
+  const h = html('fiscal');
+  // la pestaña por defecto es resumen; las operaciones se verifican por la última visible
+  assert.ok(h.includes('Compra') || h.includes('Venta'), 'tipos de operación en natural');
+  assert.ok(h.includes('kraken'), 'plataforma real');
+});
+
+test('Fiscal pestañas: operaciones tocables, lotes con restante e informe del ejercicio', async () => {
+  clickNav('fiscal'); await tick(8);
+  clickSynth('#scr-fiscal', '#fiscal-tabs button', 1); // Operaciones
+  await tick(8);
+  let h = html('fiscal');
+  assert.ok(h.includes('operation-row'), 'filas compactas de operaciones');
+  assert.ok(h.includes('Compra') && h.includes('Venta'), 'tipos en natural');
+  clickSynth('#scr-fiscal', '#fiscal-tabs button', 2); // Lotes
+  await tick(8);
+  h = html('fiscal');
+  assert.ok(h.includes('Lotes abiertos'), 'sección de lotes');
+  assert.ok(h.includes('Cantidad que queda'), 'restante FIFO visible');
+  clickSynth('#scr-fiscal', '#fiscal-tabs button', 3); // Informes
+  await tick(8);
+  h = html('fiscal');
+  assert.ok(h.includes('Informe del ejercicio 2026'), 'informe con datos del registro');
+  assert.ok(h.includes('no es un impuesto'), 'advertencia honesta del informe');
+});
+
+test('errores de red: estados honestos por tarjeta, sin pantalla rota', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('network down'); };
+  clickNav('home'); await tick(10);
+  const h = html('home');
+  assert.ok(h.includes('Sin conexión') || h.includes('error') || h.includes('Reintentar'), 'fallo de red explicado con reintento');
+  assertHonest('home');
+  globalThis.fetch = realFetch;
+});

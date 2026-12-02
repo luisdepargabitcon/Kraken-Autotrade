@@ -218,6 +218,26 @@ describe("OrionPushDispatcher — entrega durable", () => {
     expect((await svc.activeSubscriptions()).length).toBe(0);
   });
 
+  it("revocación: suscripción revocada no recibe nada; reactivarse crea entrega nueva sin duplicar", async () => {
+    const { db } = await makeDb();
+    const svc = new OrionNotificationService(db);
+    await svc.publish({ eventKey: "k1", kind: "apertura", title: "t" });
+    await svc.saveSubscription("dev1", { endpoint: "https://push.example/rev", keys: {} }, "web");
+    // revocar antes del primer envío: no se empuja nada
+    await svc.removeSubscriptionForDevice("dev1", "https://push.example/rev");
+    expect((await svc.activeSubscriptions()).length).toBe(0);
+    let sent = 0;
+    const disp = new OrionPushDispatcher(svc, async () => { sent++; }, 60e3);
+    await disp.tick();
+    expect(sent).toBe(0);
+    // reactivar la misma suscripción: puede recibir el aviso vigente, una sola vez
+    await svc.saveSubscription("dev1", { endpoint: "https://push.example/rev", keys: {} }, "web");
+    expect((await svc.activeSubscriptions()).length).toBe(1);
+    const r = await disp.tick();
+    expect(r.sent).toBe(1);
+    expect((await disp.tick()).sent).toBe(0); // jamás duplicado tras reactivación
+  });
+
   it("avisos caducados no se empujan", async () => {
     const { db } = await makeDb();
     let now = Date.now();

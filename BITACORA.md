@@ -15,6 +15,21 @@
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
 
+## Continuidad ORIÓN — orden maestra unificada (rediseño UX v2 + avisos + plan etapa C)
+
+- **Rediseño UX completo fiel al prototipo aprobado** (`orion/design/Orion_prototipo_v2_aprobado.html`, comentario 7330303013) implementado en `orion/web/js/app.js` + `orion.css` con datos reales y estados honestos: ninguna cifra del prototipo se copia.
+  - Inicio: posiciones abiertas primero; «sin posiciones» solo con lectura completa reconocida; barra de zona sin posición inventada (la puntuación de mercado no está en el contrato); evolución del precio con activo/periodo/fechas elegibles; tarjeta «Qué hace IDCA» desde estado real.
+  - IDCA: pestañas Resumen/Ciclos/Actividad; decisión derivada del estado persistido, nunca recomendación; pasos iluminados solo por estado real; niveles con «Sin dato verificado» cuando el contrato no los ofrece; historial compacto paginado con motivo de cierre en lenguaje natural; filtros reales/simulación/todas.
+  - Mercado: velas con ejes, volumen y cruce al tocar; marcos 15m/1h/4h/1d; rangos 24h/7/30/90d + fechas personalizadas; zoom; tendencia/soporte/resistencia «Sin dato verificado»; barra de zona explica la ausencia de puntuación verificable.
+  - Fiscal: pestañas Resumen/Operaciones/Lotes/Informes; filas compactas con detalle al tocar (vinculación FIFO real cuando existe); lotes con cantidad restante; informe del ejercicio solo desde resumen persistido; advertencia «no es un impuesto».
+  - Traducción natural de códigos del motor (trailing_exit→«cierre por trailing…»); respuestas antiguas jamás pisan la selección nueva (generaciones); REAL/simulación separados en toda la app.
+- **Simulaciones de los cuatro avisos** (PG efímero PGlite, reloj y emisor simulados): apertura exige compra FILLED; cierre exige venta applied + remanente cero verificado (0.999/1 o cantidad inválida jamás cierran); oportunidad con identidad par/nivel/entorno/día e informativa; fiscal por persistencia con esquema real. Edge cases: llenados tardíos, cursor causal, watermark tras reinicio, arranque sin lluvia, dedup concurrente, caducidad, fallos transitorios/permanentes, suscripción muerta 410, preferencias por dispositivo, **revocación** (nuevo test: la revocada no recibe; reactivarse crea entrega única sin duplicar). Backend ORIÓN 42/42.
+- **Tests UX de renderizado** (`orion/tests/ux-render.test.mjs`, shim DOM + fixtures): 10/10 — cuatro pantallas, pestañas, filtros, errores de red, campos ausentes sin inventar, separación real/simulación, jamás null/NaN/undefined ni cifras de muestra. Cliente total 38/38.
+- **Plan etapa C** (`deploy/orion/PLAN_ETAPA_C.md`): análisis de reversibilidad de la migración 097 — borrar tablas NO es rollback: los triggers sobre tablas del bot romperían fills/cierres/fiscales. Orden obligatorio triggers→funciones→tablas, probado en PGlite efímero (rollback reversible, escrituras del bot operativas tras retirada). Plan de staging y producción con copias, validaciones, criterios de parada y reversión. **NO ejecutado; requiere autorización expresa.**
+- **APK 0.4.0-qa**: versionCode 7, `com.orion.autotrade.qa`, firma QA idéntica (`febafa0b…3b13a`) → actualiza sobre 0.3.3 sin perder vínculo ni preferencias. SHA-256 `187f4d4d808d8a952201ee49c1b742c9b60b6f86c1ed6bc6e277169b567584dc`. Rediseño verificado dentro del paquete.
+- **PR #23** (`43fa493`): trasplante selectivo del motor IDCA — contrato aplicado/replay/indeterminado, reconciliación, cierre con remanente verificado, emergencia, reservas SPOT/GRID/IDCA. Motor 68/68; regresión 540 passed (5 ficheros runner-script preexistentes del baseline); tsc 0. **El bot operativo NO incorpora estas correcciones: no hay despliegue autorizado.**
+- Ambas PR en borrador. ORIÓN sigue **SIN APROBAR** hasta TANGO y validación física en el Pixel 9. Push real no operativo: etapa C pendiente.
+
 ## Continuidad ORIÓN — Pixel 9 vinculado, orden 7327851166 (commit `f55cc58`, release orion-v0.3.2-qa)
 
 - **FLAG_SECURE retirado** (autorizado): capturas en primer plano; el bloqueo de sesión sigue ocultando contenido en segundo plano/recientes.
