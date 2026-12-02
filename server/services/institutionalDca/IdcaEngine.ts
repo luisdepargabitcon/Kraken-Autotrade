@@ -68,6 +68,7 @@ import { tradeMetricsTracker } from "../TradeMetricsTracker";
 import { idcaHybridDecisionService } from "./IdcaHybridDecisionService";
 import { resolveIdcaExecutionScope } from "./IdcaExecutionScope";
 import { sellPermitsClosure, sellBlocksClosure, submitAndReconcile, reconcilePendingIntents, type ReconciledOutcome } from "./IdcaLiveOrderReconciler";
+import { emitOrionOpportunity } from "../orion/OrionRuntime";
 
 const TAG = "[IDCA]";
 
@@ -2639,24 +2640,6 @@ async function checkEntry(
   let feeAmount: number | null | undefined = null;
   let feeSource: "exchange_api" | "inferred_from_default_pct" | "manual" | "legacy" | null | undefined = null;
 
-  // ─── ORIÓN: oportunidad confirmada por el evaluador real. Todos los gates
-  // de entrada han pasado en este punto y el motor procede a la compra inicial.
-  // Identidad par/nivel/entorno/día; aviso informativo, jamás instrucción.
-  try {
-    // Especificador variable: el backend (#23) compila sin el módulo de avisos
-    // de ORIÓN (#25, etapa C); si existe en el despliegue, emite — si no, no-op.
-    const orionRuntimeSpec = "../orion/OrionRuntime";
-    const { emitOrionOpportunity } = await import(orionRuntimeSpec);
-    emitOrionOpportunity({
-      pair,
-      level: 1,
-      mode,
-      price: currentPrice,
-      reason: `entrada inicial: dip ${(check.entryDipPct || 0).toFixed(2)}% confirmado por el evaluador`,
-      evaluationId: `entry:${pair}:${mode}:${new Date().toISOString().slice(0, 10)}`,
-    });
-  } catch { /* aviso jamás bloquea la ejecución */ }
-
   // ─── WP10e: ciclo provisional durable ANTES de cualquier contacto con el venue.
   // La identidad de la operación es estable (id de ciclo real), independiente
   // de precio/cantidad; un crash tras el fill es recuperable porque la
@@ -2710,7 +2693,8 @@ async function checkEntry(
       "initial",
       mode,
       assetConfig,
-      1
+      1,
+      () => { emitOrionOpportunitySafe({ pair, level: 1, mode, price: currentPrice, dipPct: check.entryDipPct || 0 }); }
     );
 
     if (!execResult.success) {
@@ -2773,7 +2757,9 @@ async function checkEntry(
 
     console.log(`${TAG}[LIVE][INITIAL_BUY] FILL CONFIRMED: qty=${executedQty.toFixed(8)} avg=${avgFillPrice.toFixed(2)} fee=${feeUsd.toFixed(4)} netQty=${netBaseQty.toFixed(8)} feeAsset=${feeAsset || 'N/A'}`);
   } else {
-    // ─── MODO SIMULATION: Calcular fees simulados ────────────────
+    // ─── MODO SIMULATION: el control final es la propia evaluación completa;
+    // no hay guard de venue. La emisión declara siempre la simulación. ────────
+    emitOrionOpportunitySafe({ pair, level: 1, mode, price: currentPrice, dipPct: check.entryDipPct || 0 });
     const simFeePct = resolveSimulationFeePct(config);
     feeUsd = baseBuyUsd * (simFeePct / 100);
     const slippageUsd = baseBuyUsd * (parseFloat(String(config.simulationSlippagePct)) / 100);
@@ -5405,6 +5391,7 @@ async function performEntryCheck(
 
 
 export const performEntryCheckForTest = performEntryCheck;
+export const checkEntryForTest = checkEntry;
 // TANGO-5: aliases de prueba para verificar las rutas de venta unificadas.
 export const armTakeProfitForTest = armTakeProfit;
 export const executeTrailingExitForTest = executeTrailingExit;
@@ -5875,6 +5862,27 @@ export interface BuyExecutionResult {
  * y confirmación de fill antes de retornar.
  * NUNCA modifica el ciclo directamente — eso lo hace el llamador con los valores retornados.
  */
+// ─── ORIÓN: emisión de oportunidad SOLO tras superar todos los controles
+// finales (TANGO 7338566611-1). El aviso describe la decisión evaluada — jamás
+// una orden enviada, un fill ni una instrucción. Identidad par/nivel/entorno/día:
+// el productor deduplica por esa clave, de modo que replay o reinicio no duplican.
+function emitOrionOpportunitySafe(args: {
+  pair: string; level: number; mode: string; price: number; dipPct: number;
+}): void {
+  try {
+    // OrionRuntime vive en el backend como punto de integración: sin productor
+    // registrado (etapa C inactiva) es un no-op seguro.
+    emitOrionOpportunity({
+      pair: args.pair,
+      level: args.level,
+      mode: args.mode,
+      price: args.price,
+      reason: `evaluación completa superada: todos los controles de entrada y ejecución aceptaron (dip ${args.dipPct.toFixed(2)}%). Aviso informativo: no indica orden enviada ni ejecutada`,
+      evaluationId: `entry:${args.pair}:${args.mode}:${new Date().toISOString().slice(0, 10)}`,
+    });
+  } catch { /* aviso jamás bloquea la ejecución */ }
+}
+
 async function executeRealBuyWithGuard(
   pair: string,
   intendedQty: number,
@@ -5883,7 +5891,8 @@ async function executeRealBuyWithGuard(
   buyType: "initial" | "safety" | "plus" | "recovery",
   mode: string,
   assetConfig?: InstitutionalDcaAssetConfigRow,
-  buyLevel?: number
+  buyLevel?: number,
+  onGuardsPassed?: () => void
 ): Promise<BuyExecutionResult> {
   const intendedUsd = intendedQty * price;
 
@@ -5944,6 +5953,11 @@ async function executeRealBuyWithGuard(
       rejectionReason: validation.reason,
     };
   }
+
+  // Punto de decisión posterior a TODOS los guards: el callback se invoca aquí
+  // — nunca antes — de modo que un bloqueo del guard jamás produce aviso, y el
+  // aviso no implica orden enviada ni fill (todavía no hubo contacto con el venue).
+  try { onGuardsPassed?.(); } catch { /* el aviso jamás bloquea la ejecución */ }
 
   // Usar cantidad ajustada si fue reducida
   const finalQty = validation.reduced ? (validation.finalQty ?? intendedQty) : intendedQty;
