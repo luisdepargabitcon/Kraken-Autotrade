@@ -3,6 +3,7 @@
  * Completely isolated from the main bot's storage.
  */
 import { normalizeEpochToMs } from "../marketData/epochNormalizer";
+import { recordCycleObservation as recordObservation } from "./IdcaCycleTrace";
 import { db } from "../../db";
 import { eq, desc, asc, and, sql, lt, ne, inArray } from "drizzle-orm";
 import {
@@ -446,6 +447,13 @@ export async function updateCycle(
     .where(eq(institutionalDcaCycles.id, id))
     .returning();
   return updated;
+}
+
+/** Observations are estimates of open-position P&L, not exchange fills or final net P&L.
+ * One UPSERT compares under PostgreSQL's row lock, so concurrent ticks cannot lose an extreme.
+ * An old cycle starts being observed only after migration 098 is installed. */
+export async function recordCycleObservation(cycleId: number, price: number, quantity: number, costBasisUsd: number): Promise<void> {
+  await recordObservation(db, cycleId, price, quantity, costBasisUsd);
 }
 
 export async function getCycleById(id: number): Promise<InstitutionalDcaCycle | undefined> {

@@ -429,7 +429,7 @@ export async function executeExit(
 
     // Eventos y notificaciones
     await createHumanEvent({
-      pair, mode,
+      cycleId: cycle.id, pair, mode,
       eventType: "exit_executed",
       severity: "info",
       message: `Exit confirmed: ${signal.exitType} at $${signal.exitPrice.toFixed(2)} (orderId: ${sellOrder.orderId || sellOrder.txid || "n/a"})`,
@@ -1615,6 +1615,8 @@ async function evaluatePair(
       unrealizedPnlPct: pnlPct.toFixed(4),
       maxDrawdownPct: Math.max(dd, prevDD).toFixed(2),
     });
+    await repo.recordCycleObservation(c.id, currentPrice, qty, cap)
+      .catch(e => console.warn(`${TAG}[CYCLE_TRACE] ${c.id}: ${e.message}`));
   }
 
   // ── Manage imported cycles independently (do not interfere with autonomous logic) ──
@@ -2835,6 +2837,7 @@ async function checkEntry(
     slippageUsd: (mode === "simulation" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Entry dip ${check.entryDipPct?.toFixed(2)}% from base $${bp.price.toFixed(2)} (${bp.type}), score=${check.marketScore}`,
+    entrySource: trailingBuyEntry ? "trailing_buy" : "normal",
     humanReason: formatOrderReason("base_buy"),
     // HOTFIX: Campos de trazabilidad
     executionStatus: mode === "live" ? "filled" : "simulated",
@@ -2881,7 +2884,11 @@ async function checkEntry(
     eventType: "cycle_started",
     severity: "info",
     message: `Cycle started: baseBuy=${quantity.toFixed(6)} @ ${currentPrice.toFixed(2)} | BasePrice=$${bp.price.toFixed(2)} (${bp.type}) | EntryDip=${check.entryDipPct?.toFixed(2)}%`,
-    payloadJson: { price: currentPrice, quantity, capital: executedUsd, sizeProfile: check.sizeProfile, basePrice: bp },
+    payloadJson: { price: currentPrice, quantity, capital: executedUsd, sizeProfile: check.sizeProfile, basePrice: bp,
+      entrySource: trailingBuyEntry ? "trailing_buy" : "normal", marketScore: check.marketScore,
+      marketScoreStatus: check.marketScoreStatus, weeklyTrend: check.weeklyTrend, monthlyBias: check.monthlyBias,
+      volatilityScore: check.volatilityScore, vwapContext: check.vwapContext ?? null,
+      contextCapturedAt: new Date().toISOString() },
   }, baseFmtCtx);
 
   await createHumanEvent({
@@ -2982,6 +2989,8 @@ async function manageCycle(
     unrealizedPnlPct: unrealizedPnlPct.toFixed(4),
     maxDrawdownPct: maxDD.toFixed(2),
   });
+  await repo.recordCycleObservation(cycle.id, currentPrice, totalQty, capitalUsed)
+    .catch(e => console.warn(`${TAG}[CYCLE_TRACE] ${cycle.id}: ${e.message}`));
 
   // ─── FASE 4: Autotuning sample — non-blocking MFE/MAE for open IDCA cycle
   emitIdcaMetric(cycle, mode === "simulation" ? "IDCA_SIMULATION" : "REAL", currentPrice);
@@ -6546,6 +6555,7 @@ async function checkPlusActivation(
     slippageUsd: (mode === "simulation" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Plus cycle base buy, dip ${dipFromLastBuy.toFixed(1)}% from main avg`,
+    entrySource: "plus",
     humanReason: formatOrderReason("base_buy"),
     // HOTFIX: Campos de trazabilidad
     executionStatus: mode === "live" ? "filled" : "simulated",
@@ -7908,6 +7918,7 @@ async function executeRecoveryEntry(
     slippageUsd: (mode === "simulation" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Recovery base buy: main DD=${mainDrawdown.toFixed(1)}%`,
+    entrySource: "recovery",
     humanReason: formatOrderReason("base_buy"),
     // HOTFIX: Campos de trazabilidad
     executionStatus: mode === "live" ? "filled" : "simulated",

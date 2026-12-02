@@ -1222,6 +1222,12 @@ END $$;
     const idcaOrderFeeTrackingPath = path.resolve(process.cwd(), "db", "migrations", "042_idca_order_fee_tracking.sql");
     await tryExecuteFile(db, idcaOrderFeeTrackingPath, "idca_order_fee_tracking");
 
+    // IDCA trace 098: add observational extrema and confirmed entry provenance.
+    // No backfill or trading configuration change. Deploy only after the
+    // authorized database backup and migration precheck.
+    const idcaCycleTracePath = path.resolve(process.cwd(), "db", "migrations", "098_idca_cycle_trace.sql");
+    await tryExecuteFile(db, idcaCycleTracePath, "idca_cycle_trace");
+
     // ============================================================
     // FISCO REBUILD & RECONCILIATION (043)
     // Staging tables, backup tables, rebuild run tracking,
