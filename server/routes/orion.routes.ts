@@ -200,6 +200,84 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       where status not in ('active','tp_armed','trailing_active','paused','blocked')`));
     const histTotal = Number(totalRs[0]?.total ?? 0);
     const rs = [...openRs, ...histRs];
+
+    // Trazabilidad por ciclo: órdenes/fills verificadas y razones del motor.
+    // Se resuelven en dos consultas agrupadas (no N+1) y solo para los ciclos
+    // devueltos en esta página; el cliente las muestra al expandir la ficha.
+    const cycleIds = rs.map(c => Number(c.id)).filter(Number.isInteger);
+    const executionsByCycle = new Map<number, any[]>();
+    const reasonsByCycle = new Map<number, any[]>();
+    const exitContextByCycle = new Map<number, any>();
+    if (cycleIds.length > 0) {
+      const idList = cycleIds.join(",");
+      const orderRows = rows(await db.execute(sql.raw(
+        `select id, cycle_id, order_type, side, price, quantity, executed_quantity, avg_fill_price,
+                gross_value_usd, fees_usd, net_value_usd, execution_status,
+                trigger_reason, human_reason, exchange_order_id, entry_source,
+                gross_base_qty, net_base_qty, fee_asset, fee_amount, fee_source, executed_at
+           from institutional_dca_orders
+          where cycle_id in (${idList})
+          order by cycle_id, executed_at asc, id asc`)));
+      for (const o of orderRows) {
+        const cid = Number(o.cycle_id);
+        if (!executionsByCycle.has(cid)) executionsByCycle.set(cid, []);
+        executionsByCycle.get(cid)!.push({
+          id: o.id ?? null,
+          orderType: o.order_type ?? null,
+          side: o.side ?? null,
+          executionStatus: o.execution_status ?? null,
+          price: num(o.price),
+          quantity: num(o.quantity),
+          executedQuantity: num(o.executed_quantity),
+          avgFillPrice: num(o.avg_fill_price),
+          grossValueUsd: num(o.gross_value_usd),
+          feesUsd: num(o.fees_usd),
+          netValueUsd: num(o.net_value_usd),
+          grossBaseQty: num(o.gross_base_qty),
+          netBaseQty: num(o.net_base_qty),
+          feeAsset: o.fee_asset ?? null,
+          feeAmount: num(o.fee_amount),
+          feeSource: o.fee_source ?? null,
+          triggerReason: o.trigger_reason ?? null,
+          humanReason: o.human_reason ?? null,
+          exchangeOrderId: o.exchange_order_id ?? null,
+          entrySource: o.entry_source ?? null,
+          executedAt: o.executed_at ? new Date(o.executed_at).toISOString() : null,
+        });
+      }
+
+      const eventRows = rows(await db.execute(sql.raw(
+        `select cycle_id, event_type, severity, reason_code, human_title, human_message,
+                technical_summary, payload_json, created_at
+           from institutional_dca_events
+          where cycle_id in (${idList})
+            and event_type in ('cycle_started','base_buy_executed','safety_buy_executed',
+              'plus_cycle_activated','plus_safety_buy_executed','recovery_cycle_started',
+              'recovery_safety_buy_executed','protection_armed','tp_armed','trailing_activated',
+              'trailing_buy_activated','trailing_exit','breakeven_exit','exit_executed',
+              'exit_partial_executed','manual_close','emergency_close_all','plus_cycle_closed',
+              'recovery_cycle_closed','sell_market_context','initial_buy_failed',
+              'safety_buy_failed','plus_buy_failed','plus_safety_buy_failed','recovery_buy_failed',
+              'recovery_safety_buy_failed','exit_failed','exit_blocked',
+              'cycle_exchange_qty_mismatch','sell_quantity_adjusted_to_exchange_balance')
+          order by cycle_id, created_at asc, id asc`)));
+      for (const e of eventRows) {
+        const cid = Number(e.cycle_id);
+        const payload = e.payload_json && typeof e.payload_json === "object" ? e.payload_json : null;
+        if (payload?.exitContext) exitContextByCycle.set(cid, payload.exitContext);
+        if (!reasonsByCycle.has(cid)) reasonsByCycle.set(cid, []);
+        reasonsByCycle.get(cid)!.push({
+          eventType: e.event_type ?? null,
+          severity: e.severity ?? null,
+          reasonCode: e.reason_code ?? null,
+          humanTitle: e.human_title ?? null,
+          humanMessage: e.human_message ?? null,
+          technicalSummary: e.technical_summary ?? null,
+          createdAt: e.created_at ? new Date(e.created_at).toISOString() : null,
+        });
+      }
+    }
+
     // Los estados de protección (tp_armed, trailing_active, paused, blocked) son
     // posiciones abiertas reales: el cliente los muestra como abiertas con su estado.
     res.json({ cycles: rs.map(c => ({
@@ -227,6 +305,9 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       adverseObservation: c.adverse_observation ?? null,
       entrySource: c.entry_source ?? null,
       entryContext: c.entry_context ?? null,
+      exitContext: exitContextByCycle.get(Number(c.id)) ?? null,
+      executions: executionsByCycle.get(Number(c.id)) ?? [],
+      reasons: reasonsByCycle.get(Number(c.id)) ?? [],
       plusCyclesCompleted: num(c.plus_cycles_completed),
     })), coverage: {
       openCount: openRs.length,

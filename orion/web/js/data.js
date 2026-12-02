@@ -60,6 +60,9 @@ export function normCycle(raw) {
     adverseObservation: normObservation(raw.adverseObservation ?? raw.adverse_observation),
     entrySource: ['trailing_buy', 'normal', 'plus', 'recovery'].includes(raw.entrySource ?? raw.entry_source) ? (raw.entrySource ?? raw.entry_source) : null,
     entryContext: normEntryContext(raw.entryContext ?? raw.entry_context),
+    exitContext: normExitContext(raw.exitContext ?? raw.exit_context),
+    executions: Array.isArray(raw.executions) ? raw.executions.map(normExecution).filter(Boolean) : [],
+    reasons: Array.isArray(raw.reasons) ? raw.reasons.map(normCycleReason).filter(Boolean) : [],
     plusCyclesCompleted: num(raw.plusCyclesCompleted ?? raw.plus_cycles_completed),
     lastBuyAt: asTs(raw.lastBuyAt ?? raw.last_buy_at),
   };
@@ -80,6 +83,67 @@ export function normEntryContext(raw) {
   const monthlyBias = typeof raw.monthlyBias === 'string' ? raw.monthlyBias : null;
   if (score == null && volatility == null && !weeklyTrend && !monthlyBias) return null;
   return { score, volatility, weeklyTrend, monthlyBias, capturedAt: asTs(raw.contextCapturedAt) };
+}
+
+export function normExitContext(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const qualityStatus = typeof raw.qualityStatus === 'string' ? raw.qualityStatus : null;
+  if (!qualityStatus) return null;
+  return {
+    qualityStatus,
+    reason: typeof raw.reason === 'string' ? raw.reason : null,
+    vwapZone: typeof raw.vwapZone === 'string' ? raw.vwapZone : null,
+    drawdownPct: num(raw.drawdownPct),
+    atrPct: num(raw.atrPct),
+    anchorSource: typeof raw.anchorSource === 'string' ? raw.anchorSource : null,
+    anchorAgeHours: num(raw.anchorAgeHours),
+    effectiveReferenceSource: typeof raw.effectiveReferenceSource === 'string' ? raw.effectiveReferenceSource : null,
+    capturedAt: asTs(raw.capturedAt ?? raw.contextCapturedAt),
+  };
+}
+
+const ENTRY_SOURCES = new Set(['trailing_buy', 'normal', 'plus', 'recovery']);
+export function normExecution(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const entrySource = ENTRY_SOURCES.has(raw.entrySource ?? raw.entry_source) ? (raw.entrySource ?? raw.entry_source) : null;
+  return {
+    id: raw.id ?? null,
+    orderType: raw.orderType ?? raw.order_type ?? null,
+    side: raw.side ?? null,
+    executionStatus: raw.executionStatus ?? raw.execution_status ?? null,
+    price: num(raw.price),
+    quantity: num(raw.quantity),
+    executedQuantity: num(raw.executedQuantity ?? raw.executed_quantity),
+    avgFillPrice: num(raw.avgFillPrice ?? raw.avg_fill_price),
+    grossValueUsd: num(raw.grossValueUsd ?? raw.gross_value_usd),
+    feesUsd: num(raw.feesUsd ?? raw.fees_usd),
+    netValueUsd: num(raw.netValueUsd ?? raw.net_value_usd),
+    grossBaseQty: num(raw.grossBaseQty ?? raw.gross_base_qty),
+    netBaseQty: num(raw.netBaseQty ?? raw.net_base_qty),
+    feeAsset: raw.feeAsset ?? raw.fee_asset ?? null,
+    feeAmount: num(raw.feeAmount ?? raw.fee_amount),
+    feeSource: raw.feeSource ?? raw.fee_source ?? null,
+    triggerReason: raw.triggerReason ?? raw.trigger_reason ?? null,
+    humanReason: raw.humanReason ?? raw.human_reason ?? null,
+    exchangeOrderId: raw.exchangeOrderId ?? raw.exchange_order_id ?? null,
+    entrySource,
+    executedAt: asTs(raw.executedAt ?? raw.executed_at),
+  };
+}
+
+export function normCycleReason(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const eventType = raw.eventType ?? raw.event_type ?? null;
+  if (!eventType) return null;
+  return {
+    eventType,
+    severity: raw.severity ?? null,
+    reasonCode: raw.reasonCode ?? raw.reason_code ?? null,
+    humanTitle: raw.humanTitle ?? raw.human_title ?? null,
+    humanMessage: raw.humanMessage ?? raw.human_message ?? null,
+    technicalSummary: raw.technicalSummary ?? raw.technical_summary ?? null,
+    createdAt: asTs(raw.createdAt ?? raw.created_at),
+  };
 }
 
 export function normCandle(raw) {

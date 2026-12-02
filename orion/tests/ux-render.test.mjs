@@ -159,6 +159,15 @@ const closedCycle = {
   close_reason: 'trailing_exit', buy_count: 4, capital_used_usd: 120,
   realized_pnl_usd: -2.14, last_buy_at: iso(now - 30 * 86400e3),
   entry_source: 'normal',
+  exit_context: { qualityStatus: 'ok', vwapZone: 'above_vwap', drawdownPct: 3.2, atrPct: 1.1, anchorSource: 'vwap_24h', anchorAgeHours: 24, effectiveReferenceSource: 'cycle_reference', capturedAt: iso(now - 12 * 86400e3) },
+  executions: [
+    { id: 101, order_type: 'base_buy', side: 'buy', execution_status: 'filled', price: '90000', quantity: '0.0013', executed_quantity: '0.0013', avg_fill_price: '90000', gross_value_usd: '117', fees_usd: '0.1', net_value_usd: '116.9', trigger_reason: 'initial_buy', human_reason: 'Compra base', exchange_order_id: 'X-1', entry_source: 'normal', executed_at: iso(now - 40 * 86400e3) },
+    { id: 102, order_type: 'final_sell', side: 'sell', execution_status: 'filled', price: '91200', quantity: '0.0013', executed_quantity: '0.0013', avg_fill_price: '91200', gross_value_usd: '118.56', fees_usd: '0.1', net_value_usd: '118.46', trigger_reason: 'trailing_exit', human_reason: 'Venta final', exchange_order_id: 'X-2', executed_at: iso(now - 12 * 86400e3) },
+  ],
+  reasons: [
+    { event_type: 'cycle_started', severity: 'info', human_message: 'Ciclo iniciado con entrada normal', created_at: iso(now - 40 * 86400e3) },
+    { event_type: 'trailing_exit', severity: 'info', human_message: 'Salida trailing confirmada', created_at: iso(now - 12 * 86400e3) },
+  ],
 };
 // Ciclo con huecos: el servidor no conoce campos — deben mostrarse como ausentes.
 const gappyCycle = { id: 90, pair: 'BTC/USD', status: 'active', mode: 'live' };
@@ -305,6 +314,9 @@ test('IDCA ficha expandida: extremos observados, procedencia de entrada y laguna
   clickSynth('#scr-idca', '[data-toggle-hist]', 0); await tick(8);
   h = html('idca');
   assert.ok(h.includes('Entrada normal confirmada'));
+  assert.ok(h.includes('Contexto al cerrar') && h.includes('registrado'), 'contexto de cierre presente');
+  assert.ok(h.includes('Órdenes/fills') && h.includes('Venta final'), 'órdenes/fills verificadas');
+  assert.ok(h.includes('Razones verificadas') && h.includes('Salida trailing confirmada'), 'razones del motor');
   assert.ok(h.includes('No registrado'), 'no se reconstruyen extremos antiguos');
 });
 

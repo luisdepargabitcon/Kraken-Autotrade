@@ -39,13 +39,21 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     for (const name of ["019_institutional_dca.sql", "021_idca_dynamic_tp.sql", "015_fisco_tables.sql"]) {
       await pg.exec(await readFile(path.resolve("db/migrations", name), "utf8"));
     }
+    // Columnas reales del contrato de trazabilidad (020/038/042 ya desplegadas
+    // en la base productiva; 098 llega con el backend PR #23).
+    const mig = async (n: string) => (await readFile(path.resolve("db/migrations", n), "utf8")).split("\r").join("");
+    const strip = (s: string, pats: RegExp[]) => pats.reduce((o, re) => o.replace(re, ""), s);
+    try { await pg.exec(await mig("020_idca_human_messages.sql")); } catch { /* índices auxiliares opcionales */ }
+    try { await pg.exec(strip(await mig("033_idca_exit_instructions.sql"), [/COMMENT ON[\s\S]*?;/g])); } catch { }
+    try { await pg.exec(strip(await mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g])); } catch { }
+    try { await pg.exec(strip(await mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g])); } catch { }
     // Contract prerequisite from PR #23 migration 098 (without loading trading code).
-    await pg.exec(`create table idca_cycle_observations (
+    await pg.exec(`create table if not exists idca_cycle_observations (
       cycle_id integer primary key references institutional_dca_cycles(id),
       favorable jsonb, adverse jsonb, observed_count integer not null default 0,
       updated_at timestamptz not null default now());
-      alter table institutional_dca_orders add column entry_source text;
-      alter table institutional_dca_orders add column execution_status text;`);
+      alter table institutional_dca_orders add column if not exists entry_source text;
+      alter table institutional_dca_orders add column if not exists execution_status text;`);
     const intervalSpy = vi.spyOn(globalThis, "setInterval");
     const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
     const { setupOrion } = await import("../orionSetup");

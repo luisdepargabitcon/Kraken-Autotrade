@@ -576,21 +576,52 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}
   return html + '</div>';
 }
 
+const ORDER_TYPE_LABELS = {
+  base_buy: 'Compra base', safety_buy: 'Compra de seguridad', partial_sell: 'Venta parcial',
+  final_sell: 'Venta final', breakeven_sell: 'Venta breakeven', emergency_sell: 'Venta de emergencia', manual_sell: 'Venta manual',
+};
+const EXEC_STATUS_LABELS = {
+  filled: 'ejecutada', partial: 'parcial', simulated: 'simulada', pending: 'pendiente',
+  rejected: 'rechazada', expired: 'expirada', uncertain: 'incierta',
+};
+
 function renderCycleTrace(c) {
   const extreme = (label, observation, color) => observation
     ? `<div class="fact"><span class="muted">${label} observado</span><b class="${color}">${fmtUsd(observation.pnlUsd)} · ${fmtPct(observation.pnlPct)}</b></div>
        <p class="note">${label}: ${fmtTs(observation.observedAt)} · precio ${fmtUsd(observation.price)} · cantidad ${fmtNum(observation.quantity, 8)} · coste restante ${fmtUsd(observation.costBasisUsd)}.</p>`
     : `<div class="fact"><span class="muted">${label} observado</span><b>No registrado</b></div>`;
   const entry = ({ trailing_buy: 'Trailing buy confirmado', normal: 'Entrada normal confirmada', plus: 'Ciclo Plus confirmado', recovery: 'Ciclo Recovery confirmado' })[c.entrySource] || 'Origen de entrada no registrado';
+  const exit = c.exitContext;
+  const exitText = exit
+    ? [exit.qualityStatus === 'ok' ? 'registrado' : exit.qualityStatus === 'degraded' ? 'degradado' : 'no disponible',
+        exit.vwapZone ? `zona ${esc(exit.vwapZone)}` : null,
+        exit.drawdownPct != null ? `caída ${fmtNum(exit.drawdownPct, 2)} %` : null,
+        exit.atrPct != null ? `ATR ${fmtNum(exit.atrPct, 2)} %` : null,
+        exit.capturedAt ? fmtTs(exit.capturedAt) : null].filter(Boolean).join(' · ')
+    : 'No registrado';
+  const execs = c.executions || [];
+  const execHtml = execs.length
+    ? `<div class="fact"><span class="muted">Órdenes/fills</span><b>${execs.length}</b></div>` +
+      execs.slice(-8).map(e => `<p class="note">${fmtTs(e.executedAt)} · ${esc(ORDER_TYPE_LABELS[e.orderType] || e.orderType || 'orden')} · ${esc(EXEC_STATUS_LABELS[e.executionStatus] || e.executionStatus || '—')} · ${fmtNum(e.executedQuantity ?? e.quantity, 8)} @ ${fmtUsd(e.avgFillPrice ?? e.price)} · neto ${fmtUsd(e.netValueUsd)}</p>`).join('') +
+      (execs.length > 8 ? `<p class="note">… ${execs.length - 8} registros anteriores en la ficha completa del motor.</p>` : '')
+    : `<div class="fact"><span class="muted">Órdenes/fills</span><b>No registrado</b></div>`;
+  const reasons = c.reasons || [];
+  const reasonHtml = reasons.length
+    ? `<div class="fact"><span class="muted">Razones verificadas</span><b>${reasons.length}</b></div>` +
+      reasons.slice(-6).reverse().map(r => `<p class="note">${fmtTs(r.createdAt)} · ${esc(r.humanMessage || r.humanTitle || r.eventType)}</p>`).join('') +
+      (reasons.length > 6 ? `<p class="note">… ${reasons.length - 6} eventos anteriores.</p>` : '')
+    : `<div class="fact"><span class="muted">Razones verificadas</span><b>No registrado</b></div>`;
   return `<div class="fact"><span class="muted">Cómo se inició</span><b>${entry}</b></div>
     <div class="fact"><span class="muted">Contexto al abrir</span><b>${c.entryContext ?
       [c.entryContext.score != null ? `Puntuación ${fmtNum(c.entryContext.score, 0)}/100` : null,
         c.entryContext.weeklyTrend ? `tendencia semanal ${esc(c.entryContext.weeklyTrend)}` : null,
         c.entryContext.monthlyBias ? `sesgo mensual ${esc(c.entryContext.monthlyBias)}` : null].filter(Boolean).join(' · ') || 'No registrado' : 'No registrado'}</b></div>
-    <div class="fact"><span class="muted">Contexto al cerrar</span><b>No registrado por el contrato actual</b></div>
+    <div class="fact"><span class="muted">${OPEN_STATES.includes(c.status) ? 'Último contexto de venta' : 'Contexto al cerrar'}</span><b>${exitText}</b></div>
     ${extreme('Mejor resultado', c.favorableObservation, 'mint')}
     ${extreme('Peor resultado', c.adverseObservation, 'coral')}
-    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
+    ${execHtml}
+    ${reasonHtml}
+    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. Las órdenes/fills y razones son registros persistidos del motor, no instantáneas visuales. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
 }
 
 function renderIdcaActivity(pairCycles) {
