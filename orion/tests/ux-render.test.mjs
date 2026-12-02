@@ -206,6 +206,24 @@ let fixtures = {
   status: { liveOpenPositions: 1, simulationOpenPositions: 1, lastActivityAt: iso(now - 3600e3) },
   ticker: { pair: 'BTC/USD', price: 91200.5, pct24h: 1.4, source: 'kraken', ts: iso(now - 20e3) },
   candles: { candles: candleSeries(8), coverage: { availableCandles: 192, returnedCandles: 192, historyLimited: true }, serverTime: iso(now) },
+  // Contexto de Mercado por defecto: sin evaluación verificable (honesto).
+  marketContext: {
+    pair: 'BTC/USD', timeframe: '1h', lookback: 120, windowComplete: false, candlesUsed: 0,
+    dataAsOf: null, computedAt: iso(now), source: null, venue: null,
+    quality: { validity: 'unknown', reason: 'insufficient_closed_candles', dataQuality: 'unknown', ageMs: null, missing: ['warmup'], gaps: 0, duplicates: 0 },
+    evaluation: { status: 'unavailable', reason: 'insufficient_closed_candles' },
+    trend: null, support: null, resistance: null, zone: null,
+  },
+  marketContextOk: {
+    pair: 'BTC/USD', timeframe: '1h', lookback: 120, windowComplete: true, candlesUsed: 120,
+    dataAsOf: iso(now - 3600e3), computedAt: iso(now), source: 'MarketDataService.getCandles', venue: null,
+    quality: { validity: 'valid', reason: 'ok', dataQuality: 'good', ageMs: 60000, missing: [], gaps: 0, duplicates: 0 },
+    evaluation: { status: 'ok', reason: null },
+    trend: { method: 'linreg_slope', window: 120, slope: 0.4, slopePctPerCandle: 0.35, meanClose: 91200, category: 'alza' },
+    support: { price: 89500, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 3, window: 120, currency: 'USD' },
+    resistance: { price: 94800, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 2, window: 120, currency: 'USD' },
+    zone: { method: 'window_momentum_quartiles', scale: '-1..+1', fullScalePct: 8, momentumPct: 4.2, score: 0.525, markerPct: 76.25, segmentIndex: 3, segment: 'subida_fuerte' },
+  },
   fiscalSummary: { operationCount: 3, years: [{ year: 2026, totalGainLossEur: -2.14, totalFeesEur: 0.32 }] },
   operations: {
     total: 2, operations: [
@@ -227,6 +245,7 @@ globalThis.fetch = async (url) => {
     if (u.includes('/orion/v1/market/ticker')) return fixtures.ticker;
     if (u.includes('/orion/v1/market/candles') && u.includes('ETH')) return { ...fixtures.candles, candles: fixtures.ethCandles || candleSeriesEth(8) };
     if (u.includes('/orion/v1/market/candles')) return { ...fixtures.candles, candles: fixtures.btcCandles || fixtures.candles.candles };
+    if (u.includes('/orion/v1/market/context')) return fixtures.marketContextOk || fixtures.marketContext;
     if (u.includes('/orion/v1/fiscal/summary')) return fixtures.fiscalSummary;
     if (u.includes('/orion/v1/fiscal/operations')) return fixtures.operations;
     if (u.includes('/orion/v1/fiscal/lots')) return fixtures.lots;
@@ -335,6 +354,7 @@ test('IDCA con campos ausentes: sin inventar niveles', async () => {
 });
 
 test('Mercado: velas reales, zona sin posición inventada y hechos sin dato verificado', async () => {
+  fixtures.marketContextOk = null;
   clickNav('market'); await tick(12);
   const h = html('market');
   assertHonest('market');
@@ -343,13 +363,38 @@ test('Mercado: velas reales, zona sin posición inventada y hechos sin dato veri
   assert.ok(/91[.,\s]?200/.test(priceTxt), 'precio real del ticker: ' + priceTxt);
   const svgHtml = elementFor('#mkt-svg').innerHTML;
   assert.ok(svgHtml.includes('<rect'), 'velas dibujadas en el SVG');
-  assert.ok(h.includes('Zona sin evaluar'), 'estado honesto de zona sin señal verificada');
-  assert.ok(h.includes('Falta puntuación verificable'), 'texto breve junto a la banda');
+  assert.equal(elementFor('#mkt-zone-pill').textContent, 'Sin evaluación', 'pill neutral sin evaluación');
+  assert.ok(elementFor('#mkt-zone-note').textContent.includes('Sin evaluación verificable'), 'motivo honesto junto a la banda');
+  assert.ok(elementFor('#mkt-zone-note').textContent.includes('velas cerradas insuficientes'), 'motivo concreto de ausencia');
   for (const label of ['Caída fuerte', 'Vigilancia', 'Equilibrio', 'Subida fuerte']) {
     assert.ok(h.includes(label), 'los cuatro segmentos conservan sus etiquetas como leyenda: ' + label);
   }
-  assert.ok(!h.includes('zone-pin'), 'sin pin sin puntuación verificable del backend');
+  assert.ok(!elementFor('#mkt-zone-band').innerHTML.includes('zone-pin'), 'sin pin sin evaluación verificable');
   assert.ok(!html('market').includes('pill gold'), 'la pill de zona jamás usa color de evaluación');
+});
+
+test('Mercado con contexto verificado: pin, tramo, tendencia y niveles reales', async () => {
+  fixtures.marketContextOk = fixtures.marketContextOk || {
+    pair: 'BTC/USD', timeframe: '1h', lookback: 120, windowComplete: true, candlesUsed: 120,
+    dataAsOf: iso(now - 3600e3), computedAt: iso(now), source: 'MarketDataService.getCandles', venue: null,
+    quality: { validity: 'valid', reason: 'ok', dataQuality: 'good', ageMs: 60000, missing: [], gaps: 0, duplicates: 0 },
+    evaluation: { status: 'ok', reason: null },
+    trend: { method: 'linreg_slope', window: 120, slope: 0.4, slopePctPerCandle: 0.35, meanClose: 91200, category: 'alza' },
+    support: { price: 89500, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 3, window: 120, currency: 'USD' },
+    resistance: { price: 94800, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 2, window: 120, currency: 'USD' },
+    zone: { method: 'window_momentum_quartiles', scale: '-1..+1', fullScalePct: 8, momentumPct: 4.2, score: 0.525, markerPct: 76.25, segmentIndex: 3, segment: 'subida_fuerte' },
+  };
+  clickNav('market'); await tick(12);
+  const band = elementFor('#mkt-zone-band').innerHTML;
+  assert.ok(band.includes('zone-pin'), 'pin solo con evaluación verificada');
+  assert.ok(band.includes('zone-seg-hi'), 'tramo activo resaltado');
+  assert.ok(band.includes('left:76.25%'), 'posición del marcador = score normalizado');
+  assert.equal(elementFor('#mkt-zone-pill').textContent, 'Subida fuerte', 'pill muestra el segmento real');
+  assert.ok(elementFor('#mkt-trend').innerHTML.includes('Al alza'), 'tendencia con categoría y método');
+  assert.ok(elementFor('#mkt-support').innerHTML.includes('89'), 'soporte con precio y toques');
+  assert.ok(elementFor('#mkt-resistance').innerHTML.includes('94'), 'resistencia con precio y toques');
+  assert.ok(elementFor('#mkt-zone-note').textContent.includes('no es una decisión del motor IDCA'), 'descargo descriptivo visible');
+  fixtures.marketContextOk = null;
 });
 
 test('Mercado comparativa BTC/ETH: base 100, variaciones, diferencia y sensibilidad honestas', async () => {

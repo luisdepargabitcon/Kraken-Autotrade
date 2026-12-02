@@ -9,6 +9,7 @@ export const R = {
   idcaPairContext: (pair) => `/orion/v1/idca/cycles`,
   marketTicker: (pair) => `/orion/v1/market/ticker/${encodeURIComponent(pair)}`,
   marketCandles: (pair, tf, limit) => `/orion/v1/market/candles/${encodeURIComponent(pair)}?timeframe=${tf}`,
+  marketContext: (pair, tf, lookback) => `/orion/v1/market/context/${encodeURIComponent(pair)}?timeframe=${tf}${lookback ? `&lookback=${lookback}` : ''}`,
   fiscoSummary: '/orion/v1/fiscal/summary',
   fiscoOperations: (query = '') => `/orion/v1/fiscal/operations${query}`,
   fiscoLots: '/orion/v1/fiscal/lots',
@@ -167,6 +168,56 @@ export function normTicker(raw) {
     change24h: num(raw.change24h ?? raw.change),
     ts: asTs(raw.ts ?? raw.providerTs ?? raw.timestamp),
     source: raw.source ?? raw.provider ?? null,
+  };
+}
+
+// Contexto descriptivo de Mercado (adenda 7360792716): solo se rellena lo que
+// el backend verificó; lo ausente queda null — jamás se inventa un nivel.
+const TREND_CATEGORIES = new Set(['alza', 'baja', 'lateral']);
+const ZONE_SEGMENTS = new Set(['caida_fuerte', 'vigilancia', 'equilibrio', 'subida_fuerte']);
+export function normMarketContext(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const ev = raw.evaluation && typeof raw.evaluation === 'object' ? raw.evaluation : null;
+  const ok = ev?.status === 'ok';
+  const lvl = (v) => (v && typeof v === 'object' && num(v.price) != null
+    ? { price: num(v.price), method: typeof v.method === 'string' ? v.method : null,
+        touches: num(v.touches), window: num(v.window), currency: v.currency ?? null }
+    : null);
+  const tr = raw.trend && typeof raw.trend === 'object' ? raw.trend : null;
+  const zn = raw.zone && typeof raw.zone === 'object' ? raw.zone : null;
+  return {
+    pair: raw.pair ?? null,
+    timeframe: raw.timeframe ?? null,
+    lookback: num(raw.lookback),
+    windowComplete: raw.windowComplete === true,
+    candlesUsed: num(raw.candlesUsed),
+    dataAsOf: asTs(raw.dataAsOf),
+    computedAt: asTs(raw.computedAt),
+    source: raw.source ?? null,
+    venue: raw.venue ?? null,
+    quality: raw.quality && typeof raw.quality === 'object' ? {
+      validity: typeof raw.quality.validity === 'string' ? raw.quality.validity : 'unknown',
+      reason: typeof raw.quality.reason === 'string' ? raw.quality.reason : null,
+      ageMs: num(raw.quality.ageMs),
+      gaps: num(raw.quality.gaps),
+    } : null,
+    evaluation: { status: ok ? 'ok' : 'unavailable', reason: typeof ev?.reason === 'string' ? ev.reason : null },
+    trend: ok && tr && TREND_CATEGORIES.has(tr.category) ? {
+      method: typeof tr.method === 'string' ? tr.method : null,
+      category: tr.category,
+      slopePctPerCandle: num(tr.slopePctPerCandle),
+      window: num(tr.window),
+    } : null,
+    support: ok ? lvl(raw.support) : null,
+    resistance: ok ? lvl(raw.resistance) : null,
+    zone: ok && zn && ZONE_SEGMENTS.has(zn.segment) ? {
+      method: typeof zn.method === 'string' ? zn.method : null,
+      score: num(zn.score),
+      markerPct: num(zn.markerPct),
+      segmentIndex: num(zn.segmentIndex),
+      segment: zn.segment,
+      momentumPct: num(zn.momentumPct),
+    } : null,
   };
 }
 

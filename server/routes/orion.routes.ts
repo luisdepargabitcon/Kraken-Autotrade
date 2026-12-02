@@ -20,6 +20,7 @@ export interface OrionNotificationProducerLike {
 }
 import { sql } from "drizzle-orm";
 import { MarketDataService } from "../services/MarketDataService.js";
+import { computeOrionMarketContext, ORION_MARKET_TF_MS, ORION_MARKET_MIN_CANDLES, ORION_MARKET_MAX_LOOKBACK } from "../services/orion/orionMarketContext.js";
 
 function rows(result: unknown): any[] {
   return Array.isArray((result as any)?.rows) ? (result as any).rows : [];
@@ -426,6 +427,41 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       });
     } catch {
       res.json({ candles: [], pair, timeframe: tf, coverage: { availableCandles: 0, returnedCandles: 0, historyLimited: false }, serverTime: new Date().toISOString() });
+    }
+  }));
+
+  // Mercado: contexto descriptivo (tendencia, soporte, resistencia, zona).
+  // Solo lectura sobre getCandles — el mismo servicio auditado que alimenta el
+  // gráfico. No depende de getCandleSeries (ausente en la base 3ae1831) ni de
+  // ciclos IDCA; la validación de velas cerradas/huecos/stale es propia y
+  // determinista (ver orionMarketContext.ts). Sin escrituras ni órdenes.
+  app.get("/api/orion/v1/market/context/:pair", asyncRoute(async (req, res) => {
+    if (!(await requireDevice(req, res))) return;
+    const pair = String(req.params.pair || "");
+    if (!/^[A-Z0-9]{1,12}\/USD$/.test(pair)) { res.status(400).json({ error: "invalid_pair" }); return; }
+    const tf = ["15m", "1h", "4h", "1d"].includes(String(req.query.timeframe)) ? String(req.query.timeframe) : "1h";
+    const lookbackRaw = Number(req.query.lookback);
+    const lookback = Number.isFinite(lookbackRaw)
+      ? Math.min(Math.max(Math.floor(lookbackRaw), ORION_MARKET_MIN_CANDLES), ORION_MARKET_MAX_LOOKBACK)
+      : undefined;
+    const tfMs = ORION_MARKET_TF_MS[tf] ?? ORION_MARKET_TF_MS["1h"];
+    try {
+      const ohlc = await MarketDataService.getCandles(pair, tf as any);
+      const ctx = computeOrionMarketContext(ohlc as any, {
+        pair, timeframe: tf, timeframeMs: tfMs, lookback,
+        nowMs: Date.now(), source: "MarketDataService.getCandles", venue: null,
+      });
+      res.json(ctx);
+    } catch {
+      // Fallo del servicio de mercado: contrato honesto sin inventar evaluación.
+      res.json({
+        pair, timeframe: tf, timeframeMs: tfMs, lookback: lookback ?? 120,
+        windowComplete: false, candlesUsed: 0, dataAsOf: null,
+        computedAt: new Date().toISOString(), source: null, venue: null,
+        quality: { validity: "unknown", reason: "market_service_error", dataQuality: "unknown", ageMs: null, missing: [], gaps: 0, duplicates: 0 },
+        evaluation: { status: "unavailable", reason: "market_service_error" },
+        trend: null, support: null, resistance: null, zone: null,
+      });
     }
   }));
 

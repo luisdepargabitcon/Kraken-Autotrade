@@ -45,8 +45,10 @@
 .figures b{display:block;font-size:1.31rem;letter-spacing:-.035em;margin-top:3px}
 .zone-bar{height:11px;border-radius:30px;background:linear-gradient(90deg,#3574cc 0 28%,#39b9a5 28% 55%,#e2b769 55% 79%,#db6c82 79%);position:relative;margin:18px 4px 9px}
 .zone-pin{position:absolute;top:-6px;background:#fff;width:3px;height:23px;box-shadow:0 0 0 3px #142738;border-radius:3px;transition:left .4s}
+.zone-seg-hi{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.20);border-radius:30px;pointer-events:none}
 .zone-labels{display:flex;justify-content:space-between;gap:5px;font-size:.65rem;color:#afc4ce}
 .zone-labels span{width:25%}.zone-labels span:last-child{text-align:right}
+.zone-labels span.on{color:#eaf6f4;font-weight:600}
 .mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .mini-cell{border-radius:14px;background:#123146;padding:12px;border:1px solid #2b5366}
 .mini-cell strong{display:block;font-size:1.18rem;margin:4px 0 0;letter-spacing:-.035em}

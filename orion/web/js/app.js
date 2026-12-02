@@ -2,7 +2,7 @@
 // Diseño fiel a orion/design/Orion_prototipo_v2_aprobado.html con datos reales:
 // ninguna cifra del prototipo se copia; cada dato declara fuente y frescura.
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
-import { R, normCycle, normTicker, normFiscoOperation } from './data.js';
+import { R, normCycle, normTicker, normFiscoOperation, normMarketContext } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
 import { syncCandleCloses, base100Series, closeReturns, sensitivity, periodDeltas, pearson } from './compare.js';
 import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs, getPushPreferences, savePushPreferences } from './notifications.js';
@@ -94,11 +94,56 @@ function closeReasonLabel(code) {
   return CLOSE_REASONS[code] || `cierre (${String(code).replaceAll('_', ' ')})`;
 }
 // Banda de zonas descriptivas del mercado: SIEMPRE los cuatro segmentos con sus
-// etiquetas como leyenda. El marcador (pin) solo se añade con una puntuación
-// verificable del backend — hoy el contrato no la ofrece, así que no se dibuja.
-function zoneBandHtml() {
-  return `<div class="zone-band"><div class="zone-bar"></div>
-  <div class="zone-labels"><span>Caída fuerte</span><span>Vigilancia</span><span>Equilibrio</span><span>Subida fuerte</span></div></div>`;
+// etiquetas como leyenda. El marcador (pin) y el tramo resaltado solo se añaden
+// cuando el backend devolvió una evaluación verificada (ctx.zone); sin ella la
+// banda queda como leyenda neutral, sin posición ni color de señal.
+const ZONE_SEG_LABELS = ['Caída fuerte', 'Vigilancia', 'Equilibrio', 'Subida fuerte'];
+function zoneBandHtml(ctx) {
+  const z = ctx?.zone && ctx?.evaluation?.status === 'ok' ? ctx.zone : null;
+  const seg = z ? Math.min(3, Math.max(0, z.segmentIndex ?? 0)) : -1;
+  const pin = z ? `<i class="zone-pin" style="left:${Math.min(99, Math.max(1, z.markerPct ?? 50))}%"></i>` : '';
+  const hi = z ? `<i class="zone-seg-hi" style="left:${seg * 25}%;width:25%"></i>` : '';
+  return `<div class="zone-band"><div class="zone-bar">${pin}${hi}</div>
+  <div class="zone-labels">${ZONE_SEG_LABELS.map((l, i) => `<span class="${i === seg ? 'on' : ''}">${l}</span>`).join('')}</div></div>`;
+}
+const ZONE_REASON_LABELS = {
+  insufficient_closed_candles: 'velas cerradas insuficientes',
+  stale_candles: 'velas desactualizadas',
+  gap_in_candle_series: 'hueco en la serie de velas',
+  invalid_or_duplicate_candles: 'velas inválidas o duplicadas',
+  no_closed_candles: 'sin velas cerradas',
+  market_service_error: 'el servicio de mercado no respondió',
+};
+const TREND_LABELS = { alza: 'Al alza', baja: 'A la baja', lateral: 'Lateral' };
+function renderMarketContext(raw) {
+  const ctx = raw ? normMarketContext(raw) : null;
+  const ok = ctx?.evaluation?.status === 'ok';
+  const pill = $('#mkt-zone-pill'), note = $('#mkt-zone-note'), band = $('#mkt-zone-band');
+  const trendEl = $('#mkt-trend'), supEl = $('#mkt-support'), resEl = $('#mkt-resistance');
+  if (pill) {
+    pill.textContent = ok && ctx.zone ? ZONE_SEG_LABELS[ctx.zone.segmentIndex] : 'Sin evaluación';
+    pill.classList.toggle('dim', !(ok && ctx.zone));
+  }
+  if (band) band.innerHTML = zoneBandHtml(ok ? ctx : null);
+  if (note) {
+    if (ok && ctx.zone) {
+      const tfLabel = { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1d': '1 día' }[ctx.timeframe] || ctx.timeframe;
+      note.textContent = `Evaluación descriptiva sobre ${ctx.candlesUsed} velas ${tfLabel} cerradas${ctx.dataAsOf ? ' · datos a ' + fmtTs(ctx.dataAsOf) : ''}. La banda resume el momentum de la ventana: no es una decisión del motor IDCA.`;
+    } else {
+      const reason = ctx?.evaluation?.reason ? ` Motivo: ${ZONE_REASON_LABELS[ctx.evaluation.reason] || ctx.evaluation.reason}.` : '';
+      note.textContent = `Sin evaluación verificable.${reason} La banda muestra solo la leyenda de zonas, sin posición ni marcador.`;
+    }
+  }
+  const lvlTxt = (lvl) => lvl
+    ? `<b>${fmtUsd(lvl.price)}</b><div class="small muted">pivote ×${lvl.touches ?? '—'} · ventana ${lvl.window ?? '—'} velas</div>`
+    : '<b>Sin nivel verificado en la ventana</b>';
+  if (trendEl) {
+    trendEl.innerHTML = ok && ctx.trend
+      ? `<b>${TREND_LABELS[ctx.trend.category] || ctx.trend.category}</b><div class="small muted">${ctx.trend.slopePctPerCandle != null ? ctx.trend.slopePctPerCandle.toFixed(3) + ' %/vela · ' : ''}regresión lineal · ventana ${ctx.trend.window} velas</div>`
+      : '<b>Sin dato verificado</b>';
+  }
+  if (supEl) supEl.innerHTML = ok ? lvlTxt(ctx.support) : '<b>Sin dato verificado</b>';
+  if (resEl) resEl.innerHTML = ok ? lvlTxt(ctx.resistance) : '<b>Sin dato verificado</b>';
 }
 function cycleStatusLabel(status) {
   return CYCLE_STATUS[status] || (status ? String(status).replaceAll('_', ' ') : 'estado desconocido');
@@ -686,7 +731,7 @@ async function renderMarket() {
       <div class="surface compact"><div class="row"><div><div class="small muted">${esc(marketState.pair)} · precio</div>
         <div class="big" id="mkt-price">—</div><div class="small" id="mkt-change"></div></div>
         <span class="pill dim" id="mkt-zone-pill">Zona sin evaluar</span></div>
-        ${zoneBandHtml()}
+        <div id="mkt-zone-band">${zoneBandHtml(null)}</div>
         <p class="zone-note" id="mkt-zone-note">Falta puntuación verificable: la banda es solo la leyenda de zonas descriptivas, sin posición ni evaluación. Las zonas no son decisiones del motor IDCA.</p>
       </div></div>
     <div class="surface chart-card">
@@ -708,9 +753,9 @@ async function renderMarket() {
       <p class="small muted" id="mkt-meta" style="margin:8px 4px 0"></p>
     </div></div>
     <div class="section surface compact">
-      <div class="fact"><span class="muted">Tendencia</span><b>Sin dato verificado</b></div>
-      <div class="fact"><span class="muted">Soporte</span><b>Sin dato verificado</b></div>
-      <div class="fact"><span class="muted">Resistencia</span><b>Sin dato verificado</b></div>
+      <div class="fact"><span class="muted">Tendencia</span><b id="mkt-trend">Sin dato verificado</b></div>
+      <div class="fact"><span class="muted">Soporte</span><b id="mkt-support">Sin dato verificado</b></div>
+      <div class="fact"><span class="muted">Resistencia</span><b id="mkt-resistance">Sin dato verificado</b></div>
       <div class="fact"><span class="muted">Origen y fecha</span><b id="mkt-origin">—</b></div>
     </div>`;
   el.querySelectorAll('#mkt-pairs button').forEach(b => b.addEventListener('click', () => { marketState.pair = b.dataset.pair; renderMarket(); }));
@@ -728,11 +773,13 @@ async function loadChart() {
   if (marketState.view === 'compare') return loadCompareChart();
   const gen = ++generations.market;
   const { pair, tf } = marketState;
-  const [tick, candles] = await Promise.all([
+  const [tick, candles, mktCtx] = await Promise.all([
     apiGet(R.marketTicker(pair)),
     apiGet(R.marketCandles(pair, tf) + rangeParams(marketState)),
+    apiGet(R.marketContext(pair, tf)),
   ]);
   if (gen !== generations.market) return; // el usuario cambió de activo/rango: descartar
+  renderMarketContext(mktCtx.state === 'ok' ? mktCtx.data : null);
   const t = tick.state === 'ok' ? normTicker(tick.data) : null;
   const priceEl = $('#mkt-price');
   if (priceEl) priceEl.textContent = fmtUsd(t?.price);
