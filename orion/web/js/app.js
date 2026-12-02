@@ -4,6 +4,7 @@
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
 import { R, normCycle, normTicker, normFiscoOperation } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
+import { syncCandleCloses, base100Series, closeReturns, sensitivity, periodDeltas } from './compare.js';
 import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs, getPushPreferences, savePushPreferences } from './notifications.js';
 
 const $ = (s) => document.querySelector(s);
@@ -13,7 +14,7 @@ let paired = !!session.get();
 
 // Estado de pantalla: las elecciones del usuario sobreviven a los reintentos.
 let homeState = { pair: 'BTC/USD', range: '7d', custom: null };
-let marketState = { pair: 'BTC/USD', tf: '1h', range: '7d', custom: null, zoom: 1 };
+let marketState = { pair: 'BTC/USD', tf: '1h', range: '7d', custom: null, zoom: 1, view: 'velas', cmpRef: 'btc', cmpShow: { btc: true, eth: true } };
 let idcaState = { pair: 'BTC/USD', tab: 'resumen', open: {}, histPage: 0, modeFilter: 'todas' };
 let fiscalState = { year: '', asset: '', type: 'todas', page: 0, pageSize: 50, tab: 'resumen' };
 
@@ -86,7 +87,7 @@ const CLOSE_REASONS = {
 };
 const CYCLE_STATUS = {
   active: 'abierto', tp_armed: 'protección armada', trailing_active: 'trailing activo',
-  paused: 'en pausa', closed: 'cerrado',
+  paused: 'en pausa', blocked: 'bloqueado', closed: 'cerrado',
 };
 function closeReasonLabel(code) {
   if (!code) return 'cierre';
@@ -99,12 +100,27 @@ function cycleStatusLabel(status) {
 // Rangos temporales → ventana de fechas para la consulta de velas.
 const RANGES = { '1d': 1, '7d': 7, '30d': 30, '90d': 90 };
 function rangeParams(state) {
-  if (state.custom) return `&from=${state.custom[0]}&to=${state.custom[1]}`;
+  if (state.custom) {
+    // Selección por días completos: el día inicial entra entero y el final se
+    // incluye hasta las 23:59:59.999 — nunca se trunca a medianoche.
+    const fromMs = Date.parse(state.custom[0] + 'T00:00:00.000Z');
+    const toMs = Date.parse(state.custom[1] + 'T23:59:59.999Z');
+    return `&from=${new Date(fromMs).toISOString()}&to=${new Date(toMs).toISOString()}`;
+  }
+  // Rangos relativos: instantes exactos. «24 h» son exactamente 24 h desde ahora,
+  // no días de calendario truncados (TANGO 7338566611-4).
   const days = RANGES[state.range] || 7;
   const to = new Date();
   const from = new Date(to.getTime() - days * 86400e3);
-  const iso = d => d.toISOString().slice(0, 10);
-  return `&from=${iso(from)}&to=${iso(to)}`;
+  return `&from=${from.toISOString()}&to=${to.toISOString()}`;
+}
+function rangeWindowMs(state) {
+  if (state.custom) {
+    return [Date.parse(state.custom[0] + 'T00:00:00.000Z'), Date.parse(state.custom[1] + 'T23:59:59.999Z')];
+  }
+  const days = RANGES[state.range] || 7;
+  const to = Date.now();
+  return [to - days * 86400e3, to];
 }
 function rangeLabel(state) {
   if (state.custom) return `${fmtDate(state.custom[0] + 'T12:00:00')} — ${fmtDate(state.custom[1] + 'T12:00:00')}`;
@@ -189,6 +205,23 @@ function bindChartInteractions(svg, rows, tipEl, { W = 720, id = 'chart' } = {})
     if (point) point.setAttribute('opacity', '0');
   };
 }
+// Mide el contenedor real y dibuja con viewBox 1:1: sin letterboxing (espacio
+// muerto) y con tipografía a tamaño físico legible en el Pixel 9.
+function chartDims(svg, fallbackW = 360, fallbackH = 225) {
+  const parent = svg?.parentElement;
+  const w = parent?.clientWidth || fallbackW;
+  const h = parent?.clientHeight || fallbackH;
+  return [Math.max(240, Math.round(w)), Math.max(140, Math.round(h))];
+}
+function renderCandlesInto(svg, rows, tipEl, { id } = {}) {
+  if (!svg) return [0, 0];
+  const [W, H] = chartDims(svg);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.innerHTML = candleChart(rows, { W, H, id });
+  bindChartInteractions(svg, rows, tipEl, { W, id });
+  return [W, H];
+}
 function normalizeCandleRows(data) {
   const arr = Array.isArray(data?.candles) ? data.candles : Array.isArray(data) ? data : [];
   return arr.map(r => ({
@@ -203,11 +236,22 @@ function rangeControlsHtml(view, state) {
   return `<div class="chips" data-range-chips="${view}">${Object.keys(RANGES).map(rk =>
     `<button class="${!state.custom && state.range === rk ? 'on' : ''}" data-range="${rk}">${{ '1d': '24 h', '7d': '7 días', '30d': '30 días', '90d': '90 días' }[rk]}</button>`).join('')}</div>`;
 }
+function effectiveDates(state) {
+  if (state.custom) return state.custom;
+  const days = RANGES[state.range] || 7;
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 86400e3);
+  const iso = d => d.toISOString().slice(0, 10);
+  return [iso(from), iso(to)];
+}
 function dateControlsHtml(view, state) {
+  // Las fechas efectivas siempre son legibles, también con rango rápido (adenda 7339096035-2).
+  const [dFrom, dTo] = effectiveDates(state);
   return `<div class="date-controls">
-    <label for="${view}-start">Desde</label><input id="${view}-start" type="date" value="${state.custom ? esc(state.custom[0]) : ''}">
-    <label for="${view}-end">Hasta</label><input id="${view}-end" type="date" value="${state.custom ? esc(state.custom[1]) : ''}">
-    <button class="subtle" data-apply-dates="${view}">Aplicar fechas</button></div>`;
+    <label for="${view}-start">Desde</label><input id="${view}-start" type="date" value="${esc(dFrom)}" aria-label="Fecha de inicio">
+    <label for="${view}-end">Hasta</label><input id="${view}-end" type="date" value="${esc(dTo)}" aria-label="Fecha de fin">
+    <button class="subtle" data-apply-dates="${view}">Aplicar fechas</button></div>
+    <div class="micro muted" style="padding:2px 5px 0" id="${view}-period-note">${state.custom ? 'Selección por días completos' : 'Rango relativo con instantes exactos'}: ${esc(fmtDate(dFrom + 'T12:00:00'))} — ${esc(fmtDate(dTo + 'T12:00:00'))}</div>`;
 }
 function bindRangeAndDates(el, view, state, reload) {
   el.querySelectorAll(`[data-range-chips="${view}"] button`).forEach(b => b.addEventListener('click', () => {
@@ -215,17 +259,20 @@ function bindRangeAndDates(el, view, state, reload) {
   }));
   el.querySelector(`[data-apply-dates="${view}"]`)?.addEventListener('click', () => {
     const a = el.querySelector(`#${view}-start`).value, b = el.querySelector(`#${view}-end`).value;
+    const errEl = el.querySelector(`#${view}-date-error`);
     if (!a || !b || a > b) {
-      const tip = el.querySelector(`#${view}-date-error`);
-      if (tip) tip.textContent = 'Elige dos fechas válidas; la primera debe ser anterior a la última.';
+      if (errEl) errEl.textContent = 'Elige dos fechas válidas; la primera debe ser anterior a la última.';
       return;
     }
+    if (errEl) errEl.textContent = '';
+    const quick = effectiveDates({ ...state, custom: null });
+    if (!state.custom && a === quick[0] && b === quick[1]) return; // sin cambios: sigue el rango rápido
     state.custom = [a, b]; reload();
   });
 }
 
 // ── INICIO ──────────────────────────────────────────────────────────────────
-const OPEN_STATES = ['active', 'tp_armed', 'trailing_active', 'paused'];
+const OPEN_STATES = ['active', 'tp_armed', 'trailing_active', 'paused', 'blocked'];
 const PROTECTED_STATES = ['tp_armed', 'trailing_active'];
 
 async function renderHome() {
@@ -245,7 +292,7 @@ async function renderHome() {
       html += `<div class="section-heading"><h2>Posiciones abiertas</h2><span class="small muted">${open.length} ${open.length === 1 ? 'ciclo' : 'ciclos'}</span></div>`;
       for (const c of open) {
         const sim = c.mode !== 'live';
-        const estado = PROTECTED_STATES.includes(c.status) ? 'protegida' : c.status === 'paused' ? 'en pausa' : 'abierta';
+        const estado = PROTECTED_STATES.includes(c.status) ? 'protegida' : c.status === 'paused' ? 'en pausa' : c.status === 'blocked' ? 'bloqueada' : 'abierta';
         html += `<article class="surface position" data-go-idca>
           <div class="row topalign"><div><div class="asset-name">${esc(assetName(c.pair))} <span class="small muted">· IDCA</span></div>
           <div class="small muted">${c.buyCount != null ? c.buyCount + ' compras' : 'Ciclo'} · ${estado}</div></div>
@@ -260,13 +307,13 @@ async function renderHome() {
         </article>`;
       }
     } else {
-      // Cero confirmado: barra de zona con explicación; pin solo si un ciclo aporta puntuación real.
+      // Cero confirmado con lectura completa. La barra de zona NO muestra marcador
+      // ni color de señal: el contrato no ofrece puntuación verificable (TANGO 7338566611-3).
       html += `<div class="section-heading"><h2>Mercado en este momento</h2><span class="small muted">Sin posiciones abiertas</span></div>
-      <div class="surface"><div class="row"><div><div class="strong">Zona de vigilancia</div>
-      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill gold">Esperando</span></div>
-      <div class="zone-bar"></div>
-      <div class="zone-labels"><span>Caída fuerte</span><span>Vigilancia</span><span>Equilibrio</span><span>Subida fuerte</span></div>
-      <p class="small muted" style="line-height:1.45;margin:12px 0 0">IDCA espera una señal de recuperación antes de decidir si compra. Estar en esta zona no significa que vaya a ejecutar una orden. La puntuación exacta de mercado no está disponible en el contrato actual, por eso la barra no muestra posición.</p></div>`;
+      <div class="surface compact"><div class="row"><div><div class="strong">Zona no disponible</div>
+      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill">Sin señal verificada</span></div>
+      <div class="zone-bar zone-off"></div>
+      <p class="small muted" style="line-height:1.45;margin:10px 0 0">El contrato de lectura actual no incluye una puntuación de mercado verificable, por eso la barra no muestra posición ni zona. Ningún precio aislado implica que el motor vaya a comprar.</p></div>`;
     }
   } else {
     html += cardState(cyclesRes.state === 'ok' ? { ...cyclesRes, state: 'partial' } : cyclesRes, 'Posiciones');
@@ -314,7 +361,9 @@ async function loadHomeChart() {
   ]);
   if (gen !== generations.home) return; // respuesta antigua descartada
   const t = tick.state === 'ok' ? normTicker(tick.data) : null;
-  const rows = candles.state === 'ok' ? normalizeCandleRows(candles.data) : [];
+  const [wFrom, wTo] = rangeWindowMs(homeState);
+  const rows = (candles.state === 'ok' ? normalizeCandleRows(candles.data) : [])
+    .filter(r => { const ms = Date.parse(r.t); return ms >= wFrom && ms <= wTo; });
   const priceEl = $('#home-price'), stateEl = $('#home-chart-state');
   if (priceEl) priceEl.textContent = fmtUsd(t?.price ?? rows.at(-1)?.c);
   const svg = $('#home-chart');
@@ -326,9 +375,7 @@ async function loadHomeChart() {
   }
   // Ventana inicial legible: como mucho 60 velas recientes; el detalle completo está en Mercado.
   const visible = rows.slice(-60);
-  svg.setAttribute('viewBox', `0 0 720 190`);
-  svg.innerHTML = candleChart(visible, { W: 720, H: 190, id: 'home' });
-  bindChartInteractions(svg, visible, $('#home-tip'), { W: 720, id: 'home' });
+  renderCandlesInto(svg, visible, $('#home-tip'), { id: 'home' });
   if (stateEl) stateEl.textContent = '';
   const srcEl = $('#home-chart-src');
   if (srcEl) srcEl.textContent = t?.source ? `fuente ${t.source}` : '';
@@ -365,7 +412,7 @@ async function renderIdca() {
     ? (Array.isArray(cyclesRes.data) ? cyclesRes.data : cyclesRes.data.cycles).map(normCycle).filter(Boolean)
     : null;
 
-  let html = `<div class="headerline"><div><p class="eyebrow">Un motor, explicado con claridad</p><h1 class="title">IDCA</h1></div><span class="pill">Vigilando</span></div>
+  let html = `<div class="headerline"><div><p class="eyebrow">Un motor, explicado con claridad</p><h1 class="title">IDCA</h1></div><span class="pill blue">Solo lectura</span></div>
     <div class="filter" id="idca-pairs" aria-label="Activo de IDCA">${['BTC/USD', 'ETH/USD'].map(p => `<button class="${p === idcaState.pair ? 'on' : ''}" data-pair="${p}">${esc(assetName(p))}</button>`).join('')}</div>
     <div class="tabs" id="idca-tabs" aria-label="Secciones de IDCA">
       <button class="${idcaState.tab === 'resumen' ? 'on' : ''}" data-tab="resumen">Resumen</button>
@@ -382,12 +429,17 @@ async function renderIdca() {
 
   const pairCycles = cycles.filter(c => c.pair === idcaState.pair);
   const open = pairCycles.filter(c => OPEN_STATES.includes(c.status));
-  const hist = pairCycles.filter(c => c.status === 'closed');
+  const seenIds = new Set(pairCycles.map(c => c.id));
+  const extra = (idcaState.extraHistory || []).filter(c => c.pair === idcaState.pair && !seenIds.has(c.id));
+  const hist = [...pairCycles.filter(c => c.status === 'closed'), ...extra.filter(c => c.status === 'closed')];
+  const cov = cyclesRes.data?.coverage || null;
+  idcaState.hasMore = !!cov?.hasMore;
+  idcaState.histTotal = cov?.historyTotal ?? null;
 
   if (idcaState.tab === 'resumen') {
     html += renderIdcaSummary(idcaState.pair, open, cycles);
   } else if (idcaState.tab === 'ciclos') {
-    html += renderIdcaCycles(open, hist);
+    html += renderIdcaCycles(open, hist, { hasMore: idcaState.hasMore, histTotal: idcaState.histTotal });
   } else {
     html += renderIdcaActivity(pairCycles);
   }
@@ -443,7 +495,7 @@ function renderIdcaSummary(pair, open, allCycles) {
     <p class="note">Niveles leídos del estado persistido del motor${c.lastBuyAt ? ' · última compra ' + fmtTs(c.lastBuyAt) : ''}. ${c.marketScore == null ? 'La puntuación de mercado no está registrada para esta posición.' : ''}</p></div>`;
 }
 
-function renderIdcaCycles(open, hist) {
+function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}) {
   const modeFilter = idcaState.modeFilter;
   const applyFilter = list => modeFilter === 'todas' ? list : list.filter(c => (modeFilter === 'real') === (c.mode === 'live'));
   const openF = applyFilter(open), histF = applyFilter(hist);
@@ -483,18 +535,32 @@ function renderIdcaCycles(open, hist) {
     </div>`;
   }
   if (histF.length) {
-    const pageSize = 8;
-    const pages = Math.max(1, Math.ceil(histF.length / pageSize));
-    const page = Math.min(idcaState.histPage, pages - 1);
     const sorted = [...histF].sort((a, b) => Date.parse(b.closedAt || 0) - Date.parse(a.closedAt || 0));
-    const slice = sorted.slice(page * pageSize, (page + 1) * pageSize);
-    html += `<div class="section"><div class="section-heading"><h2>Historial</h2><span class="small muted">${histF.length} ciclos cerrados</span></div>` +
-      slice.map(c => `<div class="surface compact hist-row" data-hist="${esc(c.id)}">
-        <div class="row"><span class="strong small">${esc(assetName(c.pair))}${c.mode !== 'live' ? ' · simulación' : ''}</span><span class="small ${(c.realizedPnlUsd ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(c.realizedPnlUsd)}</span></div>
-        <div class="small muted" style="margin-top:5px">${fmtDate(c.startedAt)} → ${fmtDate(c.closedAt)} · ${esc(closeReasonLabel(c.closeReason))} · invertido ${fmtUsd(c.capitalUsedUsd)}</div>
-      </div>`).join('');
-    if (pages > 1) {
-      html += `<div class="row" style="margin-top:10px"><button class="subtle" id="idca-hist-prev" ${page === 0 ? 'disabled' : ''}>← anteriores</button><span class="small muted">página ${page + 1} de ${pages}</span><button class="subtle" id="idca-hist-next" ${page >= pages - 1 ? 'disabled' : ''}>recientes →</button></div>`;
+    // Filas compactas: fecha, motivo natural y resultado en 1–2 líneas; detalle al tocar.
+    // El porcentaje solo se muestra si existe base de coste fiable (capital invertido > 0).
+    html += `<div class="section"><div class="section-heading"><h2>Historial</h2><span class="small muted">${histTotal != null ? fmtNum(histTotal, 0) + ' cierres' : histF.length + ' cargados'}</span></div>
+      <div class="hist-list">` +
+      sorted.map(c => {
+        const pnl = c.realizedPnlUsd;
+        const pct = (c.capitalUsedUsd != null && c.capitalUsedUsd > 0 && pnl != null) ? (pnl / c.capitalUsedUsd) * 100 : null;
+        const expanded = idcaState.open['h' + c.id];
+        return `<div class="hist-line" data-hist-line="${esc(c.id)}">
+        <button class="hist-main" data-toggle-hist="${esc(c.id)}">
+          <span class="hist-top"><strong>${esc(fmtDate(c.closedAt))}</strong><span class="small ${(pnl ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(pnl)}${pct != null ? ` · ${fmtPct(pct)}` : ''}</span></span>
+          <span class="hist-sub">${esc(closeReasonLabel(c.closeReason))} · ${esc(assetName(c.pair))}${c.mode !== 'live' ? ' · simulación' : ''}</span>
+        </button>
+        <div class="hist-detail" ${expanded ? '' : 'hidden'}>
+          <div class="fact"><span class="muted">Periodo</span><b>${fmtDate(c.startedAt)} → ${fmtDate(c.closedAt)}</b></div>
+          <div class="fact"><span class="muted">Compras</span><b>${c.buyCount ?? '—'}</b></div>
+          <div class="fact"><span class="muted">Invertido</span><b>${fmtUsd(c.capitalUsedUsd)}</b></div>
+          <div class="fact"><span class="muted">Resultado realizado</span><b class="${(pnl ?? 0) >= 0 ? 'mint' : 'coral'}">${fmtUsd(pnl)}</b></div>
+          <div class="fact"><span class="muted">Cantidad final</span><b>${fmtNum(c.totalQuantity, 8)}</b></div>
+          <p class="note">Datos persistidos por el motor; las comisiones reales requieren conciliación antes de usar el resultado.</p>
+        </div>
+      </div>`;
+      }).join('') + '</div>';
+    if (hasMore) {
+      html += `<button class="btn ghost" id="idca-hist-more" style="margin-top:10px">Mostrar cierres anteriores</button>`;
     }
     html += '</div>';
   }
@@ -528,8 +594,29 @@ function bindIdcaContent(el) {
     renderIdca();
   }));
   el.querySelectorAll('[data-tab-link]').forEach(b => b.addEventListener('click', () => { idcaState.tab = b.dataset.tabLink; renderIdca(); }));
-  $('#idca-hist-prev')?.addEventListener('click', () => { idcaState.histPage = Math.max(0, idcaState.histPage - 1); renderIdca(); });
-  $('#idca-hist-next')?.addEventListener('click', () => { idcaState.histPage += 1; renderIdca(); });
+  el.querySelectorAll('[data-toggle-hist]').forEach(b => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const id = 'h' + b.dataset.toggleHist;
+    idcaState.open[id] = !idcaState.open[id];
+    renderIdca();
+  }));
+  $('#idca-hist-more')?.addEventListener('click', () => loadMoreIdcaHistory());
+}
+
+// Paginación real del backend: cada página se añade al acumulado de historial.
+const idcaHistoryExtra = { loaded: [], offset: 0 };
+async function loadMoreIdcaHistory() {
+  const next = (idcaHistoryExtra.offset || 0) + 50;
+  const r = await apiGet(`${R.idcaCycles}?historyOffset=${next}&historyLimit=50`);
+  if (r.state !== 'ok') { renderIdca(); return; }
+  const rs = Array.isArray(r.data) ? r.data : r.data?.cycles || [];
+  const closed = rs.map(normCycle).filter(c => c && !OPEN_STATES.includes(c.status));
+  // evitar duplicados con lo ya cargado
+  const seen = new Set(idcaHistoryExtra.loaded.map(c => c.id));
+  for (const c of closed) if (!seen.has(c.id)) idcaHistoryExtra.loaded.push(c);
+  idcaHistoryExtra.offset = next;
+  idcaState.extraHistory = [...idcaHistoryExtra.loaded];
+  renderIdca();
 }
 
 // ── MERCADO ─────────────────────────────────────────────────────────────────
@@ -539,23 +626,24 @@ async function renderMarket() {
   el.innerHTML = `<div class="headerline"><div><p class="eyebrow">Contexto y precios</p><h1 class="title">Mercado</h1></div><span class="pill blue">Solo lectura</span></div>
     <div class="filter" id="mkt-pairs" aria-label="Activo de mercado">${pairs.map(p => `<button class="${p === marketState.pair ? 'on' : ''}" data-pair="${p}">${esc(assetName(p))}</button>`).join('')}</div>
     <div class="market-layout section"><div class="section" style="margin-top:0">
-      <div class="surface"><div class="row"><div><div class="small muted">${esc(marketState.pair)} · precio</div>
+      <div class="surface compact"><div class="row"><div><div class="small muted">${esc(marketState.pair)} · precio</div>
         <div class="big" id="mkt-price">—</div><div class="small" id="mkt-change"></div></div>
-        <span class="pill gold" id="mkt-zone-pill">Vigilancia</span></div>
-        <div id="mkt-zone"><div class="zone-bar"></div>
-        <div class="zone-labels"><span>Caída fuerte</span><span>Vigilancia</span><span>Equilibrio</span><span>Subida fuerte</span></div>
-        <p class="small muted" style="line-height:1.45;margin:13px 0 0" id="mkt-zone-note">La posición en la barra requiere una puntuación de mercado verificable; el contrato actual no la ofrece para el activo sin ciclo, por eso la barra no muestra posición.</p></div>
+        <span class="pill" id="mkt-zone-pill">Zona no disponible</span></div>
+        <div class="zone-compact" id="mkt-zone"><div class="zone-bar zone-off"></div>
+        <span class="micro muted" id="mkt-zone-note">Sin puntuación de mercado verificable en el contrato actual: la barra no muestra posición ni zona.</span></div>
       </div></div>
     <div class="surface chart-card">
-      <div class="chart-head"><div class="row"><strong id="mkt-chart-name">${esc(assetName(marketState.pair))} · gráfico de velas</strong><span class="micro muted" id="mkt-src"></span></div>
-        <div class="small muted">Toca o mueve el dedo sobre el gráfico para ver el detalle de cada vela</div></div>
+      <div class="chart-head"><div class="row"><strong id="mkt-chart-name">${marketState.view === 'compare' ? 'Rendimiento comparado · base 100' : esc(assetName(marketState.pair)) + ' · gráfico de velas'}</strong><span class="micro muted" id="mkt-src"></span></div>
+        <div class="small muted">${marketState.view === 'compare' ? 'Toca el gráfico para ver ambos rendimientos en el mismo instante' : 'Toca o mueve el dedo sobre el gráfico para ver el detalle de cada vela'}</div></div>
       <div class="chart-controls">
+        <div class="chips" id="mkt-views">${[['velas', 'Velas'], ['compare', 'BTC frente a ETH']].map(([v, l]) => `<button class="${v === marketState.view ? 'on' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
         <div class="chips" id="mkt-tfs">${[['15m', '15 min'], ['1h', '1 h'], ['4h', '4 h'], ['1d', '1 día']].map(([t, l]) => `<button class="${t === marketState.tf ? 'on' : ''}" data-tf="${t}">${l}</button>`).join('')}</div>
       </div>
       <div class="chart-controls">${rangeControlsHtml('market', marketState)}
-        <div class="chips"><button id="mkt-zoom-out" title="Alejar">−</button><button id="mkt-zoom-reset">${marketState.zoom.toFixed(1)}×</button><button id="mkt-zoom-in" title="Acercar">+</button></div>
+        ${marketState.view === 'velas' ? `<div class="chips"><button id="mkt-zoom-out" title="Alejar">−</button><button id="mkt-zoom-reset">${marketState.zoom.toFixed(1)}×</button><button id="mkt-zoom-in" title="Acercar">+</button></div>` : ''}
       </div>
-      <div class="chart-area"><div class="tip" id="mkt-tip"></div><svg id="mkt-svg" role="img" aria-label="Velas con volumen"></svg></div>
+      <div class="chart-area"><div class="tip" id="mkt-tip"></div><svg id="mkt-svg" role="img" aria-label="Velas con volumen o rendimiento comparado"></svg></div>
+      <div id="mkt-compare-panel"></div>
       <div class="chart-foot"><span id="mkt-from-label"></span><span id="mkt-to-label"></span></div>
       ${dateControlsHtml('market', marketState)}
       <div class="small coral" id="market-date-error"></div>
@@ -569,6 +657,7 @@ async function renderMarket() {
     </div>`;
   el.querySelectorAll('#mkt-pairs button').forEach(b => b.addEventListener('click', () => { marketState.pair = b.dataset.pair; renderMarket(); }));
   el.querySelectorAll('#mkt-tfs button').forEach(b => b.addEventListener('click', () => { marketState.tf = b.dataset.tf; renderMarket(); }));
+  el.querySelectorAll('#mkt-views button').forEach(b => b.addEventListener('click', () => { marketState.view = b.dataset.view; renderMarket(); }));
   bindRangeAndDates(el, 'market', marketState, renderMarket);
   $('#mkt-zoom-in')?.addEventListener('click', () => { marketState.zoom = Math.min(8, marketState.zoom * 1.5); loadChart(); });
   $('#mkt-zoom-out')?.addEventListener('click', () => { marketState.zoom = Math.max(1, marketState.zoom / 1.5); loadChart(); });
@@ -577,6 +666,7 @@ async function renderMarket() {
 }
 
 async function loadChart() {
+  if (marketState.view === 'compare') return loadCompareChart();
   const gen = ++generations.market;
   const { pair, tf } = marketState;
   const [tick, candles] = await Promise.all([
@@ -595,7 +685,9 @@ async function loadChart() {
   if (srcEl) srcEl.innerHTML = t?.ts ? freshness(t.ts) : '';
   const svg = $('#mkt-svg'), meta = $('#mkt-meta');
   if (!svg) return;
-  const allRows = candles.state === 'ok' ? normalizeCandleRows(candles.data) : [];
+  const [wFrom, wTo] = rangeWindowMs(marketState);
+  const allRows = (candles.state === 'ok' ? normalizeCandleRows(candles.data) : [])
+    .filter(r => { const ms = Date.parse(r.t); return ms >= wFrom && ms <= wTo; });
   if (!allRows.length) {
     svg.innerHTML = '';
     if (meta) meta.textContent = candles.state === 'ok' ? 'Sin velas disponibles en este intervalo.' : 'No se pudieron cargar las velas.';
@@ -604,10 +696,7 @@ async function loadChart() {
   // Ventana inicial legible; el zoom aleja hasta cubrir todo el rango cargado.
   const visibleCount = Math.max(12, Math.min(allRows.length, Math.ceil(60 / marketState.zoom) + Math.ceil((marketState.zoom - 1) * 10)));
   const rows = allRows.slice(-Math.min(allRows.length, Math.ceil(visibleCount * (1 + (marketState.zoom - 1) * 0.5))));
-  const W = 720, H = 245;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = candleChart(rows, { W, H, id: 'market' });
-  bindChartInteractions(svg, rows, $('#mkt-tip'), { W, id: 'market' });
+  renderCandlesInto(svg, rows, $('#mkt-tip'), { id: 'market' });
   const from = $('#mkt-from-label'), to = $('#mkt-to-label');
   if (from) from.textContent = shortDate(rows[0].t);
   if (to) to.textContent = shortDate(rows[rows.length - 1].t);
@@ -622,6 +711,161 @@ async function loadChart() {
     const label = $('#mkt-zoom-reset'); if (label) label.textContent = marketState.zoom.toFixed(1) + '×';
     loadChart();
   };
+}
+
+// ── comparativa base 100 (BTC frente a ETH) — descriptiva, nunca predictiva ──
+function compareLineChart(seriesList, { W = 360, H = 210 } = {}) {
+  const visible = seriesList.filter(s => s.visible && s.values.length > 1);
+  if (!visible.length) return '';
+  const P = { l: 40, r: 8, t: 12, b: 20 };
+  const all = visible.flatMap(s => s.values);
+  const min = Math.min(...all), max = Math.max(...all);
+  const span = max - min || 1;
+  const y = v => P.t + (max - v) / span * (H - P.t - P.b);
+  const n = visible[0].times.length;
+  const step = (W - P.l - P.r) / Math.max(1, n - 1);
+  let html = '';
+  for (let k = 0; k <= 3; k++) {
+    const gy = P.t + ((H - P.t - P.b) * k) / 3;
+    const val = max - (span * k) / 3;
+    html += `<line x1="${P.l}" x2="${W - P.r}" y1="${gy}" y2="${gy}" stroke="#456375" stroke-opacity=".32" stroke-dasharray="3 6"/>` +
+      `<text x="${P.l - 4}" y="${gy + 3}" fill="#87aab9" font-size="9.5" text-anchor="end">${val.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</text>`;
+  }
+  if (min <= 100 && max >= 100) {
+    html += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(100)}" y2="${y(100)}" stroke="#87aab9" stroke-opacity=".55" stroke-dasharray="2 4"/>`;
+  }
+  for (const s of visible) {
+    const pts = s.values.map((v, i) => `${(P.l + i * step).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    html += `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+  const idxs = [0, Math.floor((n - 1) / 2), n - 1];
+  for (const i of idxs) {
+    if (visible[0].times[i] == null) continue;
+    html += `<text x="${P.l + i * step}" y="${H - 6}" fill="#87aab9" font-size="9" text-anchor="middle">${shortDate(new Date(visible[0].times[i]).toISOString())}</text>`;
+  }
+  html += `<line id="cross-cmp" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" stroke="#a9e9e4" stroke-dasharray="4 4" opacity="0"/>`;
+  return html;
+}
+function bindCompareInteractions(svg, synced, seriesVis, tipEl, { W } = {}) {
+  if (!svg || !synced.times.length) return;
+  const P = { l: 40, r: 8 };
+  const n = synced.times.length;
+  const step = (W - P.l - P.r) / Math.max(1, n - 1);
+  const move = (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) / rect.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - P.l) / step)));
+    const cx = P.l + i * step;
+    const cross = svg.querySelector('#cross-cmp');
+    if (cross) { cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('opacity', '1'); }
+    if (tipEl) {
+      const vis = seriesVis.filter(s => s.visible);
+      const parts = vis.map(s => `${s.label} ${s.values[i].toLocaleString('es-ES', { maximumFractionDigits: 1 })}`);
+      const diff = vis.length === 2 ? ` · diferencia ${(vis[1].values[i] - vis[0].values[i]).toLocaleString('es-ES', { maximumFractionDigits: 1, signDisplay: 'always' })} ptos` : '';
+      tipEl.style.display = 'block';
+      tipEl.textContent = `${fmtTs(new Date(synced.times[i]).toISOString())} · ${parts.join(' · ')}${diff}`;
+    }
+  };
+  svg.onpointermove = move;
+  svg.onpointerdown = move;
+  svg.onpointerleave = () => {
+    if (tipEl) tipEl.style.display = 'none';
+    const cross = svg.querySelector('#cross-cmp');
+    if (cross) cross.setAttribute('opacity', '0');
+  };
+}
+
+async function loadCompareChart() {
+  const gen = ++generations.market;
+  const tf = marketState.tf;
+  const qs = rangeParams(marketState);
+  const [btcRes, ethRes] = await Promise.all([
+    apiGet(R.marketCandles('BTC/USD', tf) + qs),
+    apiGet(R.marketCandles('ETH/USD', tf) + qs),
+  ]);
+  if (gen !== generations.market) return;
+  const svg = $('#mkt-svg'), meta = $('#mkt-meta'), panel = $('#mkt-compare-panel');
+  if (!svg) return;
+  const [wFrom, wTo] = rangeWindowMs(marketState);
+  const inWindow = rows => rows.filter(r => { const ms = Date.parse(r.t); return ms >= wFrom && ms <= wTo; });
+  const btcRows = btcRes.state === 'ok' ? inWindow(normalizeCandleRows(btcRes.data)) : [];
+  const ethRows = ethRes.state === 'ok' ? inWindow(normalizeCandleRows(ethRes.data)) : [];
+  const failed = btcRes.state !== 'ok' || ethRes.state !== 'ok';
+  const synced = syncCandleCloses(btcRows, ethRows);
+  const priceEl = $('#mkt-price');
+  if (priceEl) priceEl.textContent = '—';
+
+  if (failed || synced.times.length < 2) {
+    svg.innerHTML = '';
+    if (panel) panel.innerHTML = `<div class="empty small">${failed ? 'No se pudieron cargar ambas series del mismo proveedor.' : 'Muestra insuficiente en este periodo: no hay suficientes velas cerradas sincronizadas de ambos activos.'}</div>`;
+    if (meta) meta.textContent = '';
+    return;
+  }
+
+  const baseBtc = base100Series(synced.a), baseEth = base100Series(synced.b);
+  const series = [
+    { key: 'btc', label: 'BTC', color: '#f1c077', values: baseBtc, times: synced.times, visible: marketState.cmpShow.btc },
+    { key: 'eth', label: 'ETH', color: '#a8c8f8', values: baseEth, times: synced.times, visible: marketState.cmpShow.eth },
+  ];
+  const [W, H] = chartDims(svg);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.innerHTML = compareLineChart(series, { W, H });
+  bindCompareInteractions(svg, synced, series, $('#mkt-tip'), { W });
+
+  const d = periodDeltas(synced.a, synced.b);
+  const refIsBtc = marketState.cmpRef === 'btc';
+  const refCloses = refIsBtc ? synced.a : synced.b;
+  const otherCloses = refIsBtc ? synced.b : synced.a;
+  const s = sensitivity(closeReturns(refCloses), closeReturns(otherCloses));
+  const refLabel = refIsBtc ? 'BTC' : 'ETH', otherLabel = refIsBtc ? 'ETH' : 'BTC';
+  const sensRow = (beta, n, positive) => {
+    const when = positive ? `${refLabel} sube 1 %` : `${refLabel} baja 1 %`;
+    if (beta == null) return `<div class="fact"><span class="muted">Cuando ${when}…</span><b class="gold">Muestra insuficiente (n=${n})</b></div>`;
+    return `<div class="fact"><span class="muted">Cuando ${when}, ${otherLabel} se movió de media</span><b class="${beta >= 0 ? 'mint' : 'coral'}">${beta >= 0 ? '+' : ''}${beta.toLocaleString('es-ES', { maximumFractionDigits: 2 })} % (n=${n})</b></div>`;
+  };
+
+  if (panel) {
+    panel.innerHTML = `<div class="cmp-summary">
+      <div class="fact"><span class="muted">BTC en el periodo</span><b class="${(d.deltaA ?? 0) >= 0 ? 'mint' : 'coral'}">${d.deltaA != null ? (d.deltaA >= 0 ? '+' : '') + d.deltaA.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %' : '—'}</b></div>
+      <div class="fact"><span class="muted">ETH en el periodo</span><b class="${(d.deltaB ?? 0) >= 0 ? 'mint' : 'coral'}">${d.deltaB != null ? (d.deltaB >= 0 ? '+' : '') + d.deltaB.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %' : '—'}</b></div>
+      <div class="fact"><span class="muted">Diferencia ETH−BTC</span><b class="${(d.diffPp ?? 0) >= 0 ? 'mint' : 'coral'}">${d.diffPp != null ? (d.diffPp >= 0 ? '+' : '') + d.diffPp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' puntos porcentuales' : '—'}</b></div>
+      <div class="chips" style="margin-top:8px">
+        <button class="${marketState.cmpShow.btc ? 'on' : ''}" data-cmp-toggle="btc" style="color:#f1c077">BTC</button>
+        <button class="${marketState.cmpShow.eth ? 'on' : ''}" data-cmp-toggle="eth" style="color:#a8c8f8">ETH</button>
+        <button data-cmp-ref>${refIsBtc ? 'Referencia: BTC' : 'Referencia: ETH'} ⇄</button>
+      </div>
+      <div class="divider"></div>
+      <div class="small strong" style="margin-bottom:4px">Sensibilidad histórica por tramos (${esc(refLabel)} como referencia)</div>
+      ${sensRow(s.betaPos, s.nPos, true)}
+      ${sensRow(s.betaNeg, s.nNeg, false)}
+      <div class="fact"><span class="muted">Diferencia entre sensibilidades</span><b>${s.diffPp != null ? (s.diffPp >= 0 ? '+' : '') + s.diffPp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' puntos porcentuales' : 'Muestra insuficiente'}</b></div>
+      <div class="fact"><span class="muted">Correlación de retornos (Pearson)</span><b>${s.pearson != null ? s.pearson.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ` (n=${s.nPairs})` : 'Muestra insuficiente'}</b></div>
+      <p class="note">Relación histórica descriptiva entre retornos de velas cerradas sincronizadas: no es predicción, no implica causalidad y no es una señal de compra. La correlación mide co-movimiento lineal; la sensibilidad mide cuánto se movió históricamente un activo por cada 1 % del otro en cada tramo.</p>
+    </div>`;
+    panel.querySelectorAll('[data-cmp-toggle]').forEach(b => b.addEventListener('click', () => {
+      marketState.cmpShow[b.dataset.cmpToggle] = !marketState.cmpShow[b.dataset.cmpToggle];
+      if (!marketState.cmpShow.btc && !marketState.cmpShow.eth) marketState.cmpShow[b.dataset.cmpToggle] = true;
+      loadCompareChart();
+    }));
+    panel.querySelector('[data-cmp-ref]')?.addEventListener('click', () => {
+      marketState.cmpRef = refIsBtc ? 'eth' : 'btc'; // recalcula el denominador — jamás recíproco algebraico
+      loadCompareChart();
+    });
+  }
+
+  const coverageBtc = btcRes.data?.coverage, coverageEth = ethRes.data?.coverage;
+  const truncated = (coverageBtc && coverageBtc.availableCandles > coverageBtc.returnedCandles) || (coverageEth && coverageEth.availableCandles > coverageEth.returnedCandles);
+  if (meta) {
+    meta.innerHTML = `${synced.times.length} velas cerradas sincronizadas de ${esc(tf)} · ${rangeLabel(marketState)}` +
+      `${synced.droppedA + synced.droppedB > 0 ? ` · ${synced.droppedA + synced.droppedB} velas sin pareja exacta excluidas` : ''}` +
+      `${truncated ? ' · el proveedor recorta el histórico disponible' : ''}` +
+      `${btcRes.data?.serverTime ? ' · fuente del servicio de mercado, ' + fmtTs(btcRes.data.serverTime) : ''}`;
+  }
+  const from = $('#mkt-from-label'), to = $('#mkt-to-label');
+  if (from) from.textContent = shortDate(new Date(synced.times[0]).toISOString());
+  if (to) to.textContent = shortDate(new Date(synced.times[synced.times.length - 1]).toISOString());
+  svg.onwheel = null;
 }
 
 // ── FISCAL ──────────────────────────────────────────────────────────────────
@@ -992,6 +1236,11 @@ async function boot() {
   enterApp();
 }
 
+let resizeTimer = 0;
+window.addEventListener?.('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (paired && document.visibilityState === 'visible') render(); }, 250);
+});
 function enterApp() {
   $('#scr-pair').classList.remove('on');
   $('#nav').hidden = false;

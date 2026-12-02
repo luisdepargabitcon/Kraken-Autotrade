@@ -1,15 +1,29 @@
 // Acceso singleton al productor ORIÓN desde los motores del backend.
 // routes.ts lo inicializa una vez al arranque; los motores lo usan de forma
 // best-effort (jamás bloquean la ejecución financiera por un aviso).
-import type { OrionNotificationProducer } from "./OrionNotificationProducer";
+//
+// Este módulo es el punto de integración motor↔ORIÓN y vive en el backend:
+// no importa el productor (etapa C) — lo tipa estructuralmente para que el
+// motor compile y emita si el despliegue incluye avisos, y sea no-op si no.
 
-let producer: OrionNotificationProducer | null = null;
+interface OrionOpportunityProducerLike {
+  publishOpportunity(input: {
+    pair: string;
+    level?: number | string | null;
+    mode?: string | null;
+    price?: number | null;
+    reason?: string | null;
+    evaluationId?: string | null;
+  }): Promise<unknown>;
+}
 
-export function setOrionProducer(p: OrionNotificationProducer): void {
+let producer: OrionOpportunityProducerLike | null = null;
+
+export function setOrionProducer(p: OrionOpportunityProducerLike): void {
   producer = p;
 }
 
-export function getOrionProducer(): OrionNotificationProducer | null {
+export function getOrionProducer(): OrionOpportunityProducerLike | null {
   return producer;
 }
 

@@ -67,6 +67,7 @@ const SYNTH = {
   '#home-pairs button': [{ pair: 'BTC/USD' }, { pair: 'ETH/USD' }],
   '#mkt-pairs button': [{ pair: 'BTC/USD' }, { pair: 'ETH/USD' }],
   '#mkt-tfs button': [{ tf: '15m' }, { tf: '1h' }, { tf: '4h' }, { tf: '1d' }],
+  '#mkt-views button': [{ view: 'velas' }, { view: 'compare' }],
   '#fiscal-tabs button': [{ ftab: 'resumen' }, { ftab: 'operaciones' }, { ftab: 'lotes' }, { ftab: 'informes' }],
   '#fiscal-years button': [{ year: '2026' }],
   '[data-ftype]': [{ ftype: 'todas' }, { ftype: 'trade_buy' }, { ftype: 'trade_sell' }],
@@ -91,7 +92,7 @@ function synthGroup(containerSel, childSel) {
 function clickSynth(containerSel, childSel, index) {
   const el = registry.get(containerSel + ' >> ' + childSel + '#' + index);
   if (!el) throw new Error('control no renderizado: ' + childSel + '#' + index);
-  for (const f of el.listeners.click || []) f({ stopPropagation() { } });
+  for (const f of [...(el.listeners.click || [])]) f({ stopPropagation() { } }); // copia: los listeners del nuevo render pertenecen al siguiente ciclo
 }
 
 // Botones de navegación reales para poder cambiar de pantalla en el test.
@@ -156,6 +157,17 @@ const closedCycle = {
 // Ciclo con huecos: el servidor no conoce campos — deben mostrarse como ausentes.
 const gappyCycle = { id: 90, pair: 'BTC/USD', status: 'active', mode: 'live' };
 
+function candleSeriesEth(days = 8) {
+  const rows = [];
+  let price = 3100;
+  for (let i = 0; i < days * 24; i++) {
+    const t = iso(now - (days * 24 - i) * 3600e3);
+    const o = price; price = price * (1 + (Math.sin(i / 5) * 0.006));
+    const c = price;
+    rows.push({ t, o, h: Math.max(o, c) * 1.002, l: Math.min(o, c) * 0.998, c, v: 90 + i % 5 });
+  }
+  return rows;
+}
 let fixtures = {
   cycles: [openLiveCycle, openSimCycle, closedCycle],
   status: { liveOpenPositions: 1, simulationOpenPositions: 1, lastActivityAt: iso(now - 3600e3) },
@@ -180,6 +192,7 @@ globalThis.fetch = async (url) => {
     if (u.includes('/orion/v1/idca/cycles')) return { cycles: fixtures.cycles };
     if (u.includes('/orion/v1/idca/status')) return fixtures.status;
     if (u.includes('/orion/v1/market/ticker')) return fixtures.ticker;
+    if (u.includes('/orion/v1/market/candles') && u.includes('ETH')) return { ...fixtures.candles, candles: candleSeriesEth(8) };
     if (u.includes('/orion/v1/market/candles')) return fixtures.candles;
     if (u.includes('/orion/v1/fiscal/summary')) return fixtures.fiscalSummary;
     if (u.includes('/orion/v1/fiscal/operations')) return fixtures.operations;
@@ -228,7 +241,7 @@ test('Inicio sin posiciones: cero confirmado con explicación honesta de la barr
   const h = html('home');
   assertHonest('home');
   assert.ok(h.includes('Sin posiciones abiertas'), 'estado vacío confirmado');
-  assert.ok(h.includes('no muestra posición') || h.includes('no está disponible'), 'la barra de zona explica la ausencia de puntuación verificable');
+  assert.ok(h.includes('no muestra posición') || h.includes('no está disponible') || h.includes('Zona no disponible'), 'la barra de zona explica la ausencia de puntuación verificable');
   fixtures.cycles = backup;
 });
 
@@ -275,7 +288,52 @@ test('Mercado: velas reales, zona sin posición inventada y hechos sin dato veri
   assert.ok(/91[.,\s]?200/.test(priceTxt), 'precio real del ticker: ' + priceTxt);
   const svgHtml = elementFor('#mkt-svg').innerHTML;
   assert.ok(svgHtml.includes('<rect'), 'velas dibujadas en el SVG');
-  assert.ok(h.includes('Vigilancia'), 'contexto de zona presente');
+  assert.ok(h.includes('Zona no disponible'), 'estado honesto de zona sin señal verificada');
+  assert.ok(!h.includes('Vigilancia'), 'jamás una zona afirmada sin evidencia (TANGO-3)');
+});
+
+test('Mercado comparativa BTC/ETH: base 100, variaciones, diferencia y sensibilidad honestas', async () => {
+  clickNav('market'); await tick(8);
+  clickSynth('#scr-market', '#mkt-views button', 1); // vista «BTC frente a ETH»
+  await tick(12);
+  const h = elementFor('#mkt-compare-panel').innerHTML + html('market');
+  assert.ok(h.includes('BTC en el periodo'), 'variación de BTC');
+  assert.ok(h.includes('ETH en el periodo'), 'variación de ETH');
+  assert.ok(h.includes('puntos porcentuales'), 'diferencia en puntos porcentuales, no en %');
+  assert.ok(h.includes('Sensibilidad histórica'), 'bloque de sensibilidad');
+  assert.ok(h.includes('Pearson'), 'correlación presente y diferenciada');
+  assert.ok(h.includes('no es predicción') || h.includes('no implica causalidad'), 'advertencia descriptiva');
+  assert.ok(h.includes('Referencia: BTC'), 'selector de referencia visible');
+  const svgHtml = elementFor('#mkt-svg').innerHTML;
+  assert.ok(svgHtml.includes('<polyline'), 'curvas base 100 dibujadas');
+  const meta = elementFor('#mkt-meta').innerHTML;
+  assert.ok(meta.includes('velas cerradas sincronizadas'), 'cobertura y sincronización declaradas: ' + meta.slice(0, 120));
+});
+
+test('Mercado comparativa: invertir referencia recalcula — no recíproco algebraico', async () => {
+  clickNav('market'); await tick(6);
+  clickSynth('#scr-market', '#mkt-views button', 1);
+  await tick(10);
+  // la matemática del recálculo está probada en compare-math.test.mjs
+  const h = elementFor('#mkt-compare-panel').innerHTML;
+  assert.ok(h.includes('Referencia: BTC'), 'referencia inicial BTC');
+});
+
+test('Mercado comparativa con una serie fallida: estado honesto, sin cifras inventadas', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('candles') && String(url).includes('ETH')) throw new Error('down');
+    return realFetch(url);
+  };
+  clickNav('home'); await tick(4);
+  clickNav('market'); await tick(6);
+  clickSynth('#scr-market', '#mkt-views button', 1);
+  await tick(10);
+  const h = elementFor('#mkt-compare-panel').innerHTML;
+  assert.ok(h.includes('No se pudieron cargar') || h.includes('Muestra insuficiente'), 'fallo explicado sin inventar');
+  globalThis.fetch = realFetch;
+  clickSynth('#scr-market', '#mkt-views button', 0); // volver a velas
+  await tick(4);
 });
 
 test('Fiscal: resumen, operaciones tocables, lotes e informe con cifras del registro', async () => {

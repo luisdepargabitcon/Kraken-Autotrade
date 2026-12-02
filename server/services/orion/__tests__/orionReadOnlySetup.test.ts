@@ -77,6 +77,39 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     expect(body.providerTs).toBeNull(); // nunca se inventa timestamp del proveedor
   });
 
+  it("cobertura: >200 cierres recientes jamás desplazan una posición abierta antigua (TANGO-2)", async () => {
+    // 210 cierres recientes + una posición abierta antigua + una bloqueada.
+    const vals: string[] = [];
+    for (let i = 0; i < 210; i++) {
+      vals.push(`('BTC/USD','live','closed',now() - interval '${i + 1} hours',now() - interval '${i + 1} hours')`);
+    }
+    await pg.exec(`insert into institutional_dca_cycles (pair, mode, status, started_at, closed_at) values ${vals.join(",")}`);
+    await pg.exec(`insert into institutional_dca_cycles (pair, mode, status, started_at) values
+      ('BTC/USD','live','active',now() - interval '400 days'),
+      ('ETH/USD','live','blocked',now() - interval '30 days')`);
+    const res = await fetch(srv.base + "/api/orion/v1/idca/cycles", { headers });
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+    const ids = (body.cycles as any[]).map(c => c.status);
+    // la posición abierta antigua y la bloqueada están presentes pese a los 210 cierres
+    expect(ids.filter(s => s === "active").length).toBeGreaterThanOrEqual(1);
+    expect(ids.filter(s => s === "blocked").length).toBeGreaterThanOrEqual(1);
+    // cobertura declarada: historial paginado con total y hasMore
+    expect(body.coverage.openComplete).toBe(true);
+    expect(body.coverage.historyTotal).toBeGreaterThanOrEqual(210);
+    expect(body.coverage.hasMore).toBe(true);
+    expect(body.coverage.historyReturned).toBeLessThanOrEqual(50);
+    // segunda página: el offset avanza y no repite ids
+    const page1 = (body.cycles as any[]).filter(c => !["active", "blocked", "tp_armed", "trailing_active", "paused"].includes(c.status)).map(c => c.id);
+    const res2 = await fetch(srv.base + "/api/orion/v1/idca/cycles?historyOffset=50&historyLimit=50", { headers });
+    const body2 = await res2.json() as any;
+    const page2 = (body2.cycles as any[]).filter(c => !["active", "blocked", "tp_armed", "trailing_active", "paused"].includes(c.status)).map(c => c.id);
+    expect(page2.length).toBe(50);
+    expect(page1.some(id => page2.includes(id))).toBe(false);
+    // la posición abierta aparece también en la segunda página (las abiertas no se reparten por offset)
+    expect((body2.cycles as any[]).some(c => c.status === "active")).toBe(true);
+  });
+
   it("avisos responden 503 notifications_unavailable y push no existe", async () => {
     const list = await fetch(srv.base + "/api/orion/notifications", { headers });
     expect(list.status).toBe(503);

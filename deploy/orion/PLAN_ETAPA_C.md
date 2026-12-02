@@ -1,5 +1,11 @@
 # ORIÓN — Plan exacto de la etapa C (avisos, migración 097, push)
 
+**SHAs exactos del paquete (verificar antes de cualquier paso)**:
+- Base desplegada del upstream staging: `3ae1831` (+ trasplante A+B de la intervención anterior, ya verificado en servidor).
+- Motor/backend candidato (PR #23): HEAD exacto registrado en la matriz de la issue #22 al publicarse; checkout reproducible: `git fetch origin pull/23/head && git checkout <SHA-exacto-de-la-matriz>` — nunca la rama flotante.
+- Backend ORIÓN/gateway (PR #25): HEAD exacto registrado en la matriz de la issue #24; mismo procedimiento de checkout por SHA.
+- Si en el momento de la intervención los HEAD han avanzado, los SHAs de este plan quedan **caducados** y hay que regenerar el paquete y las pruebas antes de seguir.
+
 **Estado: PROPUESTA — no ejecutado. Requiere autorización expresa e independiente.**
 Las etapas A+B (gateway + lectura) ya están desplegadas y verificadas; este documento NO autoriza ni ejecuta nada. El push real no se declara operativo hasta completar la verificación física en el Pixel 9.
 
@@ -48,13 +54,17 @@ Verificación post-rollback: `INSERT`/`UPDATE` de prueba controlada en una copia
 
 ### Rollback con reverse-migration reprobada
 
-Antes de aplicar la 097 en cualquier entorno, el script de rollback anterior debe ejecutarse en una base efímera PGlite/PG desechable: aplicar 097 → aplicar rollback → verificar que INSERT/UPDATE en las tres tablas del bot funcionan. Sin esa prueba previa, la migración no se considera reversible y no debe aplicarse.
+Antes de aplicar la 097 en cualquier entorno, el script de rollback anterior debe ejecutarse en un **PostgreSQL real desechable multiconexión** (no solo PGlite, que serializa en una conexión y no reproduce concurrencia real): aplicar 097 → aplicar rollback → verificar que INSERT/UPDATE en las tres tablas del bot funcionan, incluida escritura concurrente desde varias conexiones. Evidencia de esta prueba: matriz de la issue #24 (verificación con PostgreSQL embebido desechable). Sin esa prueba previa, la migración no se considera reversible y no debe aplicarse.
 
 ## 2. Plan de staging (contenedor `krakenbot-staging-app`, `/opt/krakenbot-staging`)
 
 ### Copias previas (verificadas por checksum antes de seguir)
 1. Backup lógico de las tablas afectadas: `pg_dump` de `institutional_dca_orders`, `institutional_dca_cycles`, `fisco_operations` (solo esquema+datos de esas tablas, fichero fuera del contenedor).
-2. Copia del `.env`/compose actuales y del build desplegado (git stash/listado de `git status` en `/opt/krakenbot-staging`).
+2. Captura del estado del árbol de trabajo SIN `git stash` (prohibido por AGENTS.md: destruye WIP ajeno). Procedimiento reproducible de preservación de WIP:
+   - `git -C /opt/krakenbot-staging rev-parse HEAD` → registrar SHA exacto (esperado: base `3ae1831` + trasplante A+B ya verificado; documentar el SHA real observado antes de actuar).
+   - `git -C /opt/krakenbot-staging status --porcelain` → listado de archivos modificados sin seguimiento.
+   - **Copia física fuera del repo**: `cp -a` de cada archivo modificado a `/root/orion-backups/<fecha>/wip/` conservando rutas relativas, más `git diff` completo a `/root/orion-backups/<fecha>/wip.patch` y `git diff --staged` si existe. Los archivos sin seguimiento se copian igualmente.
+   - Restauración de WIP (si fuera necesaria): copiar de vuelta los archivos y/o `git apply wip.patch`. Nunca `git stash pop`: el stash no sobrevive a recreaciones de contenedor ni es auditable.
 3. Snapshot del volumen o `pg_dump` completo de staging si el tamaño lo permite.
 
 ### Pasos exactos

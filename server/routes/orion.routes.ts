@@ -169,15 +169,30 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
   // IDCA: ciclos (activos + historial) adaptados a nombres estables; ausente = null, jamás inventado.
   app.get("/api/orion/v1/idca/cycles", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
-    const rs = rows(await db.execute(sql`
-      select id, pair, mode, status, started_at, closed_at, close_reason, buy_count,
+    // Cobertura garantizada: las posiciones abiertas se consultan SIN límite
+    // competidor — un historial de cierres numeroso jamás desplaza una posición
+    // antigua aún abierta. El historial cerrado se pagina con hasMore/total.
+    const OPEN_STATES = ['active', 'tp_armed', 'trailing_active', 'paused', 'blocked'];
+    const histLimit = Math.min(Math.max(parseInt(String(req.query.historyLimit ?? 50), 10) || 50, 1), 200);
+    const histOffset = Math.max(parseInt(String(req.query.historyOffset ?? 0), 10) || 0, 0);
+    const cols = `id, pair, mode, status, started_at, closed_at, close_reason, buy_count,
              capital_used_usd, avg_entry_price, total_quantity, current_price,
              unrealized_pnl_usd, unrealized_pnl_pct, realized_pnl_usd,
              tp_target_price, next_buy_price, tp_target_pct, trailing_pct,
              market_score, highest_price_after_tp, last_buy_at, max_drawdown_pct,
-             plus_cycles_completed
-      from institutional_dca_cycles
-      order by coalesce(closed_at, started_at) desc nulls last limit 200`));
+             plus_cycles_completed`;
+    const openRs = rows(await db.execute(sql.raw(
+      `select ${cols} from institutional_dca_cycles where status in (${OPEN_STATES.map(s => `'${s}'`).join(',')}) order by coalesce(last_buy_at, started_at) desc nulls last`)));
+    const histRs = rows(await db.execute(sql`
+      select ${sql.raw(cols)} from institutional_dca_cycles
+      where status not in ('active','tp_armed','trailing_active','paused','blocked')
+      order by coalesce(closed_at, started_at) desc nulls last
+      limit ${histLimit} offset ${histOffset}`));
+    const totalRs = rows(await db.execute(sql`
+      select count(*)::int as total from institutional_dca_cycles
+      where status not in ('active','tp_armed','trailing_active','paused','blocked')`));
+    const histTotal = Number(totalRs[0]?.total ?? 0);
+    const rs = [...openRs, ...histRs];
     // Los estados de protección (tp_armed, trailing_active, paused, blocked) son
     // posiciones abiertas reales: el cliente los muestra como abiertas con su estado.
     res.json({ cycles: rs.map(c => ({
@@ -202,16 +217,24 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       lastBuyAt: c.last_buy_at ? new Date(c.last_buy_at).toISOString() : null,
       maxDrawdownPct: num(c.max_drawdown_pct),
       plusCyclesCompleted: num(c.plus_cycles_completed),
-    })), serverTime: new Date().toISOString() });
+    })), coverage: {
+      openCount: openRs.length,
+      openComplete: true, // las abiertas nunca compiten con el historial por el límite
+      historyReturned: histRs.length,
+      historyTotal: histTotal,
+      historyOffset: histOffset,
+      historyLimit: histLimit,
+      hasMore: histOffset + histRs.length < histTotal,
+    }, serverTime: new Date().toISOString() });
   }));
 
   app.get("/api/orion/v1/idca/status", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;
-    // Estados de posición abierta reales: el motor usa active/tp_armed/trailing_active/paused.
+    // Estados de posición abierta reales: active/tp_armed/trailing_active/paused/blocked.
     const r = rows(await db.execute(sql`
-      select count(*) filter (where status in ('active','tp_armed','trailing_active'))::int as open_positions,
-             count(*) filter (where mode='live' and status in ('active','tp_armed','trailing_active'))::int as live_open,
-             count(*) filter (where mode='simulation' and status in ('active','tp_armed','trailing_active'))::int as sim_open,
+      select count(*) filter (where status in ('active','tp_armed','trailing_active','paused','blocked'))::int as open_positions,
+             count(*) filter (where mode='live' and status in ('active','tp_armed','trailing_active','paused','blocked'))::int as live_open,
+             count(*) filter (where mode='simulation' and status in ('active','tp_armed','trailing_active','paused','blocked'))::int as sim_open,
              max(coalesce(last_buy_at, started_at)) as last_activity
       from institutional_dca_cycles`))[0] ?? {};
     res.json({
@@ -279,7 +302,10 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
         t: typeof c.time === "number" ? new Date(c.time * (c.time < 1e12 ? 1000 : 1)).toISOString() : null,
         o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
       })).filter(c => c.t && Number.isFinite(c.c));
-      const toExclusive = toMs != null ? toMs + 24 * 3600e3 : null; // selector de fecha incluye el día completo
+      // Compatibilidad: un `to` fecha-sin-hora (YYYY-MM-DD) incluye el día completo;
+      // un datetime preciso se respeta exactamente (rangos relativos del cliente).
+      const toIsDateOnly = typeof req.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to);
+      const toExclusive = toMs != null ? (toIsDateOnly ? toMs + 24 * 3600e3 : toMs) : null;
       const candles = all.filter(c => (fromMs == null || Date.parse(c.t!) >= fromMs) && (toExclusive == null || Date.parse(c.t!) < toExclusive));
       res.json({
         candles,

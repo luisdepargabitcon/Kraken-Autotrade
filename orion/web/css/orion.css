@@ -140,3 +140,33 @@ label.fl{display:block;font-size:.78rem;color:var(--muted);margin-top:12px}
 .market-layout{display:block}
 .push-prefs{display:grid;gap:8px;margin-top:10px}
 .push-prefs label{display:flex;align-items:center;gap:8px}
+
+/* zona compacta sin señal inventada */
+.zone-compact{display:flex;align-items:center;gap:10px;margin-top:8px}
+.zone-compact .zone-bar{flex:0 0 110px;height:8px;margin:0}
+.zone-bar.zone-off{background:linear-gradient(90deg,#2a4253,#24404f,#2a4253);opacity:.55}
+.zone-bar.zone-off::after{display:none}
+
+/* historial IDCA compacto */
+.hist-list{border-radius:14px;background:#0f2634;border:1px solid #24465a;overflow:hidden}
+.hist-line{border-bottom:1px solid #23404f}
+.hist-line:last-child{border-bottom:0}
+.hist-main{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:9px 12px;min-height:44px}
+.hist-main:active{background:#14293a}
+.hist-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.84rem}
+.hist-sub{font-size:.73rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-detail{padding:4px 12px 10px;border-top:1px dashed #2c4c5e}
+
+/* compacidad vertical Pixel 9 (adenda) */
+.headerline{margin-bottom:8px}
+.headerline .title{font-size:1.45rem;margin:0}
+.headerline .eyebrow{margin-bottom:2px}
+.lead{margin:6px 0 10px;font-size:.88rem}
+.chart-card .chart-head{margin-bottom:4px}
+.chart-controls{margin-top:6px}
+.filter{margin-top:8px}
+.section{margin-top:16px}
+.chart-area{height:210px}
+@media (max-height:700px){.chart-area{height:180px}}
+.date-controls{padding-top:8px}
+input[type="date"]{color-scheme:dark}
