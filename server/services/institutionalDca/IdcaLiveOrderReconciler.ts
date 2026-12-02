@@ -40,7 +40,7 @@ export interface IdcaIntentStore {
   listPending(): Promise<IdcaIntentRecord[]>;
 }
 
-interface ReasonMeta { reason: string; applied?: boolean; fillIds?: string[]; appliedQty?: number; appliedGrossUsd?: number; appliedFeesUsd?: number; closePosition?: boolean; venueClientOrderId?: string; closeReason?: string }
+interface ReasonMeta { reason: string; applied?: boolean; fillIds?: string[]; appliedQty?: number; appliedGrossUsd?: number; appliedFeesUsd?: number; closePosition?: boolean; venueClientOrderId?: string; closeReason?: string; entrySource?: string | null }
 function encodeReason(meta: ReasonMeta): string { return `IDCA_META:${JSON.stringify(meta)}`; }
 function decodeReason(raw: string | null | undefined): ReasonMeta {
   if (!raw?.startsWith("IDCA_META:")) return { reason: raw ?? "" };
@@ -366,6 +366,7 @@ export async function reconcileIntent(
       averagePrice: deltaFilledQty > 0 ? deltaGrossValueUsd / deltaFilledQty : avg,
       orderType: meta.reason || "reconciled_buy",
       triggerReason: meta.reason || "reconciled_buy",
+      entrySource: meta.entrySource ?? null,
       exchangeOrderId: intent.exchangeOrderId ?? order?.id ?? null,
       clientOrderId: intent.clientOrderId,
       feeSource,
@@ -418,7 +419,7 @@ export async function reconcileIntent(
     const cumFees = accountingWarranted ? fees : 0;
     const effect = intent.side === "sell"
       ? { side: "sell", cumulativeFilledQty: cumQty, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, closePosition: state === "filled" && meta.closePosition === true, closeReason: meta.closeReason ?? meta.reason ?? "reconciled_sell", ...effectBase }
-      : { side: "buy", cumulativeFilledQty: cumQty, cumulativeNetFilledQty: accountingWarranted ? netFilledQty : 0, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, terminal, ...effectBase };
+      : { side: "buy", cumulativeFilledQty: cumQty, cumulativeNetFilledQty: accountingWarranted ? netFilledQty : 0, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, terminal, entrySource: meta.entrySource ?? null, ...effectBase };
     let atomicResult: AtomicApplyResult | null = null;
     try {
       atomicResult = await applyReconciledOutcomeAtomic({
@@ -495,6 +496,8 @@ export interface SubmitReconcileParams {
    *  del lock de reserva. null = sin cap de quote (el chequeo de carreras por
    *  par+lado se aplica siempre). */
   availableQuoteCapUsd?: number | null;
+  /** Fuente confirmada de la entrada para compras (trailing_buy/normal/plus/recovery). */
+  entrySource?: string | null;
 }
 
 /**
@@ -553,7 +556,7 @@ export async function submitAndReconcile(params: SubmitReconcileParams): Promise
     clientOrderId, exchange: "revolutx", pair: params.pair, side: params.side,
     volume: params.requestedQty, status: "submitting", exchangeOrderId: null,
     internalIntentId: clientOrderId, engineOwner: "IDCA", executionMode: "live", lotId: String(params.cycleId),
-    reason: encodeReason({ reason: params.reason, closePosition: params.closePosition === true, venueClientOrderId, closeReason: params.closeReason }), fillPrice: null, fillVolume: null, feeUsd: null,
+    reason: encodeReason({ reason: params.reason, closePosition: params.closePosition === true, venueClientOrderId, closeReason: params.closeReason, entrySource: params.side === "buy" ? params.entrySource ?? null : null }), fillPrice: null, fillVolume: null, feeUsd: null,
   };
   let inserted: boolean;
   if (store instanceof DrizzleIdcaIntentStore) {

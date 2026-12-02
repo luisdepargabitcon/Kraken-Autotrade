@@ -51,6 +51,7 @@ async function makeDb() {
   await pg.exec(strip(mig("033_idca_exit_instructions.sql"), [/COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g]));
+  await pg.exec(mig("098_idca_cycle_trace.sql"));
   return { pg, db: drizzle(pg) };
 }
 
@@ -300,6 +301,28 @@ describe("aplicación atómica PGlite", () => {
     expect(parseFloat(cyc.total_quantity)).toBeCloseTo(0.7 * 0.999, 5);
     const orders = (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows;
     expect(orders).toHaveLength(2);
+    expect(orders.every(o => o.entry_source == null)).toBe(true);
+  });
+
+  it("compra base persiste entry_source confirmado", async () => {
+    const { db } = await makeDb();
+    const cycleId = await seedCycle(db, { total_quantity: "0", capital_used_usd: "0", total_cost_basis_usd: "0" });
+    await seedIntent(db, "IDCA_buy_2_t8", cycleId, "buy");
+    await applyReconciledOutcomeAtomic({
+      clientOrderId: "IDCA_buy_2_t8", cycleId, pair: "BTC/USD", exchangeOrderId: "ob2", feeSource: "venue",
+      newStatus: "filled", mergedFillIds: ["f1"], newFillIds: ["f1"], terminal: true,
+      fillPrice: 100, fillVolume: 0.5, feeUsd: 0.05,
+      effect: {
+        side: "buy" as const, cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.4995,
+        cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.05,
+        deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.05,
+        averagePrice: 100, orderType: "base_buy", triggerReason: "initial_buy", terminal: true,
+        entrySource: "trailing_buy",
+      },
+    } as any, db);
+    const order = (await db.execute(sql`SELECT order_type, entry_source FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows[0];
+    expect(order.order_type).toBe("base_buy");
+    expect(order.entry_source).toBe("trailing_buy");
   });
 });
 

@@ -58,6 +58,7 @@ async function execSchema(dbInstance: any) {
   await dbInstance.execute(sql.raw(strip(mig("033_idca_exit_instructions.sql"), [/COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g])));
+  await dbInstance.execute(sql.raw("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS entry_source text;"));
 }
 
 beforeAll(async () => {

@@ -121,6 +121,7 @@ export interface ReconciledBuyEffect {
   averagePrice: number;
   orderType: string;
   triggerReason: string;
+  entrySource?: string | null;
   exchangeOrderId: string | null;
   clientOrderId: string;
   feeSource: string;
@@ -224,6 +225,9 @@ export async function applyReconciledBuyEffect(
     grossBaseQty: qtyToApply.toFixed(8),
     netBaseQty: positionQtyToApply.toFixed(8),
     avgFillPrice: effect.averagePrice.toFixed(8),
+    entrySource: isBaseBuy
+      ? effect.entrySource ?? (effect.triggerReason === "plus_buy" ? "plus" : effect.triggerReason === "recovery_buy" ? "recovery" : "normal")
+      : null,
     feeSource: effect.feeSource === "venue" ? "exchange_api" : effect.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null,
   });
 

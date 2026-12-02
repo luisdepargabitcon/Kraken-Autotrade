@@ -201,6 +201,63 @@ async function getAtrPctForPair(pair: string): Promise<number> {
   return 2.0; // Default fallback
 }
 
+// Contexto de mercado al cierre: solo se publica lo que puede calcularse con
+// datos fiables en el momento de la venta; si falta evidencia queda degradado
+// o no disponible, nunca inventado.
+async function captureExitMarketContext(pair: string, price: number, referencePrice?: number | null): Promise<Record<string, unknown>> {
+  const capturedAt = new Date().toISOString();
+  try {
+    let candles = ohlcCache.get(pair);
+    if (!candles || candles.length < 20) {
+      const raw = await MarketDataService.getCandles(pair, "1h");
+      const mapped = mapKrakenCandles(raw ?? []);
+      if (mapped.length > 0) candles = mapped;
+    }
+    if (!candles || candles.length < 20) {
+      return { qualityStatus: "degraded", reason: "insufficient_candles", capturedAt };
+    }
+    const nowMs = Date.now();
+    const vwap = smart.computeVwapAnchored(candles, nowMs - 24 * 60 * 60 * 1000);
+    const band = vwap.isReliable ? smart.getVwapBandPosition(price, vwap) : null;
+    let atrPct: number | null = null;
+    try { atrPct = candles.length >= 15 ? computeATRPct(candles.slice(-15), 14) : null; } catch { atrPct = null; }
+    const ref = Number.isFinite(referencePrice) && (referencePrice ?? 0) > 0 ? Number(referencePrice) : null;
+    return {
+      qualityStatus: vwap.isReliable ? "ok" : "degraded",
+      vwapZone: band?.zone ?? null,
+      vwap: vwap.isReliable ? vwap.vwap : null,
+      vwapWeekly: vwap.isReliable ? vwap.vwapWeekly : null,
+      vwapMonthly: vwap.isReliable ? vwap.vwapMonthly : null,
+      weeklyTrend: vwap.isReliable && vwap.vwapWeekly ? (price < vwap.vwapWeekly ? "below" : "above") : "unknown",
+      monthlyBias: vwap.isReliable && vwap.vwapMonthly ? (price < vwap.vwapMonthly ? "below" : "above") : "unknown",
+      drawdownPct: ref ? Math.max(0, ((ref - price) / ref) * 100) : null,
+      atrPct,
+      anchorSource: "vwap_24h",
+      anchorAgeHours: 24,
+      effectiveReferenceSource: ref ? "cycle_reference" : null,
+      candlesUsed: candles.length,
+      capturedAt,
+    };
+  } catch (e: any) {
+    return { qualityStatus: "unavailable", reason: String(e?.message ?? e), capturedAt };
+  }
+}
+
+async function recordSellMarketContext(cycle: InstitutionalDcaCycle, price: number, orderType: string, mode: string): Promise<void> {
+  try {
+    if (!(price > 0)) return;
+    const ref = parseFloat(String(cycle.avgEntryPrice || "0")) || null;
+    const exitContext = await captureExitMarketContext(cycle.pair, price, ref);
+    await createHumanEvent({
+      cycleId: cycle.id, pair: cycle.pair, mode,
+      eventType: "sell_market_context",
+      severity: "info",
+      message: `Contexto de mercado al vender (${orderType})`,
+      payloadJson: { exitContext, orderType, sellPrice: price },
+    }, { eventType: "sell_market_context", pair: cycle.pair, mode, price });
+  } catch { /* el contexto jamás bloquea ni altera la venta */ }
+}
+
 // ─── Exit Execution ─────────────────────────────────────────────
 
 /**
@@ -343,6 +400,8 @@ export async function executeExit(
       return grossValueUsd * feePct / 100;
     })();
     const netValueUsd = grossValueUsd - feesUsd;
+
+    await recordSellMarketContext(cycle, accountingPrice, signal.exitType, mode);
 
     // ─── SALIDA CON RESIDUAL (P0 TANGO 10.1): una orden terminal/filled NO es
     // un ciclo cerrado. Si el reconciliador atómico dejó cantidad residual en
@@ -2696,7 +2755,8 @@ async function checkEntry(
       mode,
       assetConfig,
       1,
-      () => { emitOrionOpportunitySafe({ pair, level: 1, mode, price: currentPrice, dipPct: check.entryDipPct || 0 }); }
+      () => { emitOrionOpportunitySafe({ pair, level: 1, mode, price: currentPrice, dipPct: check.entryDipPct || 0 }); },
+      trailingBuyEntry ? "trailing_buy" : "normal"
     );
 
     if (!execResult.success) {
@@ -4227,6 +4287,7 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     }, { eventType: "sell_quantity_adjusted_to_exchange_balance", pair, mode, cycleId: cycle.id });
   }
 
+  if (mode !== "live") await recordSellMarketContext(cycle, currentPrice, "trailing_exit", mode);
   await createHumanEvent({
     cycleId: cycle.id, pair, mode,
     eventType: "trailing_exit",
@@ -4435,6 +4496,7 @@ async function executeBreakevenExit(
     }, { eventType: "sell_quantity_adjusted_to_exchange_balance", pair, mode, cycleId: cycle.id });
   }
 
+  if (mode !== "live") await recordSellMarketContext(cycle, currentPrice, "breakeven_exit", mode);
   await createHumanEvent({
     cycleId: cycle.id, pair, mode,
     eventType: "breakeven_exit",
@@ -5901,7 +5963,8 @@ async function executeRealBuyWithGuard(
   mode: string,
   assetConfig?: InstitutionalDcaAssetConfigRow,
   buyLevel?: number,
-  onGuardsPassed?: () => void
+  onGuardsPassed?: () => void,
+  entrySource?: string | null
 ): Promise<BuyExecutionResult> {
   const intendedUsd = intendedQty * price;
 
@@ -5995,6 +6058,7 @@ async function executeRealBuyWithGuard(
       // guard; sin reserva positiva la intencion se rechaza antes del venue.
       reservedQuoteUsd: finalUsd,
       availableQuoteCapUsd: Number.isFinite((validation as any).balanceCheck?.availableUsd) ? (validation as any).balanceCheck.availableUsd : null,
+      entrySource: entrySource ?? (buyType === "plus" ? "plus" : buyType === "recovery" ? "recovery" : null),
     });
   } catch (e: any) {
     console.error(`${TAG}[LIVE][BUY][SEND_FAILED] ${pair}: ${e.message}`);
@@ -6245,6 +6309,10 @@ async function executeRealSell(cycle: InstitutionalDcaCycle, orderType: string, 
       throw new Error("IDCA_SELL_SETTLEMENT_INDETERMINATE");
     }
     console.log(`${TAG}[LIVE][SELL] Order reconciled filled: ${cycle.pair} type=${orderType} qty=${outcome.filledQty.toFixed(8)} avg=${outcome.avgPrice.toFixed(8)}`);
+    if (outcome.sellSettlement.kind !== "replay") {
+      const contextPrice = outcome.avgPrice > 0 ? outcome.avgPrice : parseFloat(String(cycle.currentPrice || "0"));
+      await recordSellMarketContext(cycle, contextPrice, orderType, "live");
+    }
     return outcome;
   } catch (e: any) {
     console.error(`${TAG}[LIVE][SELL] Error placing order for ${cycle.pair}:`, e.message);
@@ -6985,6 +7053,7 @@ async function closePlusCycle(
     });
   }
 
+  if (mode !== "live") await recordSellMarketContext(plusCycle, currentPrice, reason, mode);
   await createHumanEvent({
     cycleId: plusCycle.id, pair, mode,
     eventType: "plus_cycle_closed",
@@ -8360,6 +8429,7 @@ async function closeRecoveryCycle(
     });
   }
 
+  if (mode !== "live") await recordSellMarketContext(recoveryCycle, currentPrice, closeReason, mode);
   await createHumanEvent({
     cycleId: recoveryCycle.id, pair, mode,
     eventType: "recovery_cycle_closed",
@@ -8584,6 +8654,7 @@ Cantidad: ${quantitySold.toFixed(6)}
     });
   }
 
+  await recordSellMarketContext(cycle, currentPrice, "manual_close", mode);
   await createHumanEvent({
     cycleId: cycle.id, pair, mode,
     eventType: "manual_close",

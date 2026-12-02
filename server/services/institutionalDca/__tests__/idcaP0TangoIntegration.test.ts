@@ -52,6 +52,7 @@ async function makeDb() {
   await pg.exec(strip(mig("033_idca_exit_instructions.sql"), [/COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g]));
+  await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS entry_source text;");
   return { pg, db: drizzle(pg) };
 }
 // Una unica instancia PGlite compartida por fichero: cada PGlite es un postgres

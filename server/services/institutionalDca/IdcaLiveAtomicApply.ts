@@ -43,6 +43,7 @@ export interface AtomicBuyInput {
   orderType: string;
   triggerReason: string;
   terminal: boolean;
+  entrySource?: string | null;
 }
 
 export interface AtomicApplyParams {
@@ -248,6 +249,9 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     slippage_usd: "0",
     net_value_usd: grossValue.toFixed(2),
     trigger_reason: e.triggerReason,
+    entry_source: isBaseBuy
+      ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : "normal")
+      : null,
     human_reason: "Compra live reconciliada atómica",
     execution_status: e.terminal ? "filled" : "partial",
     executed_quantity: e.cumulativeFilledQty.toFixed(8),
@@ -325,8 +329,8 @@ export async function applyReconciledOutcomeAtomic(
         // 3. Insert the accounting order row.
         const o = computation.orderRow;
         await tx.execute(sql`INSERT INTO institutional_dca_orders
-          (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source)
-          VALUES (${params.cycleId}, ${params.pair}, 'live', ${o.order_type ?? effect.orderType}, ${o.buy_index ?? null}, ${o.side}, ${o.price}, ${o.quantity}, ${o.gross_value_usd}, ${o.fees_usd}, ${o.slippage_usd ?? "0"}, ${o.net_value_usd}, ${o.trigger_reason}, ${params.exchangeOrderId}, ${o.human_reason ?? null}, ${o.execution_status ?? "filled"}, ${o.executed_quantity ?? null}, ${o.gross_base_qty ?? null}, ${o.net_base_qty ?? null}, ${o.avg_fill_price ?? null}, ${params.feeSource === "venue" ? "exchange_api" : params.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null})`);
+          (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, entry_source, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source)
+          VALUES (${params.cycleId}, ${params.pair}, 'live', ${o.order_type ?? effect.orderType}, ${o.buy_index ?? null}, ${o.side}, ${o.price}, ${o.quantity}, ${o.gross_value_usd}, ${o.fees_usd}, ${o.slippage_usd ?? "0"}, ${o.net_value_usd}, ${o.trigger_reason}, ${o.entry_source ?? null}, ${params.exchangeOrderId}, ${o.human_reason ?? null}, ${o.execution_status ?? "filled"}, ${o.executed_quantity ?? null}, ${o.gross_base_qty ?? null}, ${o.net_base_qty ?? null}, ${o.avg_fill_price ?? null}, ${params.feeSource === "venue" ? "exchange_api" : params.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null})`);
 
         // 4. Update the cycle with the computed patch.
         const p = computation.cyclePatch;
