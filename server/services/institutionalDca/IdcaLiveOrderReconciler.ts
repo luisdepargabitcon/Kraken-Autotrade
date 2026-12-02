@@ -9,7 +9,7 @@ import { ExchangeFactory } from "../exchanges/ExchangeFactory";
 import { applyReconciledBuyEffect, applyReconciledSellEffect, type IdcaAccountingPort, defaultIdcaAccountingPort } from "./IdcaLiveAccounting";
 import { deterministicClientOrderId } from "../deterministicClientOrderId";
 import * as idcaRepo from "./IdcaRepository";
-import { applyReconciledOutcomeAtomic } from "./IdcaLiveAtomicApply";
+import { applyReconciledOutcomeAtomic, type AtomicApplyResult, type DurableSellSettlement } from "./IdcaLiveAtomicApply";
 
 export type IdcaIntentState =
   | "created" | "submitting" | "accepted_pending" | "partial"
@@ -152,6 +152,28 @@ export interface ReconciledOutcome {
   /** Cantidad que permanece en el ciclo tras una venta con fill parcial
    *  terminal o dust: el cierre no se consumo y el ciclo sigue activo. */
   residualQty?: number;
+  /** TANGO backend: la ausencia o invalidez del residual JAMÁS equivale a
+   *  cierre. Si una venta filled/partial no pudo determinar el residual (fallo
+   *  de lectura, aplicación omitida, replay sin evidencia), esta marca es true
+   *  y ningún caller puede consumar cierre: el ciclo permanece activo y se
+   *  exige conciliación. */
+  residualUnknown?: boolean;
+  sellSettlement?: DurableSellSettlement;
+}
+
+/** Semántica única de cierre para TODAS las rutas de venta: una venta solo
+ *  permite consumar cierre cuando el residual es un número finito y cero
+ *  efectivo. Residual ausente, inválido o desconocido BLOQUEA el cierre —
+ *  nunca lo confirma. */
+export function sellPermitsClosure(outcome: Pick<ReconciledOutcome, "sellSettlement"> | null | undefined): boolean {
+  const settlement = outcome?.sellSettlement;
+  return !!settlement && settlement.kind !== "indeterminate" && settlement.closed
+    && Number.isFinite(settlement.residualQty) && settlement.residualQty === 0;
+}
+
+/** true si la venta debe bloquear el cierre: residual positivo o indeterminado. */
+export function sellBlocksClosure(outcome: Pick<ReconciledOutcome, "sellSettlement"> | null | undefined): boolean {
+  return !sellPermitsClosure(outcome);
 }
 
 const TERMINAL_ZERO = new Set(["CANCELLED","CANCELED","EXPIRED","REJECTED","FAILED"]);
@@ -330,6 +352,7 @@ export async function reconcileIntent(
 
   const atomicStore = store instanceof DrizzleIdcaIntentStore;
   let atomicResidualQty: number | undefined;
+  let sellSettlement: DurableSellSettlement = { kind: "indeterminate", reason: "no_atomic_evidence" };
   if (intent.side === "buy" && ["partial", "filled"].includes(state) && deltaFilledQty > 1e-12 && !alreadyApplied && !options.deferBuyAccounting && !atomicStore) {
     await applyReconciledBuyEffect({
       cycleId: parseInt(intent.lotId, 10),
@@ -396,7 +419,7 @@ export async function reconcileIntent(
     const effect = intent.side === "sell"
       ? { side: "sell", cumulativeFilledQty: cumQty, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, closePosition: state === "filled" && meta.closePosition === true, closeReason: meta.closeReason ?? meta.reason ?? "reconciled_sell", ...effectBase }
       : { side: "buy", cumulativeFilledQty: cumQty, cumulativeNetFilledQty: accountingWarranted ? netFilledQty : 0, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, terminal, ...effectBase };
-    let atomicResult: { residualQty?: number } | null = null;
+    let atomicResult: AtomicApplyResult | null = null;
     try {
       atomicResult = await applyReconciledOutcomeAtomic({
         clientOrderId: intent.clientOrderId,
@@ -414,8 +437,9 @@ export async function reconcileIntent(
         dustRemainderQty: terminalDustRemainder > 0 ? terminalDustRemainder : undefined,
         effect: effect as any,
       });
-      atomicResidualQty = atomicResult?.residualQty;
-      if (atomicResult?.residualQty != null && atomicResult.residualQty > 1e-8) {
+      sellSettlement = atomicResult.sellSettlement ?? sellSettlement;
+      atomicResidualQty = sellSettlement.kind !== "indeterminate" ? sellSettlement.residualQty : undefined;
+      if (atomicResult.applied && atomicResult.residualQty != null && atomicResult.residualQty > 1e-8) {
         emitIntentCriticalEvent(intent, "idca_residual_position", `Venta reconciliada con remanente: quedan ${atomicResult.residualQty.toFixed(8)} en el ciclo (fill parcial terminal o dust). El ciclo NO se cerro; conciliar residual antes de reapertura.`, { residualQty: atomicResult.residualQty });
       }
     } catch (e: any) {
@@ -435,19 +459,25 @@ export async function reconcileIntent(
       const cycId = parseInt(intent.lotId, 10);
       if (Number.isFinite(cycId)) {
         const cycRes = await db.execute(sql`SELECT status, total_quantity FROM institutional_dca_cycles WHERE id=${cycId}`);
-        const row = cycRes.rows?.[0];
-        if (row) {
-          const cycleClosed = String(row.status) === "closed";
-          atomicResidualQty = cycleClosed ? 0 : Math.max(0, parseFloat(String(row.total_quantity ?? "0")) || 0);
-        }
+        if (!cycRes.rows?.[0]) sellSettlement = { kind: "indeterminate", reason: "cycle_missing" };
       }
     } catch { /* derivación best-effort: residual desconocido queda indefinido y el caller no cierra */ }
+  }
+  // TANGO backend: venta que afirma fill sin residual determinable = INCIERTA.
+  // La indeterminación se propaga explícita; los callers no pueden cerrar.
+  const residualUnknown = intent.side === "sell"
+    && (state === "filled" || state === "partial")
+    && (atomicResidualQty == null || !Number.isFinite(atomicResidualQty));
+  if (residualUnknown) {
+    emitIntentCriticalEvent(intent, "idca_residual_indeterminate", `Venta ${state} sin residual determinable: el ciclo NO se cerrará hasta conciliar la cantidad remanente. Ausencia de dato jamás equivale a cierre.`, { state });
   }
   return {
     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
     intent: updated, newlyAppliedFillIds: newIds, alreadyApplied,
     deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd,
     residualQty: atomicResidualQty,
+    residualUnknown,
+    sellSettlement: intent.side === "sell" ? sellSettlement : undefined,
   };
 }
 

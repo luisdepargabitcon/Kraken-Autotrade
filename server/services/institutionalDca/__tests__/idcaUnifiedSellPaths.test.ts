@@ -4,6 +4,7 @@
 //  - un fill parcial terminal (residual) NO comunica cierre y preserva protección;
 //  - un fill total no duplica orden ni cierre (la tx atómica ya los escribió).
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { cancelActiveExitInstructionForCycle } from "../IdcaExitInstructionRepository";
 
 const events: any[] = [];
 const telegramMessages: string[] = [];
@@ -81,6 +82,7 @@ vi.mock("../../exchanges/ExchangeFactory", () => ({
 }));
 
 import {
+  armTakeProfitForTest,
   executeTrailingExitForTest,
   executeBreakevenExitForTest,
   closePlusCycleForTest,
@@ -107,6 +109,7 @@ function outcomeFilled(residualQty: number, filledQty: number) {
     state: "filled", filledQty, grossFilledQty: filledQty, netFilledQty: filledQty,
     avgPrice: 110, feesUsd: 0.05, feeSource: "venue", remainingQty: 0, terminal: true,
     residualQty,
+    sellSettlement: { kind: "applied", closed: residualQty === 0, residualQty },
     intent: { clientOrderId: "IDCA_sell_88_x", exchangeOrderId: "o1" },
     newlyAppliedFillIds: ["f1"], alreadyApplied: false,
     deltaFilledQty: filledQty, deltaGrossValueUsd: filledQty * 110, deltaFeesUsd: 0.05,
@@ -116,7 +119,51 @@ function outcomeFilled(residualQty: number, filledQty: number) {
 beforeEach(() => {
   events.length = 0; telegramMessages.length = 0; cycleUpdates.length = 0; createdOrders.length = 0;
   activeCyclesFixture.length = 0;
+  vi.mocked(cancelActiveExitInstructionForCycle).mockClear();
   submitMock.mockReset();
+});
+
+describe("TANGO contrato durable — rutas de venta", () => {
+  it.each(["trailing", "breakeven", "plus", "recovery", "partial"])("%s no contabiliza ni cierra con resultado indeterminado", async route => {
+    submitMock.mockResolvedValue({ ...outcomeFilled(0, 1), sellSettlement: { kind: "indeterminate", reason: "invalid_cycle_quantity" } });
+    const cycle = makeCycle();
+    const run = route === "trailing" ? () => executeTrailingExitForTest(cycle, 110, config, "live")
+      : route === "breakeven" ? () => executeBreakevenExitForTest(cycle, 110, config, "live")
+      : route === "plus" ? () => closePlusCycleForTest(cycle, 110, config, "live", "trailing_exit")
+      : route === "recovery" ? () => closeRecoveryCycleForTest(cycle, 110, config, "live", "recovery_close")
+      : () => armTakeProfitForTest(cycle, 110, { ...config, partialTpMinPct: "50", partialTpMaxPct: "50" }, { trailingMarginPct: "1" } as any, "live");
+    await run().catch(() => {});
+    expect(submitMock).toHaveBeenCalledOnce();
+    expect(createdOrders).toHaveLength(0);
+    expect(cycleUpdates).toHaveLength(0);
+    expect(events.map(e => e.eventType)).not.toContain("exit_executed");
+    expect(events.map(e => e.eventType)).not.toContain("manual_close");
+  });
+
+  it.each([null, "NaN", "-1", "0", "0oops"])("emergencia live con cantidad %s no cae en cierre simulado", async quantity => {
+    activeCyclesFixture.push({ ...makeCycle(), totalQuantity: quantity });
+    expect(await emergencyCloseAll()).toBe(0);
+    expect(submitMock).not.toHaveBeenCalled();
+    expect(cycleUpdates).toHaveLength(0);
+    expect(createdOrders).toHaveLength(0);
+  });
+
+  it("emergencia no cuenta un cierre indeterminado", async () => {
+    activeCyclesFixture.push(makeCycle());
+    submitMock.mockResolvedValue({ ...outcomeFilled(0, 1), sellSettlement: { kind: "indeterminate", reason: "read_failed" } });
+    expect(await emergencyCloseAll()).toBe(0);
+    expect(cycleUpdates).toHaveLength(0);
+    expect(cancelActiveExitInstructionForCycle).not.toHaveBeenCalled();
+  });
+
+  it("TP parcial en replay no vuelve a actualizar el ciclo", async () => {
+    submitMock.mockResolvedValue({ ...outcomeFilled(0.5, 0.5), deltaFilledQty: 0,
+      sellSettlement: { kind: "replay", closed: false, residualQty: 0.5 } });
+    await armTakeProfitForTest(makeCycle(), 110, { ...config, partialTpMinPct: "50", partialTpMaxPct: "50" }, { trailingMarginPct: "1" } as any, "live");
+    expect(cycleUpdates).toHaveLength(0);
+    expect(events).toHaveLength(0);
+    expect(telegramMessages).toHaveLength(0);
+  });
 });
 
 describe("TANGO-5 sistema único de ventas — trailing exit", () => {
@@ -249,6 +296,7 @@ describe("TANGO-5 sistema único de ventas — emergency close all", () => {
       .mockResolvedValueOnce({ ...outcomeFilled(0.001, 0.999), intent: { clientOrderId: "IDCA_sell_89_x", exchangeOrderId: "o2" } });
     const closedCount = await emergencyCloseAll();
     expect(closedCount).toBe(1);
+    expect(cancelActiveExitInstructionForCycle).toHaveBeenCalledExactlyOnceWith(88, "emergency_close_all");
     const types = events.map(e => e.eventType);
     expect(types).toContain("exit_partial_executed");
     // En live ningún ciclo se cierra por escritura paralela del caller.
@@ -260,7 +308,8 @@ describe("TANGO-5 sistema único de ventas — emergency close all", () => {
 describe("TANGO-6 §3 resultado durable — replay idempotente", () => {
   it("replay de parcial terminal (deltaFilledQty=0): NO reemite eventos ni confirma cierre", async () => {
     // Replay: el resultado durable tiene residual pero delta cero.
-    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true });
+    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true,
+      sellSettlement: { kind: "replay", closed: false, residualQty: 0.001 } });
     await executeTrailingExitForTest(makeCycle("1"), 110, config, "live");
     // Ni evento parcial repetido, ni cierre, ni telegram, ni escrituras.
     expect(events).toHaveLength(0);
@@ -270,7 +319,8 @@ describe("TANGO-6 §3 resultado durable — replay idempotente", () => {
   });
 
   it("replay en breakeven/PLUS/recovery: silencio exactamente-una-vez", async () => {
-    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true });
+    submitMock.mockResolvedValue({ ...outcomeFilled(0.001, 0.999), deltaFilledQty: 0, alreadyApplied: true,
+      sellSettlement: { kind: "replay", closed: false, residualQty: 0.001 } });
     await executeBreakevenExitForTest(makeCycle("1"), 110, config, "live");
     await closePlusCycleForTest(makeCycle("1"), 110, config, "live", "trailing_exit");
     await closeRecoveryCycleForTest(makeCycle("1"), 110, config, "live", "recovery_close");

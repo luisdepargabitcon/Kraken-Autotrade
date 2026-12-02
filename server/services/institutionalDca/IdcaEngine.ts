@@ -67,7 +67,7 @@ import { tradeSnapshotService, type IdcaCycleContext } from "../TradeSnapshotSer
 import { tradeMetricsTracker } from "../TradeMetricsTracker";
 import { idcaHybridDecisionService } from "./IdcaHybridDecisionService";
 import { resolveIdcaExecutionScope } from "./IdcaExecutionScope";
-import { submitAndReconcile, reconcilePendingIntents, type ReconciledOutcome } from "./IdcaLiveOrderReconciler";
+import { sellPermitsClosure, sellBlocksClosure, submitAndReconcile, reconcilePendingIntents, type ReconciledOutcome } from "./IdcaLiveOrderReconciler";
 
 const TAG = "[IDCA]";
 
@@ -216,9 +216,8 @@ export function isLiveExecutionMode(mode: unknown): mode is "live" {
 // y comunicado en la corrida original: los callers NO deben repetir eventos,
 // PnL, telegram ni limpieza de protección. El cierre/residual durable sigue
 // gobernando el estado, pero la comunicación es exactamente-una-vez.
-export function isReplayedSellOutcome(outcome: { deltaFilledQty?: number } | null | undefined): boolean {
-  if (!outcome) return false;
-  return (outcome.deltaFilledQty ?? 0) <= 1e-12;
+export function isReplayedSellOutcome(outcome: Pick<ReconciledOutcome, "sellSettlement"> | null | undefined): boolean {
+  return outcome?.sellSettlement?.kind === "replay";
 }
 
 export { resolveIdcaExecutionScope } from "./IdcaExecutionScope";
@@ -281,6 +280,10 @@ export async function executeExit(
       if (outcome.state !== "filled") {
         throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}; cycle remains active`);
       }
+      if (!outcome.sellSettlement || outcome.sellSettlement.kind === "indeterminate") {
+        throw new Error("IDCA_SELL_SETTLEMENT_INDETERMINATE");
+      }
+      if (isReplayedSellOutcome(outcome)) return;
       liveOutcome = outcome;
       sellOrder = { success: true, orderId: outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId };
     } else {
@@ -348,8 +351,12 @@ export async function executeExit(
     // CYCLE_CLOSED ni alerta de venta total. La protección del ciclo sigue
     // activa y el residual se gestiona después con identidad de intención
     // nueva (nunca reenvío de la terminal) y reconciliación segura.
-    const residualQty = isLiveMode ? Math.max(0, liveOutcome?.residualQty ?? 0) : 0;
-    if (isLiveMode && residualQty > 1e-8) {
+    // TANGO backend: la indeterminación del residual BLOQUEA el cierre igual que
+    // un residual positivo — ausencia/inválido jamás equivale a cierre.
+    const residualIndeterminate = isLiveMode && liveOutcome != null && liveOutcome.residualUnknown === true;
+    const residualQty = isLiveMode && liveOutcome?.residualQty != null && Number.isFinite(liveOutcome.residualQty)
+      ? Math.max(0, liveOutcome.residualQty) : 0;
+    if (isLiveMode && (residualQty > 1e-8 || residualIndeterminate)) {
       const proportion = totalQty > 0 ? accountingQty / totalQty : 0;
       console.warn(
         `${TAG}[EXIT_PARTIAL_RESIDUAL] cycleId=${cycle.id} pair=${pair} ` +
@@ -360,12 +367,15 @@ export async function executeExit(
         cycleId: cycle.id, pair, mode,
         eventType: "exit_partial_executed",
         severity: "warn",
-        message: `Salida parcial ejecutada: vendido ${accountingQty.toFixed(8)} (${(proportion * 100).toFixed(2)}%), residual ${residualQty.toFixed(8)} permanece en el ciclo. NO es un cierre: la protección sigue activa y el residual requiere conciliación.`,
+        message: residualIndeterminate
+          ? `Salida con residual INDETERMINADO: vendido ${accountingQty.toFixed(8)} pero no se pudo leer la cantidad remanente. El ciclo NO se cierra — ausencia de dato jamás equivale a cierre. Conciliar manualmente.`
+          : `Salida parcial ejecutada: vendido ${accountingQty.toFixed(8)} (${(proportion * 100).toFixed(2)}%), residual ${residualQty.toFixed(8)} permanece en el ciclo. NO es un cierre: la protección sigue activa y el residual requiere conciliación.`,
         payloadJson: {
           exitType: signal.exitType,
           exitPrice: accountingPrice,
           quantitySold: accountingQty,
-          residualQty,
+          residualQty: residualIndeterminate ? null : residualQty,
+          residualUnknown: residualIndeterminate,
           proportion,
           grossValueUsd,
           feesUsd,
@@ -1243,7 +1253,7 @@ export async function emergencyCloseAll(): Promise<number> {
 
   // ─── Lote 4: Cancel all pending exit instructions before bulk close ───
   try {
-    for (const c of scopedCycles) {
+    for (const c of mode === "live" ? [] : scopedCycles) {
       await exitRepo.cancelActiveExitInstructionForCycle(c.id, "emergency_close_all");
     }
   } catch (cancelErr: any) {
@@ -1253,19 +1263,27 @@ export async function emergencyCloseAll(): Promise<number> {
   let closed = 0;
   for (const cycle of scopedCycles) {
     try {
-      if (mode === "live" && parseFloat(String(cycle.totalQuantity)) > 0) {
+      if (mode === "live") {
+        const rawQty = cycle.totalQuantity;
+        const quantity = typeof rawQty === "string" && rawQty.trim() ? Number(rawQty) : NaN;
+        if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("IDCA_INVALID_CYCLE_QUANTITY");
         // TANGO-5: contar como cerrado solo si la tx atómica confirmó cierre sin remanente.
         const outcome = await executeRealSell(cycle, "emergency_sell", parseFloat(String(cycle.totalQuantity)), true, mode);
-        if ((outcome.residualQty ?? 0) > 1e-8) {
+        if (isReplayedSellOutcome(outcome)) continue;
+        if (sellBlocksClosure(outcome)) {
+          const rUnknown = outcome.residualUnknown === true;
           await createHumanEvent({
             cycleId: cycle.id, pair: cycle.pair, mode,
             eventType: "exit_partial_executed",
             severity: "critical",
-            message: `Cierre de emergencia con remanente: vendido ${outcome.filledQty.toFixed(8)}, residual ${(outcome.residualQty ?? 0).toFixed(8)} permanece. El ciclo sigue ACTIVO — NO contabilizar como cerrado.`,
-            payloadJson: { residualQty: outcome.residualQty, filledQty: outcome.filledQty, intentKey: outcome.intent.clientOrderId },
+            message: rUnknown
+              ? `Cierre de emergencia con residual INDETERMINADO: vendido ${outcome.filledQty.toFixed(8)} pero la cantidad remanente no pudo leerse. El ciclo sigue ACTIVO — ausencia de dato jamás equivale a cierre.`
+              : `Cierre de emergencia con remanente: vendido ${outcome.filledQty.toFixed(8)}, residual ${(outcome.residualQty ?? 0).toFixed(8)} permanece. El ciclo sigue ACTIVO — NO contabilizar como cerrado.`,
+            payloadJson: { residualQty: rUnknown ? null : outcome.residualQty, residualUnknown: rUnknown, filledQty: outcome.filledQty, intentKey: outcome.intent.clientOrderId },
           }, { eventType: "exit_partial_executed", pair: cycle.pair, mode, cycleId: cycle.id, quantity: outcome.filledQty });
         } else {
           closed++;
+          await exitRepo.cancelActiveExitInstructionForCycle(cycle.id, "emergency_close_all");
         }
       } else {
         const price = prices[cycle.pair] || 0;
@@ -2621,6 +2639,24 @@ async function checkEntry(
   let feeAmount: number | null | undefined = null;
   let feeSource: "exchange_api" | "inferred_from_default_pct" | "manual" | "legacy" | null | undefined = null;
 
+  // ─── ORIÓN: oportunidad confirmada por el evaluador real. Todos los gates
+  // de entrada han pasado en este punto y el motor procede a la compra inicial.
+  // Identidad par/nivel/entorno/día; aviso informativo, jamás instrucción.
+  try {
+    // Especificador variable: el backend (#23) compila sin el módulo de avisos
+    // de ORIÓN (#25, etapa C); si existe en el despliegue, emite — si no, no-op.
+    const orionRuntimeSpec = "../orion/OrionRuntime";
+    const { emitOrionOpportunity } = await import(orionRuntimeSpec);
+    emitOrionOpportunity({
+      pair,
+      level: 1,
+      mode,
+      price: currentPrice,
+      reason: `entrada inicial: dip ${(check.entryDipPct || 0).toFixed(2)}% confirmado por el evaluador`,
+      evaluationId: `entry:${pair}:${mode}:${new Date().toISOString().slice(0, 10)}`,
+    });
+  } catch { /* aviso jamás bloquea la ejecución */ }
+
   // ─── WP10e: ciclo provisional durable ANTES de cualquier contacto con el venue.
   // La identidad de la operación es estable (id de ciclo real), independiente
   // de precio/cantidad; un crash tras el fill es recuperable porque la
@@ -3898,7 +3934,8 @@ async function armTakeProfit(
   }
 
   if (mode === "live") {
-    await executeRealSell(cycle, "partial_sell", partialQty, false, mode);
+    const outcome = await executeRealSell(cycle, "partial_sell", partialQty, false, mode);
+    if (isReplayedSellOutcome(outcome)) return;
   }
 
   const remainingQty = totalQty - partialQty;
@@ -4102,7 +4139,7 @@ async function executeTrailingExit(
 
   // TANGO-5: sistema único — en live la orden y la contabilidad ya las escribió la tx atómica durable.
   // Si queda residual, el ciclo NO está cerrado: no comunicar cierre ni emitir snapshot de salida.
-  if (mode === "live" && liveOutcome && (liveOutcome.residualQty ?? 0) > 1e-8) {
+  if (mode === "live" && liveOutcome && sellBlocksClosure(liveOutcome)) {
     await createHumanEvent({
       cycleId: cycle.id, pair, mode,
       eventType: "exit_partial_executed",
@@ -4331,7 +4368,7 @@ async function executeBreakevenExit(
   if (mode === "live" && isReplayedSellOutcome(liveOutcome)) return;
 
   // TANGO-5: en live, si queda residual el ciclo NO está cerrado — no comunicar cierre.
-  if (mode === "live" && liveOutcome && (liveOutcome.residualQty ?? 0) > 1e-8) {
+  if (mode === "live" && liveOutcome && sellBlocksClosure(liveOutcome)) {
     await createHumanEvent({
       cycleId: cycle.id, pair, mode,
       eventType: "exit_partial_executed",
@@ -5369,6 +5406,7 @@ async function performEntryCheck(
 
 export const performEntryCheckForTest = performEntryCheck;
 // TANGO-5: aliases de prueba para verificar las rutas de venta unificadas.
+export const armTakeProfitForTest = armTakeProfit;
 export const executeTrailingExitForTest = executeTrailingExit;
 export const executeBreakevenExitForTest = executeBreakevenExit;
 export const closePlusCycleForTest = closePlusCycle;
@@ -6123,6 +6161,11 @@ async function executeSafetyBuyLiveSafe(
 }
 
 async function executeRealSell(cycle: InstitutionalDcaCycle, orderType: string, quantity: number, isFullClose: boolean = false, requestedMode: unknown = cycle.mode): Promise<ReconciledOutcome> {
+  const rawHeldQty = cycle.totalQuantity;
+  const heldQty = typeof rawHeldQty === "string" && rawHeldQty.trim() ? Number(rawHeldQty) : NaN;
+  if (!Number.isFinite(heldQty) || heldQty <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+    throw new Error("IDCA_INVALID_CYCLE_QUANTITY");
+  }
   const scope = resolveIdcaExecutionScope(cycle, requestedMode);
   if (!scope.ok) {
     await emitInvalidExecutionScopeEvent(cycle, requestedMode, scope.reason, "executeRealSell");
@@ -6171,6 +6214,9 @@ async function executeRealSell(cycle: InstitutionalDcaCycle, orderType: string, 
     if (outcome.state !== "filled") {
       console.error(`${TAG}[LIVE][SELL] Order not reconciled as filled: ${cycle.pair} type=${orderType} state=${outcome.state}`);
       throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}`);
+    }
+    if (!outcome.sellSettlement || outcome.sellSettlement.kind === "indeterminate") {
+      throw new Error("IDCA_SELL_SETTLEMENT_INDETERMINATE");
     }
     console.log(`${TAG}[LIVE][SELL] Order reconciled filled: ${cycle.pair} type=${orderType} qty=${outcome.filledQty.toFixed(8)} avg=${outcome.avgPrice.toFixed(8)}`);
     return outcome;
@@ -6863,7 +6909,7 @@ async function closePlusCycle(
   if (mode === "live") {
     liveOutcome = await executeRealSell(plusCycle, "final_sell", totalQty, true, mode);
     if (isReplayedSellOutcome(liveOutcome)) return; // TANGO-6 §3: replay — sin repetir comunicación
-    if ((liveOutcome.residualQty ?? 0) > 1e-8) {
+    if (sellBlocksClosure(liveOutcome)) {
       await createHumanEvent({
         cycleId: plusCycle.id, pair, mode,
         eventType: "exit_partial_executed",
@@ -8231,17 +8277,20 @@ async function closeRecoveryCycle(
   // TANGO-5: en live ejecutar PRIMERO — jamás precontabilizar; la tx atómica escribe orden y cierre.
   let liveOutcome: import("./IdcaLiveOrderReconciler").ReconciledOutcome | null = null;
   let liveResidual = false;
-  if (mode === "live" && remainingQty > 0) {
+  if (mode === "live") {
     liveOutcome = await executeRealSell(recoveryCycle, "final_sell", remainingQty, true, mode);
     if (isReplayedSellOutcome(liveOutcome)) return; // TANGO-6 §3: replay — sin repetir comunicación
-    liveResidual = (liveOutcome.residualQty ?? 0) > 1e-8;
+    liveResidual = sellBlocksClosure(liveOutcome);
     if (liveResidual) {
+      const rUnknown = liveOutcome.residualUnknown === true;
       await createHumanEvent({
         cycleId: recoveryCycle.id, pair, mode,
         eventType: "exit_partial_executed",
         severity: "critical",
-        message: `Cierre recovery con remanente: vendido ${liveOutcome.filledQty.toFixed(8)}, residual ${(liveOutcome.residualQty ?? 0).toFixed(8)} permanece. El ciclo sigue ACTIVO — NO es un cierre.`,
-        payloadJson: { residualQty: liveOutcome.residualQty, filledQty: liveOutcome.filledQty, intentKey: liveOutcome.intent.clientOrderId },
+        message: rUnknown
+          ? `Cierre recovery con residual INDETERMINADO: vendido ${liveOutcome.filledQty.toFixed(8)} pero el remanente no pudo leerse. El ciclo sigue ACTIVO — ausencia de dato jamás equivale a cierre.`
+          : `Cierre recovery con remanente: vendido ${liveOutcome.filledQty.toFixed(8)}, residual ${(liveOutcome.residualQty ?? 0).toFixed(8)} permanece. El ciclo sigue ACTIVO — NO es un cierre.`,
+        payloadJson: { residualQty: rUnknown ? null : liveOutcome.residualQty, residualUnknown: rUnknown, filledQty: liveOutcome.filledQty, intentKey: liveOutcome.intent.clientOrderId },
       }, { eventType: "exit_partial_executed", pair, mode, cycleId: recoveryCycle.id, price: currentPrice, quantity: liveOutcome.filledQty });
       return; // protección preservada; conciliación del residual es la única vía de cierre
     }
@@ -8366,6 +8415,15 @@ export async function manualCloseCycle(cycleId: number): Promise<{
   if (mode === "live") {
     const outcome = await executeRealSell(cycle, "manual_sell", totalQty, true, mode);
     if (outcome.state !== "filled") throw new Error(`IDCA_ORDER_NOT_FILLED: ${outcome.state}`);
+    if (isReplayedSellOutcome(outcome)) {
+      const durableCycle = await repo.getCycleById(cycle.id);
+      if (!durableCycle) throw new Error("IDCA_CYCLE_MISSING_AFTER_REPLAY");
+      const realizedPnlUsd = Number(durableCycle.realizedPnlUsd);
+      const basis = Number(durableCycle.totalCostBasisUsd);
+      return { cycle: durableCycle, sellPrice: outcome.avgPrice, quantity: 0,
+        grossValueUsd: 0, netValueUsd: 0, realizedPnlUsd,
+        realizedPnlPct: basis > 0 ? realizedPnlUsd / basis * 100 : 0 };
+    }
     const quantitySold = outcome.filledQty;
     const sellPrice = outcome.avgPrice || currentPrice;
     const grossValue = quantitySold * sellPrice;
@@ -8375,25 +8433,30 @@ export async function manualCloseCycle(cycleId: number): Promise<{
     const totalCostBasisLive = parseFloat(String((cycle as any).totalCostBasisUsd || "0")) || capitalUsedLive;
     const prevRealizedLive = parseFloat(String(cycle.realizedPnlUsd || "0"));
     // TANGO-5: coste siempre proporcional a lo vendido — nunca consumir el coste íntegro con residual.
-    const residualLive = outcome.residualQty ?? 0;
+    // TANGO backend: residual ausente/inválido jamás equivale a cierre.
+    const residualIndeterminate = outcome.residualUnknown === true;
+    const residualLive = outcome.residualQty != null && Number.isFinite(outcome.residualQty) ? outcome.residualQty : 0;
     const proportionLive = totalQty > 0 ? Math.min(1, quantitySold / totalQty) : 1;
     const costConsumedLive = capitalUsedLive * proportionLive;
     const realizedIncrementLive = netValueLive - costConsumedLive;
     const realizedPnlLive = prevRealizedLive + realizedIncrementLive;
     const realizedPnlPctLive = totalCostBasisLive > 0 ? (realizedPnlLive / totalCostBasisLive) * 100 : 0;
-    const isPartialLive = residualLive > 1e-8;
+    const isPartialLive = residualLive > 1e-8 || residualIndeterminate;
 
     await createHumanEvent({
       cycleId: cycle.id, pair, mode,
       eventType: isPartialLive ? "exit_partial_executed" : "manual_close",
       severity: isPartialLive ? "critical" : "info",
-      message: isPartialLive
+      message: residualIndeterminate
+        ? `Venta manual con residual INDETERMINADO: vendido ${quantitySold.toFixed(6)} @ ${sellPrice.toFixed(2)} pero el remanente no pudo leerse — el ciclo sigue ACTIVO, ausencia de dato jamás equivale a cierre.`
+        : isPartialLive
         ? `Venta manual PARCIAL: vendido ${quantitySold.toFixed(6)} @ ${sellPrice.toFixed(2)}, residual ${residualLive.toFixed(8)} permanece — el ciclo sigue ACTIVO, NO es un cierre.`
         : `Cierre manual: vendido ${quantitySold.toFixed(6)} @ ${sellPrice.toFixed(2)}, PnL=${realizedPnlLive >= 0 ? "+" : ""}$${realizedPnlLive.toFixed(2)}`,
       payloadJson: {
         sellPrice, quantity: quantitySold, grossValueUsd: grossValue, netValueUsd: netValueLive,
         fees: liveFees, realizedPnlUsd: realizedPnlLive, realizedPnlPct: realizedPnlPctLive,
         capitalUsed: capitalUsedLive, clientOrderId: outcome.intent.clientOrderId,
+        residualQty: residualIndeterminate ? null : residualLive, residualUnknown: residualIndeterminate,
       },
     }, {
       eventType: isPartialLive ? "exit_partial_executed" : "manual_close", pair, mode,

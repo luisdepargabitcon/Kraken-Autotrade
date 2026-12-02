@@ -99,7 +99,12 @@ vi.mock("../IdcaTrailingBuyTelegramState", () => mocks.tbState);
 vi.mock("../../TradeSnapshotService", () => ({ tradeSnapshotService: mocks.snapshots }));
 vi.mock("../../TradeMetricsTracker", () => ({ tradeMetricsTracker: mocks.metrics }));
 vi.mock("../IdcaExecutionManager", () => ({ idcaExecutionManager: {} }));
-vi.mock("../IdcaLiveOrderReconciler", () => mocks.reconciler);
+vi.mock("../IdcaLiveOrderReconciler", async (importOriginal) => {
+  // Mantiene la semántica real de cierre (sellPermitsClosure/sellBlocksClosure/
+  // isReplayedSellOutcome/validateFillAggregation); solo se sustituye la sumisión.
+  const actual = await importOriginal();
+  return { ...actual, submitAndReconcile: mocks.reconciler.submitAndReconcile };
+});
 vi.mock("../IdcaMigrationService", () => ({ idcaMigrationService: {} }));
 vi.mock("../IdcaHybridDecisionService", () => ({ idcaHybridDecisionService: {} }));
 
@@ -186,6 +191,9 @@ function resetAll() {
       feeSource: "venue", remainingQty: 0, terminal: true,
       intent: { clientOrderId: "test-intent", exchangeOrderId: "venue-order-1" },
       newlyAppliedFillIds: [], alreadyApplied: false,
+      // Evidencia durable de cierre exigida por el contrato aplicado/replay/indeterminado:
+      // venta aplicada con remanente cero confirmado y ciclo cerrado.
+      sellSettlement: { kind: "applied", closed: true, residualQty: 0 },
     };
   });
 
