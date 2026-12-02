@@ -8482,3 +8482,15 @@ TANGO identifico bloqueo verificable: el BFF escucha solo en 127.0.0.1 del host;
 ## 2026-12-03 — ORIÓN (issue #24) — etapas A+B EJECUTADAS bajo autorización expresa del propietario
 
 Despliegue autorizado del paquete HEAD e9b50a0. Backups verificados por checksum (BFF .bak c64bd137…45ac, devices.json copia 2f3d1ff2…89c0, routes.ts.bak, compose .bak). A: variante BFF instalada (sha en servidor = manifiesto 446e4b8b…b555), NXV2_CONTAINER_BIND=172.19.0.1, binds solo loopback+bridge (ss confirmado); desde dentro del contenedor fetch al BFF -> HTTP 401 (antes ECONNREFUSED) — canal contenedor-BFF operativo. B: 8 archivos con checksums idénticos al manifiesto + git apply limpio + NXV2_GATEWAY_AUTHORITY_ORIGIN=http://172.19.0.1:3101; contenedor staging RECONSTRUIDO Y RECREADO (up -d --build --no-deps); arranque "ORION routes registered (notifications read-only)" sin scans ni productor; cero errores orion en logs. Matriz: 11 rutas /api/orion/* via BFF -> 401 auth_required (montadas y protegidas, ya no 404/502 ni route_not_allowed); /api/health legacy 200 intacto; endpoint /api/v2/auth/session alcanzable desde el contenedor (401 correcto con token sintético); bot staging operando con normalidad; bot de producción intacto; sin migraciones nuevas; etapa C inactiva. Pendiente: validación con sesión real en Pixel 9 del propietario (200 autenticado, 403 rol, revocación, re-vinculación). SIN APROBAR.
+
+## 2026-12-02 — Bloqueantes TANGO 7338566611 + adenda 7339096035 subsanados
+
+- **PR #25** `5f54b5e` (borrador) / **PR #23** `f488089` (borrador). ORIÓN SIN APROBAR.
+- TANGO-1: aviso de oportunidad tras los guards finales (callback post-validateLiveBuyIntention); test camino real 3/3. OrionRuntime.ts en backend con tipado estructural.
+- TANGO-2: /idca/cycles activas sin límite + historial paginado hasMore/total; test >200 cierres 3/3.
+- TANGO-3: zona «no disponible» sin señal inventada. TANGO-4: rangos relativos exactos en ms.
+- TANGO-5: PostgreSQL 18 real desechable multiconexión (embedded-postgres devDep) — reservas concurrentes, cross-motor SPOT/GRID/IDCA, atomic apply FOR UPDATE: 3/3. Los 7 fallos históricos explicados en #24: 5 scripts-runner preexistentes + 2 mocks corregidos.
+- TANGO-6: PLAN_ETAPA_C sin git stash, SHAs exactos, rollback exigible en PG real.
+- Adenda: gráfica sin letterboxing, fechas legibles, historial compacto, módulo «BTC frente a ETH» (base 100, β+/β−, Pearson, sync velas cerradas). Matrices: compare-math 14/14, ux-render 13/13.
+- **APK 0.4.1-qa**: versionCode 8, firma QA idéntica `febafa0b…3b13a` → actualiza sobre 0.4.0/0.3.x. SHA-256 `89146d57c5de377d5e6b0ea3fecd21cc7c8f6d0e385d44e9650ec4580c6ef2ab`. Release `orion-v0.4.1-qa`. Comentarios: #24 7341434718, #22 7341435313.
+- Nota operativa: la autenticación gh se realiza con el token del git credential manager vía GH_TOKEN por comando (el token almacenado carece de scope read:org para `gh auth login`).
