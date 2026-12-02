@@ -56,9 +56,30 @@ export function normCycle(raw) {
     marketScore: num(raw.marketScore ?? raw.market_score),
     highestPriceAfterTp: num(raw.highestPriceAfterTp ?? raw.highest_price_after_tp),
     maxDrawdownPct: num(raw.maxDrawdownPct ?? raw.max_drawdown_pct),
+    favorableObservation: normObservation(raw.favorableObservation ?? raw.favorable_observation),
+    adverseObservation: normObservation(raw.adverseObservation ?? raw.adverse_observation),
+    entrySource: ['trailing_buy', 'normal', 'plus', 'recovery'].includes(raw.entrySource ?? raw.entry_source) ? (raw.entrySource ?? raw.entry_source) : null,
+    entryContext: normEntryContext(raw.entryContext ?? raw.entry_context),
     plusCyclesCompleted: num(raw.plusCyclesCompleted ?? raw.plus_cycles_completed),
     lastBuyAt: asTs(raw.lastBuyAt ?? raw.last_buy_at),
   };
+}
+
+export function normObservation(raw) {
+  if (!raw || typeof raw !== 'object' || raw.basis !== 'remaining_open_position_gross_estimate') return null;
+  const pnlUsd = num(raw.pnlUsd), pnlPct = num(raw.pnlPct), price = num(raw.price);
+  const quantity = num(raw.quantity), costBasisUsd = num(raw.costBasisUsd), observedAt = asTs(raw.observedAt);
+  if ([pnlUsd, pnlPct, price, quantity, costBasisUsd].some(v => v == null) || !observedAt || quantity <= 0 || costBasisUsd <= 0) return null;
+  return { pnlUsd, pnlPct, price, quantity, costBasisUsd, observedAt };
+}
+
+export function normEntryContext(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const score = num(raw.marketScore), volatility = num(raw.volatilityScore);
+  const weeklyTrend = typeof raw.weeklyTrend === 'string' ? raw.weeklyTrend : null;
+  const monthlyBias = typeof raw.monthlyBias === 'string' ? raw.monthlyBias : null;
+  if (score == null && volatility == null && !weeklyTrend && !monthlyBias) return null;
+  return { score, volatility, weeklyTrend, monthlyBias, capturedAt: asTs(raw.contextCapturedAt) };
 }
 
 export function normCandle(raw) {

@@ -531,6 +531,7 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}
       <div class="fact"><span class="muted">Precio medio</span><b>${fmtUsd(c.avgEntryPrice)}</b></div>
       <div class="fact"><span class="muted">Objetivo de venta</span><b>${c.tpTargetPrice != null ? fmtUsd(c.tpTargetPrice) : 'Sin dato verificado'}</b></div>
       <div class="detail" ${expanded ? '' : 'hidden'}>
+        ${renderCycleTrace(c)}
         <div class="fact"><span class="muted">Próxima compra si baja</span><b>${fmtUsd(c.nextBuyPrice)}</b></div>
         <div class="fact"><span class="muted">Puntuación de mercado del motor</span><b>${c.marketScore != null ? fmtNum(c.marketScore, 0) + ' / 100' : 'Sin dato verificado'}</b></div>
         <div class="fact"><span class="muted">Máximo tras protección</span><b>${fmtUsd(c.highestPriceAfterTp)}</b></div>
@@ -557,6 +558,7 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}
           <span class="hist-sub">${esc(closeReasonLabel(c.closeReason))} · ${esc(assetName(c.pair))}${c.mode !== 'live' ? ' · simulación' : ''}</span>
         </button>
         <div class="hist-detail" ${expanded ? '' : 'hidden'}>
+          ${renderCycleTrace(c)}
           <div class="fact"><span class="muted">Periodo</span><b>${fmtDate(c.startedAt)} → ${fmtDate(c.closedAt)}</b></div>
           <div class="fact"><span class="muted">Compras</span><b>${c.buyCount ?? '—'}</b></div>
           <div class="fact"><span class="muted">Invertido</span><b>${fmtUsd(c.capitalUsedUsd)}</b></div>
@@ -572,6 +574,23 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}
     html += '</div>';
   }
   return html + '</div>';
+}
+
+function renderCycleTrace(c) {
+  const extreme = (label, observation, color) => observation
+    ? `<div class="fact"><span class="muted">${label} observado</span><b class="${color}">${fmtUsd(observation.pnlUsd)} · ${fmtPct(observation.pnlPct)}</b></div>
+       <p class="note">${label}: ${fmtTs(observation.observedAt)} · precio ${fmtUsd(observation.price)} · cantidad ${fmtNum(observation.quantity, 8)} · coste restante ${fmtUsd(observation.costBasisUsd)}.</p>`
+    : `<div class="fact"><span class="muted">${label} observado</span><b>No registrado</b></div>`;
+  const entry = ({ trailing_buy: 'Trailing buy confirmado', normal: 'Entrada normal confirmada', plus: 'Ciclo Plus confirmado', recovery: 'Ciclo Recovery confirmado' })[c.entrySource] || 'Origen de entrada no registrado';
+  return `<div class="fact"><span class="muted">Cómo se inició</span><b>${entry}</b></div>
+    <div class="fact"><span class="muted">Contexto al abrir</span><b>${c.entryContext ?
+      [c.entryContext.score != null ? `Puntuación ${fmtNum(c.entryContext.score, 0)}/100` : null,
+        c.entryContext.weeklyTrend ? `tendencia semanal ${esc(c.entryContext.weeklyTrend)}` : null,
+        c.entryContext.monthlyBias ? `sesgo mensual ${esc(c.entryContext.monthlyBias)}` : null].filter(Boolean).join(' · ') || 'No registrado' : 'No registrado'}</b></div>
+    <div class="fact"><span class="muted">Contexto al cerrar</span><b>No registrado por el contrato actual</b></div>
+    ${extreme('Mejor resultado', c.favorableObservation, 'mint')}
+    ${extreme('Peor resultado', c.adverseObservation, 'coral')}
+    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
 }
 
 function renderIdcaActivity(pairCycles) {

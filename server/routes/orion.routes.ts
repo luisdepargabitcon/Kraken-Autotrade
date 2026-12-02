@@ -180,11 +180,18 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
              unrealized_pnl_usd, unrealized_pnl_pct, realized_pnl_usd,
              tp_target_price, next_buy_price, tp_target_pct, trailing_pct,
              market_score, highest_price_after_tp, last_buy_at, max_drawdown_pct,
-             plus_cycles_completed`;
+             plus_cycles_completed,
+             (select favorable from idca_cycle_observations where cycle_id = c.id) as favorable_observation,
+             (select adverse from idca_cycle_observations where cycle_id = c.id) as adverse_observation,
+             (select entry_source from institutional_dca_orders where cycle_id = c.id
+               and order_type = 'base_buy' and execution_status in ('filled', 'simulated')
+               order by executed_at asc, id asc limit 1) as entry_source,
+             (select payload_json from institutional_dca_events where cycle_id = c.id and event_type = 'cycle_started'
+               order by created_at asc, id asc limit 1) as entry_context`;
     const openRs = rows(await db.execute(sql.raw(
-      `select ${cols} from institutional_dca_cycles where status in (${OPEN_STATES.map(s => `'${s}'`).join(',')}) order by coalesce(last_buy_at, started_at) desc nulls last`)));
+      `select ${cols} from institutional_dca_cycles c where status in (${OPEN_STATES.map(s => `'${s}'`).join(',')}) order by coalesce(last_buy_at, started_at) desc nulls last`)));
     const histRs = rows(await db.execute(sql`
-      select ${sql.raw(cols)} from institutional_dca_cycles
+      select ${sql.raw(cols)} from institutional_dca_cycles c
       where status not in ('active','tp_armed','trailing_active','paused','blocked')
       order by coalesce(closed_at, started_at) desc nulls last
       limit ${histLimit} offset ${histOffset}`));
@@ -216,6 +223,10 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       highestPriceAfterTp: num(c.highest_price_after_tp),
       lastBuyAt: c.last_buy_at ? new Date(c.last_buy_at).toISOString() : null,
       maxDrawdownPct: num(c.max_drawdown_pct),
+      favorableObservation: c.favorable_observation ?? null,
+      adverseObservation: c.adverse_observation ?? null,
+      entrySource: c.entry_source ?? null,
+      entryContext: c.entry_context ?? null,
       plusCyclesCompleted: num(c.plus_cycles_completed),
     })), coverage: {
       openCount: openRs.length,
