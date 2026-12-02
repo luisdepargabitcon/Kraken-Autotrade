@@ -204,23 +204,58 @@ async function getAtrPctForPair(pair: string): Promise<number> {
 // Contexto de mercado al cierre: solo se publica lo que puede calcularse con
 // datos fiables en el momento de la venta; si falta evidencia queda degradado
 // o no disponible, nunca inventado.
+const EXIT_CANDLE_INTERVAL_MS = 60 * 60 * 1000; // velas 1h
+const EXIT_MAX_DATA_AGE_MS = 2 * EXIT_CANDLE_INTERVAL_MS; // cierre de la última vela admitido: hasta 2 intervalos
+
+export interface ExitCandleAssessment { fresh: boolean; reason?: string; dataAsOf?: string; intervalMs?: number }
+
+export function assessExitCandles(candles: TimestampedCandle[] | undefined, nowMs: number): ExitCandleAssessment {
+  if (!candles || candles.length < 20) return { fresh: false, reason: "insufficient_candles" };
+  const sorted = [...candles].sort((a, b) => a.time - b.time);
+  const last = sorted[sorted.length - 1];
+  const deltas: number[] = [];
+  for (let i = sorted.length - 1; i > 0 && deltas.length < 10; i--) {
+    deltas.push(sorted[i].time - sorted[i - 1].time);
+  }
+  deltas.sort((a, b) => a - b);
+  const intervalMs = deltas.length ? deltas[Math.floor(deltas.length / 2)] : 0;
+  if (!(intervalMs > 0) || intervalMs < EXIT_CANDLE_INTERVAL_MS * 0.8 || intervalMs > EXIT_CANDLE_INTERVAL_MS * 1.25) {
+    return { fresh: false, reason: "unexpected_interval", dataAsOf: new Date(last.time + EXIT_CANDLE_INTERVAL_MS).toISOString() };
+  }
+  const lastCloseMs = last.time + intervalMs;
+  if (lastCloseMs > nowMs + 60_000) {
+    return { fresh: false, reason: "candle_not_closed", dataAsOf: new Date(lastCloseMs).toISOString(), intervalMs };
+  }
+  if (nowMs - lastCloseMs > EXIT_MAX_DATA_AGE_MS) {
+    return { fresh: false, reason: "stale_candles", dataAsOf: new Date(lastCloseMs).toISOString(), intervalMs };
+  }
+  return { fresh: true, dataAsOf: new Date(lastCloseMs).toISOString(), intervalMs };
+}
+
 async function captureExitMarketContext(pair: string, price: number, referencePrice?: number | null): Promise<Record<string, unknown>> {
   const capturedAt = new Date().toISOString();
+  const nowMs = Date.now();
   try {
-    let candles = ohlcCache.get(pair);
-    if (!candles || candles.length < 20) {
-      const raw = await MarketDataService.getCandles(pair, "1h");
-      const mapped = mapKrakenCandles(raw ?? []);
-      if (mapped.length > 0) candles = mapped;
+    // Solo caché del motor: la ruta de cierre no abre fetch de red tras el fill.
+    // Si la caché no tiene velas 1h cerradas y frescas, el contexto queda
+    // degradado — nunca se inventa ni se bloquea la venta esperándolo.
+    const candles = ohlcCache.get(pair);
+    const dataSource = "ohlc_cache";
+    const assessment = assessExitCandles(candles, nowMs);
+    if (!assessment.fresh) {
+      return {
+        qualityStatus: "degraded",
+        reason: assessment.reason ?? "insufficient_candles",
+        dataAsOf: assessment.dataAsOf ?? null,
+        candleIntervalMinutes: assessment.intervalMs ? assessment.intervalMs / 60000 : null,
+        dataSource,
+        capturedAt,
+      };
     }
-    if (!candles || candles.length < 20) {
-      return { qualityStatus: "degraded", reason: "insufficient_candles", capturedAt };
-    }
-    const nowMs = Date.now();
-    const vwap = smart.computeVwapAnchored(candles, nowMs - 24 * 60 * 60 * 1000);
+    const vwap = smart.computeVwapAnchored(candles!, nowMs - 24 * 60 * 60 * 1000);
     const band = vwap.isReliable ? smart.getVwapBandPosition(price, vwap) : null;
     let atrPct: number | null = null;
-    try { atrPct = candles.length >= 15 ? computeATRPct(candles.slice(-15), 14) : null; } catch { atrPct = null; }
+    try { atrPct = candles!.length >= 15 ? computeATRPct(candles!.slice(-15), 14) : null; } catch { atrPct = null; }
     const ref = Number.isFinite(referencePrice) && (referencePrice ?? 0) > 0 ? Number(referencePrice) : null;
     return {
       qualityStatus: vwap.isReliable ? "ok" : "degraded",
@@ -235,7 +270,10 @@ async function captureExitMarketContext(pair: string, price: number, referencePr
       anchorSource: "vwap_24h",
       anchorAgeHours: 24,
       effectiveReferenceSource: ref ? "cycle_reference" : null,
-      candlesUsed: candles.length,
+      candlesUsed: candles!.length,
+      dataAsOf: assessment.dataAsOf ?? null,
+      candleIntervalMinutes: assessment.intervalMs ? assessment.intervalMs / 60000 : null,
+      dataSource,
       capturedAt,
     };
   } catch (e: any) {

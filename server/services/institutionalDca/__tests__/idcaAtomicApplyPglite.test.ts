@@ -324,6 +324,26 @@ describe("aplicación atómica PGlite", () => {
     expect(order.order_type).toBe("base_buy");
     expect(order.entry_source).toBe("trailing_buy");
   });
+
+  it("intención antigua sin metadato de procedencia conserva entry_source NULL", async () => {
+    const { db } = await makeDb();
+    const cycleId = await seedCycle(db, { total_quantity: "0", capital_used_usd: "0", total_cost_basis_usd: "0" });
+    await seedIntent(db, "IDCA_buy_3_t9", cycleId, "buy");
+    await applyReconciledOutcomeAtomic({
+      clientOrderId: "IDCA_buy_3_t9", cycleId, pair: "BTC/USD", exchangeOrderId: "ob3", feeSource: "venue",
+      newStatus: "filled", mergedFillIds: ["f1"], newFillIds: ["f1"], terminal: true,
+      fillPrice: 100, fillVolume: 0.5, feeUsd: 0.05,
+      effect: {
+        side: "buy" as const, cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.4995,
+        cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.05,
+        deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.05,
+        averagePrice: 100, orderType: "base_buy", triggerReason: "initial_buy", terminal: true,
+      },
+    } as any, db);
+    const order = (await db.execute(sql`SELECT order_type, entry_source FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows[0];
+    expect(order.order_type).toBe("base_buy");
+    expect(order.entry_source).toBeNull();
+  });
 });
 
 describe("reservas durables PGlite", () => {

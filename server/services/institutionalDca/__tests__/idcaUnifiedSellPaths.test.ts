@@ -89,6 +89,7 @@ import {
   closeRecoveryCycleForTest,
   manualCloseCycle,
   emergencyCloseAll,
+  assessExitCandles,
 } from "../IdcaEngine";
 
 function makeCycle(qty = "1") {
@@ -334,5 +335,53 @@ describe("TANGO-6 §3 resultado durable — replay idempotente", () => {
     await executeTrailingExitForTest(makeCycle("1"), 110, config, "live");
     const types = events.map(e => e.eventType);
     expect(types).toContain("exit_partial_executed");
+  });
+});
+
+describe("contexto de venta — frescura verificable de velas", () => {
+  const H1 = 60 * 60 * 1000;
+  const candle = (openTime: number) => ({ open: 100, high: 101, low: 99, close: 100, volume: 1, time: openTime });
+  const series = (lastOpen: number, n = 30) => Array.from({ length: n }, (_, i) => candle(lastOpen - (n - 1 - i) * H1));
+
+  it("velas 1h cerradas y recientes → fresh con dataAsOf del último cierre", () => {
+    const now = Date.now();
+    const lastOpen = Math.floor(now / H1) * H1 - H1; // última vela ya cerrada
+    const r = assessExitCandles(series(lastOpen), now);
+    expect(r.fresh).toBe(true);
+    expect(r.dataAsOf).toBe(new Date(lastOpen + H1).toISOString());
+    expect(r.intervalMs).toBe(H1);
+  });
+
+  it("última vela aún sin cerrar → candle_not_closed", () => {
+    const now = Date.now();
+    const lastOpen = Math.floor(now / H1) * H1; // vela en formación
+    const r = assessExitCandles(series(lastOpen), now);
+    expect(r.fresh).toBe(false);
+    expect(r.reason).toBe("candle_not_closed");
+  });
+
+  it("velas viejas (>2 intervalos desde el último cierre) → stale_candles", () => {
+    const now = Date.now();
+    const lastOpen = Math.floor(now / H1) * H1 - 4 * H1;
+    const r = assessExitCandles(series(lastOpen), now);
+    expect(r.fresh).toBe(false);
+    expect(r.reason).toBe("stale_candles");
+    expect(r.dataAsOf).toBeTruthy();
+  });
+
+  it("intervalo no horario → unexpected_interval", () => {
+    const now = Date.now();
+    const base = Math.floor(now / (15 * 60 * 1000)) * (15 * 60 * 1000) - 15 * 60 * 1000;
+    const r = assessExitCandles(series(base, 30).map((c, i) => ({ ...c, time: base - (29 - i) * 15 * 60 * 1000 })), now);
+    expect(r.fresh).toBe(false);
+    expect(r.reason).toBe("unexpected_interval");
+  });
+
+  it("menos de 20 velas → insufficient_candles", () => {
+    const now = Date.now();
+    const lastOpen = Math.floor(now / H1) * H1 - H1;
+    const r = assessExitCandles(series(lastOpen, 10), now);
+    expect(r.fresh).toBe(false);
+    expect(r.reason).toBe("insufficient_candles");
   });
 });

@@ -250,7 +250,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     net_value_usd: grossValue.toFixed(2),
     trigger_reason: e.triggerReason,
     entry_source: isBaseBuy
-      ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : "normal")
+      ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : null)
       : null,
     human_reason: "Compra live reconciliada atómica",
     execution_status: e.terminal ? "filled" : "partial",
