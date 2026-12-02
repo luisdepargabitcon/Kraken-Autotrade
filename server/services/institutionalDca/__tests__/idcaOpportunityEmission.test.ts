@@ -234,9 +234,15 @@ describe("aviso de oportunidad tras controles finales (TANGO-1)", () => {
     expect(payload.pair).toBe("BTC/USD");
     expect(payload.level).toBe(1);
     expect(payload.mode).toBe("live");
-    expect(payload.reason).toContain("controles");
-    expect(payload.reason).toContain("no indica orden enviada ni ejecutada");
+    expect(payload.reason).toContain("capital reservado");
+    expect(payload.reason).toContain("no confirma orden ejecutada ni fill");
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
+  });
+
+  it("guard válido + reserva rechazada por la carrera del cap → ningún aviso (TANGO 7343881114-5)", async () => {
+    reconcilerMock.submitAndReconcile.mockRejectedValueOnce(new Error("IDCA_RESERVATION_REJECTED: cap_exceeded pair=BTC/USD side=buy"));
+    await runLiveEntry();
+    expect(orionSpy.emitOrionOpportunity).not.toHaveBeenCalled();
   });
 
   it("reinicio/replay: la identidad durable es estable — el productor deduplica por ella", async () => {

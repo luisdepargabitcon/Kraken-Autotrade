@@ -5877,7 +5877,7 @@ function emitOrionOpportunitySafe(args: {
       level: args.level,
       mode: args.mode,
       price: args.price,
-      reason: `evaluación completa superada: todos los controles de entrada y ejecución aceptaron (dip ${args.dipPct.toFixed(2)}%). Aviso informativo: no indica orden enviada ni ejecutada`,
+      reason: `evaluación completa superada y capital reservado de forma durable (dip ${args.dipPct.toFixed(2)}%). Aviso informativo: la ejecución se reconcilia con evidencia de venue — no confirma orden ejecutada ni fill`,
       evaluationId: `entry:${args.pair}:${args.mode}:${new Date().toISOString().slice(0, 10)}`,
     });
   } catch { /* aviso jamás bloquea la ejecución */ }
@@ -5954,11 +5954,6 @@ async function executeRealBuyWithGuard(
     };
   }
 
-  // Punto de decisión posterior a TODOS los guards: el callback se invoca aquí
-  // — nunca antes — de modo que un bloqueo del guard jamás produce aviso, y el
-  // aviso no implica orden enviada ni fill (todavía no hubo contacto con el venue).
-  try { onGuardsPassed?.(); } catch { /* el aviso jamás bloquea la ejecución */ }
-
   // Usar cantidad ajustada si fue reducida
   const finalQty = validation.reduced ? (validation.finalQty ?? intendedQty) : intendedQty;
   const finalUsd = validation.reduced ? (validation.finalUsd ?? intendedUsd) : intendedUsd;
@@ -6005,6 +6000,14 @@ async function executeRealBuyWithGuard(
       rejectionReason: `send_failed: ${e.message}`,
     };
   }
+
+  // Punto de emisión de la oportunidad (TANGO 7343881114-5): SOLO cuando la
+  // evaluación superó todos los controles Y la reserva de capital quedó duradera.
+  // Si el guard bloquea, si la reserva pierde la carrera por el cap
+  // (IDCA_RESERVATION_REJECTED) o si el envío falla, la excepción/retorno previo
+  // impide llegar aquí: ningún aviso. El aviso documenta decisión+reserva — la
+  // orden puede estar aún en reconciliación: nunca confirma ejecución ni fill.
+  try { onGuardsPassed?.(); } catch { /* el aviso jamás bloquea la ejecución */ }
 
   const exchangeOrderId = outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId;
   if (outcome.filledQty <= 0) {
