@@ -67,7 +67,8 @@ const server = http.createServer(async (req, res) => {
       localStorage.removeItem('orion.apiBase');
       localStorage.removeItem('orion.apiBase.confirmed');
       localStorage.setItem('orion.session', JSON.stringify(sess));
-      document.write('<iframe src="/index.html#screen=${target}"></iframe>');
+      var page = '${u.searchParams.get('page') || 'index'}';
+      document.write('<iframe src="/' + page + '.html' + (page === 'index' ? '#screen=${target}' : '') + '"></iframe>');
     </script></body></html>`);
     return;
   }
