@@ -1453,6 +1453,7 @@ export const institutionalDcaOrders = pgTable("institutional_dca_orders", {
   slippageUsd: decimal("slippage_usd", { precision: 18, scale: 2 }).notNull().default("0"),
   netValueUsd: decimal("net_value_usd", { precision: 18, scale: 2 }).notNull(),
   triggerReason: text("trigger_reason"),
+  entrySource: text("entry_source"), // new confirmed base buys only; null means undocumented
   humanReason: text("human_reason"),
   exchangeOrderId: text("exchange_order_id"),
   executedAt: timestamp("executed_at").notNull().defaultNow(),
