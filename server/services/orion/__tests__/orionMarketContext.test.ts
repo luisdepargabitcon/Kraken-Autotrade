@@ -179,6 +179,48 @@ describe("orionMarketContext — evaluación honesta", () => {
     expect(r.quality.validity).toBe("unknown");
   });
 
+  it("hueco histórico FUERA de la ventana no invalida la evaluación reciente", () => {
+    // 200 velas cerradas; lookback por defecto 120 → ventana = índices 80..199.
+    const closes = Array(200).fill(100);
+    const candles = mkCandles(closes);
+    candles.splice(10, 1); // hueco en el histórico, fuera de la ventana
+    const now200 = T0 + 200 * TFMS;
+    const r = ctx(candles, { nowMs: now200 });
+    expect(r.evaluation.status).toBe("ok");
+    expect(r.quality.gaps).toBe(0);
+    expect(r.quality.gapsOutsideWindow).toBeGreaterThan(0);
+    expect(r.candlesUsed).toBe(120);
+  });
+
+  it("duplicado histórico FUERA de la ventana no invalida; dentro sí", () => {
+    const closes = Array(200).fill(100);
+    const candles = mkCandles(closes);
+    const now200 = T0 + 200 * TFMS;
+    // duplicado en índice 10 (fuera de ventana 80..199)
+    const dupOld = { ...candles[10] };
+    const r1 = ctx([...candles.slice(0, 11), dupOld, ...candles.slice(11)], { nowMs: now200 });
+    expect(r1.evaluation.status).toBe("ok");
+    expect(r1.quality.duplicates).toBe(0);
+    expect(r1.quality.duplicatesOutsideWindow).toBe(1);
+    // duplicado dentro de la ventana (índice 150) → inválida la evaluación
+    const dupNew = { ...candles[150] };
+    const r2 = ctx([...candles.slice(0, 151), dupNew, ...candles.slice(151)], { nowMs: now200 });
+    expect(r2.evaluation.status).toBe("unavailable");
+    expect(r2.evaluation.reason).toBe("invalid_or_duplicate_candles");
+    expect(r2.quality.duplicates).toBe(1);
+    expect(r2.quality.validity).toBe("invalid");
+  });
+
+  it("vela sin timestamp parseable se cuenta como anomalía de ventana (estricto)", () => {
+    const candles = mkCandles(Array(60).fill(100));
+    candles.push({ time: "no-es-fecha", open: 1, high: 1, low: 1, close: 1 } as any);
+    const r = ctx(candles);
+    expect(r.evaluation.status).toBe("unavailable");
+    expect(r.evaluation.reason).toBe("invalid_or_duplicate_candles");
+    expect(r.quality.duplicates).toBe(1);
+    expect(r.quality.duplicatesOutsideWindow).toBe(0);
+  });
+
   it("segmentos cubren el rango completo sin solapes", () => {
     expect(ZONE_SEGMENTS).toEqual(["caida_fuerte", "vigilancia", "equilibrio", "subida_fuerte"]);
     // momentum -8% → score -1 → marcador 0 → segmento 0

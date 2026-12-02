@@ -14,9 +14,11 @@ EXPRESAMENTE EXCLUIDA** (§7 es solo análisis separado).
 |---|---|
 | Migración | `db/migrations/098_idca_cycle_trace.sql` (repo backend, PR #23 @ `4b983cb5153e3d0a24ae5663416359feb5f1b296`) |
 | Contrato nuevo | `GET /api/orion/v1/idca/cycles` con `executions`/`reasons`/`exitContext`/`coverage`/observaciones/`entry_source` + `GET /api/orion/v1/market/context/:pair` (adenda Mercado 7360792716) |
-| Archivos del delta ORIÓN | `server/routes/orion.routes.ts` @ PR #25 (SHA-256 `0e0c6c762449e3e8cf85127a8998b397eeb40b0700aace7f96b98ee77e6f93e3`) + `server/services/orion/orionMarketContext.ts` (**archivo nuevo**, SHA-256 `1db2decb86e889e532f6d485abeb6b218e21b662ec6ce9381e4bd5d672ba2c0e`) |
+| Archivos del delta ORIÓN (app) | `server/routes/orion.routes.ts` @ PR #25 (SHA-256 `0e0c6c762449e3e8cf85127a8998b397eeb40b0700aace7f96b98ee77e6f93e3`) + `server/services/orion/orionMarketContext.ts` (**archivo nuevo**, SHA-256 `0516337ca36f00d8881f20e4e2e99e7177b5606b718cf6142f6d2edfd903b86d`) |
+| Archivo del delta BFF (OBLIGATORIO, TANGO 7361956780) | `/opt/nexa-ro/bff/read-only-server.mjs` ← `deploy/orion/read-only-server.orion-readonly.mjs` @ PR #25, SHA-256 `1418ac54964a2cdacc6dd3d0b45ed623578322df70dc7ed4bcb7f40325b16dee`. Sin este cambio el BFF responde **403 `route_not_allowed`** a `/market/context/*` y la APK nunca llega al upstream. Servicio `nexa-readonly.service` (systemd), restart `systemctl restart nexa-readonly`. |
 | Versión ORIÓN instalada en staging | `deploy/orion/upstream/server/routes/orion.routes.ts` del paquete `e9b50a0`, SHA-256 `779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85` (checksum verificado en servidor según MANIFEST) |
-| APK QA | release [`orion-v0.4.4-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases) (asset y SHA en la release; versionCode 11, firma `febafa0b…3b13a` idéntica a 0.4.x → actualización conserva datos/vínculo) |
+| BFF instalado en staging | `/opt/nexa-ro/bff/read-only-server.mjs`, SHA-256 `446e4b8b240189ac74b152e5bae179e9f1ede5fe835dd7e1d93d0f2aa761b555` (variante A, evidencia 7329963539) |
+| APK QA | release [`orion-v0.4.5-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases) (asset y SHA en la release; versionCode 12, firma `febafa0b…3b13a` idéntica a 0.4.x → actualización conserva datos/vínculo) |
 
 **Dependencia dura**: el `orion.routes.ts` nuevo consulta
 `idca_cycle_observations` y `institutional_dca_orders.entry_source` →
@@ -34,6 +36,10 @@ aislado en `3ae1831` + los 8 archivos/patch A+B + los 2 archivos nuevos +
   `/market/ticker`, `/market/candles`, avisos 503, 401 sin sesión.
 - Rollback a A+B sobre el mismo esquema con 098: **2/2** — contrato
   anterior intacto, `/market/context` 404, los objetos 098 no estorban.
+- BFF (TANGO 7361956780): E2E real cliente→BFF→upstream Express en ambas
+  variantes (`deploy/orion` y `nexa-v2/bff`): sesión OK BTC/ETH decodificados,
+  401 sin sesión, 403 en 6 rutas prohibidas, 405 en escritura, doble
+  codificación rechazada por el upstream (400). **2/2 archivos de test**.
 
 **Detalle del migrador**: `script/migrate.ts` ejecuta cada archivo con
 `tryExecuteFile`, que captura errores y solo los anota — un fallo de 098
@@ -88,54 +94,65 @@ df -h /opt/krakenbot-staging
 docker exec krakenbot-staging-db df -h /tmp
 ```
 
-### 1.2 Backup de DB con restauración ENSAYADA en DB desechable
+### 1.2 Backup de DB con restauración ENSAYADA — script verificado
 
 `pg_restore -l` solo prueba que el catálogo es legible — **no** que la
-restauración completa funcione. El ensayo se hace en una base **desechable**
-del mismo postgres (`restore_check_098`), sin tocar `krakenbot_staging` ni
-ninguna otra base real; se borra al terminar.
+restauración completa funcione. El ensayo se hace en una base **desechable
+única** generada por ejecución, sin tocar `krakenbot_staging` ni ninguna
+otra base; se borra al terminar (trap EXIT).
+
+El procedimiento corregido (TANGO 7361956780) está en
+`deploy/orion/pg-restore-check.sh` del PR #25 y **ya fue ensayado en un
+PostgreSQL 18 desechable local** (clúster temporal, resultados abajo).
+Corrige: nombre único `restore_check_098_<ts>_<rand>` con verificación de
+no-colisión y aborto si existe; `CREATE`/`DROP DATABASE` en invocaciones
+`psql` separadas (nunca multiorden en un `-c`); `set -euo pipefail`; DROP
+final solo del nombre generado por esta ejecución; verificación del dump
+(exit + tamaño + `pg_restore -l`); y medición de espacio en el volumen de
+datos de PG (`pg_database_size` del origen + dump, margen 20%) antes de
+restaurar.
+
+**Ensayo local ejecutado (PostgreSQL 18.1 desechable, puerto 55432):**
+- camino feliz: dump 5.645 B / 4 tablas → restauración verificada
+  (`institutional_dca_cycles`=42=42) → DROP solo de la desechable →
+  `pg_database` final solo con bases propias. PASS.
+- camino de fallo (`SRC_DB` inexistente): `pg_dump` falla → script aborta
+  con exit 1, trap elimina la desechable creada, ninguna otra base tocada.
+  PASS.
 
 ```bash
 TS=$(date +%Y%m%d_%H%M%S)
 BKDIR=/opt/krakenbot-staging/backups
 BK=$BKDIR/staging_pre_098_${TS}.dump
-set -o pipefail   # bash; si se usa sh, ejecutar los dos pasos por separado
-docker exec krakenbot-staging-db pg_dump -U krakenstaging -Fc krakenbot_staging > "$BK"
-echo "pg_dump exit: $?"        # con pipefail un fallo de pg_dump rompe el pipeline
-sha256sum "$BK" && ls -lh "$BK"                            # checksum + tamaño anotados
+mkdir -p "$BKDIR"
 
-# pg_restore (formato custom) necesita entrada seekable: copiar dentro del
-# contenedor (precheck §1.1-5 ya verificó espacio en /tmp):
-docker cp "$BK" krakenbot-staging-db:/tmp/pre_098_${TS}.dump
-docker exec krakenbot-staging-db pg_restore -l /tmp/pre_098_${TS}.dump \
-  | grep -c "TABLE "                                          # >0 y sin ERROR
+# Copiar el script verificado del PR #25 al servidor (una sola vez):
+#   scp deploy/orion/pg-restore-check.sh root@5.250.184.18:/opt/krakenbot-staging/
+sha256sum /opt/krakenbot-staging/pg-restore-check.sh   # registrar
 
-# 2) Restauración real en base desechable + comparación de inventario:
-docker exec krakenbot-staging-db psql -U krakenstaging -d postgres \
-  -c "DROP DATABASE IF EXISTS restore_check_098; CREATE DATABASE restore_check_098;"
-docker exec krakenbot-staging-db pg_restore -U krakenstaging -d restore_check_098 \
-  --no-owner /tmp/pre_098_${TS}.dump
-docker exec krakenbot-staging-db psql -U krakenstaging -d restore_check_098 -tAc \
-  "SELECT count(*) FROM institutional_dca_cycles;" \
-  > /tmp/rc_cycles.txt
-docker exec krakenbot-staging-db psql -U krakenstaging -d krakenbot_staging -tAc \
-  "SELECT count(*) FROM institutional_dca_cycles;" > /tmp/src_cycles.txt
-diff /tmp/rc_cycles.txt /tmp/src_cycles.txt && echo "CONTEOS IGUALES"
-docker exec krakenbot-staging-db psql -U krakenstaging -d postgres \
-  -c "DROP DATABASE restore_check_098;"                      # limpieza del desechable
-docker exec krakenbot-staging-db rm -f /tmp/pre_098_${TS}.dump
+# Ejecutar backup + ensayo de restauración en base desechable única:
+SRC_DB=krakenbot_staging DUMP_FILE="$BK" \
+PG_CONTAINER=krakenbot-staging-db PG_USER=krakenstaging \
+SENTINEL_TABLE=institutional_dca_cycles \
+PGDATA_DF=/var/lib/postgresql/data \
+bash /opt/krakenbot-staging/pg-restore-check.sh
+# Éxito = "ENSAYO COMPLETO" + conteos iguales + DROP de la desechable.
+# Cualquier ERROR/die intermedio → PARAR, no aplicar 098.
+
+sha256sum "$BK" && ls -lh "$BK"                      # checksum + tamaño anotados
 ```
 
-Criterio de parada: `pg_dump` exit ≠ 0, checksum no anotado, `pg_restore -l`
-fallido, restauración con ERROR, o conteos distintos → **no aplicar 098**.
-
-Copia del archivo que se va a sustituir (rollback = estado A+B actual):
+Copia de los archivos que se van a sustituir (rollback = estado A+B actual):
 
 ```bash
 cp /opt/krakenbot-staging/server/routes/orion.routes.ts \
    /opt/krakenbot-staging/server/routes/orion.routes.ts.bak-pre098-${TS}
+cp /opt/nexa-ro/bff/read-only-server.mjs \
+   /opt/nexa-ro/bff/read-only-server.mjs.bak-pre098-${TS}
 sha256sum /opt/krakenbot-staging/server/routes/orion.routes.ts.bak-pre098-${TS}
-#   debe ser 779b82a4…cf85 — si no, PARAR: la instalación no es la esperada.
+#   debe ser 779b82a4…cf85
+sha256sum /opt/nexa-ro/bff/read-only-server.mjs.bak-pre098-${TS}
+#   debe ser 446e4b8b…b555 — si no, PARAR: la instalación no es la esperada.
 ```
 
 ### 1.3 Aplicación de 098 (manual, psql — migrate.ts de 3ae1831 no la conoce)
@@ -159,13 +176,12 @@ docker exec krakenbot-staging-db psql -U krakenstaging -d krakenbot_staging -c \
   "SELECT count(*) FROM idca_cycle_observations;"            # 0, sin error
 ```
 
-### 1.5 Cambio selectivo del contrato (2 archivos; sin tocar el resto del WIP)
+### 1.5 Cambio selectivo (3 archivos + servicio BFF; sin tocar el resto del WIP)
 
 ```bash
-# 1) Sustituir SOLO orion.routes.ts por la versión del PR #25:
-git -C <clone> show 33b0a23:server/routes/orion.routes.ts > /tmp/orion.routes.ts
-#    (o el SHA final del PR #25 vigente en el momento de aplicar — registrar)
-sha256sum /tmp/orion.routes.ts      # verificar contra el SHA del PR
+# 1) Sustituir SOLO orion.routes.ts por la versión del PR #25 vigente:
+git -C <clone> show <SHA PR #25>:server/routes/orion.routes.ts > /tmp/orion.routes.ts
+sha256sum /tmp/orion.routes.ts      # esperado 0e0c6c76…f93e3 — registrar el real
 cp /tmp/orion.routes.ts /opt/krakenbot-staging/server/routes/orion.routes.ts
 sha256sum /opt/krakenbot-staging/server/routes/orion.routes.ts   # reverificar en sitio
 
@@ -173,45 +189,69 @@ sha256sum /opt/krakenbot-staging/server/routes/orion.routes.ts   # reverificar e
 git -C <clone> show <SHA PR #25>:server/services/orion/orionMarketContext.ts \
   > /opt/krakenbot-staging/server/services/orion/orionMarketContext.ts
 sha256sum /opt/krakenbot-staging/server/services/orion/orionMarketContext.ts
+#    esperado 0516337c…03b86d
 
-# NO tocar: routes.ts, authV2*, orionSetup.ts, compose, BFF, ni ningún otro archivo.
+# 3) BFF: allowlist + excepción %2F para /market/context (OBLIGATORIO —
+#    sin él la APK recibe 403 route_not_allowed, TANGO 7361956780):
+git -C <clone> show <SHA PR #25>:deploy/orion/read-only-server.orion-readonly.mjs \
+  > /tmp/read-only-server.mjs
+sha256sum /tmp/read-only-server.mjs   # esperado 1418ac54…6dee
+cp /tmp/read-only-server.mjs /opt/nexa-ro/bff/read-only-server.mjs
+sha256sum /opt/nexa-ro/bff/read-only-server.mjs   # reverificar en sitio
+systemctl restart nexa-readonly       # recarga la allowlist; state devices.json intacto
+systemctl is-active nexa-readonly     # debe ser active
+
+# NO tocar: routes.ts, authV2*, orionSetup.ts, compose, devices.json, ni
+# ningún otro archivo del paquete A+B.
 cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps
 ```
 
-### 1.6 Postchecks app/rutas
+### 1.6 Postchecks app/rutas/BFF
 
 ```bash
 docker ps --format '{{.Names}}\t{{.Status}}' | grep krakenbot-staging-app   # Up/healthy
 docker logs krakenbot-staging-app --since 10m 2>&1 | grep -iE "orion|error" | tail -20
+journalctl -u nexa-readonly --since "-5 min" --no-pager | tail -10
 # Matriz de rutas (sesión real del Pixel 9, como en la evidencia A+B):
 #   /api/orion/v1/idca/cycles → 200 con executions/reasons/exitContext/coverage
 #   /api/orion/v1/idca/status, /market/ticker, /market/candles → 200
-#   /api/orion/v1/market/context/BTC%2FUSD → 200 evaluation ok|unavailable honesto
-#   sin sesión → 401 auth_required (deny-by-default intacto)
+#   /api/orion/v1/market/context/BTC%2FUSD y ETH%2FUSD → 200 evaluation ok|unavailable
+#   sin sesión → 401 auth_required (deny-by-default intacto en BFF y upstream)
+#   ruta no autorizada (p.ej. /api/config/api) → 403 route_not_allowed del BFF
+#   el BFF reenvía el par %2F al upstream, que lo decodifica a BTC/USD
 ```
 
 ### 1.7 Orden único (staging)
 
-prechecks inventario (§1.1) → backup DB + restauración ensayada + copia del
-archivo (§1.2) → aplicar 098 (§1.3) → postchecks DB (§1.4) → cambio
-selectivo de 2 archivos (§1.5) → postchecks app/rutas (§1.6).
-**Si cualquier paso falla: PARAR antes del siguiente.**
+prechecks inventario (§1.1) → backup DB ensayado con script verificado +
+copias `.bak-pre098` de `orion.routes.ts` y `read-only-server.mjs` (§1.2) →
+aplicar 098 (§1.3) → postchecks DB (§1.4) → cambio selectivo de 3 archivos
++ restart `nexa-readonly` + rebuild app (§1.5) → postchecks app/rutas/BFF
+(§1.6). **Si cualquier paso falla: PARAR antes del siguiente.**
 
 ### 1.8 Rollback staging — vuelve al estado A+B actual, no al anterior
 
 ```bash
-# 1) Restaurar el orion.routes.ts respaldado en §1.2 (SHA 779b82a4…cf85):
+# 1) Restaurar orion.routes.ts respaldado en §1.2 (SHA 779b82a4…cf85):
 cp /opt/krakenbot-staging/server/routes/orion.routes.ts.bak-pre098-${TS} \
    /opt/krakenbot-staging/server/routes/orion.routes.ts
 sha256sum /opt/krakenbot-staging/server/routes/orion.routes.ts   # = 779b82a4…
 # 2) Quitar el módulo nuevo (no existía en A+B; sin otros importadores):
 rm /opt/krakenbot-staging/server/services/orion/orionMarketContext.ts
+# 3) Restaurar el BFF respaldado en §1.2 (SHA 446e4b8b…b555) y reiniciar:
+cp /opt/nexa-ro/bff/read-only-server.mjs.bak-pre098-${TS} \
+   /opt/nexa-ro/bff/read-only-server.mjs
+sha256sum /opt/nexa-ro/bff/read-only-server.mjs   # = 446e4b8b…
+systemctl restart nexa-readonly && systemctl is-active nexa-readonly
+# 4) Rebuild de la app con el árbol restaurado:
 cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps
-# Verificar: mismas comprobaciones de §1.6 con la versión anterior.
+# Verificar: mismas comprobaciones de §1.6 con la versión anterior —
+#   /market/context debe volver a 403 route_not_allowed en el BFF.
 # Simulado en worktree 3ae1831+098: contrato A+B 2/2 verde, /market/context 404.
+# Rollback del BFF verificado por test: la allowlist anterior deniega context.
 ```
 
-- El BFF, `devices.json`, compose y los otros 7 archivos del paquete **no se
+- `devices.json`, compose y los otros 7 archivos del paquete A+B **no se
   tocan en ningún escenario** — no se usa `git apply -R` ni se borran
   archivos del paquete.
 - Los objetos 098 quedan en la DB (aditivos, `IF NOT EXISTS`); el contrato
@@ -282,24 +322,18 @@ docker ps --format '{{.Names}}\t{{.Status}}' | grep kraken-bot
 ```bash
 TS=$(date +%Y%m%d_%H%M%S)
 SRC=/share/ZFS37_DATA/share/Container
-# DB — formato custom + restauración ensayada en base desechable del MISMO postgres.
-# pg_restore necesita entrada seekable → el dump vive en el host y se copia al
-# contenedor para verificar/restaurar (comprobar espacio en /tmp antes, ~4 GB):
-docker exec kraken-bot-db pg_dump -U krakenbot -Fc krakenbot > $SRC/krakenbot/backups/prod_pre_098_${TS}.dump
-echo "pg_dump exit: $?"
-sha256sum $SRC/krakenbot/backups/prod_pre_098_${TS}.dump
-docker cp $SRC/krakenbot/backups/prod_pre_098_${TS}.dump kraken-bot-db:/tmp/prod_pre_098_${TS}.dump
-docker exec kraken-bot-db pg_restore -l /tmp/prod_pre_098_${TS}.dump | grep -c "TABLE "
-docker exec kraken-bot-db psql -U krakenbot -d postgres -c \
-  "DROP DATABASE IF EXISTS restore_check_098; CREATE DATABASE restore_check_098;"
-docker exec kraken-bot-db pg_restore -U krakenbot -d restore_check_098 --no-owner /tmp/prod_pre_098_${TS}.dump
-docker exec kraken-bot-db psql -U krakenbot -d restore_check_098 -tAc \
-  "SELECT count(*) FROM institutional_dca_cycles;" > /tmp/rc.txt
-docker exec kraken-bot-db psql -U krakenbot -d krakenbot -tAc \
-  "SELECT count(*) FROM institutional_dca_cycles;" > /tmp/src.txt
-diff /tmp/rc.txt /tmp/src.txt && echo "CONTEOS IGUALES"
-docker exec kraken-bot-db psql -U krakenbot -d postgres -c "DROP DATABASE restore_check_098;"
-docker exec kraken-bot-db rm -f /tmp/prod_pre_098_${TS}.dump
+mkdir -p $SRC/krakenbot/backups $SRC/krakenbot_backups
+
+# DB — MISMO script verificado que staging (§1.2), modo contenedor:
+# nombre único, CREATE/DROP separados, set -euo pipefail, espacio en PGDATA,
+# restauración real en desechable + comparación + DROP solo de la desechable.
+scp deploy/orion/pg-restore-check.sh root@<vps-prod>:/tmp/   # una sola vez
+SRC_DB=krakenbot DUMP_FILE=$SRC/krakenbot/backups/prod_pre_098_${TS}.dump \
+PG_CONTAINER=kraken-bot-db PG_USER=krakenbot \
+SENTINEL_TABLE=institutional_dca_cycles \
+PGDATA_DF=/var/lib/postgresql/data \
+bash /tmp/pg-restore-check.sh
+sha256sum $SRC/krakenbot/backups/prod_pre_098_${TS}.dump   # anotar
 
 # Árbol fuente — copia completa previa al cambio. --exclude ANTES del operando
 # (GNU tar no aplica exclusiones colocadas después de la ruta):
@@ -339,14 +373,16 @@ sin re-extraer. Nunca `DROP` de esquema dentro del rollback rápido.
 
 ## 4. Criterios de parada (ambos entornos)
 
-Parar y reportar si: backup no verifica (pg_dump exit ≠0, `pg_restore -l`
-fallido, restauración con ERROR o conteos distintos, tar sin listing,
-checksum no anotado); precheck encuentra 098 en estado parcial/inesperado;
-checksum del `orion.routes.ts` instalado ≠ `779b82a4…` (la instalación A+B
-no es la documentada); `psql` devuelve ERROR; el contenedor no arranca
-healthy; logs muestran `note:` del migrador; 5xx sostenidos o vínculo ORIÓN
-roto; en producción, diff de `package.json`/lock no previsto o motor en
-estado no esperado.
+Parar y reportar si: el script `pg-restore-check.sh` aborta en cualquier
+paso (pg_dump exit ≠0, dump <1 KB, `pg_restore -l` sin tablas, ERROR en la
+restauración, conteos distintos, espacio insuficiente en PGDATA); precheck
+encuentra 098 en estado parcial/inesperado; checksum del `orion.routes.ts`
+instalado ≠ `779b82a4…` o del `read-only-server.mjs` ≠ `446e4b8b…` (la
+instalación A+B no es la documentada); `psql` devuelve ERROR;
+`nexa-readonly` no queda `active` tras el restart; el contenedor no arranca
+healthy; logs muestran `note:` del migrador; 5xx sostenidos, vínculo ORIÓN
+roto o `/market/context` responde 403 tras el cambio de BFF; en producción,
+diff de `package.json`/lock no previsto o motor en estado no esperado.
 
 ## 5. Lo que este plan NO autoriza
 
@@ -359,10 +395,11 @@ estado no esperado.
 
 ## 6. Autorización solicitada
 
-- **Staging**: backup + restauración ensayada + 098 manual en
-  `krakenbot_staging` + sustitución selectiva de `orion.routes.ts` +
-  `orionMarketContext.ts` nuevo + rebuild `--no-deps`, con rollback al
-  estado A+B actual (§1.8).
+- **Staging**: backup DB ensayado con `pg-restore-check.sh` + copias
+  `.bak-pre098` + 098 manual en `krakenbot_staging` + sustitución selectiva
+  de `orion.routes.ts` + `orionMarketContext.ts` nuevo + `read-only-server.mjs`
+  del BFF (allowlist `market/context`) + `systemctl restart nexa-readonly`
+  + rebuild `--no-deps`, con rollback al estado A+B actual (§1.8).
 - **Producción**: solo después de la evidencia staging y con plan revisado
   de nuevo: backup DB+árbol + deploy del SHA aprobado con auto-migración
   en arranque + rollback por restauración del árbol (§3.4).

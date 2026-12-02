@@ -5,6 +5,11 @@
 //
 // Definiciones explícitas (reproducibles a mano):
 // - Ventana: últimas `lookback` velas CERRADAS (apertura + timeframeMs <= nowMs).
+//   Los controles de calidad (huecos, duplicados, inválidas) se evalúan SOLO
+//   sobre esa ventana; las anomalías históricas anteriores se contabilizan en
+//   quality.gapsOutsideWindow/duplicatesOutsideWindow sin invalidar la
+//   evaluación reciente. Una vela sin timestamp parseable no se puede ubicar
+//   en el tiempo y se cuenta como anomalía DE VENTANA (criterio estricto).
 // - trend: pendiente OLS de los cierres vs índice sobre la ventana;
 //   slopePctPerCandle = pendiente / media(cierres) * 100; categoría por umbral.
 // - support/resistance: pivotes fractales k=2 (mínimo/máximo estricto entre 2
@@ -50,8 +55,10 @@ export interface OrionMarketContext {
     dataQuality: "good" | "degraded" | "poor" | "unknown";
     ageMs: number | null;
     missing: string[];
-    gaps: number;
-    duplicates: number;
+    gaps: number;                 // dentro de la ventana evaluada
+    duplicates: number;           // inválidas/duplicadas dentro de la ventana
+    gapsOutsideWindow: number;    // histórico anterior a la ventana (informativo)
+    duplicatesOutsideWindow: number;
   };
   evaluation: { status: "ok" | "unavailable"; reason: string | null };
   trend: {
@@ -93,6 +100,7 @@ export interface OrionMarketContext {
 }
 
 interface NormCandle { openTimeMs: number; open: number; high: number; low: number; close: number }
+interface InvalidCandle { openTimeMs: number | null }
 
 function toMs(v: unknown, nowMs: number): number | null {
   const n = Number(v);
@@ -101,9 +109,9 @@ function toMs(v: unknown, nowMs: number): number | null {
   return ms > nowMs + 366 * 24 * 3600e3 || ms < nowMs - 20 * 366 * 24 * 3600e3 ? null : ms;
 }
 
-function normalizeCandles(raw: OrionMarketRawCandle[] | undefined, nowMs: number): { candles: NormCandle[]; invalid: number } {
+function normalizeCandles(raw: OrionMarketRawCandle[] | undefined, nowMs: number): { candles: NormCandle[]; invalid: InvalidCandle[] } {
   const seen = new Map<number, NormCandle>();
-  let invalid = 0;
+  const invalid: InvalidCandle[] = [];
   for (const c of Array.isArray(raw) ? raw : []) {
     const openTimeMs = toMs(c?.time ?? c?.timestamp, nowMs);
     const open = Number(c?.open), high = Number(c?.high), low = Number(c?.low), close = Number(c?.close);
@@ -111,10 +119,10 @@ function normalizeCandles(raw: OrionMarketRawCandle[] | undefined, nowMs: number
       || ![open, high, low, close].every(Number.isFinite)
       || !(open > 0 && high > 0 && low > 0 && close > 0)
       || low > Math.min(open, close) || high < Math.max(open, close)) {
-      invalid++;
+      invalid.push({ openTimeMs });
       continue;
     }
-    if (seen.has(openTimeMs)) { invalid++; continue; } // duplicado de apertura
+    if (seen.has(openTimeMs)) { invalid.push({ openTimeMs }); continue; } // duplicado de apertura
     seen.set(openTimeMs, { openTimeMs, open, high, low, close });
   }
   return { candles: [...seen.values()].sort((a, b) => a.openTimeMs - b.openTimeMs), invalid };
@@ -174,28 +182,41 @@ export function computeOrionMarketContext(
   const tfMs = opts.timeframeMs;
   const lookback = Math.min(Math.max(Math.floor(opts.lookback ?? ORION_MARKET_DEFAULT_LOOKBACK), ORION_MARKET_MIN_CANDLES), ORION_MARKET_MAX_LOOKBACK);
   const computedAt = new Date(nowMs).toISOString();
-  const { candles: all, invalid } = normalizeCandles(rawCandles, nowMs);
+  const { candles: all, invalid: invalidItems } = normalizeCandles(rawCandles, nowMs);
 
   const closed = all.filter(c => c.openTimeMs + tfMs <= nowMs);
   const last = closed[closed.length - 1] ?? null;
+  const window = closed.slice(-lookback);
+  const winStart = window.length ? window[0].openTimeMs : null;
+  const history = closed.slice(0, closed.length - window.length);
+
+  // Anomalías ACOTADAS a la ventana evaluada. Una inválida/duplicada con
+  // timestamp fuera de la ventana es histórica (se reporta, no invalida);
+  // sin timestamp parseable no se puede ubicar → se cuenta en ventana.
+  const invalidInWindow = invalidItems.filter(it => it.openTimeMs == null || (winStart != null && it.openTimeMs >= winStart)).length;
+  const invalidOutside = invalidItems.length - invalidInWindow;
+
+  const countGaps = (series: NormCandle[]) => {
+    let n = 0;
+    for (let i = 1; i < series.length; i++) {
+      if (series[i].openTimeMs - series[i - 1].openTimeMs !== tfMs) n++;
+    }
+    return n;
+  };
+  const gaps = countGaps(window);
+  const gapsOutsideWindow = countGaps(history);
+
+  const missing: string[] = [];
+  if (window.length < ORION_MARKET_MIN_CANDLES) missing.push("warmup");
+  if (gaps > 0) missing.push("gaps");
+  if (invalidInWindow > 0) missing.push("duplicates_or_invalid");
+
   const dataAsOf = last ? new Date(last.openTimeMs + tfMs).toISOString() : null;
   const lastCloseMs = last ? last.openTimeMs + tfMs : null;
   const ageMs = lastCloseMs != null ? nowMs - lastCloseMs : null;
-
-  // huecos sobre la serie cerrada completa (no solo la ventana)
-  let gaps = 0;
-  for (let i = 1; i < closed.length; i++) {
-    if (closed[i].openTimeMs - closed[i - 1].openTimeMs !== tfMs) gaps++;
-  }
-
-  const missing: string[] = [];
-  if (closed.length < ORION_MARKET_MIN_CANDLES) missing.push("warmup");
-  if (gaps > 0) missing.push("gaps");
-  if (invalid > 0) missing.push("duplicates_or_invalid");
-
   const stale = ageMs != null && ageMs > tfMs * ORION_MARKET_STALE_FACTOR;
   const validity: OrionMarketContext["quality"]["validity"] =
-    invalid > 0 ? "invalid" : closed.length === 0 ? "unknown" : stale ? "stale" : "valid";
+    invalidInWindow > 0 ? "invalid" : closed.length === 0 ? "unknown" : stale ? "stale" : "valid";
 
   const quality: OrionMarketContext["quality"] = {
     validity,
@@ -204,7 +225,9 @@ export function computeOrionMarketContext(
     ageMs,
     missing,
     gaps,
-    duplicates: invalid,
+    duplicates: invalidInWindow,
+    gapsOutsideWindow,
+    duplicatesOutsideWindow: invalidOutside,
   };
 
   const base: OrionMarketContext = {
@@ -227,14 +250,13 @@ export function computeOrionMarketContext(
   };
 
   // Motivo de no evaluación, por prioridad: datos inválidos > insuficientes >
-  // huecos > stale. Sin motivo inventado: cada rama nombra su causa real.
-  if (invalid > 0) { base.evaluation.reason = "invalid_or_duplicate_candles"; return base; }
-  if (closed.length < ORION_MARKET_MIN_CANDLES) { base.evaluation.reason = "insufficient_closed_candles"; return base; }
+  // huecos > stale. Todos acotados a la ventana evaluada. Sin motivo inventado.
+  if (invalidInWindow > 0) { base.evaluation.reason = "invalid_or_duplicate_candles"; return base; }
+  if (window.length < ORION_MARKET_MIN_CANDLES) { base.evaluation.reason = "insufficient_closed_candles"; return base; }
   if (gaps > 0) { base.evaluation.reason = "gap_in_candle_series"; return base; }
   if (stale) { base.evaluation.reason = "stale_candles"; return base; }
   if (!last) { base.evaluation.reason = "no_closed_candles"; return base; }
 
-  const window = closed.slice(-lookback);
   base.candlesUsed = window.length;
   base.evaluation = { status: "ok", reason: null };
 

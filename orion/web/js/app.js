@@ -19,7 +19,7 @@ let idcaState = { pair: 'BTC/USD', tab: 'resumen', open: {}, histPage: 0, modeFi
 let fiscalState = { year: '', asset: '', type: 'todas', page: 0, pageSize: 50, tab: 'resumen' };
 
 // Generaciones de petición: una respuesta antigua jamás pisa la selección nueva.
-const generations = { home: 0, market: 0, strip: 0 };
+const generations = { home: 0, market: 0, strip: 0, homeZone: 0 };
 
 function show(name) {
   current = name;
@@ -115,11 +115,14 @@ const ZONE_REASON_LABELS = {
   market_service_error: 'el servicio de mercado no respondió',
 };
 const TREND_LABELS = { alza: 'Al alza', baja: 'A la baja', lateral: 'Lateral' };
-function renderMarketContext(raw) {
+function renderMarketContext(raw, ids = {}) {
   const ctx = raw ? normMarketContext(raw) : null;
   const ok = ctx?.evaluation?.status === 'ok';
-  const pill = $('#mkt-zone-pill'), note = $('#mkt-zone-note'), band = $('#mkt-zone-band');
-  const trendEl = $('#mkt-trend'), supEl = $('#mkt-support'), resEl = $('#mkt-resistance');
+  const id = { pill: 'mkt-zone-pill', note: 'mkt-zone-note', band: 'mkt-zone-band', trend: 'mkt-trend', support: 'mkt-support', resistance: 'mkt-resistance', ...ids };
+  const pill = $( '#' + id.pill), note = $( '#' + id.note), band = $( '#' + id.band);
+  const trendEl = id.trend ? $( '#' + id.trend) : null;
+  const supEl = id.support ? $( '#' + id.support) : null;
+  const resEl = id.resistance ? $( '#' + id.resistance) : null;
   if (pill) {
     pill.textContent = ok && ctx.zone ? ZONE_SEG_LABELS[ctx.zone.segmentIndex] : 'Sin evaluación';
     pill.classList.toggle('dim', !(ok && ctx.zone));
@@ -363,9 +366,9 @@ async function renderHome() {
       // ni color de señal: el contrato no ofrece puntuación verificable (TANGO 7338566611-3).
       html += `<div class="section-heading"><h2>Mercado en este momento</h2><span class="small muted">Sin posiciones abiertas</span></div>
       <div class="surface compact"><div class="row"><div><div class="strong">Zonas de mercado</div>
-      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill dim">Zona sin evaluar</span></div>
-      ${zoneBandHtml()}
-      <p class="zone-note">Falta puntuación verificable: la banda es solo la leyenda de zonas descriptivas. Ningún precio aislado implica que el motor vaya a comprar; las decisiones de IDCA se evalúan por separado.</p></div>`;
+      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill dim" id="home-zone-pill">Zona sin evaluar</span></div>
+      <div id="home-zone-band">${zoneBandHtml()}</div>
+      <p class="zone-note" id="home-zone-note">Consultando evaluación de mercado…</p></div>`;
     }
   } else {
     html += cardState(cyclesRes.state === 'ok' ? { ...cyclesRes, state: 'partial' } : cyclesRes, 'Posiciones');
@@ -402,6 +405,19 @@ async function renderHome() {
   bindRangeAndDates(el, 'home', homeState, renderHome);
   loadHomeChart();
   loadHomeIdcaStrip();
+  loadHomeZoneBand();
+}
+
+// La banda de Inicio comparte la MISMA evaluación descriptiva de Mercado
+// (adenda Mercado): nunca afirma que el motor IDCA opere por esa banda.
+async function loadHomeZoneBand() {
+  const gen = ++generations.homeZone;
+  const pair = homeState.pair;
+  const r = await apiGet(R.marketContext(pair, '1h'));
+  if (gen !== generations.homeZone) return;
+  if (!$('#home-zone-band')) return; // la vista cambió o hay posiciones abiertas
+  renderMarketContext(r.state === 'ok' ? r.data : null,
+    { pill: 'home-zone-pill', note: 'home-zone-note', band: 'home-zone-band' });
 }
 
 async function loadHomeChart() {

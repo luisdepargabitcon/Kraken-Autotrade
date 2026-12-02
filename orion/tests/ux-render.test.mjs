@@ -283,22 +283,49 @@ test('arranque vinculado: Inicio muestra posiciones abiertas primero con cifras 
   assert.ok(!h.includes('84,2'), 'jamás cifras de muestra del prototipo');
 });
 
-test('Inicio sin posiciones: cero confirmado con explicación honesta de la barra', async () => {
+test('Inicio sin posiciones: cero confirmado; banda comparte evaluación de Mercado honesta', async () => {
   const backup = fixtures.cycles;
+  const backupCtx = fixtures.marketContextOk;
   fixtures.cycles = [];
-  const { } = {};
-  // fuerza re-render navegando fuera y de vuelta
+  fixtures.marketContextOk = null; // contexto sin evaluación verificable
   clickNav('idca'); await tick(6);
-  clickNav('home'); await tick(10);
+  clickNav('home'); await tick(14); // incluye loadHomeZoneBand async
   const h = html('home');
   assertHonest('home');
   assert.ok(h.includes('Sin posiciones abiertas'), 'estado vacío confirmado');
-  assert.ok(h.includes('Zona sin evaluar'), 'pill neutral gris, nunca verde de éxito');
-  assert.ok(h.includes('Falta puntuación verificable'), 'explicación breve de la ausencia de dato');
+  const pill = elementFor('#home-zone-pill');
+  assert.equal(pill?.textContent, 'Sin evaluación', 'pill neutral sin evaluación');
+  const note = elementFor('#home-zone-note');
+  assert.ok(note?.textContent.includes('Sin evaluación verificable'), 'motivo honesto junto a la banda');
   for (const label of ['Caída fuerte', 'Vigilancia', 'Equilibrio', 'Subida fuerte']) {
     assert.ok(h.includes(label), 'leyenda completa de cuatro zonas: ' + label);
   }
-  assert.ok(!h.includes('zone-pin'), 'sin marcador mientras no haya puntuación verificable');
+  assert.ok(!elementFor('#home-zone-band').innerHTML.includes('zone-pin'), 'sin marcador mientras no haya puntuación verificable');
+  fixtures.cycles = backup;
+  fixtures.marketContextOk = backupCtx;
+});
+
+test('Inicio sin posiciones con evaluación ok: la banda muestra la misma zona de Mercado', async () => {
+  const backup = fixtures.cycles;
+  fixtures.cycles = [];
+  fixtures.marketContextOk = fixtures.marketContextOk || {
+    pair: 'BTC/USD', timeframe: '1h', lookback: 120, windowComplete: true, candlesUsed: 120,
+    dataAsOf: iso(now - 3600e3), computedAt: iso(now), source: 'MarketDataService.getCandles', venue: null,
+    quality: { validity: 'valid', reason: 'ok', dataQuality: 'good', ageMs: 60000, missing: [], gaps: 0, duplicates: 0 },
+    evaluation: { status: 'ok', reason: null },
+    trend: { method: 'linreg_slope', window: 120, slope: 0.4, slopePctPerCandle: 0.35, meanClose: 91200, category: 'alza' },
+    support: null, resistance: null,
+    zone: { method: 'window_momentum_quartiles', scale: '-1..+1', fullScalePct: 8, momentumPct: 4.2, score: 0.525, markerPct: 76.25, segmentIndex: 3, segment: 'subida_fuerte' },
+  };
+  clickNav('idca'); await tick(6);
+  clickNav('home'); await tick(14);
+  const h = html('home');
+  assertHonest('home');
+  assert.equal(elementFor('#home-zone-pill')?.textContent, 'Subida fuerte', 'pill con el segmento real');
+  assert.ok(elementFor('#home-zone-band').innerHTML.includes('zone-pin'), 'pin solo con evaluación verificada');
+  assert.ok(elementFor('#home-zone-note').textContent.includes('no es una decisión del motor IDCA')
+    || elementFor('#home-zone-note').textContent.includes('Evaluación descriptiva'),
+    'la nota sigue siendo descriptiva, no decisión del motor');
   fixtures.cycles = backup;
 });
 

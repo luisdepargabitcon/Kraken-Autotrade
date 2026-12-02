@@ -10,7 +10,7 @@ import net from 'node:net';
 const READ_ROUTES = [
   /^\/api\/health$/,
   /^\/api\/orion\/v1\/idca\/(?:cycles|status)$/,
-  /^\/api\/orion\/v1\/market\/(?:ticker|candles)\/[A-Z0-9._%-]+$/,
+  /^\/api\/orion\/v1\/market\/(?:ticker|candles|context)\/[A-Z0-9._%-]+$/,
   /^\/api\/orion\/v1\/fiscal\/(?:summary|operations|lots|reports)$/,
   /^\/api\/orion\/v1\/fiscal\/operations\/[0-9]+$/,
   /^\/api\/orion\/(?:notifications|notifications\/unread-count|market\/snapshot|health)$/,
@@ -44,7 +44,7 @@ const LIMIT = 40;
 function isReadPath(v){
   if(typeof v!=='string' || v.length>400 || v.includes('\\') || /%2f|%5c|%00/i.test(v)) {
     // Market pair uses encoded "/" as a SINGLE segment; only that case is accepted.
-    if(!/^\/api\/(?:market\/[A-Z0-9._-]+%2F[A-Z0-9._-]+|orion\/v1\/market\/(?:ticker|candles)\/[A-Z0-9._-]+%2FUSD)$/i.test(v||''))return false;
+    if(!/^\/api\/(?:market\/[A-Z0-9._-]+%2F[A-Z0-9._-]+|orion\/v1\/market\/(?:ticker|candles|context)\/[A-Z0-9._-]+%2FUSD)$/i.test(v||''))return false;
   }
   if(v.includes('..') || v.includes('//') || /%2e/i.test(v))return false;
   return READ_ROUTES.some(r=>r.test(v));
