@@ -75,6 +75,7 @@ const SYNTH = {
   '[data-goto-ops]': [{}],
   '[data-op]': [{ op: '12' }, { op: '11' }],
   '[data-toggle-cyc]': [{ toggleCyc: '41' }],
+  '[data-toggle-hist]': [{ toggleHist: '33' }],
 };
 function synthGroup(containerSel, childSel) {
   const spec = SYNTH[childSel];
@@ -141,6 +142,9 @@ const openLiveCycle = {
   avg_entry_price: 90100.5, current_price: 91200, total_quantity: 0.00166804,
   unrealized_pnl_usd: 1.83, tp_target_price: 93944.52, next_buy_price: 87397.49,
   last_buy_at: iso(now - 2 * 86400e3), market_score: 34,
+  entry_source: 'trailing_buy',
+  favorable_observation: { pnlUsd: 12.5, pnlPct: 8.33, price: 93500, quantity: 0.0017, costBasisUsd: 150, observedAt: iso(now - 3 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
+  adverse_observation: { pnlUsd: -7.5, pnlPct: -5, price: 88000, quantity: 0.00162, costBasisUsd: 150, observedAt: iso(now - 4 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
 };
 const openSimCycle = {
   id: 77, pair: 'BTC/USD', status: 'tp_armed', mode: 'simulation',
@@ -153,6 +157,7 @@ const closedCycle = {
   started_at: iso(now - 40 * 86400e3), closed_at: iso(now - 12 * 86400e3),
   close_reason: 'trailing_exit', buy_count: 4, capital_used_usd: 120,
   realized_pnl_usd: -2.14, last_buy_at: iso(now - 30 * 86400e3),
+  entry_source: 'normal',
 };
 // Ciclo con huecos: el servidor no conoce campos — deben mostrarse como ausentes.
 const gappyCycle = { id: 90, pair: 'BTC/USD', status: 'active', mode: 'live' };
@@ -265,6 +270,18 @@ test('IDCA pestaña ciclos: separación real/simulación e historial con motivo 
   assert.ok(h.includes('trailing'), 'motivo de cierre en lenguaje natural');
   assert.ok(h.includes('Historial'), 'historial compacto presente');
   assert.ok(h.includes('Todas') && h.includes('Reales'), 'filtros real/simulación');
+});
+
+test('IDCA ficha expandida: extremos observados, procedencia de entrada y lagunas antiguas', async () => {
+  clickSynth('#scr-idca', '[data-toggle-cyc]', 0); await tick(8);
+  let h = html('idca');
+  assert.ok(h.includes('Trailing buy confirmado'));
+  assert.ok(h.includes('Mejor resultado observado') && h.includes('Peor resultado observado'));
+  assert.ok(h.includes('base de coste') && h.includes('entre muestras'));
+  clickSynth('#scr-idca', '[data-toggle-hist]', 0); await tick(8);
+  h = html('idca');
+  assert.ok(h.includes('Entrada normal confirmada'));
+  assert.ok(h.includes('No registrado'), 'no se reconstruyen extremos antiguos');
 });
 
 test('IDCA con campos ausentes: sin inventar niveles', async () => {

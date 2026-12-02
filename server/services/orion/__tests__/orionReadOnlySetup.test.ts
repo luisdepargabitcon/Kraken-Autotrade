@@ -39,6 +39,13 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     for (const name of ["019_institutional_dca.sql", "021_idca_dynamic_tp.sql", "015_fisco_tables.sql"]) {
       await pg.exec(await readFile(path.resolve("db/migrations", name), "utf8"));
     }
+    // Contract prerequisite from PR #23 migration 098 (without loading trading code).
+    await pg.exec(`create table idca_cycle_observations (
+      cycle_id integer primary key references institutional_dca_cycles(id),
+      favorable jsonb, adverse jsonb, observed_count integer not null default 0,
+      updated_at timestamptz not null default now());
+      alter table institutional_dca_orders add column entry_source text;
+      alter table institutional_dca_orders add column execution_status text;`);
     const intervalSpy = vi.spyOn(globalThis, "setInterval");
     const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
     const { setupOrion } = await import("../orionSetup");
@@ -99,6 +106,7 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     expect(body.coverage.historyTotal).toBeGreaterThanOrEqual(210);
     expect(body.coverage.hasMore).toBe(true);
     expect(body.coverage.historyReturned).toBeLessThanOrEqual(50);
+    expect((body.cycles as any[]).find(c => c.status === "active").favorableObservation).toBeNull();
     // segunda página: el offset avanza y no repite ids
     const page1 = (body.cycles as any[]).filter(c => !["active", "blocked", "tp_armed", "trailing_active", "paused"].includes(c.status)).map(c => c.id);
     const res2 = await fetch(srv.base + "/api/orion/v1/idca/cycles?historyOffset=50&historyLimit=50", { headers });
@@ -108,6 +116,25 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     expect(page1.some(id => page2.includes(id))).toBe(false);
     // la posición abierta aparece también en la segunda página (las abiertas no se reparten por offset)
     expect((body2.cycles as any[]).some(c => c.status === "active")).toBe(true);
+  });
+
+  it("expone extremos y origen confirmados sin reconstruir datos ausentes", async () => {
+    await pg.exec(`insert into institutional_dca_cycles (id,pair,mode,status) values (99001,'BTC/USD','live','active');
+      insert into idca_cycle_observations (cycle_id,favorable,adverse,observed_count) values
+      (99001,'{"pnlUsd":8,"pnlPct":4,"price":104,"quantity":1,"costBasisUsd":100,"observedAt":"2026-12-02T10:00:00Z","basis":"remaining_open_position_gross_estimate"}',
+      '{"pnlUsd":-6,"pnlPct":-6,"price":94,"quantity":1,"costBasisUsd":100,"observedAt":"2026-12-02T09:00:00Z","basis":"remaining_open_position_gross_estimate"}',2);
+      insert into institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,net_value_usd,execution_status,entry_source)
+      values (99001,'BTC/USD','live','base_buy','buy',100,1,100,100,'filled','trailing_buy');
+      insert into institutional_dca_events (cycle_id,pair,mode,event_type,message,payload_json)
+      values (99001,'BTC/USD','live','cycle_started','opened','{"marketScore":69,"weeklyTrend":"neutral","contextCapturedAt":"2026-12-02T10:00:00Z"}');`);
+    const response = await fetch(srv.base + "/api/orion/v1/idca/cycles", { headers });
+    expect(response.status).toBe(200);
+    const body = await response.json() as any;
+    const c = body.cycles.find((row: any) => row.id === 99001);
+    expect(c.entrySource).toBe("trailing_buy");
+    expect(c.favorableObservation.pnlPct).toBe(4);
+    expect(c.adverseObservation.pnlPct).toBe(-6);
+    expect(c.entryContext.marketScore).toBe(69);
   });
 
   it("avisos responden 503 notifications_unavailable y push no existe", async () => {
