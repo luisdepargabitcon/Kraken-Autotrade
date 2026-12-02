@@ -315,8 +315,10 @@ test('IDCA ficha expandida: extremos observados, procedencia de entrada y laguna
   h = html('idca');
   assert.ok(h.includes('Entrada normal confirmada'));
   assert.ok(h.includes('Contexto al cerrar') && h.includes('registrado'), 'contexto de cierre presente');
-  assert.ok(h.includes('Órdenes/fills') && h.includes('Venta final'), 'órdenes/fills verificadas');
-  assert.ok(h.includes('Razones verificadas') && h.includes('Salida trailing confirmada'), 'razones del motor');
+  assert.ok(h.includes('Ejecuciones/órdenes') && h.includes('Venta final'), 'ejecuciones/órdenes registradas');
+  assert.ok(h.includes('acum.'), 'cantidad ejecutada acumulada, no fill individual');
+  assert.ok(h.includes('Eventos del motor') && h.includes('Salida trailing confirmada'), 'eventos del motor');
+  assert.ok(!h.includes('Razones verificadas'), 'no se presentan eventos como razones de fill');
   assert.ok(h.includes('No registrado'), 'no se reconstruyen extremos antiguos');
 });
 

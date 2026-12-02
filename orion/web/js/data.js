@@ -98,6 +98,9 @@ export function normExitContext(raw) {
     anchorSource: typeof raw.anchorSource === 'string' ? raw.anchorSource : null,
     anchorAgeHours: num(raw.anchorAgeHours),
     effectiveReferenceSource: typeof raw.effectiveReferenceSource === 'string' ? raw.effectiveReferenceSource : null,
+    dataAsOf: asTs(raw.dataAsOf),
+    candleIntervalMinutes: num(raw.candleIntervalMinutes),
+    dataSource: typeof raw.dataSource === 'string' ? raw.dataSource : null,
     capturedAt: asTs(raw.capturedAt ?? raw.contextCapturedAt),
   };
 }

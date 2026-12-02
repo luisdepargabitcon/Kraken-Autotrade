@@ -601,16 +601,16 @@ function renderCycleTrace(c) {
     : 'No registrado';
   const execs = c.executions || [];
   const execHtml = execs.length
-    ? `<div class="fact"><span class="muted">Órdenes/fills</span><b>${execs.length}</b></div>` +
-      execs.slice(-8).map(e => `<p class="note">${fmtTs(e.executedAt)} · ${esc(ORDER_TYPE_LABELS[e.orderType] || e.orderType || 'orden')} · ${esc(EXEC_STATUS_LABELS[e.executionStatus] || e.executionStatus || '—')} · ${fmtNum(e.executedQuantity ?? e.quantity, 8)} @ ${fmtUsd(e.avgFillPrice ?? e.price)} · neto ${fmtUsd(e.netValueUsd)}</p>`).join('') +
+    ? `<div class="fact"><span class="muted">Ejecuciones/órdenes</span><b>${execs.length}</b></div>` +
+      execs.slice(-8).map(e => `<p class="note">${fmtTs(e.executedAt)} · ${esc(ORDER_TYPE_LABELS[e.orderType] || e.orderType || 'orden')} · ${esc(EXEC_STATUS_LABELS[e.executionStatus] || e.executionStatus || '—')} · ${fmtNum(e.executedQuantity ?? e.quantity, 8)} acum. @ ${fmtUsd(e.avgFillPrice ?? e.price)} · neto ${fmtUsd(e.netValueUsd)}</p>`).join('') +
       (execs.length > 8 ? `<p class="note">… ${execs.length - 8} registros anteriores en la ficha completa del motor.</p>` : '')
-    : `<div class="fact"><span class="muted">Órdenes/fills</span><b>No registrado</b></div>`;
+    : `<div class="fact"><span class="muted">Ejecuciones/órdenes</span><b>No registrado</b></div>`;
   const reasons = c.reasons || [];
   const reasonHtml = reasons.length
-    ? `<div class="fact"><span class="muted">Razones verificadas</span><b>${reasons.length}</b></div>` +
+    ? `<div class="fact"><span class="muted">Eventos del motor</span><b>${reasons.length}</b></div>` +
       reasons.slice(-6).reverse().map(r => `<p class="note">${fmtTs(r.createdAt)} · ${esc(r.humanMessage || r.humanTitle || r.eventType)}</p>`).join('') +
       (reasons.length > 6 ? `<p class="note">… ${reasons.length - 6} eventos anteriores.</p>` : '')
-    : `<div class="fact"><span class="muted">Razones verificadas</span><b>No registrado</b></div>`;
+    : `<div class="fact"><span class="muted">Eventos del motor</span><b>No registrado</b></div>`;
   return `<div class="fact"><span class="muted">Cómo se inició</span><b>${entry}</b></div>
     <div class="fact"><span class="muted">Contexto al abrir</span><b>${c.entryContext ?
       [c.entryContext.score != null ? `Puntuación ${fmtNum(c.entryContext.score, 0)}/100` : null,
@@ -621,7 +621,7 @@ function renderCycleTrace(c) {
     ${extreme('Peor resultado', c.adverseObservation, 'coral')}
     ${execHtml}
     ${reasonHtml}
-    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. Las órdenes/fills y razones son registros persistidos del motor, no instantáneas visuales. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
+    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. «Ejecuciones/órdenes» son filas persistidas del motor con estado y cantidad ejecutada acumulada, no fills individuales; «Eventos del motor» son registros persistidos del ciclo, no razones de fill verificadas. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
 }
 
 function renderIdcaActivity(pairCycles) {
