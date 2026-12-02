@@ -30,6 +30,8 @@
 .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid #3f6c68;background:#143f3d;border-radius:50px;padding:5px 9px;color:#9ee9c8;font-size:.71rem;font-weight:770;white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .pill.gold{color:#f4cb8f;border-color:#796042;background:#443321}
+.pill.dim{color:#a8bcc7;border-color:#4a5c66;background:#232f38}
+.pill.dim::before{background:#7b8b95}
 .pill.blue{color:#9edbe9;border-color:#3f6976;background:#173a48}
 .pill.coral{color:#fa9aa8;border-color:#7a4450;background:#472430}
 .big{font-size:1.75rem;font-weight:820;letter-spacing:-.05em;line-height:1.15}
@@ -142,10 +144,14 @@ label.fl{display:block;font-size:.78rem;color:var(--muted);margin-top:12px}
 .push-prefs label{display:flex;align-items:center;gap:8px}
 
 /* zona compacta sin señal inventada */
-.zone-compact{display:flex;align-items:center;gap:10px;margin-top:8px}
-.zone-compact .zone-bar{flex:0 0 110px;height:8px;margin:0}
-.zone-bar.zone-off{background:linear-gradient(90deg,#2a4253,#24404f,#2a4253);opacity:.55}
-.zone-bar.zone-off::after{display:none}
+.zone-labels{margin:0 4px}
+.zone-band{margin-top:2px}
+.zone-band .zone-bar{margin:14px 4px 7px}
+.zone-note{font-size:.78rem;color:var(--muted);line-height:1.45;margin:8px 0 0}
+.cmp-strip{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 10px;margin:0 0 8px;border:1px solid #28485a;border-radius:10px;background:#0d1f2c;font-size:.8rem}
+.cmp-strip b{font-weight:760}
+.cmp-strip .sep{color:#3a596e}
+.cmp-strip .micro{width:100%;margin-top:2px}
 
 /* historial IDCA compacto */
 .hist-list{border-radius:14px;background:#0f2634;border:1px solid #24465a;overflow:hidden}

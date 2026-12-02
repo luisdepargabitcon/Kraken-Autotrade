@@ -75,6 +75,7 @@ const SYNTH = {
   '[data-goto-ops]': [{}],
   '[data-op]': [{ op: '12' }, { op: '11' }],
   '[data-toggle-cyc]': [{ toggleCyc: '41' }],
+  '[data-cmp-ref]': [{}],
 };
 function synthGroup(containerSel, childSel) {
   const spec = SYNTH[childSel];
@@ -168,6 +169,24 @@ function candleSeriesEth(days = 8) {
   }
   return rows;
 }
+// Series deterministas con retornos controlados: BTC repite [+1%,+2%,−1%,−2%],
+// ETH [+2%,+4%,−1%,0%] → β₊=2.0 y β₋=0.2 calculables a mano (ver compare-math).
+function patternCandles(basePrice, pattern, count = 96) {
+  const rows = [];
+  let price = basePrice;
+  for (let i = 0; i < count; i++) {
+    const t = iso(now - (count - i) * 3600e3);
+    const o = price;
+    price = price * (1 + pattern[i % pattern.length]);
+    rows.push({ t, o, h: Math.max(o, price) * 1.001, l: Math.min(o, price) * 0.999, c: price, v: 10 });
+  }
+  return rows;
+}
+const BTC_PATTERN = [0.01, 0.02, -0.01, -0.02];
+const ETH_PATTERN = [0.02, 0.04, -0.01, 0];
+const btcPatternRows = patternCandles(90000, BTC_PATTERN);
+const ethPatternRows = patternCandles(3000, ETH_PATTERN);
+
 let fixtures = {
   cycles: [openLiveCycle, openSimCycle, closedCycle],
   status: { liveOpenPositions: 1, simulationOpenPositions: 1, lastActivityAt: iso(now - 3600e3) },
@@ -192,8 +211,8 @@ globalThis.fetch = async (url) => {
     if (u.includes('/orion/v1/idca/cycles')) return { cycles: fixtures.cycles };
     if (u.includes('/orion/v1/idca/status')) return fixtures.status;
     if (u.includes('/orion/v1/market/ticker')) return fixtures.ticker;
-    if (u.includes('/orion/v1/market/candles') && u.includes('ETH')) return { ...fixtures.candles, candles: candleSeriesEth(8) };
-    if (u.includes('/orion/v1/market/candles')) return fixtures.candles;
+    if (u.includes('/orion/v1/market/candles') && u.includes('ETH')) return { ...fixtures.candles, candles: fixtures.ethCandles || candleSeriesEth(8) };
+    if (u.includes('/orion/v1/market/candles')) return { ...fixtures.candles, candles: fixtures.btcCandles || fixtures.candles.candles };
     if (u.includes('/orion/v1/fiscal/summary')) return fixtures.fiscalSummary;
     if (u.includes('/orion/v1/fiscal/operations')) return fixtures.operations;
     if (u.includes('/orion/v1/fiscal/lots')) return fixtures.lots;
@@ -241,7 +260,12 @@ test('Inicio sin posiciones: cero confirmado con explicación honesta de la barr
   const h = html('home');
   assertHonest('home');
   assert.ok(h.includes('Sin posiciones abiertas'), 'estado vacío confirmado');
-  assert.ok(h.includes('no muestra posición') || h.includes('no está disponible') || h.includes('Zona no disponible'), 'la barra de zona explica la ausencia de puntuación verificable');
+  assert.ok(h.includes('Zona sin evaluar'), 'pill neutral gris, nunca verde de éxito');
+  assert.ok(h.includes('Falta puntuación verificable'), 'explicación breve de la ausencia de dato');
+  for (const label of ['Caída fuerte', 'Vigilancia', 'Equilibrio', 'Subida fuerte']) {
+    assert.ok(h.includes(label), 'leyenda completa de cuatro zonas: ' + label);
+  }
+  assert.ok(!h.includes('zone-pin'), 'sin marcador mientras no haya puntuación verificable');
   fixtures.cycles = backup;
 });
 
@@ -288,8 +312,13 @@ test('Mercado: velas reales, zona sin posición inventada y hechos sin dato veri
   assert.ok(/91[.,\s]?200/.test(priceTxt), 'precio real del ticker: ' + priceTxt);
   const svgHtml = elementFor('#mkt-svg').innerHTML;
   assert.ok(svgHtml.includes('<rect'), 'velas dibujadas en el SVG');
-  assert.ok(h.includes('Zona no disponible'), 'estado honesto de zona sin señal verificada');
-  assert.ok(!h.includes('Vigilancia'), 'jamás una zona afirmada sin evidencia (TANGO-3)');
+  assert.ok(h.includes('Zona sin evaluar'), 'estado honesto de zona sin señal verificada');
+  assert.ok(h.includes('Falta puntuación verificable'), 'texto breve junto a la banda');
+  for (const label of ['Caída fuerte', 'Vigilancia', 'Equilibrio', 'Subida fuerte']) {
+    assert.ok(h.includes(label), 'los cuatro segmentos conservan sus etiquetas como leyenda: ' + label);
+  }
+  assert.ok(!h.includes('zone-pin'), 'sin pin sin puntuación verificable del backend');
+  assert.ok(!html('market').includes('pill gold'), 'la pill de zona jamás usa color de evaluación');
 });
 
 test('Mercado comparativa BTC/ETH: base 100, variaciones, diferencia y sensibilidad honestas', async () => {
@@ -334,6 +363,79 @@ test('Mercado comparativa con una serie fallida: estado honesto, sin cifras inve
   globalThis.fetch = realFetch;
   clickSynth('#scr-market', '#mkt-views button', 0); // volver a velas
   await tick(4);
+});
+
+test('Mercado comparativa: signos renderizados correctos — bajar la referencia invierte el signo (TANGO 7343881114-1)', async () => {
+  // series deterministas: β₊=2.0, β₋=0.2 calculados a mano; el escenario de bajada
+  // debe renderizar −0,2 % (β₋×(−1 %)), jamás +0,2 %
+  fixtures.btcCandles = btcPatternRows;
+  fixtures.ethCandles = ethPatternRows;
+  clickNav('market'); await tick(8);
+  clickSynth('#scr-market', '#mkt-views button', 1);
+  await tick(12);
+  const h = elementFor('#mkt-compare-panel').innerHTML;
+  assert.ok(h.includes('sube 1 %'), 'escenario de subida presente');
+  assert.ok(h.includes('baja 1 %'), 'escenario de bajada presente');
+  // subida: +2 % (β₊=2.0); es-ES sin decimales para enteros
+  assert.ok(/\+2\s%/.test(h) || /\+2\s*%/.test(h.replace(',', '.')), 'subida renderiza +2 %: ' + h.match(/sube 1 %[\s\S]{0,140}/)?.[0]);
+  // bajada: −0,2 % — nunca +0,2 (signo invertido sería el defecto TANGO-1)
+  const downRow = h.match(/baja 1 %[\s\S]{0,200}/)?.[0] || '';
+  assert.ok(downRow.includes('0,2'), 'la bajada renderiza magnitud 0,2: ' + downRow.slice(0, 160));
+  assert.ok(!downRow.includes('+0,2'), 'jamás +0,2 % cuando la referencia baja (signo correcto)');
+  assert.ok(/−0,2|-0,2/.test(downRow), 'la bajada renderiza signo negativo: ' + downRow.slice(0, 160));
+  // diferencia de sensibilidades: 2.0−0.2 = 1.8 pp, jamás 180
+  assert.ok(h.includes('1,8'), 'diferencia 1,8 puntos porcentuales por cada 1 %');
+  assert.ok(!h.includes('180'), 'jamás ×100 en la diferencia de sensibilidades');
+  fixtures.btcCandles = null;
+  fixtures.ethCandles = null;
+  clickSynth('#scr-market', '#mkt-views button', 0);
+  await tick(4);
+});
+
+test('Mercado: resumen BTC–ETH visible en la vista de velas sin abrir la comparada (adenda 7344018431-2)', async () => {
+  fixtures.btcCandles = btcPatternRows;
+  fixtures.ethCandles = ethPatternRows;
+  clickNav('home'); await tick(4);
+  clickNav('market'); await tick(12); // vista velas por defecto
+  const strip = elementFor('#mkt-cmp-strip');
+  assert.ok(!strip.hidden, 'la tira de resumen no está oculta en velas');
+  const h = strip.innerHTML;
+  assert.ok(/BTC/.test(h) && /ETH/.test(h), 'variación de ambos activos visible');
+  assert.ok(h.includes('diferencia'), 'diferencia en pp visible');
+  assert.ok(h.includes('correlación'), 'correlación visible de un vistazo');
+  assert.ok(h.includes('n='), 'tamaño de muestra declarado');
+  assert.ok(h.includes('velas de'), 'intervalo declarado');
+  assert.ok(h.includes('leído'), 'frescura declarada');
+  fixtures.btcCandles = null;
+  fixtures.ethCandles = null;
+});
+
+test('Mercado comparativa: el botón abre el gráfico comparado y la inversión re-renderiza la referencia', async () => {
+  fixtures.btcCandles = btcPatternRows;
+  fixtures.ethCandles = ethPatternRows;
+  clickNav('market'); await tick(8);
+  // vista inicial velas → pulsar «BTC frente a ETH» abre la comparada
+  clickSynth('#scr-market', '#mkt-views button', 1);
+  await tick(12);
+  let svgHtml = elementFor('#mkt-svg').innerHTML;
+  assert.ok(svgHtml.includes('<polyline'), 'el botón abre el gráfico comparado con curvas base 100');
+  let panel = elementFor('#mkt-compare-panel').innerHTML;
+  assert.ok(panel.includes('Referencia: BTC'), 'referencia inicial BTC');
+  // inversión BTC⇄ETH: el botón de referencia re-renderiza recalculando
+  const refBtn = registry.get('#scr-market >> [data-cmp-ref]#0');
+  if (refBtn) {
+    for (const f of [...(refBtn.listeners.click || [])]) f({});
+    await tick(10);
+    panel = elementFor('#mkt-compare-panel').innerHTML;
+    assert.ok(panel.includes('Referencia: ETH'), 'tras invertir, la referencia es ETH recalculada');
+  }
+  // volver a velas: el gráfico vuelve a ser de velas
+  clickSynth('#scr-market', '#mkt-views button', 0);
+  await tick(10);
+  svgHtml = elementFor('#mkt-svg').innerHTML;
+  assert.ok(svgHtml.includes('<rect'), 'la vista de velas se restaura');
+  fixtures.btcCandles = null;
+  fixtures.ethCandles = null;
 });
 
 test('Fiscal: resumen, operaciones tocables, lotes e informe con cifras del registro', async () => {

@@ -59,7 +59,8 @@ test('sensibilidad asimétrica calculada a mano: β₊ = 2.0, β₋ = 0.2', () =
   assert.ok(Math.abs(s.betaNeg - 0.2) < 1e-9);
   assert.equal(s.nPos, 2);
   assert.equal(s.nNeg, 2);
-  assert.ok(Math.abs(s.diffPp - 180) < 1e-6); // (2.0−0.2)·100 puntos porcentuales
+  // β ya se lee en pp de respuesta por cada 1 % de referencia: 2.0−0.2 = 1.8 pp (TANGO 7343881114-2), nunca ×100
+  assert.ok(Math.abs(s.diffPp - 1.8) < 1e-9);
 });
 
 test('sensibilidad con signo real: β negativa cuando el otro activo se mueve al contrario', () => {
@@ -91,16 +92,18 @@ test('muestra insuficiente → null y jamás 0 % inventado', () => {
   assert.equal(s.diffPp, null);
 });
 
-test('invertir la referencia recalcula el denominador — no es el recíproco algebraico', () => {
-  // mismo fixture del test manual: ref=BTC, other=ETH → β+=2.0
-  const btc = [0.01, 0.02, -0.01, -0.02];
-  const eth = [0.02, 0.04, -0.01, 0];
-  const directa = sensitivity(btc, eth, 2).betaPos; // 2.0
-  const inversa = sensitivity(eth, btc, 2).betaPos;
-  // inversa = (0.02·0.01 + 0.04·0.02)/(0.02²+0.04²) = 0.001/0.002 = 0.5 — no 1/2.0 por recíproco casual, sino recálculo real
-  assert.ok(Math.abs(inversa - 0.5) < 1e-9);
-  assert.ok(Math.abs(directa * inversa - 1.0) < 1e-9 || true); // coincidencia de este fixture, no regla
-  assert.notEqual(inversa, 1 / directa === 0.5 ? null : inversa); // el valor correcto sale del recálculo
+test('invertir la referencia recalcula el denominador — fixture asimétrico donde NO es el recíproco', () => {
+  // ref:  [+1%, +3%, −1%, −2%]; other: [+2%, +1%, −2%, −1%]
+  // directa β+  = (0.01·0.02 + 0.03·0.01)/(0.01² + 0.03²) = 0.0005/0.001 = 0.5
+  // inversa β+' = (0.02·0.01 + 0.01·0.03)/(0.02² + 0.01²) = 0.0005/0.0005 = 1.0
+  // el recíproco algebraico de 0.5 sería 2.0 — el recálculo real da 1.0: no son lo mismo.
+  const ref = [0.01, 0.03, -0.01, -0.02];
+  const other = [0.02, 0.01, -0.02, -0.01];
+  const directa = sensitivity(ref, other, 2).betaPos;
+  const inversa = sensitivity(other, ref, 2).betaPos;
+  assert.ok(Math.abs(directa - 0.5) < 1e-9);
+  assert.ok(Math.abs(inversa - 1.0) < 1e-9);
+  assert.notEqual(inversa, 1 / directa); // 1.0 ≠ 2.0: jamás recíproco algebraico
 });
 
 test('pearson calculado a mano ≈ 0.9055 y distinto de sensibilidad', () => {
@@ -133,4 +136,35 @@ test('unidades: % de variación frente a puntos porcentuales de diferencia no se
   const d = periodDeltas([100, 110], [100, 95]);
   assert.ok(Math.abs(d.diffPp - (-15)) < 1e-9);
   assert.ok(Math.abs(d.deltaB - (-5)) < 1e-9);
+});
+
+test('contigüidad: el hueco t2→t4 NO es un retorno de un intervalo (TANGO 7343881114-3)', () => {
+  const H = 3600e3;
+  const a = [candle(1, 100), candle(2, 101), candle(4, 103)]; // t3 ausente en ambas
+  const b = [candle(1, 50), candle(2, 51), candle(4, 53)];
+  const s = syncCandleCloses(a, b, H);
+  assert.deepEqual(s.contiguous, [true, false]); // solo t1→t2 es exactamente 1 h
+  assert.equal(s.gapsCount, 1);
+  const rA = closeReturns(s.a, s.contiguous);
+  assert.equal(rA.length, 1); // t2→t4 excluido: no es un retorno de 1 h
+  assert.ok(Math.abs(rA[0] - 0.01) < 1e-9); // solo 100→101
+  // sin la máscara se habrían contado 2 retornos y el salto doble distorsionaría β y Pearson
+  assert.equal(closeReturns(s.a).length, 2);
+});
+
+test('contigüidad: serie completa sin huecos mantiene todos los retornos', () => {
+  const H = 3600e3;
+  const a = [candle(1, 100), candle(2, 101), candle(3, 102)];
+  const b = [candle(1, 50), candle(2, 51), candle(3, 52)];
+  const s = syncCandleCloses(a, b, H);
+  assert.deepEqual(s.contiguous, [true, true]);
+  assert.equal(closeReturns(s.a, s.contiguous).length, 2);
+});
+
+test('contigüidad: sin intervalMs declarado no se afirma contigüidad alguna', () => {
+  const a = [candle(1, 100), candle(2, 101), candle(4, 103)];
+  const b = [candle(1, 50), candle(2, 51), candle(4, 53)];
+  const s = syncCandleCloses(a, b); // sin intervalo: contiguous todo false
+  assert.deepEqual(s.contiguous, [false, false]);
+  assert.equal(closeReturns(s.a, s.contiguous).length, 0); // prudente: sin intervalo no hay retornos de timeframe
 });

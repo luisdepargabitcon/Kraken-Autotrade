@@ -298,10 +298,22 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
     }
     try {
       const ohlc = await MarketDataService.getCandles(pair, tf);
-      const all = (Array.isArray(ohlc) ? ohlc : []).map(c => ({
-        t: typeof c.time === "number" ? new Date(c.time * (c.time < 1e12 ? 1000 : 1)).toISOString() : null,
-        o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
-      })).filter(c => c.t && Number.isFinite(c.c));
+      // Velas CERRADAS únicamente (TANGO 7343881114-3): la vela del intervalo en
+      // curso tiene un cierre provisional que contaminaría retornos, base 100 y
+      // correlaciones. `time` es el instante de APERTURA; la vela está cerrada
+      // solo cuando apertura + duración del timeframe ≤ reloj del servidor.
+      const TF_MS: Record<string, number> = { "15m": 15 * 60e3, "1h": 3600e3, "4h": 4 * 3600e3, "1d": 24 * 3600e3 };
+      const tfMs = TF_MS[tf] ?? 3600e3;
+      const serverNow = Date.now();
+      const all = (Array.isArray(ohlc) ? ohlc : []).map(c => {
+        const openMs = typeof c.time === "number" ? c.time * (c.time < 1e12 ? 1000 : 1) : NaN;
+        return {
+          t: Number.isFinite(openMs) ? new Date(openMs).toISOString() : null,
+          o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume,
+          closed: Number.isFinite(openMs) && (openMs + tfMs) <= serverNow,
+        };
+      }).filter(c => c.t && Number.isFinite(c.c) && c.closed)
+        .map(({ closed: _closed, ...rest }) => rest);
       // Compatibilidad: un `to` fecha-sin-hora (YYYY-MM-DD) incluye el día completo;
       // un datetime preciso se respeta exactamente (rangos relativos del cliente).
       const toIsDateOnly = typeof req.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to);
@@ -316,7 +328,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
           availableCandles: all.length,
           returnedCandles: candles.length,
           historyLimited: candles.length === all.length,
-          note: "El histórico disponible es el del proveedor/caché del servicio de mercado; el intervalo solicitado se aplica sobre esa serie real.",
+          note: "El histórico disponible es el del proveedor/caché del servicio de mercado; el intervalo solicitado se aplica sobre esa serie real. Solo velas cerradas: la vela del intervalo en curso se excluye siempre.",
         },
         serverTime: new Date().toISOString(),
       });

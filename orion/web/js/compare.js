@@ -7,17 +7,28 @@
 // existen en ambas), duplicados (conserva la última vela del instante) y cualquier
 // vela sin cierre válido. Las velas abiertas no llegan aquí: el contrato solo
 // devuelve velas cerradas; si una serie marca la última como abierta debe excluirse antes.
-export function syncCandleCloses(rowsA, rowsB) {
+export function syncCandleCloses(rowsA, rowsB, intervalMs = null) {
   const mapA = new Map(), mapB = new Map();
   for (const r of rowsA) if (Number.isFinite(r.c) && r.t) mapA.set(Date.parse(r.t), r.c);
   for (const r of rowsB) if (Number.isFinite(r.c) && r.t) mapB.set(Date.parse(r.t), r.c);
   const common = [...mapA.keys()].filter(ts => mapB.has(ts)).sort((a, b) => a - b);
+  // Tramos contiguos: un retorno cierre-a-cierre solo existe entre velas
+  // separadas por exactamente un intervalo. Si falta la vela t3, el salto
+  // t2→t4 NO es un retorno del timeframe: es dos intervalos y distorsionaría
+  // sensibilidad y correlación (TANGO 7343881114-3). La base 100 de la gráfica
+  // sí usa todos los instantes sincronizados (es acumulada y lo aclara la meta).
+  const contiguous = [];
+  for (let i = 0; i < common.length - 1; i++) {
+    contiguous.push(intervalMs != null && (common[i + 1] - common[i]) === intervalMs);
+  }
   return {
     times: common,
     a: common.map(ts => mapA.get(ts)),
     b: common.map(ts => mapB.get(ts)),
     droppedA: mapA.size - common.length,
     droppedB: mapB.size - common.length,
+    contiguous, // contiguous[i] indica si el par i→i+1 es exactamente un intervalo
+    gapsCount: contiguous.filter(c => !c).length,
   };
 }
 
@@ -28,10 +39,13 @@ export function base100Series(closes) {
   return closes.map(c => (c / base) * 100);
 }
 
-// Retornos cierre-a-cierre: r[i] = c[i+1]/c[i] − 1.
-export function closeReturns(closes) {
+// Retornos cierre-a-cierre: r[i] = c[i+1]/c[i] − 1. Si se pasa la máscara de
+// contigüidad de syncCandleCloses, solo se computan pares exactamente contiguos
+// — un hueco nunca se cuenta como un único intervalo.
+export function closeReturns(closes, contiguous = null) {
   const out = [];
   for (let i = 0; i < closes.length - 1; i++) {
+    if (contiguous && !contiguous[i]) continue;
     if (closes[i] > 0 && Number.isFinite(closes[i]) && Number.isFinite(closes[i + 1])) {
       out.push(closes[i + 1] / closes[i] - 1);
     }
@@ -75,7 +89,10 @@ export function sensitivity(returnsRef, returnsOther, minN = MIN_SAMPLE_PER_SIDE
   return {
     betaPos, betaNeg, nPos: acc.pos.n, nNeg: acc.neg.n,
     sufficientPos: betaPos != null, sufficientNeg: betaNeg != null,
-    diffPp: betaPos != null && betaNeg != null ? (betaPos - betaNeg) * 100 : null, // puntos porcentuales de β
+    // β ya se lee en puntos porcentuales de respuesta del otro activo por cada
+    // 1 % de la referencia: β₊=2 y β₋=0,2 difieren 1,8 pp por 1 %, no 180
+    // (TANGO 7343881114-2). Nunca multiplicar por 100.
+    diffPp: betaPos != null && betaNeg != null ? (betaPos - betaNeg) : null,
     pearson: pearson(returnsRef.slice(0, n), returnsOther.slice(0, n)),
     nPairs: n,
   };

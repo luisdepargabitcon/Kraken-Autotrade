@@ -77,6 +77,26 @@ describe("ORIÓN variante de solo lectura (sin avisos ni push)", () => {
     expect(body.providerTs).toBeNull(); // nunca se inventa timestamp del proveedor
   });
 
+  it("velas cerradas únicamente: la vela del intervalo en curso se excluye (TANGO 7343881114-3)", async () => {
+    const { MarketDataService } = await import("../../MarketDataService");
+    const now = Date.now();
+    const H = 3600e3;
+    // aperturas: hace 3h (cerrada), hace 2h (cerrada), hace 30min (EN CURSO para 1h)
+    vi.mocked(MarketDataService.getCandles).mockResolvedValueOnce([
+      { time: Math.floor((now - 3 * H) / 1000), open: 100, high: 101, low: 99, close: 100.5, volume: 1 },
+      { time: Math.floor((now - 2 * H) / 1000), open: 100.5, high: 102, low: 100, close: 101.5, volume: 1 },
+      { time: Math.floor((now - 30 * 60e3) / 1000), open: 101.5, high: 103, low: 101, close: 102.5, volume: 1 },
+    ] as any);
+    const res = await fetch(srv.base + "/api/orion/v1/market/candles/BTC%2FUSD?timeframe=1h", { headers });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.candles.length).toBe(2); // la vela en curso jamás sale por el contrato
+    const opens = body.candles.map((c: any) => Date.parse(c.t));
+    for (const openMs of opens) {
+      expect(openMs + H).toBeLessThanOrEqual(now + 1000); // todas realmente cerradas
+    }
+  });
+
   it("cobertura: >200 cierres recientes jamás desplazan una posición abierta antigua (TANGO-2)", async () => {
     // 210 cierres recientes + una posición abierta antigua + una bloqueada.
     const vals: string[] = [];

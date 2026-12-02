@@ -4,7 +4,7 @@
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
 import { R, normCycle, normTicker, normFiscoOperation } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
-import { syncCandleCloses, base100Series, closeReturns, sensitivity, periodDeltas } from './compare.js';
+import { syncCandleCloses, base100Series, closeReturns, sensitivity, periodDeltas, pearson } from './compare.js';
 import { visibleNotices, unreadCount, markAllRead, dismiss, clearAll, ensurePushPermission, registerPushSubscription, upsertNotice, noticeTs, getPushPreferences, savePushPreferences } from './notifications.js';
 
 const $ = (s) => document.querySelector(s);
@@ -19,7 +19,7 @@ let idcaState = { pair: 'BTC/USD', tab: 'resumen', open: {}, histPage: 0, modeFi
 let fiscalState = { year: '', asset: '', type: 'todas', page: 0, pageSize: 50, tab: 'resumen' };
 
 // Generaciones de petición: una respuesta antigua jamás pisa la selección nueva.
-const generations = { home: 0, market: 0 };
+const generations = { home: 0, market: 0, strip: 0 };
 
 function show(name) {
   current = name;
@@ -92,6 +92,13 @@ const CYCLE_STATUS = {
 function closeReasonLabel(code) {
   if (!code) return 'cierre';
   return CLOSE_REASONS[code] || `cierre (${String(code).replaceAll('_', ' ')})`;
+}
+// Banda de zonas descriptivas del mercado: SIEMPRE los cuatro segmentos con sus
+// etiquetas como leyenda. El marcador (pin) solo se añade con una puntuación
+// verificable del backend — hoy el contrato no la ofrece, así que no se dibuja.
+function zoneBandHtml() {
+  return `<div class="zone-band"><div class="zone-bar"></div>
+  <div class="zone-labels"><span>Caída fuerte</span><span>Vigilancia</span><span>Equilibrio</span><span>Subida fuerte</span></div></div>`;
 }
 function cycleStatusLabel(status) {
   return CYCLE_STATUS[status] || (status ? String(status).replaceAll('_', ' ') : 'estado desconocido');
@@ -310,10 +317,10 @@ async function renderHome() {
       // Cero confirmado con lectura completa. La barra de zona NO muestra marcador
       // ni color de señal: el contrato no ofrece puntuación verificable (TANGO 7338566611-3).
       html += `<div class="section-heading"><h2>Mercado en este momento</h2><span class="small muted">Sin posiciones abiertas</span></div>
-      <div class="surface compact"><div class="row"><div><div class="strong">Zona no disponible</div>
-      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill">Sin señal verificada</span></div>
-      <div class="zone-bar zone-off"></div>
-      <p class="small muted" style="line-height:1.45;margin:10px 0 0">El contrato de lectura actual no incluye una puntuación de mercado verificable, por eso la barra no muestra posición ni zona. Ningún precio aislado implica que el motor vaya a comprar.</p></div>`;
+      <div class="surface compact"><div class="row"><div><div class="strong">Zonas de mercado</div>
+      <div class="small muted">Lectura completa: no hay posiciones abiertas</div></div><span class="pill dim">Zona sin evaluar</span></div>
+      ${zoneBandHtml()}
+      <p class="zone-note">Falta puntuación verificable: la banda es solo la leyenda de zonas descriptivas. Ningún precio aislado implica que el motor vaya a comprar; las decisiones de IDCA se evalúan por separado.</p></div>`;
     }
   } else {
     html += cardState(cyclesRes.state === 'ok' ? { ...cyclesRes, state: 'partial' } : cyclesRes, 'Posiciones');
@@ -628,13 +635,14 @@ async function renderMarket() {
     <div class="market-layout section"><div class="section" style="margin-top:0">
       <div class="surface compact"><div class="row"><div><div class="small muted">${esc(marketState.pair)} · precio</div>
         <div class="big" id="mkt-price">—</div><div class="small" id="mkt-change"></div></div>
-        <span class="pill" id="mkt-zone-pill">Zona no disponible</span></div>
-        <div class="zone-compact" id="mkt-zone"><div class="zone-bar zone-off"></div>
-        <span class="micro muted" id="mkt-zone-note">Sin puntuación de mercado verificable en el contrato actual: la barra no muestra posición ni zona.</span></div>
+        <span class="pill dim" id="mkt-zone-pill">Zona sin evaluar</span></div>
+        ${zoneBandHtml()}
+        <p class="zone-note" id="mkt-zone-note">Falta puntuación verificable: la banda es solo la leyenda de zonas descriptivas, sin posición ni evaluación. Las zonas no son decisiones del motor IDCA.</p>
       </div></div>
     <div class="surface chart-card">
       <div class="chart-head"><div class="row"><strong id="mkt-chart-name">${marketState.view === 'compare' ? 'Rendimiento comparado · base 100' : esc(assetName(marketState.pair)) + ' · gráfico de velas'}</strong><span class="micro muted" id="mkt-src"></span></div>
         <div class="small muted">${marketState.view === 'compare' ? 'Toca el gráfico para ver ambos rendimientos en el mismo instante' : 'Toca o mueve el dedo sobre el gráfico para ver el detalle de cada vela'}</div></div>
+      <div class="cmp-strip" id="mkt-cmp-strip" hidden></div>
       <div class="chart-controls">
         <div class="chips" id="mkt-views">${[['velas', 'Velas'], ['compare', 'BTC frente a ETH']].map(([v, l]) => `<button class="${v === marketState.view ? 'on' : ''}" data-view="${v}">${l}</button>`).join('')}</div>
         <div class="chips" id="mkt-tfs">${[['15m', '15 min'], ['1h', '1 h'], ['4h', '4 h'], ['1d', '1 día']].map(([t, l]) => `<button class="${t === marketState.tf ? 'on' : ''}" data-tf="${t}">${l}</button>`).join('')}</div>
@@ -666,6 +674,7 @@ async function renderMarket() {
 }
 
 async function loadChart() {
+  loadCompareStrip(); // la tira se ve siempre, también en la vista de velas
   if (marketState.view === 'compare') return loadCompareChart();
   const gen = ++generations.market;
   const { pair, tf } = marketState;
@@ -775,6 +784,53 @@ function bindCompareInteractions(svg, synced, seriesVis, tipEl, { W } = {}) {
   };
 }
 
+
+// Tira de resumen BTC–ETH visible de un vistazo (adenda 7344018431-2): variación
+// de cada activo, diferencia en pp y correlación con periodo, intervalo, n y
+// frescura — sin abrir la vista comparada ni quedar oculta tras las velas.
+// Si la muestra no alcanza lo dice y sugiere ampliar el rango; jamás 0 inventado.
+async function loadCompareStrip() {
+  const strip = $('#mkt-cmp-strip');
+  if (!strip) return;
+  const gen = ++generations.strip;
+  const tf = marketState.tf;
+  const qs = rangeParams(marketState);
+  const [btcRes, ethRes] = await Promise.all([
+    apiGet(R.marketCandles('BTC/USD', tf) + qs),
+    apiGet(R.marketCandles('ETH/USD', tf) + qs),
+  ]);
+  if (gen !== generations.strip) return; // respuesta tardía de una selección anterior
+  const TF_MS = { '15m': 15 * 60e3, '1h': 3600e3, '4h': 4 * 3600e3, '1d': 24 * 3600e3 };
+  const [wFrom, wTo] = rangeWindowMs(marketState);
+  const inWindow = rows => rows.filter(r => { const ms = Date.parse(r.t); return ms >= wFrom && ms <= wTo; });
+  const okA = btcRes.state === 'ok', okB = ethRes.state === 'ok';
+  if (!okA || !okB) {
+    strip.hidden = false;
+    strip.innerHTML = `<span class="muted">Resumen BTC–ETH no disponible: no se pudieron cargar ambas series.</span>`;
+    return;
+  }
+  const synced = syncCandleCloses(inWindow(normalizeCandleRows(btcRes.data)), inWindow(normalizeCandleRows(ethRes.data)), TF_MS[tf] ?? null);
+  if (synced.times.length < 3) {
+    strip.hidden = false;
+    strip.innerHTML = `<span class="muted">Resumen BTC–ETH: muestra insuficiente en ${rangeLabel(marketState)} con velas de ${esc(tf)} — prueba un rango mayor o un intervalo menor.</span>`;
+    return;
+  }
+  const d = periodDeltas(synced.a, synced.b);
+  const rBtc = closeReturns(synced.a, synced.contiguous), rEth = closeReturns(synced.b, synced.contiguous);
+  const corr = pearson(rBtc, rEth);
+  const fmtPct = v => v != null ? (v >= 0 ? '+' : '') + v.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %' : '—';
+  const cls = v => (v ?? 0) >= 0 ? 'mint' : 'coral';
+  const fresh = btcRes.data?.serverTime ? fmtTs(btcRes.data.serverTime) : null;
+  strip.hidden = false;
+  strip.innerHTML =
+    `<span>BTC <b class="${cls(d.deltaA)}">${fmtPct(d.deltaA)}</b></span><span class="sep">·</span>` +
+    `<span>ETH <b class="${cls(d.deltaB)}">${fmtPct(d.deltaB)}</b></span><span class="sep">·</span>` +
+    `<span>diferencia <b class="${cls(d.diffPp)}">${d.diffPp != null ? (d.diffPp >= 0 ? '+' : '') + d.diffPp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' pp' : '—'}</b></span><span class="sep">·</span>` +
+    `<span>correlación <b>${corr != null ? corr.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : 'muestra insuficiente'}</b></span>` +
+    `<span class="micro muted">${rangeLabel(marketState)} · velas de ${esc(tf)} · n=${synced.times.length}${fresh ? ' · leído ' + fresh : ''} · <button class="outline-link" data-open-compare>detalle BTC frente a ETH</button></span>`;
+  strip.querySelector('[data-open-compare]')?.addEventListener('click', () => { marketState.view = 'compare'; renderMarket(); });
+}
+
 async function loadCompareChart() {
   const gen = ++generations.market;
   const tf = marketState.tf;
@@ -791,7 +847,8 @@ async function loadCompareChart() {
   const btcRows = btcRes.state === 'ok' ? inWindow(normalizeCandleRows(btcRes.data)) : [];
   const ethRows = ethRes.state === 'ok' ? inWindow(normalizeCandleRows(ethRes.data)) : [];
   const failed = btcRes.state !== 'ok' || ethRes.state !== 'ok';
-  const synced = syncCandleCloses(btcRows, ethRows);
+  const TF_MS = { '15m': 15 * 60e3, '1h': 3600e3, '4h': 4 * 3600e3, '1d': 24 * 3600e3 };
+  const synced = syncCandleCloses(btcRows, ethRows, TF_MS[tf] ?? null);
   const priceEl = $('#mkt-price');
   if (priceEl) priceEl.textContent = '—';
 
@@ -817,12 +874,17 @@ async function loadCompareChart() {
   const refIsBtc = marketState.cmpRef === 'btc';
   const refCloses = refIsBtc ? synced.a : synced.b;
   const otherCloses = refIsBtc ? synced.b : synced.a;
-  const s = sensitivity(closeReturns(refCloses), closeReturns(otherCloses));
+  // Solo retornos de tramos exactamente contiguos: un hueco jamás cuenta como un intervalo.
+  const s = sensitivity(closeReturns(refCloses, synced.contiguous), closeReturns(otherCloses, synced.contiguous));
   const refLabel = refIsBtc ? 'BTC' : 'ETH', otherLabel = refIsBtc ? 'ETH' : 'BTC';
   const sensRow = (beta, n, positive) => {
     const when = positive ? `${refLabel} sube 1 %` : `${refLabel} baja 1 %`;
     if (beta == null) return `<div class="fact"><span class="muted">Cuando ${when}…</span><b class="gold">Muestra insuficiente (n=${n})</b></div>`;
-    return `<div class="fact"><span class="muted">Cuando ${when}, ${otherLabel} se movió de media</span><b class="${beta >= 0 ? 'mint' : 'coral'}">${beta >= 0 ? '+' : ''}${beta.toLocaleString('es-ES', { maximumFractionDigits: 2 })} % (n=${n})</b></div>`;
+    // El movimiento esperado del otro activo es β × (±1 %): en el escenario de
+    // BAJADA de la referencia el signo se invierte (−β). Con β₋=+1,5 una bajada
+    // del 1 % corresponde a −1,5 % del otro activo, no +1,5 % (TANGO 7343881114-1).
+    const move = positive ? beta : -beta;
+    return `<div class="fact"><span class="muted">Cuando ${when}, ${otherLabel} se movió de media</span><b class="${move >= 0 ? 'mint' : 'coral'}">${move >= 0 ? '+' : ''}${move.toLocaleString('es-ES', { maximumFractionDigits: 2 })} % (n=${n})</b></div>`;
   };
 
   if (panel) {
@@ -839,7 +901,7 @@ async function loadCompareChart() {
       <div class="small strong" style="margin-bottom:4px">Sensibilidad histórica por tramos (${esc(refLabel)} como referencia)</div>
       ${sensRow(s.betaPos, s.nPos, true)}
       ${sensRow(s.betaNeg, s.nNeg, false)}
-      <div class="fact"><span class="muted">Diferencia entre sensibilidades</span><b>${s.diffPp != null ? (s.diffPp >= 0 ? '+' : '') + s.diffPp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' puntos porcentuales' : 'Muestra insuficiente'}</b></div>
+      <div class="fact"><span class="muted">Diferencia entre sensibilidades</span><b>${s.diffPp != null ? (s.diffPp >= 0 ? '+' : '') + s.diffPp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' puntos porcentuales de respuesta por cada 1 %' : 'Muestra insuficiente'}</b></div>
       <div class="fact"><span class="muted">Correlación de retornos (Pearson)</span><b>${s.pearson != null ? s.pearson.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ` (n=${s.nPairs})` : 'Muestra insuficiente'}</b></div>
       <p class="note">Relación histórica descriptiva entre retornos de velas cerradas sincronizadas: no es predicción, no implica causalidad y no es una señal de compra. La correlación mide co-movimiento lineal; la sensibilidad mide cuánto se movió históricamente un activo por cada 1 % del otro en cada tramo.</p>
     </div>`;
@@ -859,6 +921,7 @@ async function loadCompareChart() {
   if (meta) {
     meta.innerHTML = `${synced.times.length} velas cerradas sincronizadas de ${esc(tf)} · ${rangeLabel(marketState)}` +
       `${synced.droppedA + synced.droppedB > 0 ? ` · ${synced.droppedA + synced.droppedB} velas sin pareja exacta excluidas` : ''}` +
+      `${synced.gapsCount > 0 ? ` · ${synced.gapsCount} hueco(s) excluido(s) de los retornos` : ''}` +
       `${truncated ? ' · el proveedor recorta el histórico disponible' : ''}` +
       `${btcRes.data?.serverTime ? ' · fuente del servicio de mercado, ' + fmtTs(btcRes.data.serverTime) : ''}`;
   }
@@ -1246,7 +1309,13 @@ function enterApp() {
   $('#nav').hidden = false;
   $('#btn-notifs').hidden = false;
   $('#btn-config').hidden = false;
-  show('home');
+  // Enlace profundo opcional: #screen=market&view=compare&tab=ciclos abre la
+  // pantalla y estado pedidos — útil para capturas de verificación y para
+  // compartir una vista concreta sin tocar el servidor.
+  const params = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  const deep = params.get('screen');
+  if (params.get('view') === 'compare') marketState.view = 'compare';
+  show(['home', 'idca', 'market', 'fiscal'].includes(deep) ? deep : 'home');
   pollNotices();
   setInterval(pollNotices, 60e3);
   setInterval(() => { if (document.visibilityState === 'visible') render(); }, 90e3);
