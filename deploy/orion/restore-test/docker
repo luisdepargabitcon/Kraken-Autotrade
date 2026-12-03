@@ -18,6 +18,9 @@
 #   SHIM_FAIL_DROP=1    psql -c "DROP DATABASE…" falla siempre (la base desechable queda)
 #   SHIM_FAIL_DROP_ONCE=1  el primer DROP falla y los siguientes funcionan
 #   SHIM_FAIL_VERIFY=1  tras un DROP correcto, la consulta de ausencia en pg_database falla
+#   SHIM_FAIL_RM=1      `rm` de temporales orion_pgcheck_* falla (exit 1, no borra)
+#   SHIM_FAIL_RMDIR=1   `rmdir` de orion_pgcheck_* falla (exit 1, no borra)
+#   SHIM_RM_LIES=1      `rm` sale con 0 pero NO borra (la verificación de ausencia debe detectarlo)
 #   SHIM_RO_TMP=1       `test -w` sobre /ctr/tmp falla (sin permiso de escritura)
 set -u
 : "${CSANDBOX:?}" "${HOST_FORBID:?}"
@@ -33,6 +36,11 @@ case "$cmd" in
       args+=("$(map "$a")")
     done
     prog="${args[0]}"
+    if [[ "${args[*]}" == *orion_pgcheck_* ]]; then
+      if [ "$prog" = "rm" ] && [ -n "${SHIM_FAIL_RM:-}" ]; then echo "rm: cannot remove: injected failure" >&2; exit 1; fi
+      if [ "$prog" = "rm" ] && [ -n "${SHIM_RM_LIES:-}" ]; then exit 0; fi
+      if [ "$prog" = "rmdir" ] && [ -n "${SHIM_FAIL_RMDIR:-}" ]; then echo "rmdir: failed to remove: injected failure" >&2; exit 1; fi
+    fi
     if [ "$prog" = "psql" ]; then
       joined=" ${args[*]} "
       case "$joined" in

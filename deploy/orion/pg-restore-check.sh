@@ -35,6 +35,10 @@
 #   - El DROP de la desechable y la verificación de su ausencia son parte de la
 #     condición de éxito: si fallan, exit != 0, sin "ENSAYO COMPLETO", se
 #     muestra el nombre de la base residual y el backup íntegro se conserva.
+#   - Igual el borrado y la verificación de ausencia de los temporales propios
+#     del contenedor (dump + directorio): si rm/rmdir fallan o la ruta sigue
+#     existiendo, exit != 0, sin "ENSAYO COMPLETO", rutas residuales exactas y
+#     «NO continuar hacia 098»; el backup del host se conserva.
 #   - El trap limpia SIEMPRE lo propio: DROP solo de la desechable creada aquí,
 #     temporales propios del contenedor y del host. El backup verificado se
 #     conserva.
@@ -98,6 +102,30 @@ residual_msg(){
 ' "$HOST_DUMP" >&2
 }
 
+# Borra SOLO los temporales propios del contenedor (dump + directorio) y VERIFICA
+# su ausencia. Devuelve 0 solo si ambos han desaparecido; CTR_RESIDUAL lista las
+# rutas exactas que quedan.
+clean_ctr(){
+  CTR_RESIDUAL=""
+  if [ "$CDUMP_MADE" = "1" ]; then
+    cexec rm -f "$CDUMP" || true
+    if cexec test -e "$CDUMP"; then CTR_RESIDUAL="$CDUMP"; else CDUMP_MADE=0; fi
+  fi
+  if [ "$CDIR_MADE" = "1" ]; then
+    case "$CDIR" in
+      */orion_pgcheck_${RUN_ID}) cexec rmdir "$CDIR" || true ;;
+    esac
+    if cexec test -e "$CDIR"; then CTR_RESIDUAL="${CTR_RESIDUAL:+$CTR_RESIDUAL }$CDIR"; else CDIR_MADE=0; fi
+  fi
+  [ -z "$CTR_RESIDUAL" ]
+}
+ctr_residual_msg(){
+  printf 'ERROR: temporales propios RESIDUALES en el contenedor (%s): %s. NO continuar hacia 098. Borrar manualmente SOLO esas rutas.
+' "${PG_CONTAINER:-local}" "$CTR_RESIDUAL" >&2
+  [ -n "${HOST_DUMP_PROMOTED:-}" ] && printf 'INFO: el backup verificado del host se conserva íntegro en %s
+' "$HOST_DUMP" >&2
+}
+
 cleanup(){
   rc=$?
   set +e
@@ -105,8 +133,7 @@ cleanup(){
     say "DROP DATABASE ${DB} (solo la desechable creada por esta ejecución)"
     if ! drop_scratch; then residual_msg; [ "$rc" = "0" ] && rc=1; fi
   fi
-  if [ "$CDUMP_MADE" = "1" ]; then cexec rm -f "$CDUMP" || echo "WARN: no se pudo borrar $CDUMP" >&2; fi
-  if [ "$CDIR_MADE" = "1" ]; then cexec rmdir "$CDIR" || echo "WARN: $CDIR no vacío o no borrable: se conserva" >&2; fi
+  if ! clean_ctr; then ctr_residual_msg; [ "$rc" = "0" ] && rc=1; fi
   if [ -n "$HOST_PARTIAL" ]; then rm -f "$HOST_PARTIAL"; fi
   exit $rc
 }
@@ -196,4 +223,6 @@ HOST_PARTIAL=""; HOST_DUMP_PROMOTED=1
 #    Si no: exit != 0, sin "ENSAYO COMPLETO", el backup íntegro del host se conserva.
 say "DROP DATABASE ${DB} + verificación de ausencia"
 if ! drop_scratch; then residual_msg; exit 1; fi
-say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM (base desechable ${DB} borrada y verificada ausente)"
+say "Limpieza y verificación de ausencia de los temporales propios del contenedor"
+if ! clean_ctr; then ctr_residual_msg; exit 1; fi
+say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM (base desechable ${DB} y temporales del contenedor borrados y verificados ausentes)"

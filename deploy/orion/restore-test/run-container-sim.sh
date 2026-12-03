@@ -290,3 +290,45 @@ else
   ko "no se pudo obtener el script 432488b de git"
 fi
 chk "sin bases residuales tras los controles y base ajena intacta" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
+
+ctr_paths(){ echo "$OUT" | sed -n 's/.*RESIDUALES en el contenedor ([^)]*): \(.*\)\. NO continuar.*/\1/p' | head -1; }
+real_ctr(){ for q in $1; do printf '%s ' "$CSANDBOX$q"; done; }
+
+echo; echo "### 30. camino correcto: temporales del contenedor borrados y verificados ausentes ANTES del mensaje final"
+D30="$HOSTROOT/backups/p30.dump"
+run ctr_ok env $CE DUMP_FILE="$D30"
+chk "exit 0 y «ENSAYO COMPLETO» declara temporales borrados y verificados" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO" && echo "$OUT" | grep -q "temporales del contenedor borrados y verificados ausentes"'
+chk "la verificación de limpieza aparece ANTES de «ENSAYO COMPLETO»" '[ "$(echo "$OUT" | grep -n "Limpieza y verificación" | cut -d: -f1)" -lt "$(echo "$OUT" | grep -n "ENSAYO COMPLETO" | cut -d: -f1)" ]'
+chk "backup del host legible y sin temporales en el contenedor" '[ -s "$D30" ] && pg_restore -l "$D30" | grep -q "TABLE " && [ "$(ctr_leftovers)" = "0" ]'
+common
+
+for CASE in "rm_falla:SHIM_FAIL_RM=1:backup.dump" "rmdir_falla:SHIM_FAIL_RMDIR=1:orion_pgcheck_" "rm_miente:SHIM_RM_LIES=1:backup.dump"; do
+  NAME="${CASE%%:*}"; REST="${CASE#*:}"; VAR="${REST%%:*}"; EXPECT="${REST#*:}"
+  echo; echo "### 31. ($NAME) fallo de limpieza de temporales del contenedor tras backup válido"
+  DX="$HOSTROOT/backups/ctr_$NAME.dump"
+  run "$NAME" env $CE "$VAR" DUMP_FILE="$DX"
+  PATHS="$(ctr_paths)"; REAL="$(real_ctr "$PATHS")"
+  chk "exit != 0" '[ "$RC" != "0" ]'
+  chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+  chk "ruta residual exacta visible y «NO continuar hacia 098»" '[ -n "$PATHS" ] && echo "$PATHS" | grep -q "$EXPECT" && echo "$OUT" | grep -q "NO continuar hacia 098"'
+  chk "la ruta residual existe realmente en el contenedor" 'for r in $REAL; do [ -e "$r" ] || exit 1; done'
+  chk "backup íntegro conservado en el host (SHA igual al verificado) y se informa" '[ -s "$DX" ] && pg_restore -l "$DX" | grep -q "TABLE " && [ "$(sha256sum "$DX" | cut -d" " -f1)" = "$(echo "$OUT" | sed -n "s/.*copia al host verificada: sha256=//p")" ] && echo "$OUT" | grep -q "se conserva íntegro"'
+  chk "la base desechable SÍ se borró (solo falló la limpieza de archivos) y la ajena sigue intacta" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
+  chk "directorio temporal ajeno preexistente intacto" '[ "$(cat "$CSANDBOX/ctr/tmp/orion_pgcheck_otro/centinela.txt")" = "AJENO" ]'
+  chk "sin .partial propio en el host" '[ -z "$(ls "$HOSTROOT/backups" | grep "ctr_$NAME.dump.partial" || true)" ]'
+  # limpieza dirigida SOLO de las rutas residuales provocadas (exactas):
+  for r in $REAL; do case "$r" in */orion_pgcheck_[0-9]*_*) rm -rf "$r" ;; esac; done
+  chk "tras la limpieza dirigida no quedan residuos propios" '[ "$(ctr_leftovers)" = "0" ]'
+done
+
+echo; echo "### 32. CONTROL NEGATIVO: el script 2deddbe devuelve ÉXITO aunque rm falle (defecto reproducido)"
+git -C "$HERE" show 2deddbe:deploy/orion/pg-restore-check.sh > "$WORK/prev3.sh" 2>/dev/null || true
+if [ -s "$WORK/prev3.sh" ]; then
+  RC=0; OUT="$(env PATH="$WORK/shimbin:$PATH" PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata SHIM_FAIL_RM=1 DUMP_FILE="$HOSTROOT/backups/p32.dump" bash "$WORK/prev3.sh" 2>&1)" || RC=$?
+  echo "--- script 2deddbe (exit=$RC)"; echo "$OUT" | tail -3 | sed 's/^/    /'
+  chk "el script anterior sale con exit 0 y «ENSAYO COMPLETO» con el dump residual en el contenedor (defecto)" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO" && [ "$(ctr_leftovers)" != "0" ]'
+  rm -rf "$CSANDBOX"/ctr/tmp/orion_pgcheck_[0-9]*_*
+else
+  ko "no se pudo obtener el script 2deddbe de git"
+fi
+chk "sin residuos propios tras los controles; base ajena intacta" '[ "$(ctr_leftovers)" = "0" ] && [ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'

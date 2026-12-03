@@ -160,6 +160,12 @@ Ahora, en modo contenedor, las rutas están SEPARADAS:
   residual con la orden `NO continuar hacia 098`, conserva el backup íntegro
   del host y no toca ninguna otra base. **Ante cualquier exit ≠ 0 o ausencia
   de «ENSAYO COMPLETO» no se avanza a §1.3 (098).**
+- **El borrado y la verificación de ausencia de los temporales propios del
+  contenedor (dump + directorio) también condicionan el éxito** (TANGO
+  7393744842): se ejecutan ANTES de «ENSAYO COMPLETO»; si `rm`/`rmdir` fallan
+  (o salen 0 pero la ruta sigue existiendo) → exit ≠ 0, sin «ENSAYO COMPLETO»,
+  rutas residuales exactas, «NO continuar hacia 098» y backup del host íntegro.
+  Solo se tocan rutas propias (`orion_pgcheck_<RUN_ID>`).
 - `trap` en toda salida limpia SOLO lo propio: DROP de la desechable creada
   aquí, `rm -f` del dump propio + `rmdir` del directorio propio (nunca
   `rm -rf`), `rm -f` del temporal propio del host.
@@ -167,7 +173,7 @@ Ahora, en modo contenedor, las rutas están SEPARADAS:
 **Ensayo ejecutado** (`deploy/orion/restore-test/run-container-sim.sh`,
 log `resultado-ensayo.log`): PostgreSQL 18.1 desechable real + shim `docker`
 con sistemas de archivos host/contenedor separados (rutas `/ctr/*` solo
-visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **170 pass /
+visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **206 pass /
 0 fail / 0 skip**: éxito contenedor y local; fallos de base origen, dump
 truncado, listado, listado parcial (línea TABLE + exit ≠ 0), restauración,
 `docker cp`, copia corrupta, espacio PGDATA, espacio y permisos de
@@ -183,7 +189,10 @@ el script de `5da5120` FALLA en modo contenedor y el de `bf6eac2` BORRA un
 `.partial` ajeno (defecto reproducido). Añadidos (TANGO 7393019462): DROP fallido, verificación
 de ausencia fallida, primer DROP fallido con reintento correcto (exit ≠ 0
 igualmente), restauración + DROP fallidos; el control negativo de `432488b`
-devuelve exit 0 con la base residual viva.
+devuelve exit 0 con la base residual viva. Añadidos (TANGO 7393744842): fallo
+de `rm`, fallo de `rmdir`, `rm` que sale 0 sin borrar, camino correcto con
+verificación previa al mensaje final, y control negativo de `2deddbe`
+(exit 0 con el dump residual en el contenedor).
 
 **LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
 ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16
