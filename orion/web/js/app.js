@@ -115,9 +115,31 @@ const ZONE_REASON_LABELS = {
   market_service_error: 'el servicio de mercado no respondió',
 };
 const TREND_LABELS = { alza: 'Al alza', baja: 'A la baja', lateral: 'Lateral' };
-function renderMarketContext(raw, ids = {}) {
+// Causa concreta cuando la PETICIÓN falla (no es «datos insuficientes»: es un
+// fallo de transporte, permiso o servicio — evidencia física 7362037934).
+const MARKET_CTX_TRANSPORT = {
+  auth: 'la sesión no es válida o ha caducado (401)',
+  forbidden: 'el servidor denegó el permiso para esta ruta (403)',
+  unavailable: 'el gateway no admite esta ruta todavía (403 route_not_allowed)',
+  timeout: 'el servicio tardó demasiado en responder',
+  unreachable: 'no hay conexión con el servidor',
+  locked: 'la sesión segura está bloqueada',
+  destination: 'el destino de la API no está confirmado',
+};
+function marketContextFailureCause(res) {
+  if (!res || res.state === 'ok') return null;
+  if (res.state === 'error' && res.status) {
+    if (res.status === 404) return 'el endpoint de contexto no existe en este servidor (404)';
+    if (res.status >= 500) return `el servidor devolvió un error interno (HTTP ${res.status})`;
+    return `el servidor respondió con error (HTTP ${res.status})`;
+  }
+  return MARKET_CTX_TRANSPORT[res.state] || `fallo de la API (estado ${res.state || 'desconocido'})`;
+}
+function renderMarketContext(res, ids = {}) {
+  const raw = res && res.state === 'ok' ? res.data : null;
   const ctx = raw ? normMarketContext(raw) : null;
   const ok = ctx?.evaluation?.status === 'ok';
+  const transportCause = marketContextFailureCause(res);
   const id = { pill: 'mkt-zone-pill', note: 'mkt-zone-note', band: 'mkt-zone-band', trend: 'mkt-trend', support: 'mkt-support', resistance: 'mkt-resistance', ...ids };
   const pill = $( '#' + id.pill), note = $( '#' + id.note), band = $( '#' + id.band);
   const trendEl = id.trend ? $( '#' + id.trend) : null;
@@ -131,10 +153,16 @@ function renderMarketContext(raw, ids = {}) {
   if (note) {
     if (ok && ctx.zone) {
       const tfLabel = { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1d': '1 día' }[ctx.timeframe] || ctx.timeframe;
-      note.textContent = `Evaluación descriptiva sobre ${ctx.candlesUsed} velas ${tfLabel} cerradas${ctx.dataAsOf ? ' · datos a ' + fmtTs(ctx.dataAsOf) : ''}. La banda resume el momentum de la ventana: no es una decisión del motor IDCA.`;
+      const idca = ctx.idcaContext;
+      const idcaTxt = idca?.available
+        ? ` Referencia IDCA (motor, no es la barra): zona VWAP ${idca.vwapZone ?? '—'}, ATR ${idca.atrPct != null ? idca.atrPct + ' %' : '—'}, drawdown ${idca.drawdownPct != null ? idca.drawdownPct + ' %' : '—'}${idca.priceUpdatedAt ? ' · datos a ' + fmtTs(idca.priceUpdatedAt) : ''}.`
+        : (idca ? ' Referencia IDCA no disponible en este servidor.' : '');
+      note.textContent = `Evaluación descriptiva sobre ${ctx.candlesUsed} velas ${tfLabel} cerradas${ctx.dataAsOf ? ' · datos a ' + fmtTs(ctx.dataAsOf) : ''}. La banda resume el momentum de la ventana: no es una decisión del motor IDCA.` + idcaTxt;
     } else {
-      const reason = ctx?.evaluation?.reason ? ` Motivo: ${ZONE_REASON_LABELS[ctx.evaluation.reason] || ctx.evaluation.reason}.` : '';
-      note.textContent = `Sin evaluación verificable.${reason} La banda muestra solo la leyenda de zonas, sin posición ni marcador.`;
+      const reason = transportCause
+        ? `Causa: ${transportCause}.`
+        : ctx?.evaluation?.reason ? `Motivo: ${ZONE_REASON_LABELS[ctx.evaluation.reason] || ctx.evaluation.reason}.` : '';
+      note.textContent = `Sin evaluación verificable. ${reason} La banda muestra solo la leyenda de zonas, sin posición ni marcador.`;
     }
   }
   const lvlTxt = (lvl) => lvl
@@ -416,7 +444,7 @@ async function loadHomeZoneBand() {
   const r = await apiGet(R.marketContext(pair, '1h'));
   if (gen !== generations.homeZone) return;
   if (!$('#home-zone-band')) return; // la vista cambió o hay posiciones abiertas
-  renderMarketContext(r.state === 'ok' ? r.data : null,
+  renderMarketContext(r,
     { pill: 'home-zone-pill', note: 'home-zone-note', band: 'home-zone-band' });
 }
 
@@ -795,7 +823,7 @@ async function loadChart() {
     apiGet(R.marketContext(pair, tf)),
   ]);
   if (gen !== generations.market) return; // el usuario cambió de activo/rango: descartar
-  renderMarketContext(mktCtx.state === 'ok' ? mktCtx.data : null);
+  renderMarketContext(mktCtx);
   const t = tick.state === 'ok' ? normTicker(tick.data) : null;
   const priceEl = $('#mkt-price');
   if (priceEl) priceEl.textContent = fmtUsd(t?.price);

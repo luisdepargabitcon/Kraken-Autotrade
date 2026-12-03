@@ -14,17 +14,21 @@ EXPRESAMENTE EXCLUIDA** (§7 es solo análisis separado).
 |---|---|
 | Migración | `db/migrations/098_idca_cycle_trace.sql` (repo backend, PR #23 @ `4b983cb5153e3d0a24ae5663416359feb5f1b296`) |
 | Contrato nuevo | `GET /api/orion/v1/idca/cycles` con `executions`/`reasons`/`exitContext`/`coverage`/observaciones/`entry_source` + `GET /api/orion/v1/market/context/:pair` (adenda Mercado 7360792716) |
-| Archivos del delta ORIÓN (app) | `server/routes/orion.routes.ts` @ PR #25 (SHA-256 `0e0c6c762449e3e8cf85127a8998b397eeb40b0700aace7f96b98ee77e6f93e3`) + `server/services/orion/orionMarketContext.ts` (**archivo nuevo**, SHA-256 `0516337ca36f00d8881f20e4e2e99e7177b5606b718cf6142f6d2edfd903b86d`) |
+| Archivos del delta ORIÓN (app) | `server/routes/orion.routes.ts` @ PR #25 (SHA-256 `0153673aa548ac5a6c2c9dcd8f13440447d2532635af5039d00f0d784676a872`) + `server/services/orion/orionMarketContext.ts` (**archivo nuevo**, SHA-256 `0516337ca36f00d8881f20e4e2e99e7177b5606b718cf6142f6d2edfd903b86d`) |
 | Archivo del delta BFF (OBLIGATORIO, TANGO 7361956780) | `/opt/nexa-ro/bff/read-only-server.mjs` ← `deploy/orion/read-only-server.orion-readonly.mjs` @ PR #25, SHA-256 `1418ac54964a2cdacc6dd3d0b45ed623578322df70dc7ed4bcb7f40325b16dee`. Sin este cambio el BFF responde **403 `route_not_allowed`** a `/market/context/*` y la APK nunca llega al upstream. Servicio `nexa-readonly.service` (systemd), restart `systemctl restart nexa-readonly`. |
 | Versión ORIÓN instalada en staging | `deploy/orion/upstream/server/routes/orion.routes.ts` del paquete `e9b50a0`, SHA-256 `779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85` (checksum verificado en servidor según MANIFEST) |
 | BFF instalado en staging | `/opt/nexa-ro/bff/read-only-server.mjs`, SHA-256 `446e4b8b240189ac74b152e5bae179e9f1ede5fe835dd7e1d93d0f2aa761b555` (variante A, evidencia 7329963539) |
-| APK QA | release [`orion-v0.4.5-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases) (asset y SHA en la release; versionCode 12, firma `febafa0b…3b13a` idéntica a 0.4.x → actualización conserva datos/vínculo) |
+| APK QA | release [`orion-v0.4.7-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases) (asset y SHA en la release; versionCode 14, firma `febafa0b…3b13a` idéntica a 0.4.x → actualización conserva datos/vínculo) |
 
 **Dependencia dura**: el `orion.routes.ts` nuevo consulta
 `idca_cycle_observations` y `institutional_dca_orders.entry_source` →
 **098 debe estar aplicada y verificada ANTES de activar los archivos
-nuevos**. El contexto de Mercado NO depende de 098 (se calcula sobre
-velas) pero viaja en el mismo archivo.
+nuevos**. El contexto de Mercado NO depende de 098: se calcula sobre
+velas y, además, embebe `idcaContext` reutilizando
+`IdcaMarketContextService.getPreviewContext` (servicio ya presente en la
+base `3ae1831`; si falla devuelve `{available:false}` sin bloquear la
+ruta ni inventar datos). La semántica `idcaContext` es referencia del
+motor IDCA, no la barra descriptiva de 4 zonas.
 
 **Simulación de trasplante ejecutada** (evidencia local, sin VPS): worktree
 aislado en `3ae1831` + los 8 archivos/patch A+B + los 2 archivos nuevos +
@@ -181,7 +185,7 @@ docker exec krakenbot-staging-db psql -U krakenstaging -d krakenbot_staging -c \
 ```bash
 # 1) Sustituir SOLO orion.routes.ts por la versión del PR #25 vigente:
 git -C <clone> show <SHA PR #25>:server/routes/orion.routes.ts > /tmp/orion.routes.ts
-sha256sum /tmp/orion.routes.ts      # esperado 0e0c6c76…f93e3 — registrar el real
+sha256sum /tmp/orion.routes.ts      # esperado 0153673a…a872 — registrar el real
 cp /tmp/orion.routes.ts /opt/krakenbot-staging/server/routes/orion.routes.ts
 sha256sum /opt/krakenbot-staging/server/routes/orion.routes.ts   # reverificar en sitio
 

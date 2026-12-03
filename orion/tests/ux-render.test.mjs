@@ -223,6 +223,7 @@ let fixtures = {
     support: { price: 89500, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 3, window: 120, currency: 'USD' },
     resistance: { price: 94800, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 2, window: 120, currency: 'USD' },
     zone: { method: 'window_momentum_quartiles', scale: '-1..+1', fullScalePct: 8, momentumPct: 4.2, score: 0.525, markerPct: 76.25, segmentIndex: 3, segment: 'subida_fuerte' },
+    idcaContext: { available: true, semantics: 'idca_engine_reference', vwapZone: 'above_upper1', atrPct: 1.82, drawdownPct: -2.41, anchorPrice: 88400, currentPrice: 91200, dataQuality: 'good', priceUpdatedAt: iso(now - 1800e3), lastUpdated: iso(now - 60e3) },
   },
   fiscalSummary: { operationCount: 3, years: [{ year: 2026, totalGainLossEur: -2.14, totalFeesEur: 0.32 }] },
   operations: {
@@ -239,6 +240,15 @@ let fixtures = {
 // ── fetch simulado por ruta ─────────────────────────────────────────────────
 globalThis.fetch = async (url) => {
   const u = String(url);
+  // Fallos de transporte/permiso inyectables para /market/context (evidencia
+  // física 7362037934: la causa concreta debe verse, no «datos insuficientes»).
+  if (u.includes('/orion/v1/market/context') && fixtures.marketContextHttp) {
+    const f = fixtures.marketContextHttp;
+    return { ok: f.status < 400, status: f.status, headers: { get: () => null }, json: async () => f.body ?? {} };
+  }
+  if (u.includes('/orion/v1/market/context') && fixtures.marketContextThrow) {
+    throw new TypeError('fetch failed');
+  }
   const pick = () => {
     if (u.includes('/orion/v1/idca/cycles')) return { cycles: fixtures.cycles };
     if (u.includes('/orion/v1/idca/status')) return fixtures.status;
@@ -410,6 +420,7 @@ test('Mercado con contexto verificado: pin, tramo, tendencia y niveles reales', 
     support: { price: 89500, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 3, window: 120, currency: 'USD' },
     resistance: { price: 94800, method: 'swing_pivots', pivotNeighbors: 2, clusterTolerancePct: 0.5, touches: 2, window: 120, currency: 'USD' },
     zone: { method: 'window_momentum_quartiles', scale: '-1..+1', fullScalePct: 8, momentumPct: 4.2, score: 0.525, markerPct: 76.25, segmentIndex: 3, segment: 'subida_fuerte' },
+    idcaContext: { available: true, semantics: 'idca_engine_reference', vwapZone: 'above_upper1', atrPct: 1.82, drawdownPct: -2.41, anchorPrice: 88400, currentPrice: 91200, dataQuality: 'good', priceUpdatedAt: iso(now - 1800e3), lastUpdated: iso(now - 60e3) },
   };
   clickNav('market'); await tick(12);
   const band = elementFor('#mkt-zone-band').innerHTML;
@@ -421,6 +432,38 @@ test('Mercado con contexto verificado: pin, tramo, tendencia y niveles reales', 
   assert.ok(elementFor('#mkt-support').innerHTML.includes('89'), 'soporte con precio y toques');
   assert.ok(elementFor('#mkt-resistance').innerHTML.includes('94'), 'resistencia con precio y toques');
   assert.ok(elementFor('#mkt-zone-note').textContent.includes('no es una decisión del motor IDCA'), 'descargo descriptivo visible');
+  const noteOk = elementFor('#mkt-zone-note').textContent;
+  assert.ok(noteOk.includes('Referencia IDCA') && noteOk.includes('VWAP'), 'referencia IDCA etiquetada como del motor');
+  assert.ok(noteOk.includes('1.82 %') && noteOk.includes('-2.41 %'), 'ATR y drawdown IDCA visibles');
+  fixtures.marketContextOk = null;
+});
+
+test('Mercado: fallo de la petición muestra la causa concreta, no «datos insuficientes»', async () => {
+  clickNav('market'); await tick(6);
+  const cases = [
+    [{ status: 403, body: { error: 'route_not_allowed' } }, 'route_not_allowed'],
+    [{ status: 401, body: { error: 'auth_required' } }, 'sesión'],
+    [{ status: 500, body: { error: 'boom' } }, 'HTTP 500'],
+    [{ status: 404, body: {} }, '404'],
+  ];
+  for (const [http, expected] of cases) {
+    fixtures.marketContextHttp = http;
+    clickNav('idca'); await tick(4);
+    clickNav('market'); await tick(12);
+    const note = elementFor('#mkt-zone-note').textContent;
+    assert.ok(note.includes('Sin evaluación verificable'), `estado neutro para ${expected}`);
+    assert.ok(note.includes(expected), `causa concreta visible (${expected}): ${note}`);
+    assert.ok(!note.includes('insuficientes'), 'jamás confunde fallo de transporte con datos insuficientes');
+    assert.ok(!elementFor('#mkt-zone-band').innerHTML.includes('zone-pin'), 'sin marcador en fallo');
+    assert.equal(elementFor('#mkt-zone-pill').textContent, 'Sin evaluación');
+  }
+  fixtures.marketContextHttp = null;
+  fixtures.marketContextThrow = true;
+  clickNav('idca'); await tick(4);
+  clickNav('market'); await tick(12);
+  const noteNet = elementFor('#mkt-zone-note').textContent;
+  assert.ok(noteNet.includes('conexión'), 'fallo de red → causa de conexión: ' + noteNet);
+  fixtures.marketContextThrow = false;
   fixtures.marketContextOk = null;
 });
 

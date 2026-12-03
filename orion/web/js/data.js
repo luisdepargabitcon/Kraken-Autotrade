@@ -218,6 +218,19 @@ export function normMarketContext(raw) {
       segment: zn.segment,
       momentumPct: num(zn.momentumPct),
     } : null,
+    // Referencia del motor IDCA reutilizada (VWAP/bandas, ATR, ancla, drawdown).
+    // Semántica distinta de la barra descriptiva: se muestra etiquetada y jamás
+    // se presenta como soporte/resistencia ni como la zona de 4 segmentos.
+    idcaContext: raw.idcaContext && typeof raw.idcaContext === 'object' ? {
+      available: raw.idcaContext.available === true,
+      reason: typeof raw.idcaContext.reason === 'string' ? raw.idcaContext.reason : null,
+      vwapZone: typeof raw.idcaContext.vwapZone === 'string' ? raw.idcaContext.vwapZone : null,
+      atrPct: num(raw.idcaContext.atrPct),
+      drawdownPct: num(raw.idcaContext.drawdownPct),
+      anchorPrice: num(raw.idcaContext.anchorPrice),
+      dataQuality: typeof raw.idcaContext.dataQuality === 'string' ? raw.idcaContext.dataQuality : null,
+      priceUpdatedAt: asTs(raw.idcaContext.priceUpdatedAt),
+    } : null,
   };
 }
 

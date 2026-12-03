@@ -22,6 +22,34 @@ import { sql } from "drizzle-orm";
 import { MarketDataService } from "../services/MarketDataService.js";
 import { computeOrionMarketContext, ORION_MARKET_TF_MS, ORION_MARKET_MIN_CANDLES, ORION_MARKET_MAX_LOOKBACK } from "../services/orion/orionMarketContext.js";
 
+// Referencia IDCA reutilizada del bot (IdcaMarketContextService): VWAP/bandas,
+// ATR, ancla y drawdown con semántica del motor. NO es la barra descriptiva de
+// 4 zonas ni una señal de entrada. Si el servicio no responde se declara.
+async function loadOrionIdcaReference(pair: string) {
+  try {
+    const { idcaMarketContextService } = await import("../services/institutionalDca/IdcaMarketContextService.js");
+    const p = await idcaMarketContextService.getPreviewContext(pair);
+    const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null);
+    return {
+      available: true,
+      semantics: "idca_engine_reference",
+      vwapZone: p.vwapZone ?? null,
+      atrPct: p.atrPct ?? null,
+      anchorPrice: p.anchorPrice ?? null,
+      currentPrice: p.currentPrice ?? null,
+      drawdownPct: p.drawdownPct ?? null,
+      dataQuality: p.dataQuality ?? null,
+      anchorSource: p.anchorSource ?? null,
+      anchorAgeHours: p.anchorAgeHours ?? null,
+      priceUpdatedAt: iso(p.priceUpdatedAt),
+      lastUpdated: iso(p.lastUpdated),
+      effectiveReferenceSource: p.effectiveReferenceSource ?? null,
+    };
+  } catch {
+    return { available: false, reason: "idca_context_unavailable" };
+  }
+}
+
 function rows(result: unknown): any[] {
   return Array.isArray((result as any)?.rows) ? (result as any).rows : [];
 }
@@ -446,21 +474,25 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       : undefined;
     const tfMs = ORION_MARKET_TF_MS[tf] ?? ORION_MARKET_TF_MS["1h"];
     try {
-      const ohlc = await MarketDataService.getCandles(pair, tf as any);
+      const [ohlc, idcaContext] = await Promise.all([
+        MarketDataService.getCandles(pair, tf as any),
+        loadOrionIdcaReference(pair),
+      ]);
       const ctx = computeOrionMarketContext(ohlc as any, {
         pair, timeframe: tf, timeframeMs: tfMs, lookback,
         nowMs: Date.now(), source: "MarketDataService.getCandles", venue: null,
       });
-      res.json(ctx);
+      res.json({ ...ctx, idcaContext });
     } catch {
       // Fallo del servicio de mercado: contrato honesto sin inventar evaluación.
       res.json({
         pair, timeframe: tf, timeframeMs: tfMs, lookback: lookback ?? 120,
         windowComplete: false, candlesUsed: 0, dataAsOf: null,
         computedAt: new Date().toISOString(), source: null, venue: null,
-        quality: { validity: "unknown", reason: "market_service_error", dataQuality: "unknown", ageMs: null, missing: [], gaps: 0, duplicates: 0 },
+        quality: { validity: "unknown", reason: "market_service_error", dataQuality: "unknown", ageMs: null, missing: [], gaps: 0, duplicates: 0, gapsOutsideWindow: 0, duplicatesOutsideWindow: 0 },
         evaluation: { status: "unavailable", reason: "market_service_error" },
         trend: null, support: null, resistance: null, zone: null,
+        idcaContext: null,
       });
     }
   }));
