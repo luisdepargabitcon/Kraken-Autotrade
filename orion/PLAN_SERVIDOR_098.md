@@ -65,7 +65,9 @@ reconstruida y healthy. **Ese WIP es la instalación viva: no tocarlo.**
   nombre de servicio NO acota la selección y podría recrear la DB). El nombre
   del servicio de Compose puede diferir del `container_name`: se obtiene en
   §1.1 con `docker compose config --services` y se usa literalmente
-  (`<SVC_APP>`, esperado `krakenbot-staging-app`). **La DB
+  (esperado: `krakenbot-staging-app`; el comando usa ese nombre literal y
+  **solo** ese servicio — si `config --services` no lo lista exactamente así,
+  PARAR y reportar, no sustituirlo por otro). **La DB
   `krakenbot-staging-db` no debe recrearse ni reiniciarse**: se comprueba con
   ID y `StartedAt` antes/después (§1.1 y §1.6).
 
@@ -109,10 +111,11 @@ docker exec krakenbot-staging-db sh -c 'test -w /tmp && echo "/tmp escribible"'
 # 6) Alcance del despliegue de Compose (OBLIGATORIO antes de §1.5/§1.8):
 cd /opt/krakenbot-staging
 docker compose -f docker-compose.staging.yml config --services
-#   Debe listar la app y la db; identificar <SVC_APP> (servicio cuyo
-#   container_name es krakenbot-staging-app). Si es ambiguo → PARAR.
-docker compose -f docker-compose.staging.yml up -d --build --no-deps --dry-run <SVC_APP>
-#   La salida del dry-run solo puede mencionar <SVC_APP>; cualquier mención
+#   Debe listar la app y la db; confirmar que existe EXACTAMENTE
+#   el servicio krakenbot-staging-app (container_name idéntico). Si no existe
+#   con ese nombre o es ambiguo → PARAR.
+docker compose -f docker-compose.staging.yml up -d --build --no-deps --dry-run krakenbot-staging-app
+#   La salida del dry-run solo puede mencionar krakenbot-staging-app; cualquier mención
 #   de la db (Recreate/Restart/Stop) → PARAR.
 # Instantánea de la DB para comparar tras el despliegue (anotar):
 docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
@@ -181,7 +184,7 @@ contenedor. Primer paso obligatorio tras autorización (antes de tocar nada
 de staging): ejecutar el script contra un contenedor `postgres:16-alpine`
 desechable con datos sintéticos y archivar la salida; PARAR si falla. En ese
 mismo entorno Docker desechable (compose de 2 servicios: app + db) se debe
-probar el alcance de `up -d --build --no-deps <SVC_APP>` y que el ID/StartedAt
+probar el alcance de `up -d --build --no-deps krakenbot-staging-app` y que el ID/StartedAt
 de la DB no cambia — **esa prueba NO se ha podido ejecutar aquí** (sin Docker)
 y es condición previa explícita.
 
@@ -268,9 +271,9 @@ systemctl is-active nexa-readonly     # debe ser active
 
 # NO tocar: routes.ts, authV2*, orionSetup.ts, compose, devices.json, ni
 # ningún otro archivo del paquete A+B.
-cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps <SVC_APP>
-# <SVC_APP> = servicio de la app confirmado en §1.1(6). NUNCA sin nombre de
-# servicio. Comprobar a continuación que la DB NO se tocó:
+cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps krakenbot-staging-app
+# Servicio literal krakenbot-staging-app (confirmado en §1.1(6)). NUNCA sin
+# nombre de servicio ni con otro distinto (db, nexa-ro, etc.). Comprobar a continuación que la DB NO se tocó:
 docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
 #   debe ser IDÉNTICO a la instantánea previa (mismo ID y mismo StartedAt).
 #   Si cambió → PARAR y reportar (no reintentar el despliegue).
@@ -314,7 +317,7 @@ cp /opt/nexa-ro/bff/read-only-server.mjs.bak-pre098-${TS} \
 sha256sum /opt/nexa-ro/bff/read-only-server.mjs   # = 446e4b8b…
 systemctl restart nexa-readonly && systemctl is-active nexa-readonly
 # 4) Rebuild de la app con el árbol restaurado:
-cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps <SVC_APP>
+cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps krakenbot-staging-app
 docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
 #   idéntico a la instantánea de §1.1(6): el rollback tampoco toca la DB.
 # Verificar: mismas comprobaciones de §1.6 con la versión anterior —
