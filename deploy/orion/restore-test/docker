@@ -12,7 +12,10 @@
 #   SHIM_FAIL_RESTORE=1 pg_restore -d falla (tras listar bien)
 #   SHIM_FAIL_CP=1      docker cp falla
 #   SHIM_CORRUPT_CP=1   docker cp deja el destino con un byte distinto
-#   SHIM_DF_KB=<n>      df -Pk en el contenedor devuelve <n> KB libres
+#   SHIM_DF_KB=<n>      df -Pk sobre PGDATA (/ctr/pgdata) devuelve <n> KB libres
+#   SHIM_DF_TMP_KB=<n>  df -Pk sobre CONTAINER_TMP (/ctr/tmp) devuelve <n> KB libres
+#   SHIM_LIST_PARTIAL=1 pg_restore -l imprime una línea TABLE y sale con código 1
+#   SHIM_RO_TMP=1       `test -w` sobre /ctr/tmp falla (sin permiso de escritura)
 set -u
 : "${CSANDBOX:?}" "${HOST_FORBID:?}"
 map(){ case "$1" in /ctr/*) printf '%s' "$CSANDBOX$1";; *) printf '%s' "$1";; esac; }
@@ -27,10 +30,22 @@ case "$cmd" in
       args+=("$(map "$a")")
     done
     prog="${args[0]}"
-    if [ "$prog" = "df" ] && [ -n "${SHIM_DF_KB:-}" ]; then
-      printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n' "$SHIM_DF_KB"; exit 0
+    if [ "$prog" = "df" ]; then
+      last="${args[$((${#args[@]}-1))]}"
+      kb=""
+      case "$last" in
+        */ctr/pgdata*) kb="${SHIM_DF_KB:-}" ;;
+        */ctr/tmp*)    kb="${SHIM_DF_TMP_KB:-}" ;;
+      esac
+      if [ -n "$kb" ]; then
+        printf 'Filesystem 1024-blocks Used Available Capacity Mounted
+x 1 1 %s 1%% /
+' "$kb"; exit 0
+      fi
     fi
+    if [ "$prog" = "test" ] && [ -n "${SHIM_RO_TMP:-}" ] && [ "${args[1]:-}" = "-w" ]; then exit 1; fi
     if [ "$prog" = "pg_restore" ]; then
+      for x in "${args[@]}"; do [ "$x" = "-l" ] && [ -n "${SHIM_LIST_PARTIAL:-}" ] && { echo "123; 1259 16385 TABLE public institutional_dca_cycles postgres"; echo "pg_restore: error: injected partial list failure" >&2; exit 1; }; done
       for x in "${args[@]}"; do [ "$x" = "-l" ] && [ -n "${SHIM_FAIL_LIST:-}" ] && { echo "pg_restore: error: injected list failure" >&2; exit 1; }; done
       for x in "${args[@]}"; do [ "$x" = "-d" ] && [ -n "${SHIM_FAIL_RESTORE:-}" ] && { echo "pg_restore: error: injected restore failure" >&2; exit 1; }; done
     fi

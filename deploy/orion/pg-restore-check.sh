@@ -24,12 +24,20 @@
 #   - Nombre de base desechable único; si colisiona se aborta SIN tocarla.
 #   - La base desechable se CREA solo después de verificar dump, copia y
 #     espacio; CREATE y DROP en invocaciones psql separadas.
-#   - El backup del host se escribe como DUMP_FILE.partial y solo se renombra
-#     a DUMP_FILE tras verificar tamaño, catálogo, checksum y restauración.
-#     Un DUMP_FILE existente nunca se sobrescribe.
-#   - El trap limpia SIEMPRE (éxito o fallo): DROP solo de la desechable
-#     creada por esta ejecución, borrado del temporal propio del contenedor y
-#     del .partial propio del host. El backup verificado del host se conserva.
+#   - El backup del host se escribe en un temporal EXCLUSIVO de esta ejecución
+#     (mktemp: DUMP_FILE.partial.XXXXXX, creación atómica) y solo se promueve a
+#     DUMP_FILE (mv -n, sin clobber) tras verificar tamaño, catálogo, checksum
+#     y restauración. Un DUMP_FILE o un .partial preexistente NUNCA se
+#     sobrescribe ni se borra.
+#   - El directorio temporal del contenedor se crea con mkdir ATÓMICO (sin -p);
+#     si ya existe se aborta sin tocarlo. La limpieza borra solo los archivos
+#     creados por esta ejecución y usa rmdir (nunca rm -rf).
+#   - El trap limpia SIEMPRE lo propio: DROP solo de la desechable creada aquí,
+#     temporales propios del contenedor y del host. El backup verificado se
+#     conserva.
+#   - Antes del dump se comprueba escritura y espacio de CONTAINER_TMP (puede
+#     ser otro filesystem que PGDATA). El exit de pg_restore -l se captura por
+#     separado del recuento de tablas.
 set -euo pipefail
 
 : "${SRC_DB:?SRC_DB obligatorio}"
@@ -40,7 +48,7 @@ SENTINEL_TABLE="${SENTINEL_TABLE:-institutional_dca_cycles}"
 PGDATA_DF="${PGDATA_DF:-/var/lib/postgresql/data}"
 CONTAINER_TMP="${CONTAINER_TMP:-/tmp}"
 HOST_DUMP="$DUMP_FILE"
-HOST_PARTIAL="${HOST_DUMP}.partial"
+HOST_PARTIAL=""   # se fija con mktemp; vacío = nada propio que borrar
 PSQL_ADMIN="-d postgres"
 
 if [ -n "$PG_CONTAINER" ]; then
@@ -69,7 +77,7 @@ else
 fi
 CDUMP="${CDIR}/backup.dump"
 
-CREATED=0; CDIR_MADE=0
+CREATED=0; CDIR_MADE=0; CDUMP_MADE=0
 cleanup(){
   rc=$?
   set +e
@@ -77,12 +85,9 @@ cleanup(){
     say "DROP DATABASE ${DB} (solo la desechable creada por esta ejecución)"
     psqlx $PSQL_ADMIN -c "DROP DATABASE \"${DB}\";" || echo "WARN: no se pudo borrar ${DB} — borrarla manualmente" >&2
   fi
-  if [ "$CDIR_MADE" = "1" ]; then
-    case "$CDIR" in
-      */orion_pgcheck_${RUN_ID}) cexec rm -rf "$CDIR" || echo "WARN: no se pudo borrar $CDIR en el contenedor" >&2 ;;
-    esac
-  fi
-  [ -f "$HOST_PARTIAL" ] && rm -f "$HOST_PARTIAL"
+  if [ "$CDUMP_MADE" = "1" ]; then cexec rm -f "$CDUMP" || echo "WARN: no se pudo borrar $CDUMP" >&2; fi
+  if [ "$CDIR_MADE" = "1" ]; then cexec rmdir "$CDIR" || echo "WARN: $CDIR no vacío o no borrable: se conserva" >&2; fi
+  if [ -n "$HOST_PARTIAL" ]; then rm -f "$HOST_PARTIAL"; fi
   exit $rc
 }
 trap cleanup EXIT
@@ -105,19 +110,33 @@ HOST_AVAIL_KB="$(df -Pk "$HOST_DIR" | awk 'NR==2{print $4}')"
 echo "origen=${SRC_BYTES}B requerido≈${NEED_KB}KB libre_host=${HOST_AVAIL_KB}KB"
 [ "${HOST_AVAIL_KB:-0}" -gt "$NEED_KB" ] || die "espacio insuficiente en el host para el backup (${HOST_AVAIL_KB}KB < ${NEED_KB}KB)"
 
-# 3) Dump DENTRO del contenedor (ruta de contenedor) y verificación allí.
+# 3) Temporal del contenedor: permisos y espacio ANTES del dump (CONTAINER_TMP
+#    puede estar en un filesystem distinto de PGDATA), y mkdir atómico.
+CTMP_PARENT="$(dirname "$CDIR")"
+cexec test -d "$CTMP_PARENT" && cexec test -w "$CTMP_PARENT" || die "CONTAINER_TMP ($CTMP_PARENT) inexistente o sin escritura"
+CTMP_KB="$(cexec df -Pk "$CTMP_PARENT" | awk 'NR==2{print $4}')"
+echo "libre_CONTAINER_TMP=${CTMP_KB}KB requerido≈${NEED_KB}KB"
+[ "${CTMP_KB:-0}" -gt "$NEED_KB" ] || die "espacio insuficiente en CONTAINER_TMP (${CTMP_KB:-0}KB < ${NEED_KB}KB)"
+cexec mkdir "$CDIR" || die "el directorio temporal $CDIR ya existe o no se pudo crear: no se toca"
+CDIR_MADE=1
+
+# 3b) Dump DENTRO del contenedor (ruta de contenedor) y verificación allí.
 say "pg_dump -Fc $SRC_DB -> ${PG_CONTAINER:-local}:$CDUMP"
-cexec mkdir -p "$CDIR"; CDIR_MADE=1
+CDUMP_MADE=1
 dumpx -Fc -f "$CDUMP" "$SRC_DB"
 CSIZE="$(fsize "$CDUMP" | tr -d '[:space:]')"
 [ "${CSIZE:-0}" -gt 1024 ] || die "dump sospechoso: solo ${CSIZE:-0} bytes"
-TABLES="$(restx -l "$CDUMP" | grep -c 'TABLE ' || true)"
+LIST_RC=0; LIST_OUT="$(restx -l "$CDUMP")" || LIST_RC=$?
+[ "$LIST_RC" = "0" ] || die "pg_restore -l terminó con código $LIST_RC — dump no verificado"
+TABLES="$(printf '%s
+' "$LIST_OUT" | awk '/TABLE /{n++} END{print n+0}')"
 [ "${TABLES:-0}" -gt 0 ] || die "pg_restore -l no lista tablas — dump no verificado"
 CSUM="$(cexec sha256sum "$CDUMP" | awk '{print $1}')"
 [ -n "$CSUM" ] || die "no se pudo calcular el SHA-256 en el contenedor"
 echo "dump (contenedor) OK: ${CSIZE} bytes, ${TABLES} tablas, sha256=${CSUM}"
 
 # 4) Copia al HOST (docker cp) y comparación de checksum.
+HOST_PARTIAL="$(mktemp "${HOST_DUMP}.partial.XXXXXX")" || die "no se pudo crear el temporal exclusivo del host"
 if [ -n "$PG_CONTAINER" ]; then
   docker cp "$PG_CONTAINER:$CDUMP" "$HOST_PARTIAL"
 else
@@ -149,5 +168,7 @@ TB="$(psqlx -d "$SRC_DB" -tAc "SELECT count(*) FROM information_schema.tables WH
 echo "restauración verificada: ${SENTINEL_TABLE}=$A, tablas=$TA en ambas"
 
 # 8) Solo ahora el backup del host pasa a definitivo.
-mv "$HOST_PARTIAL" "$HOST_DUMP"
+mv -n "$HOST_PARTIAL" "$HOST_DUMP"
+if [ -e "$HOST_PARTIAL" ]; then die "DUMP_FILE apareció durante la ejecución (otra ejecución concurrente): no se sobrescribe"; fi
+HOST_PARTIAL=""
 say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM"

@@ -60,9 +60,14 @@ reconstruida y healthy. **Ese WIP es la instalación viva: no tocarlo.**
 
 - DB: contenedor `krakenbot-staging-db` (postgres:16-alpine), usuario
   `krakenstaging`, base `krakenbot_staging`, puerto host `5435`.
-- App: `krakenbot-staging-app` (`3020:5000`); rebuild selectivo con
-  `docker compose -f docker-compose.staging.yml up -d --build --no-deps`
-  (DB intacta — precedente del despliegue A+B).
+- App: `krakenbot-staging-app` (`3020:5000`). El rebuild se limita
+  **explícitamente al servicio de la app** (TANGO 7374827972: `--no-deps` sin
+  nombre de servicio NO acota la selección y podría recrear la DB). El nombre
+  del servicio de Compose puede diferir del `container_name`: se obtiene en
+  §1.1 con `docker compose config --services` y se usa literalmente
+  (`<SVC_APP>`, esperado `krakenbot-staging-app`). **La DB
+  `krakenbot-staging-db` no debe recrearse ni reiniciarse**: se comprueba con
+  ID y `StartedAt` antes/después (§1.1 y §1.6).
 
 ### 1.1 Prechecks — inventario read-only del estado instalado (no asumir nada)
 
@@ -93,9 +98,24 @@ docker exec krakenbot-staging-db psql -U krakenstaging -d krakenbot_staging -tAc
 #   (el SQL es idempotente y convergería, pero un estado parcial/inesperado
 #   exige inspección de \d+ antes de aplicar).
 
-# 5) Espacio en el host y dentro del contenedor db para el dump (~4 GB)
+# 5) Espacio en el host y dentro del contenedor db para el dump (~4 GB).
+#    CONTAINER_TMP (/tmp del contenedor) puede estar en un filesystem distinto
+#    de PGDATA: el script lo comprueba (escritura + espacio) ANTES del dump;
+#    se anota aquí también:
 df -h /opt/krakenbot-staging
-docker exec krakenbot-staging-db df -h /tmp
+docker exec krakenbot-staging-db df -h /tmp /var/lib/postgresql/data
+docker exec krakenbot-staging-db sh -c 'test -w /tmp && echo "/tmp escribible"'
+
+# 6) Alcance del despliegue de Compose (OBLIGATORIO antes de §1.5/§1.8):
+cd /opt/krakenbot-staging
+docker compose -f docker-compose.staging.yml config --services
+#   Debe listar la app y la db; identificar <SVC_APP> (servicio cuyo
+#   container_name es krakenbot-staging-app). Si es ambiguo → PARAR.
+docker compose -f docker-compose.staging.yml up -d --build --no-deps --dry-run <SVC_APP>
+#   La salida del dry-run solo puede mencionar <SVC_APP>; cualquier mención
+#   de la db (Recreate/Restart/Stop) → PARAR.
+# Instantánea de la DB para comparar tras el despliegue (anotar):
+docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
 ```
 
 ### 1.2 Backup de DB con restauración ENSAYADA — script verificado
@@ -114,27 +134,44 @@ Ahora, en modo contenedor, las rutas están SEPARADAS:
 - **Ruta del contenedor** (`CONTAINER_TMP`, p.ej. `/tmp/orion_pgcheck_<id>/backup.dump`):
   `pg_dump -Fc -f`, `pg_restore -l`, `sha256sum` y la restauración se ejecutan
   DENTRO del contenedor sobre esa ruta.
-- **Ruta del host** (`DUMP_FILE`): se obtiene con `docker cp`, se compara
-  SHA-256 contenedor↔host, y se escribe como `DUMP_FILE.partial`, promovido a
-  `DUMP_FILE` solo tras restauración y conteos verificados. Un `DUMP_FILE`
-  existente nunca se sobrescribe.
-- Orden: no-colisión → espacio host → dump+lista+sha en contenedor → copia al
-  host + checksum → espacio PGDATA → **CREATE** (psql separado) → restore →
-  conteos (sentinela + nº de tablas) → promoción del backup.
-- `trap` en toda salida: DROP solo de la desechable propia, `rm -rf` solo del
-  directorio temporal propio del contenedor, `rm` del `.partial` propio.
+- **Ruta del host** (`DUMP_FILE`): se obtiene con `docker cp` a un temporal
+  EXCLUSIVO (`mktemp` → `DUMP_FILE.partial.XXXXXX`, creación atómica), se
+  compara SHA-256 contenedor↔host y solo tras restauración y conteos
+  verificados se promueve a `DUMP_FILE` con `mv -n` (sin clobber). Un
+  `DUMP_FILE` o un `.partial` preexistente NUNCA se sobrescribe ni se borra
+  (TANGO 7374827972).
+- **Temporal del contenedor**: `mkdir` atómico (sin `-p`); si
+  `orion_pgcheck_<id>` ya existe se aborta sin tocarlo. Antes del dump se
+  comprueba que `CONTAINER_TMP` existe, es escribible y tiene espacio
+  (puede ser otro filesystem que PGDATA).
+- `pg_restore -l`: el código de salida se captura por separado del recuento
+  de tablas (un listado que imprime líneas `TABLE` pero sale con código ≠ 0
+  aborta).
+- Orden: no-colisión → espacio host → CONTAINER_TMP (permisos+espacio) →
+  dump+lista+sha en contenedor → copia al host + checksum → espacio PGDATA →
+  **CREATE** (psql separado) → restore → conteos (sentinela + nº de tablas) →
+  promoción del backup.
+- `trap` en toda salida limpia SOLO lo propio: DROP de la desechable creada
+  aquí, `rm -f` del dump propio + `rmdir` del directorio propio (nunca
+  `rm -rf`), `rm -f` del temporal propio del host.
 
 **Ensayo ejecutado** (`deploy/orion/restore-test/run-container-sim.sh`,
 log `resultado-ensayo.log`): PostgreSQL 18.1 desechable real + shim `docker`
 con sistemas de archivos host/contenedor separados (rutas `/ctr/*` solo
-visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **76 pass /
+visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **142 pass /
 0 fail / 0 skip**: éxito contenedor y local; fallos de base origen, dump
-truncado, listado, restauración, `docker cp`, copia corrupta, espacio PGDATA,
-colisión (la base colisionante NO se borra), DUMP_FILE existente, sentinela
-inexistente; invariantes tras cada caso (ninguna `restore_check_098_*`
-residual, base ajena intacta, sin temporales en contenedor ni `.partial`,
-backup verificado conservado); y el control negativo del script anterior,
-que FALLA en modo contenedor.
+truncado, listado, listado parcial (línea TABLE + exit ≠ 0), restauración,
+`docker cp`, copia corrupta, espacio PGDATA, espacio y permisos de
+CONTAINER_TMP (antes del dump), colisión (la base colisionante NO se borra),
+DUMP_FILE existente, sentinela inexistente; `.partial` ajeno preexistente
+(fallo previo, éxito y fallo tardío: intacto), directorio temporal ajeno
+preexistente (intacto, incluso con el mismo nombre); concurrencia (dos
+ejecuciones con distinto DUMP_FILE, dos con el MISMO DUMP_FILE → exactamente
+una gana y el backup queda íntegro, una fallida junto a una buena); invariantes
+tras cada caso (ninguna `restore_check_098_*` residual, base ajena intacta,
+sin temporales propios, backup verificado conservado); y controles negativos:
+el script de `5da5120` FALLA en modo contenedor y el de `bf6eac2` BORRA un
+`.partial` ajeno (defecto reproducido).
 
 **LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
 ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16
@@ -142,7 +179,11 @@ real**. Comportamiento no cubierto: `docker cp` real, `stat/sha256sum/df` de
 la imagen concreta (alpine/busybox vs debian) y permisos del usuario del
 contenedor. Primer paso obligatorio tras autorización (antes de tocar nada
 de staging): ejecutar el script contra un contenedor `postgres:16-alpine`
-desechable con datos sintéticos y archivar la salida; PARAR si falla.
+desechable con datos sintéticos y archivar la salida; PARAR si falla. En ese
+mismo entorno Docker desechable (compose de 2 servicios: app + db) se debe
+probar el alcance de `up -d --build --no-deps <SVC_APP>` y que el ID/StartedAt
+de la DB no cambia — **esa prueba NO se ha podido ejecutar aquí** (sin Docker)
+y es condición previa explícita.
 
 ```bash
 TS=$(date +%Y%m%d_%H%M%S)
@@ -227,7 +268,12 @@ systemctl is-active nexa-readonly     # debe ser active
 
 # NO tocar: routes.ts, authV2*, orionSetup.ts, compose, devices.json, ni
 # ningún otro archivo del paquete A+B.
-cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps
+cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps <SVC_APP>
+# <SVC_APP> = servicio de la app confirmado en §1.1(6). NUNCA sin nombre de
+# servicio. Comprobar a continuación que la DB NO se tocó:
+docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
+#   debe ser IDÉNTICO a la instantánea previa (mismo ID y mismo StartedAt).
+#   Si cambió → PARAR y reportar (no reintentar el despliegue).
 ```
 
 ### 1.6 Postchecks app/rutas/BFF
@@ -268,7 +314,9 @@ cp /opt/nexa-ro/bff/read-only-server.mjs.bak-pre098-${TS} \
 sha256sum /opt/nexa-ro/bff/read-only-server.mjs   # = 446e4b8b…
 systemctl restart nexa-readonly && systemctl is-active nexa-readonly
 # 4) Rebuild de la app con el árbol restaurado:
-cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps
+cd /opt/krakenbot-staging && docker compose -f docker-compose.staging.yml up -d --build --no-deps <SVC_APP>
+docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}}' krakenbot-staging-db
+#   idéntico a la instantánea de §1.1(6): el rollback tampoco toca la DB.
 # Verificar: mismas comprobaciones de §1.6 con la versión anterior —
 #   /market/context debe volver a 403 route_not_allowed en el BFF.
 # Simulado en worktree 3ae1831+098: contrato A+B 2/2 verde, /market/context 404.
@@ -372,7 +420,8 @@ tar -tzf $SRC/krakenbot_backups/app_pre_098_${TS}.tar.gz | wc -l   # listing no 
 1. Confirmar SHA aprobado (candidato actual `4b983cb…`; registrar el merge real).
 2. Actualizar el árbol `/app` al SHA aprobado (mecanismo según §3.1: `git
    pull` si es repo; copia verificada por checksums si no lo es).
-3. `docker compose up -d` (o `restart`) → arranque ejecuta npm install +
+3. `docker compose up -d app` (o `docker compose restart app`; siempre con
+   el nombre del servicio, nunca la DB) → arranque ejecuta npm install +
    build + **migrate (098 automática)** + start.
 4. Postchecks: logs `[migrate] idca_cycle_trace applied` y sin `note:`;
    queries de §3.1 ahora con tabla+columna; health `:3000`; reconciliación

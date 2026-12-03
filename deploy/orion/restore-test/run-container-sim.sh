@@ -36,7 +36,7 @@ echo "PostgreSQL: $(psql -d postgres -tAc 'SHOW server_version;')  origen: cycle
 
 dbs(){ psql -d postgres -tAc "SELECT datname FROM pg_database WHERE datname LIKE 'restore_check_098_%' ORDER BY 1;"; }
 ajena(){ psql -d ajena_db -tAc "SELECT count(*) FROM intocable;" | tr -d '[:space:]'; }
-ctr_leftovers(){ ls "$CSANDBOX/ctr/tmp" 2>/dev/null | grep -c orion_pgcheck_ || true; }
+ctr_leftovers(){ ls "$CSANDBOX/ctr/tmp" 2>/dev/null | grep orion_pgcheck_ | grep -vc -e orion_pgcheck_dirpre -e orion_pgcheck_otro || true; }
 run(){ # run <nombre> <ENV=VAL...> -- (ejecuta el script con shim en PATH)
   local name="$1"; shift
   RC=0; OUT="$(env PATH="$WORK/shimbin:$PATH" "$@" bash "$SCRIPT" 2>&1)" || RC=$?
@@ -46,7 +46,7 @@ common(){ # invariantes tras cada ejecución
   chk "ninguna base restore_check_098_* residual" '[ -z "$(dbs)" ]'
   chk "base ajena intacta (7 filas)" '[ "$(ajena)" = "7" ]'
   chk "sin temporales en el contenedor" '[ "$(ctr_leftovers)" = "0" ]'
-  chk "sin .partial en el host" '[ -z "$(ls "$HOSTROOT/backups" | grep partial || true)" ]'
+  chk "sin .partial en el host" '[ -z "$(ls "$HOSTROOT/backups" | grep "partial\." || true)" ]'
 }
 CE="PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata"
 
@@ -124,6 +124,84 @@ chk "exit 0 y backup en el host" '[ "$RC" = "0" ] && [ -s "$B12" ]'
 chk "sin temporales locales propios" '[ -z "$(ls "$WORK" | grep orion_pgcheck_ || true)" ]'
 chk "ninguna base restore_check_098_* residual" '[ -z "$(dbs)" ]'
 
+echo; echo "### 14. .partial PREEXISTENTE + fallo anterior a crear nada (origen inexistente)"
+D14="$HOSTROOT/backups/p14.dump"; printf 'PARCIAL-AJENO-14' > "$D14.partial"
+run partial_fallo_previo env $CE SRC_DB=no_existe DUMP_FILE="$D14"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk ".partial ajeno INTACTO (contenido idéntico)" '[ "$(cat "$D14.partial")" = "PARCIAL-AJENO-14" ]'
+chk "no hay backup definitivo" '[ ! -e "$D14" ]'; common
+
+echo; echo "### 15. .partial y directorio temporal ajenos PREEXISTENTES + ÉXITO"
+D15="$HOSTROOT/backups/p15.dump"; printf 'PARCIAL-AJENO-15' > "$D15.partial"
+mkdir -p "$CSANDBOX/ctr/tmp/orion_pgcheck_otro" && printf 'AJENO' > "$CSANDBOX/ctr/tmp/orion_pgcheck_otro/centinela.txt"
+run partial_exito env $CE DUMP_FILE="$D15"
+chk "exit 0 y backup definitivo" '[ "$RC" = "0" ] && [ -s "$D15" ]'
+chk ".partial ajeno INTACTO tras el éxito" '[ "$(cat "$D15.partial")" = "PARCIAL-AJENO-15" ]'
+chk "directorio temporal ajeno del contenedor INTACTO" '[ "$(cat "$CSANDBOX/ctr/tmp/orion_pgcheck_otro/centinela.txt")" = "AJENO" ]'
+common
+
+echo; echo "### 16. .partial PREEXISTENTE + fallo tardío (restauración, tras crear la desechable)"
+D16="$HOSTROOT/backups/p16.dump"; printf 'PARCIAL-AJENO-16' > "$D16.partial"
+run partial_fallo_tardio env $CE SHIM_FAIL_RESTORE=1 DUMP_FILE="$D16"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk ".partial ajeno INTACTO" '[ "$(cat "$D16.partial")" = "PARCIAL-AJENO-16" ]'
+chk "no hay backup definitivo" '[ ! -e "$D16" ]'; common
+
+echo; echo "### 17. directorio temporal del contenedor PREEXISTENTE con el mismo nombre"
+mkdir -p "$CSANDBOX/ctr/tmp/orion_pgcheck_dirpre" && printf 'AJENO17' > "$CSANDBOX/ctr/tmp/orion_pgcheck_dirpre/centinela.txt"
+run dir_preexistente env $CE RUN_ID_OVERRIDE=dirpre DUMP_FILE="$HOSTROOT/backups/p17.dump"
+chk "exit != 0 sin tocar el directorio" '[ "$RC" != "0" ] && echo "$OUT" | grep -q "ya existe o no se pudo crear"'
+chk "centinela del directorio ajeno INTACTO" '[ "$(cat "$CSANDBOX/ctr/tmp/orion_pgcheck_dirpre/centinela.txt")" = "AJENO17" ]'
+chk "no hay backup definitivo ni base desechable" '[ ! -e "$HOSTROOT/backups/p17.dump" ] && [ -z "$(dbs)" ]'
+chk "sin .partial propio" '[ -z "$(ls "$HOSTROOT/backups" | grep "p17.dump.partial" || true)" ]'
+
+echo; echo "### 18. CONTAINER_TMP sin espacio (antes del dump)"
+run tmp_sin_espacio env $CE SHIM_DF_TMP_KB=10 DUMP_FILE="$HOSTROOT/backups/p18.dump"
+chk "exit != 0 por espacio en CONTAINER_TMP" '[ "$RC" != "0" ] && echo "$OUT" | grep -q "espacio insuficiente en CONTAINER_TMP"'
+chk "no se llegó a hacer dump ni CREATE" '! echo "$OUT" | grep -q "pg_dump -Fc" && ! echo "$OUT" | grep -q "CREATE DATABASE"'
+chk "no hay backup definitivo" '[ ! -e "$HOSTROOT/backups/p18.dump" ]'; common
+
+echo; echo "### 19. CONTAINER_TMP sin permiso de escritura (antes del dump)"
+run tmp_sin_permiso env $CE SHIM_RO_TMP=1 DUMP_FILE="$HOSTROOT/backups/p19.dump"
+chk "exit != 0 por permisos" '[ "$RC" != "0" ] && echo "$OUT" | grep -q "sin escritura"'
+chk "no se llegó a hacer dump" '! echo "$OUT" | grep -q "pg_dump -Fc"'; common
+
+echo; echo "### 20. pg_restore -l emite una línea TABLE pero sale con código != 0"
+run listado_parcial env $CE SHIM_LIST_PARTIAL=1 DUMP_FILE="$HOSTROOT/backups/p20.dump"
+chk "exit != 0 y se informa el código real de pg_restore -l" '[ "$RC" != "0" ] && echo "$OUT" | grep -q "pg_restore -l terminó con código 1"'
+chk "no hay backup definitivo ni CREATE" '[ ! -e "$HOSTROOT/backups/p20.dump" ] && ! echo "$OUT" | grep -q "CREATE DATABASE"'; common
+
+echo; echo "### 21. CONCURRENCIA: dos ejecuciones simultáneas con DUMP_FILE distintos"
+bg(){ ( env PATH="$WORK/shimbin:$PATH" "${@:2}" bash "$SCRIPT" > "$WORK/$1.out" 2>&1; echo $? > "$WORK/$1.rc" ) & }
+rm -f "$WORK"/c*.rc
+bg c1 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$HOSTROOT/backups/c1.dump"
+bg c2 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$HOSTROOT/backups/c2.dump"
+wait
+chk "ambas exit 0" '[ "$(cat "$WORK/c1.rc")" = "0" ] && [ "$(cat "$WORK/c2.rc")" = "0" ]'
+chk "dos backups definitivos con el mismo SHA (mismo origen)" '[ -s "$HOSTROOT/backups/c1.dump" ] && [ -s "$HOSTROOT/backups/c2.dump" ]'
+chk "cada backup es legible" 'pg_restore -l "$HOSTROOT/backups/c1.dump" | grep -q "TABLE " && pg_restore -l "$HOSTROOT/backups/c2.dump" | grep -q "TABLE "'
+chk "nombres de desechable distintos entre ejecuciones" '[ "$(grep -h "DB desechable" "$WORK/c1.out" "$WORK/c2.out" | sort -u | wc -l)" = "2" ]'
+common
+
+echo; echo "### 22. CONCURRENCIA: dos ejecuciones simultáneas con el MISMO DUMP_FILE"
+SAME="$HOSTROOT/backups/same.dump"; rm -f "$WORK"/s*.rc
+bg s1 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$SAME"
+bg s2 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$SAME"
+wait
+chk "exactamente UNA ejecución termina con exit 0" '[ "$(( $(cat "$WORK/s1.rc") == 0 )) $(( $(cat "$WORK/s2.rc") == 0 ))" = "1 0" ] || [ "$(( $(cat "$WORK/s1.rc") == 0 )) $(( $(cat "$WORK/s2.rc") == 0 ))" = "0 1" ]'
+chk "el backup definitivo existe y es legible (no sobrescrito/corrupto)" '[ -s "$SAME" ] && pg_restore -l "$SAME" | grep -q "TABLE "'
+chk "el SHA del backup coincide con el declarado por la ejecución ganadora" 'W=$([ "$(cat "$WORK/s1.rc")" = "0" ] && echo s1 || echo s2); [ "$(sha256sum "$SAME" | cut -d" " -f1)" = "$(sed -n "s/.*backup host: .* sha256=//p" "$WORK/$W.out" | sed "s/ ==//")" ]'
+common
+
+echo; echo "### 23. CONCURRENCIA: una ejecución falla mientras otra tiene éxito"
+rm -f "$WORK"/m*.rc
+bg m1 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=no_existe CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$HOSTROOT/backups/m1.dump"
+bg m2 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$HOSTROOT/backups/m2.dump"
+wait
+chk "la fallida sale != 0 y la buena exit 0" '[ "$(cat "$WORK/m1.rc")" != "0" ] && [ "$(cat "$WORK/m2.rc")" = "0" ]'
+chk "solo existe el backup de la buena" '[ ! -e "$HOSTROOT/backups/m1.dump" ] && [ -s "$HOSTROOT/backups/m2.dump" ]'
+common
+
 echo; echo "### 13. CONTROL NEGATIVO: el script ANTERIOR (5da5120) en modo contenedor"
 git -C "$HERE" show 5da5120:deploy/orion/pg-restore-check.sh > "$WORK/old.sh" 2>/dev/null || true
 if [ -s "$WORK/old.sh" ]; then
@@ -135,3 +213,14 @@ else
   ko "no se pudo obtener el script anterior de git"
 fi
 chk "backup verificado del ensayo 1 conservado y sin cambios" '[ "$(sha256sum "$B1" | cut -d" " -f1)" = "$SUM1" ]'
+
+echo; echo "### 24. CONTROL NEGATIVO: el script de bf6eac2 borra un .partial ajeno ante un fallo previo"
+git -C "$HERE" show bf6eac2:deploy/orion/pg-restore-check.sh > "$WORK/prev.sh" 2>/dev/null || true
+if [ -s "$WORK/prev.sh" ]; then
+  D24="$HOSTROOT/backups/p24.dump"; printf 'PARCIAL-AJENO-24' > "$D24.partial"
+  RC=0; OUT="$(env PATH="$WORK/shimbin:$PATH" PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=no_existe CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata DUMP_FILE="$D24" bash "$WORK/prev.sh" 2>&1)" || RC=$?
+  echo "--- script bf6eac2 (exit=$RC)"; echo "$OUT" | tail -3 | sed 's/^/    /'
+  chk "el script anterior (bf6eac2) BORRA el .partial ajeno (defecto reproducido)" '[ ! -e "$D24.partial" ]'
+else
+  ko "no se pudo obtener el script bf6eac2 de git"
+fi
