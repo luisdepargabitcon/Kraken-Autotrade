@@ -1,105 +1,153 @@
 #!/usr/bin/env bash
-# pg-restore-check.sh — backup + restauración ENSAYADA en base desechable única.
+# pg-restore-check.sh — backup verificable + restauración ENSAYADA en una base
+# desechable única. Soporta dos modos con rutas SEPARADAS:
 #
-# Corrige los defectos señalados en TANGO 7361956780:
-#  - nombre de base de prueba único por ejecución (timestamp + aleatorio);
-#  - se comprueba que NO existe y se aborta si colisiona (nunca se borra una
-#    base ajena: el DROP final usa solo el nombre generado y verificado);
-#  - CREATE DATABASE y DROP DATABASE en invocaciones psql SEPARADAS
-#    (CREATE DATABASE no puede ir dentro de un bloque -c multiorden);
-#  - set -euo pipefail: cualquier paso fallido detiene la ejecución;
-#  - verificación del dump íntegro (exit, tamaño, pg_restore -l) antes de
-#    intentar la restauración;
-#  - comprobación de espacio suficiente en el volumen de datos de PG
-#    (pg_database_size del origen + tamaño del dump, con margen) ANTES de
-#    restaurar, además del espacio del host/ /tmp.
+#   Modo contenedor (staging/producción): PG_CONTAINER=<nombre>
+#     * El dump se genera DENTRO del contenedor (CONTAINER_TMP, ruta del
+#       contenedor), se lista y restaura allí, y se copia al host con
+#       `docker cp` a HOST_DUMP (ruta del host). Nunca se pasa una ruta del
+#       host a un comando ejecutado en el contenedor, ni viceversa.
+#     * Se compara SHA-256 contenedor↔host tras la copia.
+#   Modo local (ensayo): sin PG_CONTAINER, psql/pg_dump/pg_restore del PATH.
 #
-# Uso:
-#   SRC_DB=krakenbot_staging DUMP_FILE=/opt/krakenbot-staging/backups/x.dump \
-#   PG_CONTAINER=krakenbot-staging-db PG_USER=krakenstaging \
-#   SENTINEL_TABLE=institutional_dca_cycles \
-#   bash pg-restore-check.sh
+# Variables:
+#   SRC_DB          base origen (obligatoria)
+#   DUMP_FILE       ruta DEL HOST del backup final (obligatoria; no debe existir)
+#   PG_CONTAINER    nombre del contenedor PostgreSQL (opcional)
+#   PG_USER         usuario PG (por defecto postgres)
+#   SENTINEL_TABLE  tabla cuya cuenta se compara (por defecto institutional_dca_cycles)
+#   PGDATA_DF       ruta (en el contenedor o local) para medir espacio de datos
+#   CONTAINER_TMP   directorio temporal EN EL CONTENEDOR (por defecto /tmp)
 #
-# Sin PG_CONTAINER usa psql/pg_dump/pg_restore del PATH (ensayo local).
-# PGDATA_DF: ruta sobre la que medir el espacio del volumen de datos
-#   (por defecto /var/lib/postgresql/data dentro del contenedor; en local,
-#   exportar la ruta real del clúster, p.ej. PGDATA_DF=/tmp/pgdata).
+# Garantías:
+#   - set -euo pipefail; cualquier paso fallido aborta con exit != 0.
+#   - Nombre de base desechable único; si colisiona se aborta SIN tocarla.
+#   - La base desechable se CREA solo después de verificar dump, copia y
+#     espacio; CREATE y DROP en invocaciones psql separadas.
+#   - El backup del host se escribe como DUMP_FILE.partial y solo se renombra
+#     a DUMP_FILE tras verificar tamaño, catálogo, checksum y restauración.
+#     Un DUMP_FILE existente nunca se sobrescribe.
+#   - El trap limpia SIEMPRE (éxito o fallo): DROP solo de la desechable
+#     creada por esta ejecución, borrado del temporal propio del contenedor y
+#     del .partial propio del host. El backup verificado del host se conserva.
 set -euo pipefail
 
 : "${SRC_DB:?SRC_DB obligatorio}"
-: "${DUMP_FILE:?DUMP_FILE obligatorio (ruta del .dump en el host)}"
+: "${DUMP_FILE:?DUMP_FILE obligatorio (ruta del .dump en el HOST)}"
 PG_USER="${PG_USER:-postgres}"
 PG_CONTAINER="${PG_CONTAINER:-}"
 SENTINEL_TABLE="${SENTINEL_TABLE:-institutional_dca_cycles}"
 PGDATA_DF="${PGDATA_DF:-/var/lib/postgresql/data}"
-
-PSQL_ADMIN="-d postgres"   # la base "postgres" siempre existe para el admin
+CONTAINER_TMP="${CONTAINER_TMP:-/tmp}"
+HOST_DUMP="$DUMP_FILE"
+HOST_PARTIAL="${HOST_DUMP}.partial"
+PSQL_ADMIN="-d postgres"
 
 if [ -n "$PG_CONTAINER" ]; then
-  psqlx(){ docker exec "$PG_CONTAINER" psql -U "$PG_USER" "$@"; }
+  psqlx(){ docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$PG_USER" "$@"; }
   dumpx(){ docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" "$@"; }
   restx(){ docker exec "$PG_CONTAINER" pg_restore -U "$PG_USER" "$@"; }
-  df_data(){ docker exec "$PG_CONTAINER" df -Pk "$PGDATA_DF" | awk 'NR==2{print $4}'; }
+  cexec(){ docker exec "$PG_CONTAINER" "$@"; }
 else
-  psqlx(){ psql -U "$PG_USER" "$@"; }
+  psqlx(){ psql -v ON_ERROR_STOP=1 -U "$PG_USER" "$@"; }
   dumpx(){ pg_dump -U "$PG_USER" "$@"; }
   restx(){ pg_restore -U "$PG_USER" "$@"; }
-  df_data(){ df -Pk "$PGDATA_DF" | awk 'NR==2{print $4}'; }
+  cexec(){ "$@"; }
 fi
 
 say(){ printf '\n== %s ==\n' "$*"; }
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+fsize(){ cexec stat -c %s "$1"; }
 
-# 1) Nombre único de esta ejecución + verificación de no-colisión.
-RUN_ID="$(date +%s)_${RANDOM}${RANDOM}"
+RUN_ID="${RUN_ID_OVERRIDE:-$(date +%s)_${RANDOM}${RANDOM}}"
 DB="restore_check_098_${RUN_ID}"
-echo "DB desechable de esta ejecución: $DB"
-EXISTS="$(psqlx $PSQL_ADMIN -tAc "SELECT count(*) FROM pg_database WHERE datname='${DB}';")"
-[ "$EXISTS" = "0" ] || die "colisión: ya existe la base $DB — abortando sin tocarla"
+# Ruta del dump DENTRO del contenedor (en modo local es una ruta local propia).
+if [ -n "$PG_CONTAINER" ]; then
+  CDIR="${CONTAINER_TMP%/}/orion_pgcheck_${RUN_ID}"
+else
+  CDIR="${TMPDIR:-/tmp}/orion_pgcheck_${RUN_ID}"
+fi
+CDUMP="${CDIR}/backup.dump"
 
-# 2) CREATE DATABASE en invocación separada.
-say "CREATE DATABASE $DB"
-psqlx $PSQL_ADMIN -c "CREATE DATABASE \"${DB}\";"
-CREATED=1
+CREATED=0; CDIR_MADE=0
 cleanup(){
-  if [ "${CREATED:-0}" = "1" ]; then
+  rc=$?
+  set +e
+  if [ "$CREATED" = "1" ]; then
     say "DROP DATABASE ${DB} (solo la desechable creada por esta ejecución)"
     psqlx $PSQL_ADMIN -c "DROP DATABASE \"${DB}\";" || echo "WARN: no se pudo borrar ${DB} — borrarla manualmente" >&2
   fi
+  if [ "$CDIR_MADE" = "1" ]; then
+    case "$CDIR" in
+      */orion_pgcheck_${RUN_ID}) cexec rm -rf "$CDIR" || echo "WARN: no se pudo borrar $CDIR en el contenedor" >&2 ;;
+    esac
+  fi
+  [ -f "$HOST_PARTIAL" ] && rm -f "$HOST_PARTIAL"
+  exit $rc
 }
 trap cleanup EXIT
 
-# 3) Backup: pg_dump -Fc íntegro (exit, tamaño, catálogo legible).
-say "pg_dump -Fc $SRC_DB > $DUMP_FILE"
-dumpx -Fc "$SRC_DB" > "$DUMP_FILE"
-DUMP_SIZE="$(stat -c %s "$DUMP_FILE" 2>/dev/null || stat -f %z "$DUMP_FILE")"
-[ "$DUMP_SIZE" -gt 1024 ] || die "dump sospechoso: solo $DUMP_SIZE bytes"
-TABLES="$(restx -l "$DUMP_FILE" | grep -c 'TABLE ' || true)"
-[ "${TABLES:-0}" -gt 0 ] || die "pg_restore -l no lista tablas — dump no verificado"
-echo "dump OK: $DUMP_SIZE bytes, $TABLES tablas en catálogo"
+# 0) Precondiciones del HOST.
+[ ! -e "$HOST_DUMP" ] || die "DUMP_FILE ya existe en el host ($HOST_DUMP): no se sobrescribe"
+HOST_DIR="$(dirname "$HOST_DUMP")"
+[ -d "$HOST_DIR" ] && [ -w "$HOST_DIR" ] || die "directorio de backup del host inexistente o sin escritura: $HOST_DIR"
 
-# 4) Espacio en el volumen de datos de PG antes de restaurar.
-#    Requerido ≈ tamaño de la base origen + tamaño del dump, con 20% de margen.
+# 1) Nombre único + no-colisión (sin crear nada todavía).
+echo "DB desechable de esta ejecución: $DB"
+EXISTS="$(psqlx $PSQL_ADMIN -tAc "SELECT count(*) FROM pg_database WHERE datname='${DB}';" | tr -d '[:space:]')"
+[ "$EXISTS" = "0" ] || die "colisión: ya existe la base $DB — abortando sin tocarla"
+
+# 2) Espacio: tamaño origen → host (dump) y contenedor (temporal + restauración).
 SRC_BYTES="$(psqlx -d "$SRC_DB" -tAc "SELECT pg_database_size('${SRC_DB}');" | tr -d '[:space:]')"
-AVAIL_KB="$(df_data)"
-NEED_KB=$(( (SRC_BYTES + DUMP_SIZE) / 1024 * 12 / 10 + 1024 ))
-echo "pg_database_size(origen)=${SRC_BYTES}B  dump=${DUMP_SIZE}B  libre_PGDATA=${AVAIL_KB}KB  requerido≈${NEED_KB}KB"
-[ "${AVAIL_KB:-0}" -gt "$NEED_KB" ] || die "espacio insuficiente en PGDATA para restaurar (${AVAIL_KB}KB < ${NEED_KB}KB)"
+[ -n "$SRC_BYTES" ] || die "no se pudo medir la base origen $SRC_DB"
+NEED_KB=$(( SRC_BYTES / 1024 * 12 / 10 + 1024 ))
+HOST_AVAIL_KB="$(df -Pk "$HOST_DIR" | awk 'NR==2{print $4}')"
+echo "origen=${SRC_BYTES}B requerido≈${NEED_KB}KB libre_host=${HOST_AVAIL_KB}KB"
+[ "${HOST_AVAIL_KB:-0}" -gt "$NEED_KB" ] || die "espacio insuficiente en el host para el backup (${HOST_AVAIL_KB}KB < ${NEED_KB}KB)"
 
-# 5) Restauración real en la desechable.
-IN_CONTAINER="/tmp/restore_check_${RUN_ID}.dump"
+# 3) Dump DENTRO del contenedor (ruta de contenedor) y verificación allí.
+say "pg_dump -Fc $SRC_DB -> ${PG_CONTAINER:-local}:$CDUMP"
+cexec mkdir -p "$CDIR"; CDIR_MADE=1
+dumpx -Fc -f "$CDUMP" "$SRC_DB"
+CSIZE="$(fsize "$CDUMP" | tr -d '[:space:]')"
+[ "${CSIZE:-0}" -gt 1024 ] || die "dump sospechoso: solo ${CSIZE:-0} bytes"
+TABLES="$(restx -l "$CDUMP" | grep -c 'TABLE ' || true)"
+[ "${TABLES:-0}" -gt 0 ] || die "pg_restore -l no lista tablas — dump no verificado"
+CSUM="$(cexec sha256sum "$CDUMP" | awk '{print $1}')"
+[ -n "$CSUM" ] || die "no se pudo calcular el SHA-256 en el contenedor"
+echo "dump (contenedor) OK: ${CSIZE} bytes, ${TABLES} tablas, sha256=${CSUM}"
+
+# 4) Copia al HOST (docker cp) y comparación de checksum.
 if [ -n "$PG_CONTAINER" ]; then
-  docker cp "$DUMP_FILE" "$PG_CONTAINER:$IN_CONTAINER"
-  restx -d "$DB" --no-owner "$IN_CONTAINER"
-  docker exec "$PG_CONTAINER" rm -f "$IN_CONTAINER"
+  docker cp "$PG_CONTAINER:$CDUMP" "$HOST_PARTIAL"
 else
-  restx -d "$DB" --no-owner "$DUMP_FILE"
+  cp "$CDUMP" "$HOST_PARTIAL"
 fi
+HSUM="$(sha256sum "$HOST_PARTIAL" | awk '{print $1}')"
+[ "$HSUM" = "$CSUM" ] || die "checksum host (${HSUM}) != contenedor (${CSUM}) — copia corrupta"
+echo "copia al host verificada: sha256=${HSUM}"
 
-# 6) Comparación de inventario (sentinela configurable).
+# 5) Espacio de datos de PG para la restauración (volumen del contenedor).
+AVAIL_KB="$(cexec df -Pk "$PGDATA_DF" | awk 'NR==2{print $4}')"
+NEED_PG_KB=$(( (SRC_BYTES + CSIZE) / 1024 * 12 / 10 + 1024 ))
+echo "libre_PGDATA=${AVAIL_KB}KB requerido≈${NEED_PG_KB}KB"
+[ "${AVAIL_KB:-0}" -gt "$NEED_PG_KB" ] || die "espacio insuficiente en PGDATA (${AVAIL_KB}KB < ${NEED_PG_KB}KB)"
+
+# 6) Crear desechable (invocación separada) y restaurar DESDE la ruta del contenedor.
+say "CREATE DATABASE $DB"
+psqlx $PSQL_ADMIN -c "CREATE DATABASE \"${DB}\";"
+CREATED=1
+restx -d "$DB" --no-owner "$CDUMP"
+
+# 7) Inventario: sentinela + número de tablas de usuario.
 A="$(psqlx -d "$DB" -tAc "SELECT count(*) FROM ${SENTINEL_TABLE};" | tr -d '[:space:]')"
 B="$(psqlx -d "$SRC_DB" -tAc "SELECT count(*) FROM ${SENTINEL_TABLE};" | tr -d '[:space:]')"
 [ "$A" = "$B" ] || die "conteo de ${SENTINEL_TABLE} difiere: restaurada=$A origen=$B"
-echo "restauración verificada: ${SENTINEL_TABLE}=$A filas en ambas"
+TA="$(psqlx -d "$DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" | tr -d '[:space:]')"
+TB="$(psqlx -d "$SRC_DB" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" | tr -d '[:space:]')"
+[ "$TA" = "$TB" ] || die "número de tablas difiere: restaurada=$TA origen=$TB"
+echo "restauración verificada: ${SENTINEL_TABLE}=$A, tablas=$TA en ambas"
 
-say "ENSAYO COMPLETO — la base ${DB} se eliminará al salir (trap)"
+# 8) Solo ahora el backup del host pasa a definitivo.
+mv "$HOST_PARTIAL" "$HOST_DUMP"
+say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM"

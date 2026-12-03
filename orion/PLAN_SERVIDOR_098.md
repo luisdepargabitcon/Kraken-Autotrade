@@ -105,24 +105,44 @@ restauración completa funcione. El ensayo se hace en una base **desechable
 única** generada por ejecución, sin tocar `krakenbot_staging` ni ninguna
 otra base; se borra al terminar (trap EXIT).
 
-El procedimiento corregido (TANGO 7361956780) está en
-`deploy/orion/pg-restore-check.sh` del PR #25 y **ya fue ensayado en un
-PostgreSQL 18 desechable local** (clúster temporal, resultados abajo).
-Corrige: nombre único `restore_check_098_<ts>_<rand>` con verificación de
-no-colisión y aborto si existe; `CREATE`/`DROP DATABASE` en invocaciones
-`psql` separadas (nunca multiorden en un `-c`); `set -euo pipefail`; DROP
-final solo del nombre generado por esta ejecución; verificación del dump
-(exit + tamaño + `pg_restore -l`); y medición de espacio en el volumen de
-datos de PG (`pg_database_size` del origen + dump, margen 20%) antes de
-restaurar.
+El procedimiento (`deploy/orion/pg-restore-check.sh`, PR #25) fue **rehecho**
+tras el TANGO 7371354575: el script anterior (`5da5120`) generaba el dump en
+el HOST y pasaba esa ruta a `docker exec … pg_restore`, que no la ve
+(reproducido: `pg_restore: cannot access '<ruta host>': No such file`).
+Ahora, en modo contenedor, las rutas están SEPARADAS:
 
-**Ensayo local ejecutado (PostgreSQL 18.1 desechable, puerto 55432):**
-- camino feliz: dump 5.645 B / 4 tablas → restauración verificada
-  (`institutional_dca_cycles`=42=42) → DROP solo de la desechable →
-  `pg_database` final solo con bases propias. PASS.
-- camino de fallo (`SRC_DB` inexistente): `pg_dump` falla → script aborta
-  con exit 1, trap elimina la desechable creada, ninguna otra base tocada.
-  PASS.
+- **Ruta del contenedor** (`CONTAINER_TMP`, p.ej. `/tmp/orion_pgcheck_<id>/backup.dump`):
+  `pg_dump -Fc -f`, `pg_restore -l`, `sha256sum` y la restauración se ejecutan
+  DENTRO del contenedor sobre esa ruta.
+- **Ruta del host** (`DUMP_FILE`): se obtiene con `docker cp`, se compara
+  SHA-256 contenedor↔host, y se escribe como `DUMP_FILE.partial`, promovido a
+  `DUMP_FILE` solo tras restauración y conteos verificados. Un `DUMP_FILE`
+  existente nunca se sobrescribe.
+- Orden: no-colisión → espacio host → dump+lista+sha en contenedor → copia al
+  host + checksum → espacio PGDATA → **CREATE** (psql separado) → restore →
+  conteos (sentinela + nº de tablas) → promoción del backup.
+- `trap` en toda salida: DROP solo de la desechable propia, `rm -rf` solo del
+  directorio temporal propio del contenedor, `rm` del `.partial` propio.
+
+**Ensayo ejecutado** (`deploy/orion/restore-test/run-container-sim.sh`,
+log `resultado-ensayo.log`): PostgreSQL 18.1 desechable real + shim `docker`
+con sistemas de archivos host/contenedor separados (rutas `/ctr/*` solo
+visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **76 pass /
+0 fail / 0 skip**: éxito contenedor y local; fallos de base origen, dump
+truncado, listado, restauración, `docker cp`, copia corrupta, espacio PGDATA,
+colisión (la base colisionante NO se borra), DUMP_FILE existente, sentinela
+inexistente; invariantes tras cada caso (ninguna `restore_check_098_*`
+residual, base ajena intacta, sin temporales en contenedor ni `.partial`,
+backup verificado conservado); y el control negativo del script anterior,
+que FALLA en modo contenedor.
+
+**LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
+ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16
+real**. Comportamiento no cubierto: `docker cp` real, `stat/sha256sum/df` de
+la imagen concreta (alpine/busybox vs debian) y permisos del usuario del
+contenedor. Primer paso obligatorio tras autorización (antes de tocar nada
+de staging): ejecutar el script contra un contenedor `postgres:16-alpine`
+desechable con datos sintéticos y archivar la salida; PARAR si falla.
 
 ```bash
 TS=$(date +%Y%m%d_%H%M%S)
@@ -138,9 +158,9 @@ sha256sum /opt/krakenbot-staging/pg-restore-check.sh   # registrar
 SRC_DB=krakenbot_staging DUMP_FILE="$BK" \
 PG_CONTAINER=krakenbot-staging-db PG_USER=krakenstaging \
 SENTINEL_TABLE=institutional_dca_cycles \
-PGDATA_DF=/var/lib/postgresql/data \
+CONTAINER_TMP=/tmp PGDATA_DF=/var/lib/postgresql/data \
 bash /opt/krakenbot-staging/pg-restore-check.sh
-# Éxito = "ENSAYO COMPLETO" + conteos iguales + DROP de la desechable.
+# Éxito = "ENSAYO COMPLETO" + "copia al host verificada" + conteos iguales + DROP de la desechable.
 # Cualquier ERROR/die intermedio → PARAR, no aplicar 098.
 
 sha256sum "$BK" && ls -lh "$BK"                      # checksum + tamaño anotados
@@ -335,7 +355,7 @@ scp deploy/orion/pg-restore-check.sh root@<vps-prod>:/tmp/   # una sola vez
 SRC_DB=krakenbot DUMP_FILE=$SRC/krakenbot/backups/prod_pre_098_${TS}.dump \
 PG_CONTAINER=kraken-bot-db PG_USER=krakenbot \
 SENTINEL_TABLE=institutional_dca_cycles \
-PGDATA_DF=/var/lib/postgresql/data \
+CONTAINER_TMP=/tmp PGDATA_DF=/var/lib/postgresql/data \
 bash /tmp/pg-restore-check.sh
 sha256sum $SRC/krakenbot/backups/prod_pre_098_${TS}.dump   # anotar
 

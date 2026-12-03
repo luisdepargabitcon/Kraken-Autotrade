@@ -1,0 +1,199 @@
+PostgreSQL: 18.1  origen: cycles=1042
+
+### 1. ÉXITO modo contenedor (rutas separadas)
+--- exito (exit=0)
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=d9c17b8d25efe0303dd25e21e1aa371384f283f0809d66d513cdd8a97c8cc9c3
+    copia al host verificada: sha256=d9c17b8d25efe0303dd25e21e1aa371384f283f0809d66d513cdd8a97c8cc9c3
+    libre_PGDATA=4799476KB requerido≈11208KB
+    
+    == CREATE DATABASE restore_check_098_1796285114_646618954 ==
+    CREATE DATABASE
+    restauración verificada: institutional_dca_cycles=1042, tablas=2 en ambas
+    
+    == ENSAYO COMPLETO — backup host: /tmp/orion_pgtest_B9cOBw/host/backups/ok.dump sha256=d9c17b8d25efe0303dd25e21e1aa371384f283f0809d66d513cdd8a97c8cc9c3 ==
+    
+    == DROP DATABASE restore_check_098_1796285114_646618954 (solo la desechable creada por esta ejecución) ==
+    DROP DATABASE
+  PASS: exit 0
+  PASS: backup definitivo en el host
+  PASS: salida declara ENSAYO COMPLETO y checksums iguales
+  PASS: backup del host legible con pg_restore -l
+  PASS: sha256 host == sha256 reportado
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 2. FALLO: base origen inexistente (dump no posible)
+--- src_inexistente (exit=2)
+    DB desechable de esta ejecución: restore_check_098_1796285121_277219033
+    psql: error: fall� la conexi�n al servidor en �127.0.0.1�, puerto 55433: FATAL:  no existe la base de datos �no_existe�
+  PASS: exit != 0
+  PASS: no hay backup en el host
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 3. FALLO: dump truncado/corrupto
+--- dump_truncado (exit=1)
+    DB desechable de esta ejecución: restore_check_098_1796285122_173983127
+    origen=8681151B requerido≈11196KB libre_host=4799480KB
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285122_173983127/backup.dump ==
+    ERROR: dump sospechoso: solo 100 bytes
+  PASS: exit != 0 y mensaje de dump sospechoso
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 4. FALLO: listado pg_restore -l
+--- listado (exit=1)
+    DB desechable de esta ejecución: restore_check_098_1796285124_3681270
+    origen=8681151B requerido≈11196KB libre_host=4799480KB
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285124_3681270/backup.dump ==
+    pg_restore: error: injected list failure
+    ERROR: pg_restore -l no lista tablas — dump no verificado
+  PASS: exit != 0
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 5. FALLO: restauración (la desechable ya existe → debe borrarse)
+--- restauracion (exit=1)
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285126_772110118/backup.dump ==
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=c834a046b5eec42e781fef9cff4517a65c206ec0ca26d0d4ecc9b2770ff86d2f
+    copia al host verificada: sha256=c834a046b5eec42e781fef9cff4517a65c206ec0ca26d0d4ecc9b2770ff86d2f
+    libre_PGDATA=4799456KB requerido≈11208KB
+    
+    == CREATE DATABASE restore_check_098_1796285126_772110118 ==
+    CREATE DATABASE
+    pg_restore: error: injected restore failure
+    
+    == DROP DATABASE restore_check_098_1796285126_772110118 (solo la desechable creada por esta ejecución) ==
+    DROP DATABASE
+  PASS: exit != 0
+  PASS: se creó y se borró la desechable (DROP en trap)
+  PASS: backup NO promovido a definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 6. FALLO: docker cp
+--- cp_falla (exit=1)
+    DB desechable de esta ejecución: restore_check_098_1796285129_1203926316
+    origen=8681151B requerido≈11196KB libre_host=4798968KB
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285129_1203926316/backup.dump ==
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=e226d0aab87a7406cecf851adb780de35d7d3a51ad5efdc14fd2119abdc96fae
+    Error response from daemon: injected cp failure
+  PASS: exit != 0
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 7. FALLO: copia corrupta (checksum host != contenedor)
+--- cp_corrupta (exit=1)
+    DB desechable de esta ejecución: restore_check_098_1796285131_2015911272
+    origen=8681151B requerido≈11196KB libre_host=4798964KB
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285131_2015911272/backup.dump ==
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=fe0010c8a3f6e1831c194619d4c4b544519e3a93d0c8a7f171dd3c94df05b549
+    ERROR: checksum host (678c3e4f2795ad12d7872c5708d64bfeeba0f8cfb563b3ec00de4d72afb6060c) != contenedor (fe0010c8a3f6e1831c194619d4c4b544519e3a93d0c8a7f171dd3c94df05b549) — copia corrupta
+  PASS: exit != 0 por checksum
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 8. FALLO: espacio insuficiente en PGDATA del contenedor
+--- espacio (exit=1)
+    DB desechable de esta ejecución: restore_check_098_1796285133_219401238
+    origen=8681151B requerido≈11196KB libre_host=4798960KB
+    
+    == pg_dump -Fc srcdb -> ctr-db:/ctr/tmp/orion_pgcheck_1796285133_219401238/backup.dump ==
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=14516abd0ee5109414038dbe0774b46178563c1d05da9c1ef46bff9a215fa1c4
+    copia al host verificada: sha256=14516abd0ee5109414038dbe0774b46178563c1d05da9c1ef46bff9a215fa1c4
+    libre_PGDATA=10KB requerido≈11208KB
+    ERROR: espacio insuficiente en PGDATA (10KB < 11208KB)
+  PASS: exit != 0 por espacio
+  PASS: la desechable NO llegó a crearse
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 9. FALLO: colisión de nombre (base preexistente ajena con el mismo nombre)
+--- colision (exit=1)
+    DB desechable de esta ejecución: restore_check_098_fijo
+    ERROR: colisión: ya existe la base restore_check_098_fijo — abortando sin tocarla
+  PASS: exit != 0 por colisión
+  PASS: la base colisionante sigue existiendo con sus 3 filas (NO borrada)
+  PASS: no hay backup definitivo
+  PASS: sin temporales en el contenedor
+
+### 10. FALLO: DUMP_FILE ya existe (no se sobrescribe)
+--- existente (exit=1)
+    ERROR: DUMP_FILE ya existe en el host (/tmp/orion_pgtest_B9cOBw/host/backups/previo.dump): no se sobrescribe
+  PASS: exit != 0
+  PASS: contenido previo conservado
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 11. FALLO: tabla sentinela inexistente (tras CREATE → DROP)
+--- sentinela (exit=1)
+    dump (contenedor) OK: 10161 bytes, 4 tablas, sha256=c293c143b7d08ad3b1bf3d0e7d875fcb8995069e2cff2c059565e117b4dac97a
+    copia al host verificada: sha256=c293c143b7d08ad3b1bf3d0e7d875fcb8995069e2cff2c059565e117b4dac97a
+    libre_PGDATA=4798936KB requerido≈11208KB
+    
+    == CREATE DATABASE restore_check_098_1796285136_2255616851 ==
+    CREATE DATABASE
+    ERROR:  no existe la relaci�n �no_existe_tabla�
+    L�NEA 1: SELECT count(*) FROM no_existe_tabla;
+                                  ^
+    
+    == DROP DATABASE restore_check_098_1796285136_2255616851 (solo la desechable creada por esta ejecución) ==
+    DROP DATABASE
+  PASS: exit != 0
+  PASS: desechable creada y luego borrada
+  PASS: no hay backup definitivo
+  PASS: ninguna base restore_check_098_* residual
+  PASS: base ajena intacta (7 filas)
+  PASS: sin temporales en el contenedor
+  PASS: sin .partial en el host
+
+### 12. ÉXITO modo local (sin PG_CONTAINER)
+--- local (exit=0)
+    == ENSAYO COMPLETO — backup host: /tmp/orion_pgtest_B9cOBw/host/backups/local.dump sha256=86757e20de10f7a2780103106bfb5d1c70e151bd0a4565512d45d3687bfaef1f ==
+    
+    == DROP DATABASE restore_check_098_1796285139_1197427463 (solo la desechable creada por esta ejecución) ==
+    DROP DATABASE
+  PASS: exit 0 y backup en el host
+  PASS: sin temporales locales propios
+  PASS: ninguna base restore_check_098_* residual
+
+### 13. CONTROL NEGATIVO: el script ANTERIOR (5da5120) en modo contenedor
+--- script anterior (exit=1)
+    pg_restore: cannot access '/tmp/orion_pgtest_B9cOBw/host/backups/old.dump': No such file or directory
+    ERROR: pg_restore -l no lista tablas — dump no verificado
+    
+    == DROP DATABASE restore_check_098_1796285141_1100622653 (solo la desechable creada por esta ejecución) ==
+    DROP DATABASE
+  PASS: el script anterior FALLA en modo contenedor (ruta host invisible en el contenedor)
+  PASS: el fallo es de ruta del host
+  PASS: backup verificado del ensayo 1 conservado y sin cambios
+
+RESULTADO: pass=76 fail=0 skip=0

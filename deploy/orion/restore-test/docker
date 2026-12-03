@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Shim de `docker` SOLO PARA ENSAYO (sin Docker en este equipo). Emula un
+# contenedor con sistema de archivos SEPARADO del host:
+#   - rutas del contenedor = /ctr/...  -> se proyectan a $CSANDBOX/ctr/...
+#   - cualquier argumento de `exec` que contenga $HOST_FORBID (raíz de rutas
+#     del host) falla como "No such file or directory": un comando ejecutado
+#     "en el contenedor" no puede ver rutas del host.
+#   - `cp` solo admite NAME:/ctr/... <-> ruta del host.
+# Inyección de fallos (variables SHIM_*), documentada en el informe:
+#   SHIM_TRUNC_DUMP=1   trunca el dump a 100 B tras pg_dump (dump corrupto)
+#   SHIM_FAIL_LIST=1    pg_restore -l falla
+#   SHIM_FAIL_RESTORE=1 pg_restore -d falla (tras listar bien)
+#   SHIM_FAIL_CP=1      docker cp falla
+#   SHIM_CORRUPT_CP=1   docker cp deja el destino con un byte distinto
+#   SHIM_DF_KB=<n>      df -Pk en el contenedor devuelve <n> KB libres
+set -u
+: "${CSANDBOX:?}" "${HOST_FORBID:?}"
+map(){ case "$1" in /ctr/*) printf '%s' "$CSANDBOX$1";; *) printf '%s' "$1";; esac; }
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  exec)
+    while [ "${1:-}" = "-i" ] || [ "${1:-}" = "-t" ] || [ "${1:-}" = "-it" ]; do shift; done
+    shift # nombre del contenedor
+    args=()
+    for a in "$@"; do
+      case "$a" in *"$HOST_FORBID"*) echo "$1: cannot access '$a': No such file or directory" >&2; exit 1;; esac
+      args+=("$(map "$a")")
+    done
+    prog="${args[0]}"
+    if [ "$prog" = "df" ] && [ -n "${SHIM_DF_KB:-}" ]; then
+      printf 'Filesystem 1024-blocks Used Available Capacity Mounted\nx 1 1 %s 1%% /\n' "$SHIM_DF_KB"; exit 0
+    fi
+    if [ "$prog" = "pg_restore" ]; then
+      for x in "${args[@]}"; do [ "$x" = "-l" ] && [ -n "${SHIM_FAIL_LIST:-}" ] && { echo "pg_restore: error: injected list failure" >&2; exit 1; }; done
+      for x in "${args[@]}"; do [ "$x" = "-d" ] && [ -n "${SHIM_FAIL_RESTORE:-}" ] && { echo "pg_restore: error: injected restore failure" >&2; exit 1; }; done
+    fi
+    "${args[@]}"; rc=$?
+    if [ "$prog" = "pg_dump" ] && [ $rc -eq 0 ] && [ -n "${SHIM_TRUNC_DUMP:-}" ]; then
+      for ((i=0;i<${#args[@]};i++)); do [ "${args[$i]}" = "-f" ] && head -c 100 "${args[$((i+1))]}" > "${args[$((i+1))]}.t" && mv "${args[$((i+1))]}.t" "${args[$((i+1))]}"; done
+    fi
+    exit $rc ;;
+  cp)
+    src="$1"; dst="$2"
+    [ -n "${SHIM_FAIL_CP:-}" ] && { echo "Error response from daemon: injected cp failure" >&2; exit 1; }
+    case "$src" in *:/ctr/*) s="$(map "/ctr/${src#*:/ctr/}")"; cp "$s" "$dst" || exit 1
+      [ -n "${SHIM_CORRUPT_CP:-}" ] && printf 'X' >> "$dst"; exit 0;;
+      *) echo "shim: solo se admite NAME:/ctr/... -> host" >&2; exit 2;; esac ;;
+  *) echo "shim: subcomando no soportado: $cmd" >&2; exit 2 ;;
+esac
