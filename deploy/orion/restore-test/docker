@@ -21,6 +21,8 @@
 #   SHIM_FAIL_RM=1      `rm` de temporales orion_pgcheck_* falla (exit 1, no borra)
 #   SHIM_FAIL_RMDIR=1   `rmdir` de orion_pgcheck_* falla (exit 1, no borra)
 #   SHIM_RM_LIES=1      `rm` sale con 0 pero NO borra (la verificación de ausencia debe detectarlo)
+#   SHIM_EXEC_DOWN_CHECK=1  `docker exec … sh -c` (comprobación de ausencia) falla con exit 125 (daemon caído); rm/rmdir sí funcionan
+#   SHIM_EXEC_DOWN_TEST=1  `docker exec … test -e` falla con exit 125 (usado para el control negativo del script anterior)
 #   SHIM_RO_TMP=1       `test -w` sobre /ctr/tmp falla (sin permiso de escritura)
 set -u
 : "${CSANDBOX:?}" "${HOST_FORBID:?}"
@@ -36,6 +38,8 @@ case "$cmd" in
       args+=("$(map "$a")")
     done
     prog="${args[0]}"
+    if [ "$prog" = "test" ] && [ "${args[1]:-}" = "-e" ] && [ -n "${SHIM_EXEC_DOWN_TEST:-}" ]; then echo "Cannot connect to the Docker daemon (injected)" >&2; exit 125; fi
+    if [ "$prog" = "sh" ] && [ -n "${SHIM_EXEC_DOWN_CHECK:-}" ]; then echo "Cannot connect to the Docker daemon (injected)" >&2; exit 125; fi
     if [[ "${args[*]}" == *orion_pgcheck_* ]]; then
       if [ "$prog" = "rm" ] && [ -n "${SHIM_FAIL_RM:-}" ]; then echo "rm: cannot remove: injected failure" >&2; exit 1; fi
       if [ "$prog" = "rm" ] && [ -n "${SHIM_RM_LIES:-}" ]; then exit 0; fi

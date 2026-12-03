@@ -166,6 +166,11 @@ Ahora, en modo contenedor, las rutas están SEPARADAS:
   (o salen 0 pero la ruta sigue existiendo) → exit ≠ 0, sin «ENSAYO COMPLETO»,
   rutas residuales exactas, «NO continuar hacia 098» y backup del host íntegro.
   Solo se tocan rutas propias (`orion_pgcheck_<RUN_ID>`).
+- **Un fallo de `docker exec` al comprobar la ausencia NO es ausencia** (TANGO
+  7393899178): la comprobación (`sh -c '[ -e "$1" ] …' → absent|present`) debe
+  terminar con código 0 y responder exactamente `absent`. Si el comando falla
+  (daemon caído, contenedor parado, exit 125/126/127…) la ruta se informa como
+  `NO VERIFICADA`, exit ≠ 0, sin «ENSAYO COMPLETO» y «NO continuar hacia 098».
 - `trap` en toda salida limpia SOLO lo propio: DROP de la desechable creada
   aquí, `rm -f` del dump propio + `rmdir` del directorio propio (nunca
   `rm -rf`), `rm -f` del temporal propio del host.
@@ -173,7 +178,7 @@ Ahora, en modo contenedor, las rutas están SEPARADAS:
 **Ensayo ejecutado** (`deploy/orion/restore-test/run-container-sim.sh`,
 log `resultado-ensayo.log`): PostgreSQL 18.1 desechable real + shim `docker`
 con sistemas de archivos host/contenedor separados (rutas `/ctr/*` solo
-visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **206 pass /
+visibles "dentro"; cualquier ruta del host pasada a `exec` falla). **220 pass /
 0 fail / 0 skip**: éxito contenedor y local; fallos de base origen, dump
 truncado, listado, listado parcial (línea TABLE + exit ≠ 0), restauración,
 `docker cp`, copia corrupta, espacio PGDATA, espacio y permisos de
@@ -192,7 +197,9 @@ igualmente), restauración + DROP fallidos; el control negativo de `432488b`
 devuelve exit 0 con la base residual viva. Añadidos (TANGO 7393744842): fallo
 de `rm`, fallo de `rmdir`, `rm` que sale 0 sin borrar, camino correcto con
 verificación previa al mensaje final, y control negativo de `2deddbe`
-(exit 0 con el dump residual en el contenedor).
+(exit 0 con el dump residual en el contenedor). Añadidos (TANGO 7393899178):
+caída de `docker exec` durante la verificación de ausencia, camino normal
+final y control negativo de `f366027` (exit 0 con la ausencia sin verificar).
 
 **LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
 ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16

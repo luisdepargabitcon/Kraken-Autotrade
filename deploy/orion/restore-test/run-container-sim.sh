@@ -291,7 +291,7 @@ else
 fi
 chk "sin bases residuales tras los controles y base ajena intacta" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
 
-ctr_paths(){ echo "$OUT" | sed -n 's/.*RESIDUALES en el contenedor ([^)]*): \(.*\)\. NO continuar.*/\1/p' | head -1; }
+ctr_paths(){ echo "$OUT" | sed -n 's/.*en el contenedor ([^)]*): \(.*\)\. NO continuar.*/\1/p' | head -1 | grep -o '/ctr/tmp/[^ ;]*' | tr '\n' ' '; }
 real_ctr(){ for q in $1; do printf '%s ' "$CSANDBOX$q"; done; }
 
 echo; echo "### 30. camino correcto: temporales del contenedor borrados y verificados ausentes ANTES del mensaje final"
@@ -332,3 +332,31 @@ else
   ko "no se pudo obtener el script 2deddbe de git"
 fi
 chk "sin residuos propios tras los controles; base ajena intacta" '[ "$(ctr_leftovers)" = "0" ] && [ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
+
+echo; echo "### 33. CAÍDA de docker exec durante la verificación de ausencia (rm sí funcionó)"
+D33="$HOSTROOT/backups/p33.dump"
+run exec_caido env $CE SHIM_EXEC_DOWN_CHECK=1 DUMP_FILE="$D33"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+chk "ruta marcada NO VERIFICADA, visible, y «NO continuar hacia 098»" 'echo "$OUT" | grep -q "NO VERIFICADA" && echo "$OUT" | grep -q "orion_pgcheck_" && echo "$OUT" | grep -q "NO continuar hacia 098"'
+chk "se listan tanto el dump como el directorio como no verificados" '[ "$(echo "$OUT" | grep -o "NO VERIFICADA" | wc -l)" -ge 2 ]'
+chk "backup íntegro conservado en el host (SHA verificado) y se informa" '[ -s "$D33" ] && pg_restore -l "$D33" | grep -q "TABLE " && [ "$(sha256sum "$D33" | cut -d" " -f1)" = "$(echo "$OUT" | sed -n "s/.*copia al host verificada: sha256=//p")" ] && echo "$OUT" | grep -q "se conserva íntegro"'
+chk "la base desechable se borró y la ajena sigue intacta" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
+chk "directorio ajeno preexistente intacto" '[ "$(cat "$CSANDBOX/ctr/tmp/orion_pgcheck_otro/centinela.txt")" = "AJENO" ]'
+chk "(el rm sí había funcionado: no queda nada en el sandbox, pero el script no lo da por verificado)" '[ "$(ctr_leftovers)" = "0" ]'
+
+echo; echo "### 34. CONTROL NEGATIVO: el script f366027 toma el fallo de docker exec por ausencia (defecto reproducido)"
+git -C "$HERE" show f366027:deploy/orion/pg-restore-check.sh > "$WORK/prev4.sh" 2>/dev/null || true
+if [ -s "$WORK/prev4.sh" ]; then
+  RC=0; OUT="$(env PATH="$WORK/shimbin:$PATH" PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata SHIM_EXEC_DOWN_TEST=1 DUMP_FILE="$HOSTROOT/backups/p34.dump" bash "$WORK/prev4.sh" 2>&1)" || RC=$?
+  echo "--- script f366027 (exit=$RC)"; echo "$OUT" | tail -3 | sed 's/^/    /'
+  chk "el script anterior sale con exit 0 y «ENSAYO COMPLETO» sin haber verificado la ausencia (defecto)" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO" && echo "$OUT" | grep -q "Cannot connect to the Docker daemon"'
+else
+  ko "no se pudo obtener el script f366027 de git"
+fi
+
+echo; echo "### 35. camino normal tras las correcciones"
+D35="$HOSTROOT/backups/p35.dump"
+run normal_final env $CE DUMP_FILE="$D35"
+chk "exit 0, «ENSAYO COMPLETO», backup legible, sin residuos" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO" && [ -s "$D35" ] && pg_restore -l "$D35" | grep -q "TABLE " && [ "$(ctr_leftovers)" = "0" ]'
+common

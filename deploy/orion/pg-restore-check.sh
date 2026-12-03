@@ -39,6 +39,9 @@
 #     del contenedor (dump + directorio): si rm/rmdir fallan o la ruta sigue
 #     existiendo, exit != 0, sin "ENSAYO COMPLETO", rutas residuales exactas y
 #     «NO continuar hacia 098»; el backup del host se conserva.
+#   - Un fallo de `docker exec` al comprobar la ausencia NO equivale a ausencia:
+#     la comprobación debe terminar con código 0 y responder "absent"; si no,
+#     la ruta se informa como NO VERIFICADA, exit != 0 y sin "ENSAYO COMPLETO".
 #   - El trap limpia SIEMPRE lo propio: DROP solo de la desechable creada aquí,
 #     temporales propios del contenedor y del host. El backup verificado se
 #     conserva.
@@ -105,22 +108,50 @@ residual_msg(){
 # Borra SOLO los temporales propios del contenedor (dump + directorio) y VERIFICA
 # su ausencia. Devuelve 0 solo si ambos han desaparecido; CTR_RESIDUAL lista las
 # rutas exactas que quedan.
+# Estado de una ruta del contenedor: 0=ausente VERIFICADA, 1=presente, 2=NO VERIFICADA.
+# Un fallo de `docker exec` (daemon caído, contenedor parado, exit 125/126/127…)
+# NUNCA se interpreta como ausencia: la comprobación debe terminar con código 0
+# y responder exactamente "absent" o "present".
+ctr_state(){
+  local out rc=0
+  out="$(cexec sh -c 'if [ -e "$1" ]; then echo present; else echo absent; fi' _ "$1")" || rc=$?
+  [ "$rc" = "0" ] || return 2
+  case "$(printf '%s' "$out" | tr -d '[:space:]')" in
+    absent) return 0 ;;
+    present) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+# Borra SOLO los temporales propios del contenedor (dump + directorio) y VERIFICA
+# su ausencia con ctr_state. Devuelve 0 solo si ambos están ausentes VERIFICADOS;
+# CTR_RESIDUAL lista las rutas que siguen presentes o cuya ausencia no se pudo verificar.
 clean_ctr(){
   CTR_RESIDUAL=""
+  local st
   if [ "$CDUMP_MADE" = "1" ]; then
     cexec rm -f "$CDUMP" || true
-    if cexec test -e "$CDUMP"; then CTR_RESIDUAL="$CDUMP"; else CDUMP_MADE=0; fi
+    st=0; ctr_state "$CDUMP" || st=$?
+    case "$st" in
+      0) CDUMP_MADE=0 ;;
+      1) CTR_RESIDUAL="$CDUMP" ;;
+      *) CTR_RESIDUAL="$CDUMP [NO VERIFICADA: fallo de docker exec al comprobar]" ;;
+    esac
   fi
   if [ "$CDIR_MADE" = "1" ]; then
     case "$CDIR" in
       */orion_pgcheck_${RUN_ID}) cexec rmdir "$CDIR" || true ;;
     esac
-    if cexec test -e "$CDIR"; then CTR_RESIDUAL="${CTR_RESIDUAL:+$CTR_RESIDUAL }$CDIR"; else CDIR_MADE=0; fi
+    st=0; ctr_state "$CDIR" || st=$?
+    case "$st" in
+      0) CDIR_MADE=0 ;;
+      1) CTR_RESIDUAL="${CTR_RESIDUAL:+$CTR_RESIDUAL; }$CDIR" ;;
+      *) CTR_RESIDUAL="${CTR_RESIDUAL:+$CTR_RESIDUAL; }$CDIR [NO VERIFICADA: fallo de docker exec al comprobar]" ;;
+    esac
   fi
   [ -z "$CTR_RESIDUAL" ]
 }
 ctr_residual_msg(){
-  printf 'ERROR: temporales propios RESIDUALES en el contenedor (%s): %s. NO continuar hacia 098. Borrar manualmente SOLO esas rutas.
+  printf 'ERROR: temporales propios RESIDUALES o NO VERIFICADOS en el contenedor (%s): %s. NO continuar hacia 098. Borrar manualmente SOLO esas rutas.
 ' "${PG_CONTAINER:-local}" "$CTR_RESIDUAL" >&2
   [ -n "${HOST_DUMP_PROMOTED:-}" ] && printf 'INFO: el backup verificado del host se conserva íntegro en %s
 ' "$HOST_DUMP" >&2
