@@ -15,6 +15,9 @@
 #   SHIM_DF_KB=<n>      df -Pk sobre PGDATA (/ctr/pgdata) devuelve <n> KB libres
 #   SHIM_DF_TMP_KB=<n>  df -Pk sobre CONTAINER_TMP (/ctr/tmp) devuelve <n> KB libres
 #   SHIM_LIST_PARTIAL=1 pg_restore -l imprime una línea TABLE y sale con código 1
+#   SHIM_FAIL_DROP=1    psql -c "DROP DATABASE…" falla siempre (la base desechable queda)
+#   SHIM_FAIL_DROP_ONCE=1  el primer DROP falla y los siguientes funcionan
+#   SHIM_FAIL_VERIFY=1  tras un DROP correcto, la consulta de ausencia en pg_database falla
 #   SHIM_RO_TMP=1       `test -w` sobre /ctr/tmp falla (sin permiso de escritura)
 set -u
 : "${CSANDBOX:?}" "${HOST_FORBID:?}"
@@ -30,6 +33,17 @@ case "$cmd" in
       args+=("$(map "$a")")
     done
     prog="${args[0]}"
+    if [ "$prog" = "psql" ]; then
+      joined=" ${args[*]} "
+      case "$joined" in
+        *"DROP DATABASE"*)
+          if [ -n "${SHIM_FAIL_DROP:-}" ]; then echo "ERROR:  injected DROP failure" >&2; exit 1; fi
+          if [ -n "${SHIM_FAIL_DROP_ONCE:-}" ] && [ ! -e "$CSANDBOX/.drop_once" ]; then touch "$CSANDBOX/.drop_once"; echo "ERROR:  injected first DROP failure" >&2; exit 1; fi
+          "${args[@]}"; rc=$?; [ $rc -eq 0 ] && touch "$CSANDBOX/.dropped"; exit $rc ;;
+        *"FROM pg_database WHERE datname='restore_check_098_"*)
+          if [ -n "${SHIM_FAIL_VERIFY:-}" ] && [ -e "$CSANDBOX/.dropped" ]; then echo "ERROR:  injected verify failure" >&2; exit 1; fi ;;
+      esac
+    fi
     if [ "$prog" = "df" ]; then
       last="${args[$((${#args[@]}-1))]}"
       kb=""

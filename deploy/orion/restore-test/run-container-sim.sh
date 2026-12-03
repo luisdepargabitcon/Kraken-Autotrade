@@ -190,7 +190,7 @@ bg s2 PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp P
 wait
 chk "exactamente UNA ejecución termina con exit 0" '[ "$(( $(cat "$WORK/s1.rc") == 0 )) $(( $(cat "$WORK/s2.rc") == 0 ))" = "1 0" ] || [ "$(( $(cat "$WORK/s1.rc") == 0 )) $(( $(cat "$WORK/s2.rc") == 0 ))" = "0 1" ]'
 chk "el backup definitivo existe y es legible (no sobrescrito/corrupto)" '[ -s "$SAME" ] && pg_restore -l "$SAME" | grep -q "TABLE "'
-chk "el SHA del backup coincide con el declarado por la ejecución ganadora" 'W=$([ "$(cat "$WORK/s1.rc")" = "0" ] && echo s1 || echo s2); [ "$(sha256sum "$SAME" | cut -d" " -f1)" = "$(sed -n "s/.*backup host: .* sha256=//p" "$WORK/$W.out" | sed "s/ ==//")" ]'
+chk "el SHA del backup coincide con el declarado por la ejecución ganadora" 'W=$([ "$(cat "$WORK/s1.rc")" = "0" ] && echo s1 || echo s2); [ "$(sha256sum "$SAME" | cut -d" " -f1)" = "$(grep "ENSAYO COMPLETO" "$WORK/$W.out" | grep -o "sha256=[0-9a-f]*" | cut -d= -f2)" ]'
 common
 
 echo; echo "### 23. CONCURRENCIA: una ejecución falla mientras otra tiene éxito"
@@ -224,3 +224,69 @@ if [ -s "$WORK/prev.sh" ]; then
 else
   ko "no se pudo obtener el script bf6eac2 de git"
 fi
+
+resid_name(){ echo "$OUT" | sed -n 's/^DB desechable de esta ejecución: //p' | head -1; }
+drop_direct(){ [ -n "$1" ] && psql -d postgres -q -c "DROP DATABASE IF EXISTS \"$1\";" >/dev/null 2>&1; }
+no_listo(){ ! echo "$OUT" | grep -q "ENSAYO COMPLETO"; }
+
+echo; echo "### 25. DROP de la desechable FALLA tras restauración correcta"
+D25="$HOSTROOT/backups/p25.dump"; rm -f "$CSANDBOX/.dropped" "$CSANDBOX/.drop_once"
+run drop_falla env $CE SHIM_FAIL_DROP=1 DUMP_FILE="$D25"
+N25="$(resid_name)"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+chk "se muestra el nombre de la base residual y la orden de no avanzar a 098" 'echo "$OUT" | grep -q "RESIDUAL \"$N25\"" && echo "$OUT" | grep -q "NO continuar hacia 098"'
+chk "la base residual existe realmente (no se perdió el rastro)" '[ "$(psql -d postgres -tAc "SELECT count(*) FROM pg_database WHERE datname='"'"'$N25'"'"';" | tr -d "[:space:]")" = "1" ]'
+chk "el dump íntegro se conserva en el host y es legible" '[ -s "$D25" ] && pg_restore -l "$D25" | grep -q "TABLE "'
+chk "el SHA del dump conservado coincide con el verificado" '[ "$(sha256sum "$D25" | cut -d" " -f1)" = "$(echo "$OUT" | sed -n "s/.*copia al host verificada: sha256=//p")" ]'
+chk "se informa que el backup se conserva" 'echo "$OUT" | grep -q "se conserva íntegro"'
+chk "base ajena intacta (7 filas)" '[ "$(ajena)" = "7" ]'
+chk "sin temporales propios en contenedor ni host" '[ "$(ctr_leftovers)" = "0" ] && [ -z "$(ls "$HOSTROOT/backups" | grep "p25.dump.partial" || true)" ]'
+drop_direct "$N25"
+
+echo; echo "### 26. DROP correcto pero la VERIFICACIÓN de ausencia FALLA"
+D26="$HOSTROOT/backups/p26.dump"; rm -f "$CSANDBOX/.dropped" "$CSANDBOX/.drop_once"
+run verificacion_falla env $CE SHIM_FAIL_VERIFY=1 DUMP_FILE="$D26"
+N26="$(resid_name)"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+chk "se muestra el nombre de la base afectada" 'echo "$OUT" | grep -q "RESIDUAL \"$N26\""'
+chk "el dump íntegro se conserva y es legible" '[ -s "$D26" ] && pg_restore -l "$D26" | grep -q "TABLE "'
+chk "base ajena intacta (7 filas)" '[ "$(ajena)" = "7" ]'
+chk "sin temporales propios" '[ "$(ctr_leftovers)" = "0" ] && [ -z "$(ls "$HOSTROOT/backups" | grep "p26.dump.partial" || true)" ]'
+drop_direct "$N26"; rm -f "$CSANDBOX/.dropped"
+
+echo; echo "### 27. El primer DROP falla y el reintento del trap lo consigue: aun así exit != 0"
+D27="$HOSTROOT/backups/p27.dump"; rm -f "$CSANDBOX/.dropped" "$CSANDBOX/.drop_once"
+run drop_una_vez env $CE SHIM_FAIL_DROP_ONCE=1 DUMP_FILE="$D27"
+chk "exit != 0 (el fallo no se enmascara por el reintento)" '[ "$RC" != "0" ]'
+chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+chk "tras el reintento no queda ninguna restore_check_098_*" '[ -z "$(dbs)" ]'
+chk "dump íntegro conservado" '[ -s "$D27" ] && pg_restore -l "$D27" | grep -q "TABLE "'
+chk "base ajena intacta (7 filas)" '[ "$(ajena)" = "7" ]'
+rm -f "$CSANDBOX/.drop_once"
+
+echo; echo "### 28. Fallo de restauración + DROP que falla: nombre residual visible, sin backup promovido"
+D28="$HOSTROOT/backups/p28.dump"; rm -f "$CSANDBOX/.dropped" "$CSANDBOX/.drop_once"
+run restauracion_y_drop env $CE SHIM_FAIL_RESTORE=1 SHIM_FAIL_DROP=1 DUMP_FILE="$D28"
+N28="$(resid_name)"
+chk "exit != 0" '[ "$RC" != "0" ]'
+chk "NO aparece «ENSAYO COMPLETO»" 'no_listo'
+chk "se muestra el nombre de la base residual" 'echo "$OUT" | grep -q "RESIDUAL \"$N28\""'
+chk "el backup NO se promovió (restauración no verificada)" '[ ! -e "$D28" ]'
+chk "base ajena intacta (7 filas)" '[ "$(ajena)" = "7" ]'
+drop_direct "$N28"
+chk "tras limpieza manual dirigida solo a la residual, no queda ninguna" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'
+
+echo; echo "### 29. CONTROL NEGATIVO: el script de 432488b devuelve ÉXITO aunque el DROP falle (defecto reproducido)"
+git -C "$HERE" show 432488b:deploy/orion/pg-restore-check.sh > "$WORK/prev2.sh" 2>/dev/null || true
+if [ -s "$WORK/prev2.sh" ]; then
+  RC=0; OUT="$(env PATH="$WORK/shimbin:$PATH" PG_CONTAINER=ctr-db PG_USER=postgres SRC_DB=srcdb CONTAINER_TMP=/ctr/tmp PGDATA_DF=/ctr/pgdata SHIM_FAIL_DROP=1 DUMP_FILE="$HOSTROOT/backups/p29.dump" bash "$WORK/prev2.sh" 2>&1)" || RC=$?
+  N29="$(resid_name)"
+  echo "--- script 432488b (exit=$RC)"; echo "$OUT" | tail -3 | sed 's/^/    /'
+  chk "el script anterior sale con exit 0 y «ENSAYO COMPLETO» con la base residual viva (defecto)" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO" && [ "$(psql -d postgres -tAc "SELECT count(*) FROM pg_database WHERE datname='"'"'$N29'"'"';" | tr -d "[:space:]")" = "1" ]'
+  drop_direct "$N29"
+else
+  ko "no se pudo obtener el script 432488b de git"
+fi
+chk "sin bases residuales tras los controles y base ajena intacta" '[ -z "$(dbs)" ] && [ "$(ajena)" = "7" ]'

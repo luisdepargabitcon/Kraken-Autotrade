@@ -32,6 +32,9 @@
 #   - El directorio temporal del contenedor se crea con mkdir ATÓMICO (sin -p);
 #     si ya existe se aborta sin tocarlo. La limpieza borra solo los archivos
 #     creados por esta ejecución y usa rmdir (nunca rm -rf).
+#   - El DROP de la desechable y la verificación de su ausencia son parte de la
+#     condición de éxito: si fallan, exit != 0, sin "ENSAYO COMPLETO", se
+#     muestra el nombre de la base residual y el backup íntegro se conserva.
 #   - El trap limpia SIEMPRE lo propio: DROP solo de la desechable creada aquí,
 #     temporales propios del contenedor y del host. El backup verificado se
 #     conserva.
@@ -78,12 +81,29 @@ fi
 CDUMP="${CDIR}/backup.dump"
 
 CREATED=0; CDIR_MADE=0; CDUMP_MADE=0
+
+# DROP de la desechable PROPIA + verificación de ausencia. Devuelve 0 solo si
+# el DROP terminó bien Y la base ya no figura en pg_database. Nunca toca otra base.
+drop_scratch(){
+  psqlx $PSQL_ADMIN -c "DROP DATABASE IF EXISTS \"${DB}\";" || return 1
+  local left
+  left="$(psqlx $PSQL_ADMIN -tAc "SELECT count(*) FROM pg_database WHERE datname='${DB}';" | tr -d '[:space:]')" || return 1
+  [ "$left" = "0" ] || return 1
+  CREATED=0
+}
+residual_msg(){
+  printf 'ERROR: la base desechable RESIDUAL "%s" no pudo borrarse o no se pudo verificar su ausencia. NO continuar hacia 098. Revisar y borrar SOLO esa base manualmente: DROP DATABASE "%s";
+' "$DB" "$DB" >&2
+  [ -n "${HOST_DUMP_PROMOTED:-}" ] && printf 'INFO: el backup verificado del host se conserva íntegro en %s
+' "$HOST_DUMP" >&2
+}
+
 cleanup(){
   rc=$?
   set +e
   if [ "$CREATED" = "1" ]; then
     say "DROP DATABASE ${DB} (solo la desechable creada por esta ejecución)"
-    psqlx $PSQL_ADMIN -c "DROP DATABASE \"${DB}\";" || echo "WARN: no se pudo borrar ${DB} — borrarla manualmente" >&2
+    if ! drop_scratch; then residual_msg; [ "$rc" = "0" ] && rc=1; fi
   fi
   if [ "$CDUMP_MADE" = "1" ]; then cexec rm -f "$CDUMP" || echo "WARN: no se pudo borrar $CDUMP" >&2; fi
   if [ "$CDIR_MADE" = "1" ]; then cexec rmdir "$CDIR" || echo "WARN: $CDIR no vacío o no borrable: se conserva" >&2; fi
@@ -170,5 +190,10 @@ echo "restauración verificada: ${SENTINEL_TABLE}=$A, tablas=$TA en ambas"
 # 8) Solo ahora el backup del host pasa a definitivo.
 mv -n "$HOST_PARTIAL" "$HOST_DUMP"
 if [ -e "$HOST_PARTIAL" ]; then die "DUMP_FILE apareció durante la ejecución (otra ejecución concurrente): no se sobrescribe"; fi
-HOST_PARTIAL=""
-say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM"
+HOST_PARTIAL=""; HOST_DUMP_PROMOTED=1
+
+# 9) La desechable debe estar BORRADA y verificada ausente ANTES de declarar éxito.
+#    Si no: exit != 0, sin "ENSAYO COMPLETO", el backup íntegro del host se conserva.
+say "DROP DATABASE ${DB} + verificación de ausencia"
+if ! drop_scratch; then residual_msg; exit 1; fi
+say "ENSAYO COMPLETO — backup host: $HOST_DUMP sha256=$HSUM (base desechable ${DB} borrada y verificada ausente)"
