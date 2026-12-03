@@ -2,6 +2,7 @@
 // Diseño fiel a orion/design/Orion_prototipo_v2_aprobado.html con datos reales:
 // ninguna cifra del prototipo se copia; cada dato declara fuente y frescura.
 import { CONFIG, session, apiGet, fmtUsd, fmtPct, fmtTs, fmtDate, fmtNum, esc, assetName, validateApiBase, changeApiBase } from './core.js';
+import { BUILD } from './build-info.js';
 import { R, normCycle, normTicker, normFiscoOperation, normMarketContext } from './data.js';
 import { pairWithPersonalCode, refreshSessionIfNeeded, unpair } from './pair.js';
 import { syncCandleCloses, base100Series, closeReturns, sensitivity, periodDeltas, pearson } from './compare.js';
@@ -130,6 +131,9 @@ function marketContextFailureCause(res) {
   if (!res || res.state === 'ok') return null;
   if (res.state === 'error' && res.status) {
     if (res.status === 404) return 'el endpoint de contexto no existe en este servidor (404)';
+    const gw = res.data && typeof res.data === 'object' ? res.data.error : null;
+    if (res.status === 502 && gw === 'non_json_upstream') return 'el servidor de ORIÓN respondió algo que no es JSON (502 non_json_upstream): la ruta de contexto probablemente no existe en el servidor desplegado';
+    if (res.status === 502 && gw === 'upstream_unreachable') return 'el gateway no alcanza el servidor de ORIÓN (502 upstream_unreachable)';
     if (res.status >= 500) return `el servidor devolvió un error interno (HTTP ${res.status})`;
     return `el servidor respondió con error (HTTP ${res.status})`;
   }
@@ -139,7 +143,8 @@ function renderMarketContext(res, ids = {}) {
   const raw = res && res.state === 'ok' ? res.data : null;
   const ctx = raw ? normMarketContext(raw) : null;
   const ok = ctx?.evaluation?.status === 'ok';
-  const transportCause = marketContextFailureCause(res);
+  const transportCause = marketContextFailureCause(res)
+    || (res && res.state === 'ok' && !ctx ? 'la respuesta del servidor no contiene un contexto de mercado válido' : null);
   const id = { pill: 'mkt-zone-pill', note: 'mkt-zone-note', band: 'mkt-zone-band', trend: 'mkt-trend', support: 'mkt-support', resistance: 'mkt-resistance', ...ids };
   const pill = $( '#' + id.pill), note = $( '#' + id.note), band = $( '#' + id.band);
   const trendEl = id.trend ? $( '#' + id.trend) : null;
@@ -162,7 +167,7 @@ function renderMarketContext(res, ids = {}) {
       const reason = transportCause
         ? `Causa: ${transportCause}.`
         : ctx?.evaluation?.reason ? `Motivo: ${ZONE_REASON_LABELS[ctx.evaluation.reason] || ctx.evaluation.reason}.` : '';
-      note.textContent = `Sin evaluación verificable. ${reason} La banda muestra solo la leyenda de zonas, sin posición ni marcador.`;
+      note.textContent = `Sin evaluación verificable. ${reason} La banda muestra solo la leyenda de zonas, sin posición ni marcador. (Interfaz ${BUILD.versionName} · ${BUILD.versionCode})`;
     }
   }
   const lvlTxt = (lvl) => lvl
@@ -1324,6 +1329,7 @@ function openConfig() {
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="fiscal-detail-head"><h2>Configuración</h2><button class="fiscal-close" id="fclose">×</button></div>
     <p class="small muted">ORIÓN es una aplicación de solo lectura. No contiene ningún control capaz de operar.</p>
+    <p class="small muted" id="cfg-build">Interfaz instalada: ${esc(BUILD.versionName)} (versionCode ${esc(BUILD.versionCode)}) · canal ${esc(BUILD.channel)}</p>
     <label class="fl">Servidor</label><input class="inp" id="cfg-server" value="${esc(CONFIG.apiBase)}" spellcheck="false">
     <button class="btn ghost" id="cfg-save-server">Guardar servidor</button>
     <div class="divider"></div>

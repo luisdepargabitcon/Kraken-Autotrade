@@ -55,8 +55,8 @@ android {
         applicationId "com.orion.autotrade"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 15
-        versionName "0.4.8"
+        versionCode 16
+        versionName "0.4.9"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -118,3 +118,24 @@ gradle.taskGraph.whenReady { graph ->
         throw new GradleException('NEXA release signing: configure NXV2_KEYSTORE_PATH, NXV2_KEYSTORE_PASSWORD, NXV2_KEY_ALIAS and NXV2_KEY_PASSWORD in a secure local environment.')
     }
 }
+
+// Guardia de empaquetado (regresión Pixel 9): el APK 0.4.7 se compiló con
+// assets/public SIN sincronizar con web/ (faltaba `npx cap sync android`) y
+// llevaba la UI antigua. Esta tarea falla el build si algún archivo de web/
+// difiere de su copia empaquetada.
+tasks.register('verifyWebAssets') {
+  doLast {
+    def webDir = rootProject.file('../web')
+    def pubDir = file('src/main/assets/public')
+    if (!pubDir.exists()) throw new GradleException("assets/public no existe: ejecuta 'npx cap sync android' en orion/ antes de compilar.")
+    def sha = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+    def stale = []
+    webDir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+      def rel = webDir.toPath().relativize(f.toPath()).toString()
+      def packed = new File(pubDir, rel)
+      if (!packed.exists() || sha(packed) != sha(f)) stale << rel
+    }
+    if (stale) throw new GradleException("assets/public desactualizado respecto a web/ (${stale.size()} archivos, p.ej. ${stale.take(3)}). Ejecuta 'npx cap sync android' en orion/ y recompila.")
+  }
+}
+preBuild.dependsOn 'verifyWebAssets'
