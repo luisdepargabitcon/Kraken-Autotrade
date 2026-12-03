@@ -18,7 +18,7 @@ EXPRESAMENTE EXCLUIDA** (§7 es solo análisis separado).
 | Archivo del delta BFF (OBLIGATORIO, TANGO 7361956780) | `/opt/nexa-ro/bff/read-only-server.mjs` ← `deploy/orion/read-only-server.orion-readonly.mjs` @ PR #25, SHA-256 `1418ac54964a2cdacc6dd3d0b45ed623578322df70dc7ed4bcb7f40325b16dee`. Sin este cambio el BFF responde **403 `route_not_allowed`** a `/market/context/*` y la APK nunca llega al upstream. Servicio `nexa-readonly.service` (systemd), restart `systemctl restart nexa-readonly`. |
 | Versión ORIÓN instalada en staging | `deploy/orion/upstream/server/routes/orion.routes.ts` del paquete `e9b50a0`, SHA-256 `779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85` (checksum verificado en servidor según MANIFEST) |
 | BFF instalado en staging | `/opt/nexa-ro/bff/read-only-server.mjs`, SHA-256 `446e4b8b240189ac74b152e5bae179e9f1ede5fe835dd7e1d93d0f2aa761b555` (variante A, evidencia 7329963539) |
-| APK QA | release [`orion-v0.4.8-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases/tag/orion-v0.4.8-qa): etiqueta anotada → commit de compilación `605d89284d7b497bd803a16ebbff51e651ff8cbb` (checkout limpio), versionCode 15, SHA-256 `119781647f1db7ec9ffaa55c205066e5d1659c72e6b562a61533c3ae9d328a44`, firma `febafa0b…3b13a` (v2; mismo certificado que 0.4.7 verificado localmente), manifest `PROCEDENCIA-0.4.8-qa.json` en la release. `orion-v0.4.7-qa` queda OBSOLETA (etiqueta ≠ commit declarado, APK sin la UI nueva). |
+| APK QA | release [`orion-v0.4.9-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases/tag/orion-v0.4.9-qa): etiqueta anotada → commit de compilación `0488910bac5b7403e12cfa4d608463319d732a92` (checkout limpio), versionCode 16, SHA-256 `72b73a72fdc4934849db06f93e91fdff7a8b796859ac6c5339113bc73ff5a566`, firma `febafa0b…3b13a` (v2; idéntica a la de `orion-0.4.8-qa.apk` descargado y verificado), manifest `PROCEDENCIA-0.4.9-qa.json`. `orion-v0.4.7-qa` OBSOLETA; `0.4.8` queda superada por 0.4.9 (sin la guardia de assets ni la identidad visible). |
 
 **Dependencia dura**: el `orion.routes.ts` nuevo consulta
 `idca_cycle_observations` y `institutional_dca_orders.entry_source` →
@@ -200,6 +200,27 @@ verificación previa al mensaje final, y control negativo de `2deddbe`
 (exit 0 con el dump residual en el contenedor). Añadidos (TANGO 7393899178):
 caída de `docker exec` durante la verificación de ausencia, camino normal
 final y control negativo de `f366027` (exit 0 con la ausencia sin verificar).
+
+**Ensayo Docker real (autorizado como DESECHABLE por el propietario, #24
+7394743351 / #22 7394743836): NO EJECUTADO.** Bloqueo exacto: el entorno de
+trabajo no tiene Docker, Podman ni WSL (`docker`: command not found;
+`wsl -l` sin distribuciones), instalarlo exige privilegios de administrador,
+reinicio y varios GB que el equipo no tiene libres (≈4,7 GB), y no se accedió
+al VPS. Ningún resultado de este apartado se atribuye a Docker real: los 220
+casos del shim son SIMULACIÓN. Se entrega `deploy/orion/restore-test/
+run-docker-real.sh` (probado solo sintácticamente; sin Docker sale con exit 3 y
+«NO EJECUTADO»): proyecto Compose aislado único (`orionrt<ts><rand>`) con
+`krakenbot-staging-db` (`postgres:16-alpine`, credenciales y datos
+sintéticos) y `krakenbot-staging-app` (alpine mínima), sin puertos ni
+recursos de staging; ejecuta `pg-restore-check.sh` con `docker cp` real
+(éxito; origen inexistente, DUMP_FILE existente, CONTAINER_TMP inexistente,
+sentinela inexistente, directorio temporal ajeno; `.partial` ajeno;
+concurrencia), prueba `up -d --build --no-deps krakenbot-staging-app` (dry-run
+sin mencionar la db, app recreada, **ID y StartedAt de la db idénticos**,
+datos intactos, rollback acotado) y verifica que la limpieza no deja
+contenedores/volúmenes/redes/imágenes con la etiqueta de la pasada. Debe
+ejecutarse en un host con Docker y archivar la salida íntegra; **sigue siendo
+condición previa a la autorización de staging.**
 
 **LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
 ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16
