@@ -22,6 +22,14 @@ function fmtUsd(v: number | null | undefined): string {
   return `${prefix}$${v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// V3.2: Drawdown is stored as a positive magnitude. Display as negative.
+function fmtDrawdown(v: number | null | undefined, pct?: number | null | undefined): string {
+  if (v == null) return "—";
+  const mag = `$${v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (pct != null) return `-$${v.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${pct.toFixed(1)}%)`;
+  return `-${mag}`;
+}
+
 function fmtQty(v: number | null | undefined): string {
   if (v == null) return "—";
   return v.toLocaleString("es-ES", { minimumFractionDigits: 6, maximumFractionDigits: 8 });
@@ -74,6 +82,265 @@ function CycleVisualBar({
       )}
       <div className="absolute left-0 -top-1 text-[9px] text-muted-foreground -translate-x-0">BUY</div>
       <div className="absolute right-0 -top-1 text-[9px] text-muted-foreground">SELL</div>
+    </div>
+  );
+}
+
+function atrSourceLabel(source: string | null | undefined): string {
+  switch (source) {
+    case "current_atr": return "ATR actual";
+    case "persisted_atr": return "ATR persistido";
+    case "manual_fallback": return "Fallback manual";
+    case "none": return "Sin ATR";
+    default: return source ?? "—";
+  }
+}
+
+function modeLabel(mode: string | null | undefined): string {
+  switch (mode) {
+    case "adaptive_atr": return "Adaptive ATR";
+    case "manual": return "Manual";
+    default: return mode ?? "—";
+  }
+}
+
+function policySourceLabel(source: string | null | undefined): string {
+  switch (source) {
+    case "snapshot": return "Snapshot persistido";
+    case "legacy_config": return "Config global (legacy)";
+    default: return "—";
+  }
+}
+
+export function TrailingStateBlock({ cycle }: { cycle: any }) {
+  const ts = cycle.riskState?.trailing;
+  const policyEnabled = cycle.trailingPolicyEnabled;
+  const mode = cycle.trailingMode;
+  const atrSource = cycle.trailingAtrSource;
+  const atrPct = cycle.trailingAtrPct;
+  const smoothedAtrPct = cycle.trailingSmoothedAtrPct;
+  const policySource = cycle.trailingPolicySource;
+  const activationPrice = cycle.trailingActivationPrice;
+  const highestPrice = ts?.highestPriceSinceBuy ?? cycle.trailingHighestPrice;
+  const stopPrice = ts?.currentStopPrice ?? cycle.trailingStopPrice;
+  const effectiveStopPct = cycle.trailingEffectiveStopPct;
+  const profitFloor = cycle.trailingProfitFloorPrice;
+  const tickSize = cycle.trailingPriceTickSize;
+  const manualStopPct = cycle.trailingManualStopPct;
+  const activated = ts?.activated ?? false;
+  const reason = ts?.reason ?? cycle.trailingReason;
+  const activeExitRoute = cycle.activeExitRoute ?? ts?.activeExitRoute;
+  const makerState = cycle.riskState?.protectiveExit?.state ?? cycle.makerState;
+  const reviewRequired = cycle.requiresReview;
+
+  // Compute trailing distance
+  let trailingDistancePct: number | null = null;
+  if (highestPrice != null && stopPrice != null && highestPrice > 0) {
+    trailingDistancePct = ((highestPrice - stopPrice) / highestPrice) * 100;
+  }
+
+  // Compute activation progress
+  let activationProgressPct: number | null = null;
+  if (!activated && activationPrice != null && cycle.buyPrice != null && activationPrice > cycle.buyPrice) {
+    const current = cycle.currentBid ?? cycle.currentPrice;
+    if (current != null) {
+      activationProgressPct = Math.max(0, Math.min(100, ((current - cycle.buyPrice) / (activationPrice - cycle.buyPrice)) * 100));
+    }
+  }
+
+  // Derive precise operational state
+  let opState: string;
+  let opStateColor: string;
+  if (!policyEnabled) {
+    opState = "Desactivado";
+    opStateColor = "text-muted-foreground";
+  } else if (reviewRequired) {
+    opState = "Revisión requerida";
+    opStateColor = "text-red-400";
+  } else if (makerState === "TRIGGERED" || (activated && activeExitRoute === "TRAILING_MAKER" && makerState !== "MAKER_PENDING")) {
+    opState = "Cierre trailing disparado";
+    opStateColor = "text-amber-400";
+  } else if (activeExitRoute === "TRAILING_MAKER" || makerState === "MAKER_PENDING") {
+    opState = "Maker trailing pendiente";
+    opStateColor = "text-purple-400";
+  } else if (activated) {
+    opState = "Siguiendo máximo";
+    opStateColor = "text-amber-400";
+  } else {
+    opState = "Esperando objetivo V3";
+    opStateColor = "text-cyan-400";
+  }
+
+  return (
+    <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2 text-xs space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-amber-400">Trailing V3.1</span>
+        <span className={cn("font-mono text-[10px]", opStateColor)}>{opState}</span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1 text-muted-foreground">
+        <span>Modo: <span className="font-mono text-foreground">{modeLabel(mode)}</span></span>
+        <span>Origen política: <span className="font-mono text-foreground">{policySourceLabel(policySource)}</span></span>
+        <span>Precio activación: <span className="font-mono text-foreground">{fmtPrice(activationPrice)}</span></span>
+        <span>Profit floor: <span className="font-mono text-foreground">{fmtPrice(profitFloor)}</span></span>
+        <span>Precio máximo: <span className="font-mono text-foreground">{fmtPrice(highestPrice)}</span></span>
+        <span>Stop actual: <span className="font-mono text-foreground">{fmtPrice(stopPrice)}</span></span>
+        <span>Distancia efectiva: <span className="font-mono text-foreground">{effectiveStopPct != null ? `${effectiveStopPct.toFixed(4)}%` : "—"}</span></span>
+        <span>Distancia trailing: <span className="font-mono text-foreground">{trailingDistancePct != null ? `${trailingDistancePct.toFixed(4)}%` : "—"}</span></span>
+        <span>Stop manual: <span className="font-mono text-foreground">{manualStopPct != null ? `${manualStopPct.toFixed(4)}%` : "—"}</span></span>
+        <span>Tick size: <span className="font-mono text-foreground">{tickSize != null ? tickSize : "—"}</span></span>
+      </div>
+
+      {/* ATR values — show actual values, not just source */}
+      <div className="grid grid-cols-2 gap-1 text-muted-foreground border-t border-border/30 pt-1">
+        <span>ATR actual: <span className="font-mono text-foreground">{atrPct != null ? `${atrPct.toFixed(4)}%` : "Sin dato"}</span></span>
+        <span>ATR suavizado: <span className="font-mono text-foreground">{smoothedAtrPct != null ? `${smoothedAtrPct.toFixed(4)}%` : "Sin dato"}</span></span>
+        <span>Fuente ATR: <span className="font-mono text-foreground">{atrSourceLabel(atrSource)}</span></span>
+      </div>
+
+      {activated && reason && (
+        <div className="font-mono text-[10px] text-amber-400/80">{reason}</div>
+      )}
+
+      {!activated && policyEnabled && activationProgressPct != null && (
+        <div className="space-y-1">
+          <div className="text-[10px] text-muted-foreground">Progreso activación: {activationProgressPct.toFixed(1)}%</div>
+          <div className="h-1 w-full rounded bg-muted/40 overflow-hidden">
+            <div
+              className="h-full bg-cyan-500 rounded transition-all"
+              style={{ width: `${activationProgressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {cycle.activeExitRouteLabel && (
+        <div className="text-[10px] text-muted-foreground">
+          Ruta salida activa: <span className="text-foreground">{cycle.activeExitRouteLabel}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PerformanceBlock({ cycle }: { cycle: any }) {
+  const mfeNet = cycle.mfeNetUsd;
+  const maeNet = cycle.maeNetUsd;
+  const peakNet = cycle.peakNetPnlUsd;
+  const drawdownFromPeak = cycle.maxDrawdownFromPeakUsd;
+  const drawdownFromPeakPct = cycle.maxDrawdownFromPeakPct;
+  const maxPrice = cycle.highestObservedPrice;
+  const minPrice = cycle.lowestObservedPrice;
+  const targetBaselineNet = cycle.targetBaselineNetUsd;
+  const valuation = cycle.performanceValuationMode === "EXECUTABLE_TAKER_LIQUIDATION"
+    ? "Liquidación taker al best bid"
+    : cycle.performanceValuationMode ?? "—";
+  const markPriceSource = cycle.markPriceSource ?? "—";
+
+  return (
+    <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-2 text-xs space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-cyan-400">Rendimiento en curso</span>
+        <span className="text-[10px] text-muted-foreground">Valuación: {valuation}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1 text-muted-foreground">
+        <span>MFE neto: <span className="font-mono text-green-400">{fmtUsd(mfeNet)}</span></span>
+        <span>MAE neto: <span className="font-mono text-red-400">{fmtUsd(maeNet)}</span></span>
+        <span>Máximo beneficio observado: <span className="font-mono text-green-400">{fmtUsd(peakNet)}</span></span>
+        <span>Máxima caída desde el pico: <span className="font-mono text-red-400">{fmtDrawdown(drawdownFromPeak, drawdownFromPeakPct)}</span></span>
+        <span>Precio máximo observado: <span className="font-mono text-foreground">{fmtPrice(maxPrice)}</span></span>
+        <span>Precio mínimo observado: <span className="font-mono text-foreground">{fmtPrice(minPrice)}</span></span>
+        <span>Target V3 baseline: <span className="font-mono text-foreground">{fmtUsd(targetBaselineNet)}</span></span>
+        <span>Mark price: <span className="font-mono text-foreground">{markPriceSource}</span></span>
+      </div>
+    </div>
+  );
+}
+
+export function ProtectiveExecutionBlock({ cycle }: { cycle: any }) {
+  const state = cycle.makerState;
+  const route = cycle.activeExitRoute ?? cycle.makerRoute;
+  const triggerAt = cycle.triggerDetectedAt ?? cycle.protectiveTriggeredAt;
+  // V3.2: Use firstMakerCreatedAt (canonical) with legacy fallback
+  const firstMakerAt = cycle.firstMakerCreatedAt ?? cycle.makerOrderCreatedAt;
+  // V3.2: actualAttempts is the count of attempts made, NOT the max limit
+  const actualAttempts = cycle.makerAttempts ?? 0;
+  const maxAttempts = cycle.snapshotProtectiveMakerMaxAttempts ?? 3;
+  const reprices = cycle.repriceAttempts ?? 0;
+  // V3.2: Use protectiveElapsedMs from view model (not phantom protiveWaitSeconds)
+  const elapsedMs = cycle.protectiveElapsedMs ?? null;
+  const waitSeconds = elapsedMs != null ? Math.round(elapsedMs / 1000) : null;
+  const maxWait = cycle.snapshotProtectiveMakerMaxWaitSeconds ?? 30;
+  const lastRepriceAt = cycle.lastRepricedAt;
+  const fallbackReason = cycle.takerFallbackReason;
+  const takerFallbackTriggeredAt = cycle.takerFallbackTriggeredAt;
+  const feePct = cycle.snapshotResolvedTakerFeePct;
+  const feeSource = cycle.snapshotFeeSource;
+  const feeQuality = cycle.snapshotFeeQuality;
+  const feeExchange = cycle.snapshotFeeExchange;
+  const closePath = cycle.closePath;
+  const closePathLabel = cycle.closePathLabel ?? cycle.activeExitRouteLabel;
+
+  // V3.2: Clear status representation
+  const stateLabel = (() => {
+    // If taker fallback was triggered, show that clearly
+    if (takerFallbackTriggeredAt != null && state === "CANCELLED") {
+      return "Maker cancelado → fallback taker";
+    }
+    switch (state) {
+      case "TRIGGERED": return "Disparado";
+      case "MAKER_PENDING": return `Maker #${Math.min(actualAttempts + 1, maxAttempts)}/${maxAttempts}`;
+      case "MAKER_FILLED": return "Maker lleno";
+      case "TAKER_PENDING": return "Fallback taker pendiente";
+      case "TAKER_FILLED": return "Taker ejecutado";
+      case "CANCELLED": return "Cancelado";
+      default: return state ?? "No disparado";
+    }
+  })();
+
+  // V3.2: Route label based on closePath if available, else route
+  const routeLabel = (() => {
+    const effectiveRoute = closePath ?? route;
+    switch (effectiveRoute) {
+      case "TRAILING_MAKER": return "Trailing maker";
+      case "TRAILING_TAKER": return "Trailing taker";
+      case "PROTECTIVE_MAKER": return "Stop-loss maker";
+      case "PROTECTIVE_TAKER": return "Stop-loss taker";
+      default: return effectiveRoute ?? "—";
+    }
+  })();
+
+  const fallbackLabel = (() => {
+    if (fallbackReason === "max_attempts") return "Fallback por intentos";
+    if (fallbackReason === "max_wait") return "Fallback por tiempo";
+    if (fallbackReason != null) return fallbackReason;
+    if (takerFallbackTriggeredAt != null) return "Fallback taker";
+    return "No";
+  })();
+
+  return (
+    <div className="rounded-lg border border-purple-500/20 bg-purple-500/5 p-2 text-xs space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-purple-400">Salida protectora</span>
+        <span className="font-mono text-[10px] text-foreground">{stateLabel}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1 text-muted-foreground">
+        <span>Trigger: <span className="font-mono text-foreground">{fmtDate(triggerAt)}</span></span>
+        <span>Primer maker: <span className="font-mono text-foreground">{fmtDate(firstMakerAt)}</span></span>
+        <span>Intentos maker: <span className="font-mono text-foreground">{actualAttempts} / {maxAttempts}</span></span>
+        <span>Reprecios: <span className="font-mono text-foreground">{reprices}</span></span>
+        <span>Espera: <span className="font-mono text-foreground">{waitSeconds != null ? `${waitSeconds} s / ${maxWait} s` : "—"}</span></span>
+        <span>Último reprice: <span className="font-mono text-foreground">{fmtDate(lastRepriceAt)}</span></span>
+        <span>Fallback: <span className="text-foreground">{fallbackLabel}</span></span>
+        <span>Ruta: <span className="text-foreground">{routeLabel}</span></span>
+        {closePathLabel && <span>Vía cierre: <span className="text-foreground">{closePathLabel}</span></span>}
+      </div>
+      {feePct != null && (
+        <div className="grid grid-cols-2 gap-1 text-muted-foreground border-t border-border/30 pt-1">
+          <span>Fee taker: <span className="font-mono text-foreground">{feePct.toFixed(3)} %</span></span>
+          <span>Fuente: <span className="font-mono text-foreground">{feeExchange ?? "—"} · {feeQuality ?? "—"}</span></span>
+        </div>
+      )}
     </div>
   );
 }
@@ -132,6 +399,21 @@ function CycleDetail({ cycle }: { cycle: any }) {
             <div className="font-mono text-[10px] text-muted-foreground">Sin riesgo activo</div>
           )}
         </div>
+      )}
+
+      {/* V3.1: Trailing block — full state for open cycles */}
+      {cycle.trailingPolicyEnabled != null && (
+        <TrailingStateBlock cycle={cycle} />
+      )}
+
+      {/* V3.2: Performance en curso — MFE/MAE/forensic */}
+      {cycle.performanceDataAvailable && (
+        <PerformanceBlock cycle={cycle} />
+      )}
+
+      {/* V3.2: Protective exit execution state */}
+      {cycle.makerState && cycle.makerState !== "NONE" && (
+        <ProtectiveExecutionBlock cycle={cycle} />
       )}
 
       <div className="border-t pt-2 mt-2">
@@ -297,9 +579,20 @@ function ProteccionesDetail({ cycle }: { cycle: any }) {
             <span>Precio máximo: <span className="font-mono text-foreground">{fmtPrice(cycle.trailingHighestPrice)}</span></span>
             <span>Stop final: <span className="font-mono text-foreground">{fmtPrice(cycle.trailingStopPrice)}</span></span>
             <span>Motivo: <span className="text-foreground">{cycle.trailingReason ?? "—"}</span></span>
+            <span>Modo: <span className="font-mono text-foreground">{modeLabel(cycle.trailingMode)}</span></span>
+            <span>Distancia efectiva: <span className="font-mono text-foreground">{cycle.trailingEffectiveStopPct != null ? `${cycle.trailingEffectiveStopPct.toFixed(4)}%` : "—"}</span></span>
+            <span>Fuente ATR: <span className="font-mono text-foreground">{atrSourceLabel(cycle.trailingAtrSource)}</span></span>
+            <span>Origen política: <span className="font-mono text-foreground">{policySourceLabel(cycle.trailingPolicySource)}</span></span>
+            <span>Profit floor: <span className="font-mono text-foreground">{fmtPrice(cycle.trailingProfitFloorPrice)}</span></span>
+            <span>Precio activación: <span className="font-mono text-foreground">{fmtPrice(cycle.trailingActivationPrice)}</span></span>
+            <span>ATR actual: <span className="font-mono text-foreground">{cycle.trailingAtrPct != null ? `${cycle.trailingAtrPct.toFixed(4)}%` : "Sin dato"}</span></span>
+            <span>ATR suavizado: <span className="font-mono text-foreground">{cycle.trailingSmoothedAtrPct != null ? `${cycle.trailingSmoothedAtrPct.toFixed(4)}%` : "Sin dato"}</span></span>
           </div>
           {cycle.closePath === "TRAILING_MAKER" && (
             <div className="text-amber-400/80">Cerrado mediante trailing maker</div>
+          )}
+          {cycle.closePathLabel && cycle.closePath !== "TRAILING_MAKER" && (
+            <div className="text-[10px] text-muted-foreground">Vía de cierre: {cycle.closePathLabel}</div>
           )}
         </div>
       )}
@@ -414,8 +707,84 @@ function CompletedCycleDetail({ cycle }: { cycle: any }) {
 
       <ProteccionesDetail cycle={cycle} />
       <MakerExecutionDetail cycle={cycle} />
+      <CompletedPerformanceBlock cycle={cycle} />
       <Cronologia cycle={cycle} />
       <TechnicalDetail cycle={cycle} />
+    </div>
+  );
+}
+
+export function CompletedPerformanceBlock({ cycle }: { cycle: any }) {
+  if (!cycle.performanceDataAvailable) {
+    return (
+      <div className="rounded-lg border border-border/30 bg-muted/10 p-2 text-xs text-muted-foreground">
+        Sin datos históricos suficientes
+      </div>
+    );
+  }
+  const peakNet = cycle.peakNetPnlUsd;
+  const finalNet = cycle.finalNetPnlUsd ?? cycle.realizedNetPnl;
+  const givebackUsd = cycle.givebackUsd;
+  const givebackPct = cycle.givebackPct;
+  const captureEff = cycle.finalCaptureEfficiencyPct;
+  const maeNet = cycle.maeNetUsd;
+  const maxDrawdownFromPeak = cycle.maxDrawdownFromPeakUsd;
+  const maxDrawdownFromPeakPct = cycle.maxDrawdownFromPeakPct;
+  const targetBaseline = cycle.targetBaselineNetUsd;
+  const deltaVsTarget = cycle.deltaVsTargetUsd;
+  const liquidityRole = cycle.liquidityRole;
+  const closePath = cycle.closePath;
+  const feePct = cycle.takerFeePct ?? cycle.snapshotResolvedTakerFeePct;
+  const feeQuality = cycle.takerFeeQuality ?? cycle.snapshotFeeQuality;
+  const feeExchange = cycle.takerFeeExchange ?? cycle.snapshotFeeExchange;
+  const feeUsd = cycle.takerFeeUsd ?? cycle.realizedFee;
+  const makerAttempts = cycle.makerAttempts;
+  const reprices = cycle.repriceAttempts;
+  const fallbackReason = cycle.takerFallbackReason;
+
+  const closePathLabel = (() => {
+    switch (closePath) {
+      case "TRAILING_MAKER": return "Trailing maker";
+      case "TRAILING_TAKER": return "Trailing taker";
+      case "PROTECTIVE_MAKER": return "Stop-loss maker";
+      case "PROTECTIVE_TAKER": return "Stop-loss taker";
+      case "HODL_RECOVERY": return "Recuperación HODL";
+      case "TARGET_V3": return "Target V3";
+      default: return cycle.closePathLabel ?? closePath ?? "—";
+    }
+  })();
+
+  return (
+    <div className="space-y-2 pt-2">
+      <p className="text-xs font-semibold text-muted-foreground">Rendimiento del ciclo</p>
+      <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-2 text-xs space-y-1">
+        <div className="grid grid-cols-2 gap-1 text-muted-foreground">
+          <span>Máximo beneficio alcanzado: <span className="font-mono text-green-400">{fmtUsd(peakNet)}</span></span>
+          <span>Resultado final: <span className={finalNet != null && finalNet >= 0 ? "font-mono text-green-400" : "font-mono text-red-400"}>{fmtUsd(finalNet)}</span></span>
+          <span>Giveback: <span className="font-mono text-red-400">{fmtUsd(givebackUsd)}</span></span>
+          <span>Giveback %: <span className="font-mono text-foreground">{givebackPct != null ? `${givebackPct.toFixed(2)} %` : "—"}</span></span>
+          <span>Eficiencia de captura: <span className="font-mono text-foreground">{captureEff != null ? `${captureEff.toFixed(2)} %` : "—"}</span></span>
+          <span>MAE: <span className="font-mono text-red-400">{fmtUsd(maeNet)}</span></span>
+          <span>Máxima caída desde el pico: <span className="font-mono text-red-400">{fmtDrawdown(maxDrawdownFromPeak, maxDrawdownFromPeakPct)}</span></span>
+          <span>Target V3 habría dado: <span className="font-mono text-foreground">{fmtUsd(targetBaseline)}</span></span>
+          <span>Diferencia vs Target V3: <span className={deltaVsTarget != null && deltaVsTarget >= 0 ? "font-mono text-green-400" : "font-mono text-red-400"}>{fmtUsd(deltaVsTarget)}</span></span>
+        </div>
+      </div>
+
+      <p className="text-xs font-semibold text-muted-foreground">Ejecución</p>
+      <div className="rounded-lg border border-purple-500/20 bg-purple-500/5 p-2 text-xs space-y-1">
+        <div className="grid grid-cols-2 gap-1 text-muted-foreground">
+          <span>Vía de cierre: <span className="text-foreground">{closePathLabel}</span></span>
+          <span>Liquidez: <span className="text-foreground">{liquidityRole === "taker" ? "Taker" : liquidityRole === "maker" ? "Maker" : "—"}</span></span>
+          {makerAttempts != null && <span>Intentos maker: <span className="font-mono text-foreground">{makerAttempts}</span></span>}
+          {reprices != null && <span>Reprecios: <span className="font-mono text-foreground">{reprices}</span></span>}
+          {fallbackReason && <span>Fallback taker: <span className="text-foreground">Sí · {fallbackReason}</span></span>}
+          {feePct != null && <span>Fee SELL: <span className="font-mono text-foreground">{feePct.toFixed(3)} %</span></span>}
+          {feeUsd != null && <span>Fee SELL USD: <span className="font-mono text-foreground">{fmtUsd(feeUsd)}</span></span>}
+          {feeQuality && <span>Calidad fee: <span className="text-foreground">{feeQuality}</span></span>}
+          {feeExchange && <span>Exchange fee: <span className="text-foreground">{feeExchange}</span></span>}
+        </div>
+      </div>
     </div>
   );
 }

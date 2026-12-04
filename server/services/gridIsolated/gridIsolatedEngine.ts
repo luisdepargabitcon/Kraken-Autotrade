@@ -77,6 +77,10 @@ import {
 } from "./gridCycleOwnedTarget";
 import { gridRiskManager } from "./gridRiskManager";
 import {
+  computeActivationPrice,
+  buildTrailingPolicySnapshot,
+} from "./gridAdaptiveTrailing";
+import {
   loadRangeVersionsForCycles,
 } from "./gridCycleRangeVersionLoader";
 import {
@@ -84,8 +88,10 @@ import {
   computeSellPrice,
   computeCyclePnL,
   computeCyclePnLWithRoles,
+  computeBreakEvenSellPrice,
 } from "./gridNetCalculator";
-import { computeGridCycleEconomicPnl } from "./gridCycleEconomicPnl";
+import { computeGridCycleEconomicPnl, computeGridCycleEconomicPnlWithLiquidityRoles } from "./gridCycleEconomicPnl";
+import { resolveGridExecutionFees } from "./gridExecutionFeeResolver";
 import {
   safeParseMakerExitStateJson,
   safeParseMakerExitStateJsonForensic,
@@ -135,10 +141,16 @@ import {
   type StopLossLayer,
   type HodlRecoveryState,
   type GridPendingMakerExit,
+  type GridPerformanceState,
   FEE_BUFFER_BUY_PCT,
   FEE_BUFFER_SELL_PCT,
   TAX_RESERVE_PCT,
   type RevolutXGridFailureStage,
+  isProtectiveClosePath,
+  takerClosePathForMaker,
+  getEffectiveProtectiveTakerFallbackEnabled,
+  DEFAULT_PROTECTIVE_MAKER_MAX_ATTEMPTS,
+  DEFAULT_PROTECTIVE_MAKER_MAX_WAIT_SECONDS,
 } from "./gridIsolatedTypes";
 
 const MIN_MAKER_REST_MS = 1;
@@ -460,6 +472,12 @@ export class GridIsolatedEngine {
           defaultExitPolicyVersion: (row.defaultExitPolicyVersion as GridExitPolicyVersion | undefined) ?? DEFAULT_GRID_CONFIG.defaultExitPolicyVersion,
           trailingEnabled: row.trailingEnabled ?? DEFAULT_GRID_CONFIG.trailingEnabled,
           stopLossEnabled: row.stopLossEnabled ?? DEFAULT_GRID_CONFIG.stopLossEnabled,
+          // V3.1 Adaptive ATR Trailing
+          trailingMode: (row.trailingMode as any) ?? DEFAULT_GRID_CONFIG.trailingMode,
+          trailingAtrMultiplier: parseFloat(row.trailingAtrMultiplier ?? "0.75"),
+          trailingMinPct: parseFloat(row.trailingMinPct ?? "0.25"),
+          trailingMaxPct: parseFloat(row.trailingMaxPct ?? "1.20"),
+          trailingAtrSmoothingAlpha: parseFloat(row.trailingAtrSmoothingAlpha ?? "0.25"),
           buyFeePct: parseFloat(row.buyFeePct ?? String(DEFAULT_GRID_CONFIG.buyFeePct)),
           sellFeePct: parseFloat(row.sellFeePct ?? String(DEFAULT_GRID_CONFIG.sellFeePct)),
           netProfitTargetPct: parseFloat(row.netProfitTargetPct),
@@ -542,6 +560,11 @@ export class GridIsolatedEngine {
           circuitBreakerResolvedAt: row.circuitBreakerResolvedAt,
           circuitBreakerResolvedBy: row.circuitBreakerResolvedBy ?? null,
           circuitBreakerResolutionReason: row.circuitBreakerResolutionReason ?? null,
+          // V3.2: Protective Maker→Taker Fallback
+          protectiveTakerFallbackEnabled: (row as any).protectiveTakerFallbackEnabled ?? DEFAULT_GRID_CONFIG.protectiveTakerFallbackEnabled,
+          protectiveMakerMaxAttempts: (row as any).protectiveMakerMaxAttempts ?? DEFAULT_GRID_CONFIG.protectiveMakerMaxAttempts,
+          protectiveMakerMaxWaitSeconds: (row as any).protectiveMakerMaxWaitSeconds ?? DEFAULT_GRID_CONFIG.protectiveMakerMaxWaitSeconds,
+          protectiveTakerMaxSlippagePct: (row as any).protectiveTakerMaxSlippagePct ?? DEFAULT_GRID_CONFIG.protectiveTakerMaxSlippagePct,
         };
         if (this.config.mode === "SHADOW" && isLegacyExecutionPolicy(originalExecutionPolicy)) {
           await botLogger.warn(
@@ -609,6 +632,12 @@ export class GridIsolatedEngine {
           defaultExitPolicyVersion: (row.defaultExitPolicyVersion as GridExitPolicyVersion | undefined) ?? DEFAULT_GRID_CONFIG.defaultExitPolicyVersion,
           trailingEnabled: row.trailingEnabled ?? DEFAULT_GRID_CONFIG.trailingEnabled,
           stopLossEnabled: row.stopLossEnabled ?? DEFAULT_GRID_CONFIG.stopLossEnabled,
+          // V3.1 Adaptive ATR Trailing
+          trailingMode: (row.trailingMode as any) ?? DEFAULT_GRID_CONFIG.trailingMode,
+          trailingAtrMultiplier: parseFloat(row.trailingAtrMultiplier ?? "0.75"),
+          trailingMinPct: parseFloat(row.trailingMinPct ?? "0.25"),
+          trailingMaxPct: parseFloat(row.trailingMaxPct ?? "1.20"),
+          trailingAtrSmoothingAlpha: parseFloat(row.trailingAtrSmoothingAlpha ?? "0.25"),
           buyFeePct: parseFloat(row.buyFeePct ?? String(DEFAULT_GRID_CONFIG.buyFeePct)),
           sellFeePct: parseFloat(row.sellFeePct ?? String(DEFAULT_GRID_CONFIG.sellFeePct)),
           netProfitTargetPct: parseFloat(row.netProfitTargetPct),
@@ -691,6 +720,11 @@ export class GridIsolatedEngine {
           circuitBreakerResolvedAt: row.circuitBreakerResolvedAt,
           circuitBreakerResolvedBy: row.circuitBreakerResolvedBy ?? null,
           circuitBreakerResolutionReason: row.circuitBreakerResolutionReason ?? null,
+          // V3.2: Protective Maker→Taker Fallback
+          protectiveTakerFallbackEnabled: (row as any).protectiveTakerFallbackEnabled ?? DEFAULT_GRID_CONFIG.protectiveTakerFallbackEnabled,
+          protectiveMakerMaxAttempts: (row as any).protectiveMakerMaxAttempts ?? DEFAULT_GRID_CONFIG.protectiveMakerMaxAttempts,
+          protectiveMakerMaxWaitSeconds: (row as any).protectiveMakerMaxWaitSeconds ?? DEFAULT_GRID_CONFIG.protectiveMakerMaxWaitSeconds,
+          protectiveTakerMaxSlippagePct: (row as any).protectiveTakerMaxSlippagePct ?? DEFAULT_GRID_CONFIG.protectiveTakerMaxSlippagePct,
         };
       }
     } catch (error) {
@@ -751,6 +785,7 @@ export class GridIsolatedEngine {
       activeExitRoute: null,
       pendingExitPrice: null,
       protectiveExit: this.defaultMakerExit(),
+      performanceState: null,
       stateVersion: 1,
       lastEvaluatedAt: null,
     };
@@ -777,6 +812,34 @@ export class GridIsolatedEngine {
       bestBidAtFill: null,
       bestAskAtFill: null,
       cancellationReason: null,
+      // V3.2 protective maker→taker fallback fields
+      protectiveTriggeredAt: null,
+      firstMakerCreatedAt: null,
+      lastMakerAttemptAt: null,
+      makerAttempts: 0,
+      protectiveElapsedMs: null,
+      takerFallbackTriggeredAt: null,
+      exitFilledAt: null,
+      liquidityRole: null,
+      takerFillPrice: null,
+      takerFeePct: null,
+      takerFeeQuality: null,
+      takerFeeExchange: null,
+      takerFeeUsd: null,
+      slippageVsFloorUsd: null,
+      slippageVsFloorPct: null,
+      slippageVsStopUsd: null,
+      slippageVsStopPct: null,
+      takerFallbackReason: null,
+      // V3.2 Policy snapshot fields (frozen at protective trigger time)
+      snapshotProtectiveTakerFallbackEnabled: null,
+      snapshotProtectiveMakerMaxAttempts: null,
+      snapshotProtectiveMakerMaxWaitSeconds: null,
+      snapshotProtectiveTakerMaxSlippagePct: null,
+      snapshotResolvedTakerFeePct: null,
+      snapshotFeeSource: null,
+      snapshotFeeQuality: null,
+      snapshotFeeExchange: null,
     };
   }
 
@@ -888,6 +951,7 @@ export class GridIsolatedEngine {
       stopLoss: parsed.stopLoss.length ? parsed.stopLoss : defaults.stopLoss,
       hodl: { ...defaults.hodl, ...parsed.hodl },
       protectiveExit: parsed.protectiveExit?.state ? parsed.protectiveExit : defaults.protectiveExit,
+      performanceState: parsed.performanceState ?? null,
     };
   }
 
@@ -1006,6 +1070,12 @@ export class GridIsolatedEngine {
         defaultExitPolicyVersion: this.config.defaultExitPolicyVersion,
         trailingEnabled: this.config.trailingEnabled,
         stopLossEnabled: this.config.stopLossEnabled,
+        // V3.1 Adaptive ATR Trailing
+        trailingMode: this.config.trailingMode ?? "adaptive_atr",
+        trailingAtrMultiplier: (this.config.trailingAtrMultiplier ?? 0.75).toFixed(4),
+        trailingMinPct: (this.config.trailingMinPct ?? 0.25).toFixed(4),
+        trailingMaxPct: (this.config.trailingMaxPct ?? 1.20).toFixed(4),
+        trailingAtrSmoothingAlpha: (this.config.trailingAtrSmoothingAlpha ?? 0.25).toFixed(4),
         buyFeePct: this.config.buyFeePct.toFixed(4),
         sellFeePct: this.config.sellFeePct.toFixed(4),
         netProfitTargetPct: this.config.netProfitTargetPct.toFixed(3),
@@ -1075,6 +1145,11 @@ export class GridIsolatedEngine {
         adaptiveRangeHighVolMaxPct: Number(this.config.adaptiveRangeHighVolMaxPct ?? 7.00).toFixed(2),
         adaptiveRangeTargetFullLevels: this.config.adaptiveRangeTargetFullLevels ?? false,
         adaptiveRangeMinViableLevels: this.config.adaptiveRangeMinViableLevels ?? 4,
+        // V3.2 Protective taker fallback
+        protectiveTakerFallbackEnabled: this.config.protectiveTakerFallbackEnabled ?? false,
+        protectiveMakerMaxAttempts: this.config.protectiveMakerMaxAttempts ?? 3,
+        protectiveMakerMaxWaitSeconds: this.config.protectiveMakerMaxWaitSeconds ?? 30,
+        protectiveTakerMaxSlippagePct: this.config.protectiveTakerMaxSlippagePct ?? null,
         // Risk/circuit breaker persistence
         circuitBreakerOpen: this.circuitBreakerOpen ?? this.config.circuitBreakerOpen ?? false,
         circuitBreakerOpenedAt: this.circuitBreakerOpenedAt ?? this.config.circuitBreakerOpenedAt ?? null,
@@ -1328,7 +1403,7 @@ export class GridIsolatedEngine {
 
     // Las salidas existentes siempre se procesan antes de validar microestructura.
     if (this.config.mode === "SHADOW") {
-      await this.evaluateRiskForOpenCycles(shadowExecutionPrice, ctx);
+      await this.evaluateRiskForOpenCycles(shadowExecutionPrice, ctx, bandSnapshot.atrPct);
       const cyclesClosed = await this.processOpenCyclesShadow(shadowExecutionPrice, ctx);
       if (cyclesClosed > 0) {
         this.lastTickReason = `Cierres SHADOW de ciclos abiertos: ${cyclesClosed}. Rebuild aplazado para evitar solapamientos.`;
@@ -2549,6 +2624,24 @@ export class GridIsolatedEngine {
       return { targetPrice: null, targetQty: null, sellLevelId: null, closePath: null, eligibleForFill: false };
     }
 
+    // V3.2: Taker fallback — when the protective exit has been cancelled and the
+    // route is a taker path, execute the taker fill at the canonical best bid.
+    // The maker is already CANCELLED, so the single-active-sell invariant holds.
+    if (
+      risk.protectiveExit.state === "CANCELLED" &&
+      risk.protectiveExit.takerFallbackTriggeredAt != null &&
+      risk.protectiveExit.route != null &&
+      (risk.protectiveExit.route === "TRAILING_TAKER" || risk.protectiveExit.route === "PROTECTIVE_TAKER")
+    ) {
+      return {
+        targetPrice: bestBid,
+        targetQty: risk.protectiveExit.pendingQuantity || cycle.quantity,
+        sellLevelId: cycle.targetSellLevelId,
+        closePath: risk.protectiveExit.route,
+        eligibleForFill: true,
+      };
+    }
+
     // Lifecycle is strict: TRIGGERED -> MAKER_PENDING -> MAKER_FILLED.
     // A fill can only happen once the order is pending, on a later tick, and
     // after the maker eligibility timestamp. The resting price is the requested
@@ -2579,7 +2672,11 @@ export class GridIsolatedEngine {
    * All SHADOW exits are simulated as post-only maker SELL orders: a resting
    * sell is filled only when the market bid reaches or exceeds the requested price.
    */
-  private canFillExit(bestBid: number, targetPrice: number, _closePath: GridClosePath | null): boolean {
+  private canFillExit(bestBid: number, targetPrice: number, closePath: GridClosePath | null): boolean {
+    // V3.2: Taker exits execute immediately at best bid; no price threshold check needed.
+    if (closePath === "TRAILING_TAKER" || closePath === "PROTECTIVE_TAKER") {
+      return bestBid > 0;
+    }
     return bestBid >= targetPrice;
   }
 
@@ -2604,6 +2701,28 @@ export class GridIsolatedEngine {
       ? Math.round((now.getTime() - cycle.buyFilledAt.getTime()) / 60000)
       : 0;
 
+    // V3.2: Detect taker fill for correct fee/role accounting.
+    const isTakerFill = closePath === "TRAILING_TAKER" || closePath === "PROTECTIVE_TAKER";
+    const sellLiquidityRole: "maker" | "taker" = isTakerFill ? "taker" : "maker";
+    // V3.2 CANONICAL FEE: Parse risk state early to access the protective exit snapshot
+    // (which was resolved from getTradingFeeModel at trigger time).
+    // If no snapshot exists (legacy), resolve fresh from the canonical fee model.
+    const currentRisk = this.parseRiskState(cycle);
+    const protectiveExit = currentRisk.protectiveExit;
+    const takerFeePct = isTakerFill
+      ? (protectiveExit.snapshotResolvedTakerFeePct ?? resolveGridExecutionFees().takerFeePct)
+      : this.config.sellFeePct;
+    const takerFeeSource = isTakerFill
+      ? (protectiveExit.snapshotFeeSource ?? "EXECUTION_EXCHANGE_FEE_MODEL")
+      : null;
+    const takerFeeQuality = isTakerFill
+      ? (protectiveExit.snapshotFeeQuality ?? null)
+      : null;
+    const takerFeeExchange = isTakerFill
+      ? (protectiveExit.snapshotFeeExchange ?? null)
+      : null;
+    const sellFeePctForFill = isTakerFill ? takerFeePct : this.config.sellFeePct;
+
     const isV3 = cycle.exitPolicyVersion === "CYCLE_OWNED_NET_TARGET_V3" || cycle.targetKind === "CYCLE_OWNED_SYNTHETIC" || cycle.targetCalculationJson?.stateVersion === 2;
     let pnl: {
       grossPnlUsd: number;
@@ -2620,36 +2739,44 @@ export class GridIsolatedEngine {
       netBeforeTaxPct?: number;
     };
     if (isV3 && cycle.targetCalculationJson && cycle.targetCalculationJson.stateVersion === 2) {
+      // V3.2 HARDENING: V3 cycles (both maker and taker) use the V3 economic model
+      // with spreadBufferPct, safetyBufferPct, and taxReservePct preserved.
+      // Only the sell fee differs between maker and taker fills.
       const calc = cycle.targetCalculationJson;
-      const v3 = computeGridCycleEconomicPnl({
+      const v3 = computeGridCycleEconomicPnlWithLiquidityRoles({
         buyPrice: cycle.buyPrice!,
         sellPrice,
         quantity: cycle.quantity,
         buyFeePct: calc.buyFeePct ?? 0,
-        sellFeePct: calc.sellFeePct ?? 0,
+        sellFeePct: isTakerFill ? sellFeePctForFill : (calc.sellFeePct ?? 0),
         spreadBufferPct: calc.spreadBufferPct ?? 0,
         safetyBufferPct: calc.safetyBufferPct ?? 0,
         taxReservePct: calc.taxReservePct ?? TAX_RESERVE_PCT,
+        buyLiquidityRole: "maker",
+        sellLiquidityRole,
       });
       pnl = { ...v3, totalFeesUsd: v3.exchangeFeesUsd, feeTotalUsd: v3.exchangeFeesUsd };
     } else {
-      const legacy = computeCyclePnLWithRoles({
+      // Non-V3 cycles: use computeCyclePnLWithRoles with the correct liquidity role and fee.
+      const roleBased = computeCyclePnLWithRoles({
         buyPrice: cycle.buyPrice!,
         sellPrice,
         quantity: cycle.quantity,
         buyLiquidityRole: "maker",
-        sellLiquidityRole: "maker",
+        sellLiquidityRole,
         buyFeePct: this.config.buyFeePct,
-        sellFeePct: this.config.sellFeePct,
+        sellFeePct: sellFeePctForFill,
         taxReservePct: TAX_RESERVE_PCT,
       });
       pnl = {
-        grossPnlUsd: legacy.grossPnlUsd,
-        totalFeesUsd: legacy.totalFeesUsd,
-        feeTotalUsd: legacy.totalFeesUsd,
-        taxReserveUsd: legacy.taxReserveUsd,
-        netPnlUsd: legacy.netPnlUsd,
-        netPnlPct: legacy.netPnlPct,
+        grossPnlUsd: roleBased.grossPnlUsd,
+        totalFeesUsd: roleBased.totalFeesUsd,
+        feeTotalUsd: roleBased.totalFeesUsd,
+        taxReserveUsd: roleBased.taxReserveUsd,
+        netPnlUsd: roleBased.netPnlUsd,
+        netPnlPct: roleBased.netPnlPct,
+        buyFeeUsd: roleBased.buyFeeUsd,
+        sellFeeUsd: roleBased.sellFeeUsd,
       };
     }
 
@@ -2661,25 +2788,61 @@ export class GridIsolatedEngine {
       : null;
 
     const finalStatus: GridCycleStatus =
-      closePath === "TRAILING_MAKER"
+      closePath === "TRAILING_MAKER" || closePath === "TRAILING_TAKER"
         ? "trailing_closed"
-        : closePath === "PROTECTIVE_MAKER"
+        : closePath === "PROTECTIVE_MAKER" || closePath === "PROTECTIVE_TAKER"
         ? "stop_loss_hit"
         : "completed";
 
-    const currentRisk = this.parseRiskState(cycle);
+    // V3.2: Compute slippage vs floor and stop for protective exits.
+    const trailingStopPrice = currentRisk.trailing.currentStopPrice;
+    const profitFloorPrice = cycle.buyPrice
+      ? this.computeProfitFloorPrice(cycle.buyPrice, cycle.quantity)
+      : null;
+    const slippageVsFloorUsd = (isTakerFill && profitFloorPrice != null)
+      ? sellPrice - profitFloorPrice : null;
+    const slippageVsFloorPct = (isTakerFill && profitFloorPrice != null && profitFloorPrice > 0)
+      ? ((sellPrice - profitFloorPrice) / profitFloorPrice) * 100 : null;
+    const slippageVsStopUsd = (isTakerFill && trailingStopPrice != null)
+      ? sellPrice - trailingStopPrice : null;
+    const slippageVsStopPct = (isTakerFill && trailingStopPrice != null && trailingStopPrice > 0)
+      ? ((sellPrice - trailingStopPrice) / trailingStopPrice) * 100 : null;
+
+    // V3.2: Compute final performance state (giveback, capture efficiency, etc.)
+    const finalPerformanceState = this.computeFinalPerformanceState(
+      currentRisk.performanceState,
+      pnl.netPnlUsd,
+      pnl.netPnlPct,
+      cycle
+    );
+
     const filledProtectiveExit: GridPendingMakerExit = {
       ...currentRisk.protectiveExit,
       state: "MAKER_FILLED",
       fillPrice: sellPrice,
       filledAt: now,
+      exitFilledAt: now,
       bestBidAtFill: priceResult.bid ?? null,
       bestAskAtFill: priceResult.ask ?? null,
       lifecycleTickId: currentRisk.protectiveExit.lifecycleTickId,
+      liquidityRole: sellLiquidityRole,
+      takerFillPrice: isTakerFill ? sellPrice : null,
+      takerFeePct: isTakerFill ? takerFeePct : null,
+      takerFeeQuality: isTakerFill ? takerFeeQuality : null,
+      takerFeeExchange: isTakerFill ? takerFeeExchange : null,
+      takerFeeUsd: isTakerFill ? (pnl.sellFeeUsd ?? null) : null,
+      slippageVsFloorUsd,
+      slippageVsFloorPct,
+      slippageVsStopUsd,
+      slippageVsStopPct,
+      protectiveElapsedMs: currentRisk.protectiveExit.protectiveTriggeredAt
+        ? now.getTime() - currentRisk.protectiveExit.protectiveTriggeredAt.getTime()
+        : null,
     };
     const filledRisk: GridCycleRiskState = {
       ...currentRisk,
       protectiveExit: filledProtectiveExit,
+      performanceState: finalPerformanceState,
     };
 
     let committed = false;
@@ -2813,13 +2976,36 @@ export class GridIsolatedEngine {
     }
 
     const eventType: GridEventType =
-      closePath === "TRAILING_MAKER"
+      closePath === "TRAILING_MAKER" || closePath === "TRAILING_TAKER"
         ? "GRID_CYCLE_TRAILING_CLOSED"
-        : closePath === "PROTECTIVE_MAKER"
+        : closePath === "PROTECTIVE_MAKER" || closePath === "PROTECTIVE_TAKER"
         ? "GRID_CYCLE_STOP_LOSS_HIT"
         : "GRID_CYCLE_COMPLETED";
 
-    await this.logEvent(eventType, `[SHADOW] Ciclo ${cycle.cycleNumber} cerrado por ${closePath} a ${sellPrice} (maker/maker). Net PnL $${pnl.netPnlUsd.toFixed(2)} (${pnl.netPnlPct.toFixed(3)}%)`, {
+    // V3.2: Emit taker-filled event for protective taker fills.
+    if (isTakerFill) {
+      await this.logEvent("GRID_PROTECTIVE_TAKER_FILLED", `[SHADOW] Ciclo ${cycle.cycleNumber} taker fill ejecutado via ${closePath} a ${sellPrice}. Net PnL $${pnl.netPnlUsd.toFixed(2)}`, {
+        cycleId: cycle.id,
+        closePath,
+        sellPrice,
+        takerFillPrice: sellPrice,
+        takerFeePct,
+        takerFeeSource,
+        takerFeeQuality,
+        takerFeeExchange,
+        takerFeeUsd: pnl.sellFeeUsd ?? null,
+        slippageVsFloorUsd,
+        slippageVsFloorPct,
+        slippageVsStopUsd,
+        slippageVsStopPct,
+        makerAttempts: currentRisk.protectiveExit.makerAttempts,
+        protectiveElapsedMs: filledProtectiveExit.protectiveElapsedMs,
+        takerFallbackReason: currentRisk.protectiveExit.takerFallbackReason,
+        mode: "SHADOW",
+      });
+    }
+
+    await this.logEvent(eventType, `[SHADOW] Ciclo ${cycle.cycleNumber} cerrado por ${closePath} a ${sellPrice} (${sellLiquidityRole}/${sellLiquidityRole}). Net PnL $${pnl.netPnlUsd.toFixed(2)} (${pnl.netPnlPct.toFixed(3)}%)`, {
       cycleId: cycle.id,
       buyLevelId: cycle.buyLevelId,
       sellLevelId,
@@ -2839,9 +3025,26 @@ export class GridIsolatedEngine {
       netBeforeTaxUsd: pnl.netBeforeTaxUsd ?? null,
       netBeforeTaxPct: pnl.netBeforeTaxPct ?? null,
       buyLiquidityRole: "maker",
-      sellLiquidityRole: "maker",
+      sellLiquidityRole,
       executionPolicy: "MAKER_ONLY",
-      takerFallbackUsed: false,
+      takerFallbackUsed: isTakerFill,
+      liquidityRole: sellLiquidityRole,
+      takerFillPrice: isTakerFill ? sellPrice : null,
+      takerFeePct: isTakerFill ? takerFeePct : null,
+      takerFeeSource: isTakerFill ? takerFeeSource : null,
+      takerFeeQuality: isTakerFill ? takerFeeQuality : null,
+      takerFeeExchange: isTakerFill ? takerFeeExchange : null,
+      takerFeeUsd: isTakerFill ? (pnl.sellFeeUsd ?? null) : null,
+      slippageVsFloorUsd,
+      slippageVsFloorPct,
+      slippageVsStopUsd,
+      slippageVsStopPct,
+      makerAttempts: currentRisk.protectiveExit.makerAttempts,
+      protectiveElapsedMs: filledProtectiveExit.protectiveElapsedMs,
+      givebackUsd: finalPerformanceState?.givebackUsd ?? null,
+      givebackPct: finalPerformanceState?.givebackPct ?? null,
+      captureEfficiencyPct: finalPerformanceState?.finalCaptureEfficiencyPct ?? null,
+      peakNetPnlUsd: finalPerformanceState?.peakNetPnlUsd ?? null,
       priceSource: priceResult.source,
       mode: "SHADOW",
     });
@@ -3173,6 +3376,7 @@ export class GridIsolatedEngine {
         route: closePath,
         triggerPrice: intendedPrice,
         triggerDetectedAt: tickCtx.startedAt,
+        protectiveTriggeredAt: tickCtx.startedAt,
         bestBidAtTrigger: currentBid,
         bestAskAtTrigger: currentAsk,
         requestedMakerPrice: null,
@@ -3210,6 +3414,9 @@ export class GridIsolatedEngine {
         state: "MAKER_PENDING",
         requestedMakerPrice: requestedPrice,
         makerOrderCreatedAt,
+        firstMakerCreatedAt: currentRisk.protectiveExit.firstMakerCreatedAt ?? makerOrderCreatedAt,
+        lastMakerAttemptAt: makerOrderCreatedAt,
+        makerAttempts: (currentRisk.protectiveExit.makerAttempts ?? 0) + 1,
         makerEligibleAfter: new Date(makerOrderCreatedAt.getTime() + MIN_MAKER_REST_MS),
         lifecycleTickId: tickCtx.tickId,
         pendingQuantity: openCycle.quantity,
@@ -3669,6 +3876,38 @@ export class GridIsolatedEngine {
       cycle.targetSellQuantity = targetResult.targetSellQuantity;
       cycle.targetCalculationJson = targetResult;
 
+      // V3.1: Snapshot the trailing policy at cycle creation time.
+      // Changes to global config do NOT retroactively affect open cycles.
+      const trailingEnabled = this.config.trailingEnabled ?? false;
+      const trailingMode = this.config.trailingMode ?? "adaptive_atr";
+      const activationPrice = computeActivationPrice(
+        fillPrice,
+        targetResult.targetSellPrice ?? null,
+        this.config.trailingActivationPct,
+        trailingMode,
+        constraints.priceTickSize,
+      );
+      const trailingPolicy = buildTrailingPolicySnapshot({
+        enabled: trailingEnabled,
+        mode: trailingMode,
+        activationPctEffective: this.config.trailingActivationPct,
+        activationPrice,
+        profitFloorPrice: targetResult.targetSellPrice ?? null,
+        atrMultiplier: this.config.trailingAtrMultiplier ?? 0.75,
+        minPct: this.config.trailingMinPct ?? 0.25,
+        maxPct: this.config.trailingMaxPct ?? 1.20,
+        smoothingAlpha: this.config.trailingAtrSmoothingAlpha ?? 0.25,
+        priceTickSize: constraints.priceTickSize,
+        manualStopPct: this.config.trailingStopPct,
+      });
+      // Inject the policy snapshot into the cycle's initial risk state.
+      const initialRisk = cycle.riskStateJson ?? this.defaultRiskState();
+      initialRisk.trailingPolicy = trailingPolicy;
+      initialRisk.trailing.policy = trailingPolicy;
+      initialRisk.trailing.profitFloorPrice = targetResult.targetSellPrice ?? null;
+      initialRisk.trailing.activationPrice = activationPrice;
+      cycle.riskStateJson = initialRisk;
+
       const now = tickCtx.startedAt;
       const insertValues: any = {
         id: cycle.id,
@@ -3776,7 +4015,8 @@ export class GridIsolatedEngine {
    */
   private async evaluateRiskForOpenCycles(
     priceResult: GridShadowExecutionPriceResult,
-    ctx: GridTickContext
+    ctx: GridTickContext,
+    atrPct: number | null,
   ): Promise<void> {
     if (!this.config) return;
 
@@ -3800,10 +4040,16 @@ export class GridIsolatedEngine {
         continue;
       }
 
+      // V3.1: A cycle with a persisted trailing policy snapshot that has
+      // enabled=true must continue being evaluated even if the global config
+      // has trailingEnabled=false. The policy snapshot is the source of truth.
+      const cyclePolicyEnabled = risk.trailingPolicy?.enabled ?? false;
+
       const hasTarget = cycle.targetSellPrice != null && cycle.targetSellPrice > 0;
       const pendingExit = risk.protectiveExit.state !== "NONE";
       const shouldEvaluateRisk =
         riskFeaturesEnabled ||
+        cyclePolicyEnabled ||
         risk.trailing.activated ||
         risk.hodl.active;
 
@@ -3817,7 +4063,9 @@ export class GridIsolatedEngine {
           this.config,
           risk.trailing,
           risk.stopLoss,
-          risk.hodl
+          risk.hodl,
+          atrPct,
+          risk.trailingPolicy ?? null,
         );
         evaluation = riskEval;
       }
@@ -3830,9 +4078,33 @@ export class GridIsolatedEngine {
         activeExitRoute: risk.activeExitRoute,
         pendingExitPrice: risk.pendingExitPrice,
         protectiveExit: risk.protectiveExit,
+        performanceState: risk.performanceState,
         stateVersion: 1,
         lastEvaluatedAt: new Date(),
       };
+
+      // V3.2: Update MFE/MAE performance state on each tick with fresh best bid.
+      // Uses canonical best bid for LONG liquidation reference.
+      if (cycle.buyPrice && currentPrice > 0) {
+        const prevPeak = risk.performanceState?.peakNetPnlUsd ?? null;
+        nextRisk.performanceState = this.updatePerformanceState(
+          cycle,
+          currentPrice,
+          new Date(),
+          risk.performanceState
+        );
+        // Emit peak event only when peak changes materially (avoid spam).
+        const newPeak = nextRisk.performanceState?.peakNetPnlUsd ?? null;
+        if (newPeak != null && prevPeak != null && newPeak > prevPeak * 1.001) {
+          await this.logEvent("GRID_CYCLE_PERFORMANCE_PEAK", `[SHADOW] Ciclo ${cycle.cycleNumber} nuevo peak net PnL: $${newPeak.toFixed(2)}`, {
+            cycleId: cycle.id,
+            peakNetPnlUsd: newPeak,
+            peakNetPnlPct: nextRisk.performanceState?.peakNetPnlPct ?? null,
+            highestObservedPrice: nextRisk.performanceState?.highestObservedPrice ?? null,
+            mode: "SHADOW",
+          });
+        }
+      }
 
       // A persisted protective exit in REQUIRES_REVIEW is a terminal quarantine
       // state: do not advance to triggered/pending/fill or rearm automatically.
@@ -3865,12 +4137,67 @@ export class GridIsolatedEngine {
       );
       // While trailing is armed but not firing, do not advertise the normal target
       // as the active exit route; it would confuse the UI/risk state.
-      if (evaluation?.action === "TRAILING_UPDATE") {
+      // V3.1: When trailing takes over a V3 cycle, explicitly cancel any existing
+      // V3 maker order to enforce the single-exit invariant.
+      // V3.1: Once a TRAILING_MAKER order is PENDING, do NOT override the active
+      // exit route — the maker must be filled, not cancelled by a subsequent
+      // TRAILING_UPDATE when price rises above the stop.
+      const trailingMakerPending =
+        nextRisk.protectiveExit.state === "MAKER_PENDING" &&
+        nextRisk.protectiveExit.route === "TRAILING_MAKER";
+      if (evaluation?.action === "TRAILING_UPDATE" && !trailingMakerPending) {
         nextRisk.activeExitRoute = null;
         nextRisk.pendingExitPrice = null;
+        // V3 takeover: cancel existing CYCLE_OWNED_TARGET maker if pending
+        if (
+          nextRisk.protectiveExit.state === "MAKER_PENDING" &&
+          nextRisk.protectiveExit.route === "CYCLE_OWNED_TARGET"
+        ) {
+          nextRisk.protectiveExit = {
+            ...nextRisk.protectiveExit,
+            state: "CANCELLED",
+            cancellationReason: "TRAILING_TAKEOVER",
+          };
+          await this.logEvent(
+            "GRID_MAKER_PENDING_CANCELLED",
+            `[SHADOW] Maker V3 cancelado por takeover trailing — ciclo ${cycle.cycleNumber}`,
+            {
+              cycleId: cycle.id,
+              previousRoute: "CYCLE_OWNED_TARGET",
+              reason: "TRAILING_TAKEOVER",
+              mode: "SHADOW",
+            },
+          );
+        }
+      } else if (evaluation?.action === "TRAILING_CLOSE") {
+        // Trailing close: the route is TRAILING_MAKER, replacing any V3 maker.
+        // The advanceProtectiveExitLifecycle already handles route changes by
+        // resetting the lifecycle. Single-exit invariant is enforced there.
+        nextRisk.activeExitRoute = nextRisk.protectiveExit.route ?? null;
+        nextRisk.pendingExitPrice = nextRisk.protectiveExit.requestedMakerPrice ?? nextRisk.protectiveExit.triggerPrice ?? null;
       } else {
         nextRisk.activeExitRoute = nextRisk.protectiveExit.route ?? null;
         nextRisk.pendingExitPrice = nextRisk.protectiveExit.requestedMakerPrice ?? nextRisk.protectiveExit.triggerPrice ?? null;
+      }
+
+      // V3.1 Single-exit invariant: a cycle must never have two simultaneous
+      // SELL obligations. If somehow both CYCLE_OWNED_TARGET and TRAILING_MAKER
+      // are in MAKER_PENDING state, mark for review.
+      if (
+        nextRisk.protectiveExit.state === "MAKER_PENDING" &&
+        nextRisk.protectiveExit.route === "TRAILING_MAKER" &&
+        risk.protectiveExit.state === "MAKER_PENDING" &&
+        risk.protectiveExit.route === "CYCLE_OWNED_TARGET"
+      ) {
+        // The advanceProtectiveExitLifecycle should have reset the lifecycle,
+        // but if it didn't (edge case), fail closed.
+        botLogger.error("GRID_SINGLE_EXIT_INVARIANT_VIOLATION" as any,
+          `[GridIsolatedEngine] Invariante de salida única violada para ciclo ${cycle.id}`,
+          { cycleId: cycle.id, oldRoute: risk.protectiveExit.route, newRoute: nextRisk.protectiveExit.route });
+        this.markCycleForReview(cycle, "Invariante de salida única violada", "SINGLE_EXIT_INVARIANT", "risk_state_json");
+        await this.persistReviewState(cycle);
+        cycle.status = preEvalStatus;
+        continue;
       }
 
       // Strict JSONB validation before persistence (Gate F). On validation
@@ -4033,19 +4360,72 @@ export class GridIsolatedEngine {
       return protectiveExit;
     }
 
+    // V3.2: Once a taker fallback has been triggered, the exit is committed to taker.
+    // Do not rearm maker. The taker fill is handled by processOpenCyclesShadow.
+    if (protectiveExit.state === "CANCELLED" && protectiveExit.takerFallbackTriggeredAt != null) {
+      return protectiveExit;
+    }
+
+    // V3.2: Check if taker fallback should be triggered for a protective maker exit.
+    // This check runs BEFORE repricing to avoid burning time on a doomed maker.
+    if (
+      protectiveExit.state === "MAKER_PENDING" &&
+      isProtectiveClosePath(protectiveExit.route) &&
+      this.shouldTriggerProtectiveTakerFallback(protectiveExit, now)
+    ) {
+      const takerRoute = takerClosePathForMaker(protectiveExit.route!);
+      const reason = this.getProtectiveTakerFallbackReason(protectiveExit, now);
+      return {
+        ...protectiveExit,
+        state: "CANCELLED",
+        route: takerRoute,
+        cancellationReason: `taker_fallback_${reason}`,
+        takerFallbackTriggeredAt: now,
+        takerFallbackReason: reason,
+        protectiveElapsedMs: protectiveExit.protectiveTriggeredAt
+          ? now.getTime() - protectiveExit.protectiveTriggeredAt.getTime()
+          : null,
+        lastRepricedAt: now,
+      };
+    }
+
     // New trigger detected.
-    if (protectiveExit.state === "NONE" || protectiveExit.state === "ARMED") {
+    // V3.1: CANCELLED is also resettable — a V3 maker cancelled by TRAILING_TAKEOVER
+    // must allow a fresh TRAILING_MAKER lifecycle to begin on the next trigger.
+    if (protectiveExit.state === "NONE" || protectiveExit.state === "ARMED" || protectiveExit.state === "CANCELLED") {
+      // V3.2 HARDENING: Snapshot the protective execution policy at trigger time.
+      // Once triggered, changing global config must NOT alter this exit in progress.
+      // The snapshot is persisted and survives restart.
+      // V3.2 CANONICAL FEE: Taker fee is resolved from the canonical Spot fee model
+      // (getTradingFeeModel → ExchangeFactory → Revolut X), NOT from a Grid config field.
+      const cfg = this.config;
+      const fallbackEnabled = cfg ? getEffectiveProtectiveTakerFallbackEnabled({
+        mode: cfg.mode,
+        protectiveTakerFallbackEnabled: cfg.protectiveTakerFallbackEnabled ?? false,
+      }) : false;
+      const feeSnapshot = resolveGridExecutionFees();
       return {
         ...this.defaultMakerExit(),
         state: "TRIGGERED",
         route: intended.route,
         triggerPrice: intended.price,
         triggerDetectedAt: now,
+        protectiveTriggeredAt: now,
         bestBidAtTrigger: currentBid,
         bestAskAtTrigger: currentAsk,
         requestedMakerPrice: null,
         pendingQuantity: cycle.quantity,
         lifecycleTickId: ctx.tickId,
+        // V3.2 Policy snapshot
+        snapshotProtectiveTakerFallbackEnabled: fallbackEnabled,
+        snapshotProtectiveMakerMaxAttempts: cfg?.protectiveMakerMaxAttempts ?? DEFAULT_PROTECTIVE_MAKER_MAX_ATTEMPTS,
+        snapshotProtectiveMakerMaxWaitSeconds: cfg?.protectiveMakerMaxWaitSeconds ?? DEFAULT_PROTECTIVE_MAKER_MAX_WAIT_SECONDS,
+        snapshotProtectiveTakerMaxSlippagePct: cfg?.protectiveTakerMaxSlippagePct ?? null,
+        // V3.2 Canonical fee snapshot (resolved from getTradingFeeModel)
+        snapshotResolvedTakerFeePct: feeSnapshot.takerFeePct,
+        snapshotFeeSource: feeSnapshot.feeSource,
+        snapshotFeeQuality: feeSnapshot.feeQuality,
+        snapshotFeeExchange: feeSnapshot.feeExchange,
       };
     }
 
@@ -4061,6 +4441,7 @@ export class GridIsolatedEngine {
           route: intended.route,
           triggerPrice: intended.price,
           triggerDetectedAt: now,
+          protectiveTriggeredAt: now,
           bestBidAtTrigger: currentBid,
           bestAskAtTrigger: currentAsk,
           requestedMakerPrice: null,
@@ -4092,6 +4473,9 @@ export class GridIsolatedEngine {
         state: "MAKER_PENDING",
         requestedMakerPrice: makerPrice,
         makerOrderCreatedAt: now,
+        firstMakerCreatedAt: protectiveExit.firstMakerCreatedAt ?? now,
+        lastMakerAttemptAt: now,
+        makerAttempts: (protectiveExit.makerAttempts ?? 0) + 1,
         makerEligibleAfter: new Date(now.getTime() + MIN_MAKER_REST_MS),
         lifecycleTickId: ctx.tickId,
         pendingQuantity: cycle.quantity,
@@ -4108,6 +4492,7 @@ export class GridIsolatedEngine {
           route: intended.route,
           triggerPrice: intended.price,
           triggerDetectedAt: now,
+          protectiveTriggeredAt: now,
           bestBidAtTrigger: currentBid,
           bestAskAtTrigger: currentAsk,
           requestedMakerPrice: null,
@@ -4128,20 +4513,407 @@ export class GridIsolatedEngine {
         if (makerPrice == null || !Number.isFinite(makerPrice)) {
           return protectiveExit;
         }
+        // V3.2 FIX: Do NOT overwrite firstMakerCreatedAt or makerOrderCreatedAt on reprice.
+        // firstMakerCreatedAt preserves the original creation timestamp.
+        // makerOrderCreatedAt is kept for backward compatibility but firstMakerCreatedAt
+        // is the canonical source of truth for the first maker order creation.
+        // V3.2 HARDENING: A reprice is a cancel+replace maker operation.
+        // Therefore makerAttempts MUST increment on each reprice/replacement.
+        // repriceAttempts is kept separately for audit of how many reprices occurred.
         return {
           ...protectiveExit,
           requestedMakerPrice: makerPrice,
-          makerOrderCreatedAt: now,
           makerEligibleAfter: new Date(now.getTime() + MIN_MAKER_REST_MS),
           lifecycleTickId: ctx.tickId,
           lastRepricedAt: now,
+          lastMakerAttemptAt: now,
           repriceAttempts: (protectiveExit.repriceAttempts ?? 0) + 1,
+          makerAttempts: (protectiveExit.makerAttempts ?? 0) + 1,
         };
       }
       return protectiveExit;
     }
 
     return protectiveExit;
+  }
+
+  /**
+   * V3.2: Check if protective taker fallback should be triggered.
+   * Returns true if makerAttempts >= maxAttempts OR elapsed >= maxWaitSeconds.
+   * V3.2 HARDENING: Uses the policy snapshot from trigger time, NOT live config.
+   * This ensures that changing global config after trigger does NOT alter
+   * the exit in progress.
+   */
+  private shouldTriggerProtectiveTakerFallback(
+    protectiveExit: GridPendingMakerExit,
+    now: Date
+  ): boolean {
+    if (!this.config) return false;
+    // V3.2 HARDENING: Use snapshot values if available, fall back to live config for legacy.
+    const fallbackEnabled = protectiveExit.snapshotProtectiveTakerFallbackEnabled != null
+      ? protectiveExit.snapshotProtectiveTakerFallbackEnabled
+      : getEffectiveProtectiveTakerFallbackEnabled({
+          mode: this.config.mode,
+          protectiveTakerFallbackEnabled: this.config.protectiveTakerFallbackEnabled ?? false,
+        });
+    if (!fallbackEnabled) return false;
+
+    const maxAttempts = protectiveExit.snapshotProtectiveMakerMaxAttempts ?? this.config.protectiveMakerMaxAttempts ?? DEFAULT_PROTECTIVE_MAKER_MAX_ATTEMPTS;
+    const maxWaitSeconds = protectiveExit.snapshotProtectiveMakerMaxWaitSeconds ?? this.config.protectiveMakerMaxWaitSeconds ?? DEFAULT_PROTECTIVE_MAKER_MAX_WAIT_SECONDS;
+
+    const attempts = protectiveExit.makerAttempts ?? 0;
+    const triggerTime = protectiveExit.protectiveTriggeredAt;
+    const elapsedSeconds = triggerTime ? (now.getTime() - triggerTime.getTime()) / 1000 : 0;
+
+    return attempts >= maxAttempts || elapsedSeconds >= maxWaitSeconds;
+  }
+
+  /**
+   * V3.2: Get the reason for the taker fallback.
+   * Uses the policy snapshot from trigger time.
+   */
+  private getProtectiveTakerFallbackReason(
+    protectiveExit: GridPendingMakerExit,
+    now: Date
+  ): string {
+    if (!this.config) return "max_attempts";
+    const maxAttempts = protectiveExit.snapshotProtectiveMakerMaxAttempts ?? this.config.protectiveMakerMaxAttempts ?? DEFAULT_PROTECTIVE_MAKER_MAX_ATTEMPTS;
+    const maxWaitSeconds = protectiveExit.snapshotProtectiveMakerMaxWaitSeconds ?? this.config.protectiveMakerMaxWaitSeconds ?? DEFAULT_PROTECTIVE_MAKER_MAX_WAIT_SECONDS;
+
+    const attempts = protectiveExit.makerAttempts ?? 0;
+    const triggerTime = protectiveExit.protectiveTriggeredAt;
+    const elapsedSeconds = triggerTime ? (now.getTime() - triggerTime.getTime()) / 1000 : 0;
+
+    if (attempts >= maxAttempts) return "max_attempts";
+    if (elapsedSeconds >= maxWaitSeconds) return "max_wait";
+    return "max_attempts";
+  }
+
+  /**
+   * V3.2: Compute the profit floor price (break-even sell price after fees).
+   */
+  private computeProfitFloorPrice(buyPrice: number, quantity: number): number | null {
+    if (!this.config) return null;
+    return computeBreakEvenSellPrice(buyPrice, quantity, this.config.buyFeePct, this.config.sellFeePct);
+  }
+
+  /**
+   * V3.2: Update performance state with a new tick observation.
+   * Tracks MFE/MAE, peak/trough PnL, and max drawdown from peak.
+   * Uses canonical best bid for LONG liquidation reference.
+   */
+  private updatePerformanceState(
+    cycle: GridCycle,
+    currentBestBid: number,
+    now: Date,
+    currentPerf: GridPerformanceState | null
+  ): GridPerformanceState {
+    if (!cycle.buyPrice || !this.config) {
+      return currentPerf ?? this.defaultPerformanceState();
+    }
+
+    const buyPrice = cycle.buyPrice;
+    const quantity = cycle.quantity;
+
+    // V3.2 HARDENING: MFE/MAE measures EXECUTABLE profit/loss — what could be
+    // realized by immediate taker liquidation at canonical best bid.
+    // This uses taker fee resolved from the canonical fee model, NOT a config field.
+    // For V3 cycles, the V3 economic model (spreadBuffer, safetyBuffer, taxReserve) is preserved.
+    const isV3Cycle = cycle.exitPolicyVersion === "CYCLE_OWNED_NET_TARGET_V3" || cycle.targetKind === "CYCLE_OWNED_SYNTHETIC" || cycle.targetCalculationJson?.stateVersion === 2;
+    const takerFeePctForPerf = resolveGridExecutionFees().takerFeePct;
+
+    let hypNetUsd: number;
+    let hypNetPct: number;
+    let hypGrossUsd: number;
+    let hypGrossPct: number;
+
+    if (isV3Cycle && cycle.targetCalculationJson && cycle.targetCalculationJson.stateVersion === 2) {
+      // V3 cycle: use V3 economic model with taker SELL liquidity.
+      const calc = cycle.targetCalculationJson;
+      const v3hyp = computeGridCycleEconomicPnlWithLiquidityRoles({
+        buyPrice,
+        sellPrice: currentBestBid,
+        quantity,
+        buyFeePct: calc.buyFeePct ?? 0,
+        sellFeePct: takerFeePctForPerf,
+        spreadBufferPct: calc.spreadBufferPct ?? 0,
+        safetyBufferPct: calc.safetyBufferPct ?? 0,
+        taxReservePct: calc.taxReservePct ?? TAX_RESERVE_PCT,
+        buyLiquidityRole: "maker",
+        sellLiquidityRole: "taker",
+      });
+      hypNetUsd = v3hyp.netPnlUsd;
+      hypNetPct = v3hyp.netPnlPct;
+      hypGrossUsd = v3hyp.grossPnlUsd;
+      hypGrossPct = buyPrice > 0 ? ((currentBestBid - buyPrice) / buyPrice) * 100 : 0;
+    } else {
+      // Non-V3 cycle: use role-based PnL with taker SELL liquidity.
+      const hypPnl = computeCyclePnLWithRoles({
+        buyPrice,
+        sellPrice: currentBestBid,
+        quantity,
+        buyLiquidityRole: "maker",
+        sellLiquidityRole: "taker",
+        buyFeePct: this.config.buyFeePct,
+        sellFeePct: takerFeePctForPerf,
+        taxReservePct: TAX_RESERVE_PCT,
+      });
+      hypNetUsd = hypPnl.netPnlUsd;
+      hypNetPct = hypPnl.netPnlPct;
+      hypGrossUsd = hypPnl.grossPnlUsd;
+      hypGrossPct = buyPrice > 0 ? ((currentBestBid - buyPrice) / buyPrice) * 100 : 0;
+    }
+
+    const prev = currentPerf ?? this.defaultPerformanceState();
+    if (!prev.performanceDataAvailable) {
+      // First observation from BUY fill.
+      return {
+        performanceDataAvailable: true,
+        markPriceSource: "BEST_BID_TAKER_LIQUIDATION",
+        lastObservedPrice: currentBestBid,
+        lastObservedAt: now,
+        highestObservedPrice: currentBestBid,
+        highestObservedAt: now,
+        lowestObservedPrice: currentBestBid,
+        lowestObservedAt: now,
+        mfeGrossUsd: hypGrossUsd,
+        mfeGrossPct: hypGrossPct,
+        mfeNetUsd: hypNetUsd,
+        mfeNetPct: hypNetPct,
+        maeGrossUsd: hypGrossUsd <= 0 ? hypGrossUsd : 0,
+        maeGrossPct: hypGrossPct <= 0 ? hypGrossPct : 0,
+        maeNetUsd: hypNetUsd <= 0 ? hypNetUsd : 0,
+        maeNetPct: hypNetPct <= 0 ? hypNetPct : 0,
+        peakNetPnlUsd: hypNetUsd,
+        peakNetPnlPct: hypNetPct,
+        peakNetPnlAt: now,
+        troughNetPnlUsd: hypNetUsd,
+        troughNetPnlPct: hypNetPct,
+        troughNetPnlAt: now,
+        maxDrawdownFromPeakUsd: 0,
+        maxDrawdownFromPeakPct: 0,
+        targetBaselineNetUsd: prev.targetBaselineNetUsd,
+        targetBaselineNetPct: prev.targetBaselineNetPct,
+        finalCaptureEfficiencyPct: null,
+        finalNetPnlUsd: null,
+        deltaVsTargetUsd: null,
+        deltaVsTargetPct: null,
+        givebackUsd: null,
+        givebackPct: null,
+      };
+    }
+
+    // Update highest/lowest observed prices.
+    const newHighest = (prev.highestObservedPrice == null || currentBestBid > prev.highestObservedPrice)
+      ? currentBestBid : prev.highestObservedPrice;
+    const newHighestAt = (prev.highestObservedPrice == null || currentBestBid > prev.highestObservedPrice)
+      ? now : prev.highestObservedAt;
+    const newLowest = (prev.lowestObservedPrice == null || currentBestBid < prev.lowestObservedPrice)
+      ? currentBestBid : prev.lowestObservedPrice;
+    const newLowestAt = (prev.lowestObservedPrice == null || currentBestBid < prev.lowestObservedPrice)
+      ? now : prev.lowestObservedAt;
+
+    // MFE: max favorable excursion (use highest observed price's net PnL).
+    const mfeNetUsd = (newHighest === currentBestBid) ? hypNetUsd : (prev.mfeNetUsd ?? hypNetUsd);
+    const mfeNetPct = (newHighest === currentBestBid) ? hypNetPct : (prev.mfeNetPct ?? hypNetPct);
+    const mfeGrossUsd = (newHighest === currentBestBid) ? hypGrossUsd : (prev.mfeGrossUsd ?? hypGrossUsd);
+    const mfeGrossPct = (newHighest === currentBestBid) ? hypGrossPct : (prev.mfeGrossPct ?? hypGrossPct);
+
+    // MAE: max adverse excursion (use lowest observed price's net PnL, <= 0 when adverse).
+    const maeNetUsd = (newLowest === currentBestBid && hypNetUsd <= 0)
+      ? hypNetUsd
+      : (prev.maeNetUsd != null && prev.maeNetUsd <= 0 && hypNetUsd <= prev.maeNetUsd)
+      ? hypNetUsd
+      : prev.maeNetUsd ?? 0;
+    const maeNetPct = (newLowest === currentBestBid && hypNetPct <= 0)
+      ? hypNetPct
+      : (prev.maeNetPct != null && prev.maeNetPct <= 0 && hypNetPct <= prev.maeNetPct)
+      ? hypNetPct
+      : prev.maeNetPct ?? 0;
+    const maeGrossUsd = (newLowest === currentBestBid && hypGrossUsd <= 0)
+      ? hypGrossUsd
+      : (prev.maeGrossUsd != null && prev.maeGrossUsd <= 0 && hypGrossUsd <= prev.maeGrossUsd)
+      ? hypGrossUsd
+      : prev.maeGrossUsd ?? 0;
+    const maeGrossPct = (newLowest === currentBestBid && hypGrossPct <= 0)
+      ? hypGrossPct
+      : (prev.maeGrossPct != null && prev.maeGrossPct <= 0 && hypGrossPct <= prev.maeGrossPct)
+      ? hypGrossPct
+      : prev.maeGrossPct ?? 0;
+
+    // Peak/trough PnL tracking.
+    const newPeakUsd = (prev.peakNetPnlUsd == null || hypNetUsd > prev.peakNetPnlUsd) ? hypNetUsd : prev.peakNetPnlUsd;
+    const newPeakPct = (prev.peakNetPnlPct == null || hypNetPct > prev.peakNetPnlPct) ? hypNetPct : prev.peakNetPnlPct;
+    const newPeakAt = (prev.peakNetPnlUsd == null || hypNetUsd > prev.peakNetPnlUsd) ? now : prev.peakNetPnlAt;
+    const newTroughUsd = (prev.troughNetPnlUsd == null || hypNetUsd < prev.troughNetPnlUsd) ? hypNetUsd : prev.troughNetPnlUsd;
+    const newTroughPct = (prev.troughNetPnlPct == null || hypNetPct < prev.troughNetPnlPct) ? hypNetPct : prev.troughNetPnlPct;
+    const newTroughAt = (prev.troughNetPnlUsd == null || hypNetUsd < prev.troughNetPnlUsd) ? now : prev.troughNetPnlAt;
+
+    // Max drawdown from peak.
+    const drawdownFromPeakUsd = newPeakUsd != null ? Math.min(0, hypNetUsd - newPeakUsd) : 0;
+    const newMaxDrawdownUsd = (prev.maxDrawdownFromPeakUsd == null || Math.abs(drawdownFromPeakUsd) > Math.abs(prev.maxDrawdownFromPeakUsd))
+      ? Math.abs(drawdownFromPeakUsd) : prev.maxDrawdownFromPeakUsd;
+    const newMaxDrawdownPct = newPeakUsd != null && newPeakUsd > 0
+      ? (newMaxDrawdownUsd / Math.abs(newPeakUsd)) * 100 : 0;
+
+    return {
+      performanceDataAvailable: true,
+      markPriceSource: "BEST_BID_TAKER_LIQUIDATION",
+      lastObservedPrice: currentBestBid,
+      lastObservedAt: now,
+      highestObservedPrice: newHighest,
+      highestObservedAt: newHighestAt,
+      lowestObservedPrice: newLowest,
+      lowestObservedAt: newLowestAt,
+      mfeGrossUsd,
+      mfeGrossPct,
+      mfeNetUsd,
+      mfeNetPct,
+      maeGrossUsd,
+      maeGrossPct,
+      maeNetUsd,
+      maeNetPct,
+      peakNetPnlUsd: newPeakUsd,
+      peakNetPnlPct: newPeakPct,
+      peakNetPnlAt: newPeakAt,
+      troughNetPnlUsd: newTroughUsd,
+      troughNetPnlPct: newTroughPct,
+      troughNetPnlAt: newTroughAt,
+      maxDrawdownFromPeakUsd: newMaxDrawdownUsd,
+      maxDrawdownFromPeakPct: newMaxDrawdownPct,
+      targetBaselineNetUsd: prev.targetBaselineNetUsd,
+      targetBaselineNetPct: prev.targetBaselineNetPct,
+      finalCaptureEfficiencyPct: null,
+      finalNetPnlUsd: null,
+      deltaVsTargetUsd: null,
+      deltaVsTargetPct: null,
+      givebackUsd: null,
+      givebackPct: null,
+    };
+  }
+
+  /**
+   * V3.2: Default performance state (no data available, for legacy cycles).
+   */
+  private defaultPerformanceState(): GridPerformanceState {
+    return {
+      performanceDataAvailable: false,
+      markPriceSource: null,
+      lastObservedPrice: null,
+      lastObservedAt: null,
+      highestObservedPrice: null,
+      highestObservedAt: null,
+      lowestObservedPrice: null,
+      lowestObservedAt: null,
+      mfeGrossUsd: null,
+      mfeGrossPct: null,
+      mfeNetUsd: null,
+      mfeNetPct: null,
+      maeGrossUsd: null,
+      maeGrossPct: null,
+      maeNetUsd: null,
+      maeNetPct: null,
+      peakNetPnlUsd: null,
+      peakNetPnlPct: null,
+      peakNetPnlAt: null,
+      troughNetPnlUsd: null,
+      troughNetPnlPct: null,
+      troughNetPnlAt: null,
+      maxDrawdownFromPeakUsd: null,
+      maxDrawdownFromPeakPct: null,
+      targetBaselineNetUsd: null,
+      targetBaselineNetPct: null,
+      finalCaptureEfficiencyPct: null,
+      finalNetPnlUsd: null,
+      deltaVsTargetUsd: null,
+      deltaVsTargetPct: null,
+      givebackUsd: null,
+      givebackPct: null,
+    };
+  }
+
+  /**
+   * V3.2: Compute final performance state at cycle close.
+   * Computes giveback, capture efficiency, and target baseline delta.
+   */
+  private computeFinalPerformanceState(
+    currentPerf: GridPerformanceState | null,
+    finalNetPnlUsd: number,
+    finalNetPnlPct: number,
+    cycle: GridCycle
+  ): GridPerformanceState | null {
+    if (!currentPerf || !currentPerf.performanceDataAvailable) {
+      // Legacy cycle without performance data.
+      return currentPerf;
+    }
+
+    const peakNetPnlUsd = currentPerf.peakNetPnlUsd ?? finalNetPnlUsd;
+    const peakNetPnlPct = currentPerf.peakNetPnlPct ?? finalNetPnlPct;
+
+    // Giveback: how much profit was given back from peak.
+    const givebackUsd = Math.max(0, peakNetPnlUsd - finalNetPnlUsd);
+    const givebackPct = peakNetPnlUsd > 0 ? (givebackUsd / peakNetPnlUsd) * 100 : 0;
+
+    // Capture efficiency: what fraction of peak was captured.
+    const finalCaptureEfficiencyPct = peakNetPnlUsd > 0 ? (finalNetPnlUsd / peakNetPnlUsd) * 100 : null;
+
+    // Target baseline: what target V3 would have produced if filled at targetSellPrice.
+    // V3.2 HARDENING: Uses V3 economic model for V3 cycles to ensure comparability.
+    let targetBaselineNetUsd = currentPerf.targetBaselineNetUsd;
+    let targetBaselineNetPct = currentPerf.targetBaselineNetPct;
+    if (targetBaselineNetUsd == null && cycle.targetCalculationJson && cycle.targetSellPrice) {
+      if (this.config) {
+        const isV3ForBaseline = cycle.targetCalculationJson.stateVersion === 2;
+        if (isV3ForBaseline) {
+          // V3 cycle: use V3 economic model with maker SELL (target is maker-only).
+          const calc = cycle.targetCalculationJson;
+          const targetPnl = computeGridCycleEconomicPnl({
+            buyPrice: cycle.buyPrice!,
+            sellPrice: cycle.targetSellPrice,
+            quantity: cycle.quantity,
+            buyFeePct: calc.buyFeePct ?? 0,
+            sellFeePct: calc.sellFeePct ?? 0,
+            spreadBufferPct: calc.spreadBufferPct ?? 0,
+            safetyBufferPct: calc.safetyBufferPct ?? 0,
+            taxReservePct: calc.taxReservePct ?? TAX_RESERVE_PCT,
+          });
+          targetBaselineNetUsd = targetPnl.netPnlUsd;
+          targetBaselineNetPct = targetPnl.netPnlPct;
+        } else {
+          // Non-V3 cycle: use role-based PnL with maker SELL.
+          const targetPnl = computeCyclePnLWithRoles({
+            buyPrice: cycle.buyPrice!,
+            sellPrice: cycle.targetSellPrice,
+            quantity: cycle.quantity,
+            buyLiquidityRole: "maker",
+            sellLiquidityRole: "maker",
+            buyFeePct: this.config.buyFeePct,
+            sellFeePct: this.config.sellFeePct,
+            taxReservePct: TAX_RESERVE_PCT,
+          });
+          targetBaselineNetUsd = targetPnl.netPnlUsd;
+          targetBaselineNetPct = targetPnl.netPnlPct;
+        }
+      }
+    }
+
+    // Delta vs target V3 baseline.
+    const deltaVsTargetUsd = targetBaselineNetUsd != null ? finalNetPnlUsd - targetBaselineNetUsd : null;
+    const deltaVsTargetPct = targetBaselineNetPct != null ? finalNetPnlPct - targetBaselineNetPct : null;
+
+    return {
+      ...currentPerf,
+      peakNetPnlUsd,
+      peakNetPnlPct,
+      givebackUsd,
+      givebackPct,
+      finalCaptureEfficiencyPct,
+      finalNetPnlUsd,
+      deltaVsTargetUsd,
+      deltaVsTargetPct,
+      targetBaselineNetUsd,
+      targetBaselineNetPct,
+    };
   }
 
   /**
@@ -4209,11 +4981,11 @@ export class GridIsolatedEngine {
       case "TRAILING_UPDATE":
         return "GRID_TRAILING_STOP_UPDATED";
       case "TRAILING_CLOSE":
-        return "GRID_CYCLE_TRAILING_CLOSED";
+        return "GRID_PROTECTIVE_EXIT_TRIGGERED";
       case "STOP_LOSS_SOFT":
       case "STOP_LOSS_HARD":
       case "STOP_LOSS_EMERGENCY":
-        return "GRID_CYCLE_STOP_LOSS_HIT";
+        return "GRID_PROTECTIVE_EXIT_TRIGGERED";
       case "HODL_RECOVERY_ACTIVATE":
         return "GRID_CYCLE_HODL_RECOVERY";
       case "HODL_RECOVERY_SELL":
@@ -5559,6 +6331,10 @@ export class GridIsolatedEngine {
         progressiveIntensity: configSnapshot.gridProgressiveIntensity ?? 0.30,
         maxLevelPct: configSnapshot.gridMaxLevelPct ?? 40,
         minLevelUsd: configSnapshot.gridMinLevelUsd ?? 30,
+      },
+      {
+        mode: configSnapshot.mode,
+        shadowReferenceCapitalUsd: Number(configSnapshot.gridWalletInitialUsd ?? 0),
       }
     );
 

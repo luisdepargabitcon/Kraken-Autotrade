@@ -1,0 +1,6 @@
+BK=/opt/krakenbot-staging/backups/staging_pre_098_20261204_202716.dump
+DB desechable de esta ejecución: restore_check_098_1796412462_2736116744
+origen=11280863715B requerido≈13220785KB libre_host=142797704KB
+libre_CONTAINER_TMP=142797700KB requerido≈13220785KB
+
+== pg_dump -Fc krakenbot_staging -> krakenbot-staging-db:/tmp/orion_pgcheck_1796412462_2736116744/backup.dump ==

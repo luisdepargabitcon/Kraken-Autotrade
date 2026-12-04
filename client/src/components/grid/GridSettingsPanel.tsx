@@ -332,20 +332,89 @@ const FIELD_META: Record<string, FieldMeta> = {
     min: 0.1,
     max: 10,
     step: 0.1,
-    help: "Beneficio mínimo para activar el trailing stop.",
+    help: "Beneficio mínimo para activar el trailing stop. En ciclos V3, el trailing se arma al alcanzar el objetivo económico V3.",
     impact: "Más alto = espera más ganancia antes de proteger.",
     recommended: "1.0",
   },
   trailingStopPct: {
-    label: "Distancia del trailing",
+    label: "Distancia del trailing (manual)",
     unit: "%",
     type: "percent",
     min: 0.1,
     max: 5,
     step: 0.1,
-    help: "Margen que mantiene el trailing por debajo del máximo alcanzado.",
+    help: "Margen que mantiene el trailing por debajo del máximo alcanzado. Solo se usa en modo manual o como fallback.",
     impact: "Más bajo = protección más ajustada.",
     recommended: "0.4",
+  },
+  trailingEnabled: {
+    label: "Trailing stop",
+    type: "boolean",
+    help: "Activa el trailing stop para dejar correr ganancias por encima del objetivo V3 y proteger el retroceso.",
+    impact: "Cuando está activo, el target V3 pasa a ser suelo económico y el trailing gobierna la salida.",
+    recommended: "false",
+  },
+  stopLossEnabled: {
+    label: "Stop loss",
+    type: "boolean",
+    help: "Activa las capas de stop loss (suave, duro, emergencia).",
+    impact: "Sin esta opción, los porcentajes de stop loss no tienen efecto.",
+    recommended: "false",
+  },
+  trailingMode: {
+    label: "Modo del trailing",
+    type: "select",
+    options: [
+      { value: "adaptive_atr", label: "Automático inteligente (ATR)" },
+      { value: "manual", label: "Manual" },
+    ],
+    help: "Automático: el retroceso se calcula con el ATR del Grid. Manual: usa los porcentajes fijos configurados.",
+    impact: "Automático se adapta a la volatilidad; Manual es constante.",
+    recommended: "adaptive_atr",
+  },
+  trailingAtrMultiplier: {
+    label: "Multiplicador ATR",
+    unit: "×",
+    type: "number",
+    min: 0.1,
+    max: 3.0,
+    step: 0.05,
+    help: "Multiplica el ATR suavizado para calcular el retroceso del trailing adaptativo.",
+    impact: "Mayor = trailing más amplio y menos ajustado.",
+    recommended: "0.75",
+  },
+  trailingMinPct: {
+    label: "Retroceso mínimo",
+    unit: "%",
+    type: "percent",
+    min: 0.05,
+    max: 5,
+    step: 0.05,
+    help: "Límite inferior del retroceso adaptativo. El stop nunca será menor que este porcentaje.",
+    impact: "Protege contra ATR muy bajos.",
+    recommended: "0.25",
+  },
+  trailingMaxPct: {
+    label: "Retroceso máximo",
+    unit: "%",
+    type: "percent",
+    min: 0.5,
+    max: 10,
+    step: 0.1,
+    help: "Límite superior del retroceso adaptativo. El stop nunca será mayor que este porcentaje.",
+    impact: "Protege contra ATR muy altos.",
+    recommended: "1.20",
+  },
+  trailingAtrSmoothingAlpha: {
+    label: "Suavizado ATR (alpha)",
+    unit: "",
+    type: "number",
+    min: 0.01,
+    max: 1.0,
+    step: 0.01,
+    help: "Factor de suavizado EMA para el ATR. Menor = más estable. Mayor = más reactivo.",
+    impact: "Evita saltos violentos del stop por cambios puntuales de ATR.",
+    recommended: "0.25",
   },
   maxOpenCycles: {
     label: "Máximo de ciclos abiertos",
@@ -377,6 +446,32 @@ const FIELD_META: Record<string, FieldMeta> = {
   takerFallbackRequiresNetProfit: { label: "Taker fallback requiere beneficio", type: "boolean", hidden: true, help: "" },
   takerFallbackAuditRequired: { label: "Taker fallback requiere auditoría", type: "boolean", hidden: true, help: "" },
   executionPolicy: { label: "Política de ejecución", type: "text", hidden: true, help: "" },
+  // V3.2: Protective taker fallback controls (canonical UI)
+  protectiveTakerFallbackEnabled: {
+    label: "Salida taker de protección",
+    type: "boolean",
+    help: "Cuando trailing o stop-loss ya han ordenado salir, permite pasar de maker a taker después del límite de intentos o de tiempo. Solo se aplica a cierres protectores por trailing o stop-loss. El target V3 normal continúa maker-only.",
+    impact: "Reduce el beneficio devuelto al mercado durante una salida protectora.",
+  },
+  protectiveMakerMaxAttempts: {
+    label: "Intentos maker antes de taker",
+    type: "integer",
+    min: 1,
+    max: 20,
+    step: 1,
+    help: "Número máximo de órdenes maker antes de pasar a taker.",
+    recommended: "3",
+  },
+  protectiveMakerMaxWaitSeconds: {
+    label: "Espera máxima maker",
+    unit: "s",
+    type: "integer",
+    min: 1,
+    max: 300,
+    step: 1,
+    help: "Tiempo máximo de espera antes de pasar a taker.",
+    recommended: "30",
+  },
 };
 
 function getFieldMeta(key: string): FieldMeta | undefined {
@@ -399,14 +494,16 @@ function guessMeta(key: string, value: unknown): FieldMeta {
   return base;
 }
 
-function FieldControl({
+export function FieldControl({
   fieldKey,
   value,
   onChange,
+  disabled = false,
 }: {
   fieldKey: string;
   value: unknown;
   onChange: (v: any) => void;
+  disabled?: boolean;
 }) {
   const meta = getFieldMeta(fieldKey) ?? guessMeta(fieldKey, value);
   const num = toNum(value) ?? 0;
@@ -429,6 +526,7 @@ function FieldControl({
             max={meta.max ?? 100}
             step={meta.step ?? 1}
             onValueChange={(v) => onChange(v[0])}
+            disabled={disabled}
           />
           <p className="text-xs text-muted-foreground">{meta.help}</p>
           {meta.impact && <p className="text-xs text-muted-foreground"><Lightbulb className="inline h-3 w-3 mr-1" />Impacto: {meta.impact}</p>}
@@ -445,7 +543,7 @@ function FieldControl({
             <p className="text-xs text-muted-foreground">{meta.help}</p>
             {meta.impact && <p className="text-xs text-muted-foreground">Impacto: {meta.impact}</p>}
           </div>
-          <Switch checked={checked} onCheckedChange={onChange} />
+          <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} />
         </div>
       );
     }
@@ -457,7 +555,8 @@ function FieldControl({
           <select
             value={String(value ?? "")}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-md border border-border/50 bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
+            disabled={disabled}
+            className="w-full rounded-md border border-border/50 bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {options.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -475,7 +574,8 @@ function FieldControl({
             type="text"
             value={String(value ?? "")}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-md border border-border/50 bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary"
+            disabled={disabled}
+            className="w-full rounded-md border border-border/50 bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <p className="text-xs text-muted-foreground">{meta.help}</p>
         </div>
@@ -510,6 +610,20 @@ function SimpleMode({
       </div>
       <div className={isHighlighted("hodlRecoveryEnabled") ? "rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" : ""}>
         <FieldControl fieldKey="hodlRecoveryEnabled" value={draft.hodlRecoveryEnabled} onChange={(v) => onChange("hodlRecoveryEnabled", v)} />
+        {draft.hodlRecoveryEnabled && !draft.stopLossEnabled && (
+          <p className="mt-2 text-xs text-amber-400/80">⚠ HODL recovery requiere Stop Loss activado. Actualmente inactivo por dependencia.</p>
+        )}
+      </div>
+      <div className={isHighlighted("trailingEnabled") ? "rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" : ""}>
+        <FieldControl fieldKey="trailingEnabled" value={draft.trailingEnabled} onChange={(v) => onChange("trailingEnabled", v)} />
+      </div>
+      {draft.trailingEnabled && (
+        <div className={isHighlighted("trailingMode") ? "rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" : ""}>
+          <FieldControl fieldKey="trailingMode" value={draft.trailingMode} onChange={(v) => onChange("trailingMode", v)} />
+        </div>
+      )}
+      <div className={isHighlighted("stopLossEnabled") ? "rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" : ""}>
+        <FieldControl fieldKey="stopLossEnabled" value={draft.stopLossEnabled} onChange={(v) => onChange("stopLossEnabled", v)} />
       </div>
       <div className={isHighlighted("gridWalletCompoundProfits") ? "rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" : ""}>
         <FieldControl fieldKey="gridWalletCompoundProfits" value={draft.gridWalletCompoundProfits} onChange={(v) => onChange("gridWalletCompoundProfits", v)} />
@@ -522,7 +636,7 @@ function SimpleMode({
   );
 }
 
-function ExpertMode({
+export function ExpertMode({
   draft,
   expertBlocks,
   onChange,
@@ -549,9 +663,32 @@ function ExpertMode({
               {(block.fields ?? []).map((fieldKey: string) => {
                 if (FIELD_META[fieldKey]?.hidden) return null;
                 if (draft[fieldKey] === undefined) return null;
+                // V3.1: Genuinely disable fields that don't apply to the active mode.
+                // disabled=true prevents the control from modifying the draft.
+                const isAdaptive = draft.trailingMode === "adaptive_atr";
+                const isManualField = fieldKey === "trailingActivationPct" || fieldKey === "trailingStopPct";
+                const isAtrField = fieldKey === "trailingAtrMultiplier" || fieldKey === "trailingMinPct" || fieldKey === "trailingMaxPct" || fieldKey === "trailingAtrSmoothingAlpha";
+                // trailingStopPct remains editable in adaptive mode (used as manual fallback)
+                const isStopPctFallback = fieldKey === "trailingStopPct";
+                // V3.2: Disable protective maker fields when protective taker fallback is OFF
+                const isProtectiveDependent = fieldKey === "protectiveMakerMaxAttempts" || fieldKey === "protectiveMakerMaxWaitSeconds";
+                const protectiveDisabled = isProtectiveDependent && !draft.protectiveTakerFallbackEnabled;
+                const fieldDisabled =
+                  (isAdaptive && isManualField && !isStopPctFallback) ? true :
+                  (!isAdaptive && isAtrField) ? true :
+                  protectiveDisabled ? true :
+                  false;
                 return (
-                  <div key={fieldKey} className={cn("rounded-lg border border-border/30 p-3 bg-muted/10", isHighlighted(fieldKey) && "border-amber-500/40 bg-amber-500/10")}>
-                    <FieldControl fieldKey={fieldKey} value={draft[fieldKey]} onChange={(v) => onChange(fieldKey, v)} />
+                  <div key={fieldKey} className={cn("rounded-lg border border-border/30 p-3 bg-muted/10", isHighlighted(fieldKey) && "border-amber-500/40 bg-amber-500/10", fieldDisabled && "opacity-50")}>
+                    <FieldControl
+                      fieldKey={fieldKey}
+                      value={draft[fieldKey]}
+                      onChange={(v) => onChange(fieldKey, v)}
+                      disabled={fieldDisabled}
+                    />
+                    {fieldDisabled && (
+                      <p className="mt-1 text-xs text-muted-foreground italic">Inactivo en este modo</p>
+                    )}
                   </div>
                 );
               })}
@@ -580,6 +717,9 @@ export function GridSettingsPanel({ config, operational, onApply, applyPending, 
     "netProfitTargetPct",
     "adaptiveRangeProfile",
     "hodlRecoveryEnabled",
+    "trailingEnabled",
+    "trailingMode",
+    "stopLossEnabled",
     "gridWalletCompoundProfits",
   ];
 
@@ -652,6 +792,9 @@ export function GridSettingsPanel({ config, operational, onApply, applyPending, 
           <ExpertMode draft={draft} expertBlocks={expertBlocks} onChange={handleChange} highlightedSettings={highlightedSettings} />
         )}
 
+        {/* V3.2: Read-only effective taker fee from canonical resolver */}
+        <ProtectiveFeeReadonly config={config} />
+
         {/* Draft actions */}
         <div className="sticky bottom-0 z-10 rounded-lg border border-border/50 bg-card/95 p-3 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-2">
@@ -698,6 +841,41 @@ export function GridSettingsPanel({ config, operational, onApply, applyPending, 
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// V3.2: Read-only effective taker fee section (canonical fee model, not editable)
+export function ProtectiveFeeReadonly({ config }: { config: any }) {
+  const feePct = config?.effectiveTakerFeePct;
+  const exchange = config?.effectiveTakerFeeExchange;
+  const quality = config?.effectiveTakerFeeQuality;
+  const source = config?.effectiveTakerFeeSource;
+  if (feePct == null && !exchange && !quality && !source) return null;
+  return (
+    <div className="rounded-lg border border-border/50 bg-muted/10 p-3 space-y-1">
+      <p className="text-sm font-medium">Fee taker protectora</p>
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">Fee taker protectora</span>
+        <span className="font-mono text-sm text-foreground">
+          {feePct != null ? `${feePct.toFixed(3)} %` : "—"}
+        </span>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">Exchange</span>
+        <span className="font-mono text-xs text-foreground">{exchange ?? "—"}</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">Calidad</span>
+        <span className="font-mono text-xs text-foreground">{quality ?? "—"}</span>
+      </div>
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">Fuente</span>
+        <span className="font-mono text-xs text-foreground">{source ?? "—"}</span>
+      </div>
+      <p className="text-xs text-muted-foreground/70">
+        Resuelta desde el modelo canónico de fees del exchange. Solo lectura.
+      </p>
+    </div>
   );
 }
 

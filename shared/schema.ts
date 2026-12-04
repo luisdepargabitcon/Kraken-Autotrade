@@ -189,6 +189,13 @@ export const botConfig = pgTable("bot_config", {
   idcaHybridConfig: jsonb("idca_hybrid_config"),
   // IDCA Hybrid alert config (JSONB) — verbosity, dedupe, event toggles
   idcaHybridAlertConfig: jsonb("idca_hybrid_alert_config"),
+  // SPOT Canonical Engine: persistent execution mode (OFF/SHADOW/REAL)
+  spotExecutionMode: text("spot_execution_mode").notNull().default("OFF"),
+  // SPOT Canonical Engine: virtual capital for SHADOW mode (USD)
+  spotShadowCapitalUsd: decimal("spot_shadow_capital_usd", { precision: 18, scale: 2 }).default("10000"),
+  // R10.3: SPOT Canonical Engine: REAL mode concurrency capital reservation (USD)
+  // R10.7-10: precision 18,8 — matches migration 087 and reserved_quote_usd
+  spotRealReservedCapitalUsd: decimal("spot_real_reserved_capital_usd", { precision: 18, scale: 8 }).default("0"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
@@ -227,14 +234,71 @@ export const orderIntents = pgTable("order_intents", {
   pair: text("pair").notNull(),
   side: text("side").notNull(), // 'buy' | 'sell'
   volume: decimal("volume", { precision: 18, scale: 8 }).notNull(),
-  status: text("status").notNull().default("pending"), // pending, accepted, filled, failed, expired
+  status: text("status").notNull().default("pending"), // spot legacy: pending/accepted/filled/failed/expired; IDCA: created/submitting/accepted_pending/partial/filled/rejected/expired/uncertain
   exchangeOrderId: text("exchange_order_id"), // ID devuelto por el exchange
   hybridGuardWatchId: integer("hybrid_guard_watch_id"),
   hybridGuardReason: text("hybrid_guard_reason"),
   matchedTradeId: integer("matched_trade_id"), // FK a trades.id cuando se hace match
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  // R10.2: SPOT Canonical provenance columns
+  internalIntentId: text("internal_intent_id"),
+  engineOwner: text("engine_owner"),
+  policyVersion: text("policy_version"),
+  executionMode: text("execution_mode"),
+  lotId: text("lot_id"),
+  requestedPrice: decimal("requested_price", { precision: 18, scale: 8 }),
+  orderType: text("order_type"),
+  reason: text("reason"),
+  fillPrice: decimal("fill_price", { precision: 18, scale: 8 }),
+  fillVolume: decimal("fill_volume", { precision: 18, scale: 8 }),
+  feeUsd: decimal("fee_usd", { precision: 18, scale: 8 }),
+  // R10.4: Durable per-intent capital reservation (quote currency USD)
+  reservedQuoteUsd: decimal("reserved_quote_usd", { precision: 18, scale: 8 }),
 });
+
+
+// Auth v2 durable device/pairing/session state. Only hashes of bearer secrets are stored.
+export const nexaAuthDevices = pgTable("nexa_auth_devices", {
+  deviceId: text("device_id").primaryKey(),
+  publicKeySpkiB64: text("public_key_spki_b64").notNull(),
+  roles: jsonb("roles").notNull().$type<string[]>(),
+  pairedAt: timestamp("paired_at").notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at"),
+  label: text("label"),
+  platform: text("platform"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const nexaAuthPairCodes = pgTable("nexa_auth_pair_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  roles: jsonb("roles").notNull().$type<string[]>(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedByDeviceId: text("used_by_device_id"),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const nexaAuthChallenges = pgTable("nexa_auth_challenges", {
+  nonceHash: text("nonce_hash").primaryKey(),
+  deviceId: text("device_id").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const nexaAuthSessions = pgTable("nexa_auth_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  deviceId: text("device_id").notNull(),
+  roles: jsonb("roles").notNull().$type<string[]>(),
+  csrfHash: text("csrf_hash").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
+});
+
+export type NexaAuthDeviceRow = typeof nexaAuthDevices.$inferSelect;
+export type NexaAuthSessionRow = typeof nexaAuthSessions.$inferSelect;
 
 export const hybridReentryWatches = pgTable("hybrid_reentry_watches", {
   id: serial("id").primaryKey(),
@@ -281,6 +345,27 @@ export const trades = pgTable("trades", {
   realizedPnlPct: decimal("realized_pnl_pct", { precision: 10, scale: 4 }),
   executedAt: timestamp("executed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  // SPOT Canonical Engine fields
+  executionMode: text("execution_mode").default("REAL"),
+  policyVersion: text("policy_version"),
+  engineOwner: text("engine_owner"),
+  setupTag: text("setup_tag"),
+  signalId: text("signal_id"),
+  marketContextId: text("market_context_id"),
+  grossPnlUsd: decimal("gross_pnl_usd", { precision: 18, scale: 8 }),
+  entryFeeUsd: decimal("entry_fee_usd", { precision: 18, scale: 8 }),
+  exitFeeUsd: decimal("exit_fee_usd", { precision: 18, scale: 8 }),
+  executionCostUsd: decimal("execution_cost_usd", { precision: 18, scale: 8 }),
+  netPnlUsd: decimal("net_pnl_usd", { precision: 18, scale: 8 }),
+  feeQuality: text("fee_quality"),
+  mfe: decimal("mfe", { precision: 18, scale: 8 }).default("0"),
+  mae: decimal("mae", { precision: 18, scale: 8 }).default("0"),
+  mfeR: decimal("mfe_r", { precision: 10, scale: 4 }).default("0"),
+  maeR: decimal("mae_r", { precision: 10, scale: 4 }).default("0"),
+  profitCapturePct: decimal("profit_capture_pct", { precision: 8, scale: 4 }),
+  exitReasonType: text("exit_reason_type"),
+  lotId: text("lot_id"),
+  holdTimeMinutes: integer("hold_time_minutes"),
 }, (table) => ({
   exchangePairTradeIdUnique: unique().on(table.exchange, table.pair, table.tradeId),
 }));
@@ -601,6 +686,26 @@ export const openPositions = pgTable("open_positions", {
   firstFillAt: timestamp("first_fill_at"),
   lastFillAt: timestamp("last_fill_at"),
   // === END NEW ===
+  // SPOT Canonical Engine fields
+  executionMode: text("execution_mode").default("REAL"),
+  policyVersion: text("policy_version"),
+  engineOwner: text("engine_owner"),
+  origin: text("origin"),
+  setupTag: text("setup_tag"),
+  signalId: text("signal_id"),
+  marketContextId: text("market_context_id"),
+  regimeAtEntry: text("regime_at_entry"),
+  directionAtEntry: text("direction_at_entry"),
+  macroAtEntry: text("macro_at_entry"),
+  atrPctAtEntry: decimal("atr_pct_at_entry", { precision: 8, scale: 4 }),
+  initialStopPrice: decimal("initial_stop_price", { precision: 18, scale: 8 }),
+  initialStopDistancePct: decimal("initial_stop_distance_pct", { precision: 8, scale: 4 }),
+  initialStopDistanceUsd: decimal("initial_stop_distance_usd", { precision: 18, scale: 8 }),
+  riskUsd: decimal("risk_usd", { precision: 18, scale: 8 }),
+  mfe: decimal("mfe", { precision: 18, scale: 8 }).default("0"),
+  mae: decimal("mae", { precision: 18, scale: 8 }).default("0"),
+  mfeR: decimal("mfe_r", { precision: 10, scale: 4 }).default("0"),
+  maeR: decimal("mae_r", { precision: 10, scale: 4 }).default("0"),
   openedAt: timestamp("opened_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -1662,6 +1767,12 @@ export const gridIsolatedConfigs = pgTable("grid_isolated_configs", {
   defaultExitPolicyVersion:text("default_exit_policy_version").default("FIRST_PROFITABLE_HIGHER_RUNG_V2"),
   trailingEnabled:         boolean("trailing_enabled").notNull().default(false),
   stopLossEnabled:         boolean("stop_loss_enabled").notNull().default(false),
+  // V3.1 Adaptive ATR Trailing
+  trailingMode:            text("trailing_mode").notNull().default("adaptive_atr"),
+  trailingAtrMultiplier:   decimal("trailing_atr_multiplier", { precision: 6, scale: 4 }).notNull().default("0.7500"),
+  trailingMinPct:          decimal("trailing_min_pct", { precision: 6, scale: 4 }).notNull().default("0.2500"),
+  trailingMaxPct:          decimal("trailing_max_pct", { precision: 6, scale: 4 }).notNull().default("1.2000"),
+  trailingAtrSmoothingAlpha: decimal("trailing_atr_smoothing_alpha", { precision: 6, scale: 4 }).notNull().default("0.2500"),
   buyFeePct:               decimal("buy_fee_pct", { precision: 6, scale: 4 }).notNull().default("0.0900"),
   sellFeePct:              decimal("sell_fee_pct", { precision: 6, scale: 4 }).notNull().default("0.0900"),
   netProfitTargetPct:      decimal("net_profit_target_pct", { precision: 6, scale: 3 }).notNull().default("0.800"),
@@ -1731,6 +1842,11 @@ export const gridIsolatedConfigs = pgTable("grid_isolated_configs", {
   adaptiveRangeHighVolMaxPct:        decimal("adaptive_range_high_vol_max_pct", { precision: 6, scale: 2 }).notNull().default("7.00"),
   adaptiveRangeTargetFullLevels:     boolean("adaptive_range_target_full_levels").notNull().default(false),
   adaptiveRangeMinViableLevels:      integer("adaptive_range_min_viable_levels").notNull().default(4),
+  // V3.2 Protective taker fallback
+  protectiveTakerFallbackEnabled: boolean("protective_taker_fallback_enabled").notNull().default(false),
+  protectiveMakerMaxAttempts:     integer("protective_maker_max_attempts").notNull().default(3),
+  protectiveMakerMaxWaitSeconds:  integer("protective_maker_max_wait_seconds").notNull().default(30),
+  protectiveTakerMaxSlippagePct:  decimal("protective_taker_max_slippage_pct", { precision: 5, scale: 2 }),
   // Risk/circuit breaker persistence
   circuitBreakerOpen:      boolean("circuit_breaker_open").notNull().default(false),
   circuitBreakerOpenedAt:  timestamp("circuit_breaker_opened_at", { withTimezone: true }),

@@ -149,6 +149,23 @@ export interface OperationalOpenCycle {
   trailingHighestPrice: number | null;
   trailingStopPrice: number | null;
   trailingReason: string | null;
+  // V3.1 Adaptive ATR trailing fields
+  trailingMode: string | null;
+  trailingAtrPct: number | null;
+  trailingSmoothedAtrPct: number | null;
+  trailingAtrSource: string | null;
+  trailingEffectiveStopPct: number | null;
+  trailingBaseStopPct: number | null;
+  trailingProfitFloorPrice: number | null;
+  trailingActivationPrice: number | null;
+  trailingPolicyEnabled: boolean | null;
+  // V3.1: Policy source indicator — "snapshot" when persisted policy is the source of truth,
+  // "legacy_config" when falling back to global config, null when no trailing policy exists.
+  trailingPolicySource: "snapshot" | "legacy_config" | null;
+  // V3.1: Persisted tick size from the policy snapshot (instrument-specific).
+  trailingPriceTickSize: number | null;
+  // V3.1: Manual stop pct frozen per-cycle (used in manual mode or as adaptive fallback).
+  trailingManualStopPct: number | null;
   // Stop-loss history
   stopLossTriggered: boolean;
   stopLossLayersTriggered: StopLossLayerTriggered[];
@@ -168,6 +185,62 @@ export interface OperationalOpenCycle {
   simulatedOrderId: string | null;
   makerFillPrice: number | null;
   makerFilledAt: string | null;
+  // V3.2: Protective maker→taker fallback fields
+  protectiveTriggeredAt: string | null;
+  firstMakerCreatedAt: string | null;
+  lastMakerAttemptAt: string | null;
+  makerAttempts: number | null;
+  takerFallbackTriggeredAt: string | null;
+  takerFallbackReason: string | null;
+  exitFilledAt: string | null;
+  liquidityRole: string | null;
+  takerFillPrice: number | null;
+  takerFeePct: number | null;
+  takerFeeSource: string | null;
+  takerFeeQuality: string | null;
+  takerFeeExchange: string | null;
+  takerFeeUsd: number | null;
+  slippageVsFloorUsd: number | null;
+  slippageVsFloorPct: number | null;
+  slippageVsStopUsd: number | null;
+  slippageVsStopPct: number | null;
+  protectiveElapsedMs: number | null;
+  // V3.2: Policy snapshot (frozen at trigger time)
+  snapshotProtectiveTakerFallbackEnabled: boolean | null;
+  snapshotProtectiveMakerMaxAttempts: number | null;
+  snapshotProtectiveMakerMaxWaitSeconds: number | null;
+  snapshotResolvedTakerFeePct: number | null;
+  snapshotFeeSource: string | null;
+  snapshotFeeQuality: string | null;
+  snapshotFeeExchange: string | null;
+  // V3.2: Performance state (MFE/MAE/forensic profit tracking)
+  performanceDataAvailable: boolean;
+  mfeGrossUsd: number | null;
+  mfeNetUsd: number | null;
+  maeGrossUsd: number | null;
+  maeNetUsd: number | null;
+  peakNetPnlUsd: number | null;
+  peakNetPnlPct: number | null;
+  peakNetPnlAt: string | null;
+  troughNetPnlUsd: number | null;
+  troughNetPnlPct: number | null;
+  maxDrawdownFromPeakUsd: number | null;
+  maxDrawdownFromPeakPct: number | null;
+  highestObservedPrice: number | null;
+  lowestObservedPrice: number | null;
+  mfePeakPrice: number | null;
+  maeTroughPrice: number | null;
+  givebackUsd: number | null;
+  givebackPct: number | null;
+  finalCaptureEfficiencyPct: number | null;
+  finalNetPnlUsd: number | null;
+  targetBaselineNetUsd: number | null;
+  targetBaselineNetPct: number | null;
+  deltaVsTargetUsd: number | null;
+  deltaVsTargetPct: number | null;
+  // V3.2: Performance valuation mode (how MFE/MAE is computed)
+  performanceValuationMode: string | null;
+  markPriceSource: string | null;
 }
 
 export interface OperationalLevel {
@@ -393,13 +466,16 @@ function riskStateSummary(risk: GridCycleRiskState | null): string | null {
   return null;
 }
 
-function closePathLabel(path: GridClosePath | null): string | null {
+export function closePathLabel(path: GridClosePath | null): string | null {
   switch (path) {
     case "NORMAL_TARGET": return "Objetivo normal";
     case "SYNTHETIC_RUNG": return "Escalón sintético";
+    case "CYCLE_OWNED_TARGET": return "Objetivo individual V3";
     case "LEGACY_PERSISTED_TARGET": return "Objetivo legacy persistido";
     case "TRAILING_MAKER": return "Trailing maker";
+    case "TRAILING_TAKER": return "Trailing taker";
     case "PROTECTIVE_MAKER": return "Stop-loss maker";
+    case "PROTECTIVE_TAKER": return "Stop-loss taker";
     case "HODL_RECOVERY": return "Recuperación HODL";
     default: return null;
   }
@@ -605,6 +681,18 @@ function buildOpenCycle(
     trailingHighestPrice: toNum(risk?.trailing?.highestPriceSinceBuy) ?? null,
     trailingStopPrice: toNum(risk?.trailing?.currentStopPrice) ?? null,
     trailingReason: risk?.trailing?.reason ?? null,
+    trailingMode: risk?.trailingPolicy?.mode ?? risk?.trailing?.policy?.mode ?? null,
+    trailingAtrPct: toNum(risk?.trailing?.atrPct) ?? null,
+    trailingSmoothedAtrPct: toNum(risk?.trailing?.smoothedAtrPct) ?? null,
+    trailingAtrSource: risk?.trailing?.atrSource ?? null,
+    trailingEffectiveStopPct: toNum(risk?.trailing?.effectiveStopPct) ?? null,
+    trailingBaseStopPct: toNum(risk?.trailing?.baseStopPct) ?? null,
+    trailingProfitFloorPrice: toNum(risk?.trailing?.profitFloorPrice) ?? null,
+    trailingActivationPrice: toNum(risk?.trailing?.activationPrice) ?? null,
+    trailingPolicyEnabled: risk?.trailingPolicy?.enabled ?? null,
+    trailingPolicySource: risk?.trailingPolicy ? "snapshot" : (risk?.trailing?.policy ? "snapshot" : "legacy_config"),
+    trailingPriceTickSize: toNum(risk?.trailingPolicy?.priceTickSize) ?? null,
+    trailingManualStopPct: toNum(risk?.trailingPolicy?.manualStopPct) ?? null,
     stopLossTriggered: risk?.stopLoss?.some(l => l.triggered) ?? false,
     stopLossLayersTriggered: (risk?.stopLoss ?? []).filter(l => l.triggered).map(l => ({
       layer: l.layer,
@@ -626,6 +714,61 @@ function buildOpenCycle(
     simulatedOrderId: risk?.protectiveExit?.simulatedOrderId ?? null,
     makerFillPrice: toNum(risk?.protectiveExit?.fillPrice) ?? null,
     makerFilledAt: safeIso(risk?.protectiveExit?.filledAt) ?? null,
+    // V3.2: Protective maker→taker fallback fields
+    protectiveTriggeredAt: safeIso(risk?.protectiveExit?.protectiveTriggeredAt) ?? null,
+    firstMakerCreatedAt: safeIso(risk?.protectiveExit?.firstMakerCreatedAt) ?? null,
+    lastMakerAttemptAt: safeIso(risk?.protectiveExit?.lastMakerAttemptAt) ?? null,
+    makerAttempts: risk?.protectiveExit?.makerAttempts ?? null,
+    takerFallbackTriggeredAt: safeIso(risk?.protectiveExit?.takerFallbackTriggeredAt) ?? null,
+    takerFallbackReason: risk?.protectiveExit?.takerFallbackReason ?? null,
+    exitFilledAt: safeIso(risk?.protectiveExit?.exitFilledAt) ?? null,
+    liquidityRole: risk?.protectiveExit?.liquidityRole ?? null,
+    takerFillPrice: toNum(risk?.protectiveExit?.takerFillPrice) ?? null,
+    takerFeePct: toNum(risk?.protectiveExit?.takerFeePct) ?? null,
+    takerFeeSource: risk?.protectiveExit?.snapshotFeeSource ?? null,
+    takerFeeQuality: risk?.protectiveExit?.snapshotFeeQuality ?? null,
+    takerFeeExchange: risk?.protectiveExit?.snapshotFeeExchange ?? null,
+    takerFeeUsd: toNum(risk?.protectiveExit?.takerFeeUsd) ?? null,
+    slippageVsFloorUsd: toNum(risk?.protectiveExit?.slippageVsFloorUsd) ?? null,
+    slippageVsFloorPct: toNum(risk?.protectiveExit?.slippageVsFloorPct) ?? null,
+    slippageVsStopUsd: toNum(risk?.protectiveExit?.slippageVsStopUsd) ?? null,
+    slippageVsStopPct: toNum(risk?.protectiveExit?.slippageVsStopPct) ?? null,
+    protectiveElapsedMs: toNum(risk?.protectiveExit?.protectiveElapsedMs) ?? null,
+    // V3.2: Policy snapshot
+    snapshotProtectiveTakerFallbackEnabled: risk?.protectiveExit?.snapshotProtectiveTakerFallbackEnabled ?? null,
+    snapshotProtectiveMakerMaxAttempts: risk?.protectiveExit?.snapshotProtectiveMakerMaxAttempts ?? null,
+    snapshotProtectiveMakerMaxWaitSeconds: risk?.protectiveExit?.snapshotProtectiveMakerMaxWaitSeconds ?? null,
+    snapshotResolvedTakerFeePct: toNum(risk?.protectiveExit?.snapshotResolvedTakerFeePct) ?? null,
+    snapshotFeeSource: risk?.protectiveExit?.snapshotFeeSource ?? null,
+    snapshotFeeQuality: risk?.protectiveExit?.snapshotFeeQuality ?? null,
+    snapshotFeeExchange: risk?.protectiveExit?.snapshotFeeExchange ?? null,
+    // V3.2: Performance state
+    performanceDataAvailable: risk?.performanceState?.performanceDataAvailable ?? false,
+    mfeGrossUsd: toNum(risk?.performanceState?.mfeGrossUsd) ?? null,
+    mfeNetUsd: toNum(risk?.performanceState?.mfeNetUsd) ?? null,
+    maeGrossUsd: toNum(risk?.performanceState?.maeGrossUsd) ?? null,
+    maeNetUsd: toNum(risk?.performanceState?.maeNetUsd) ?? null,
+    peakNetPnlUsd: toNum(risk?.performanceState?.peakNetPnlUsd) ?? null,
+    peakNetPnlPct: toNum(risk?.performanceState?.peakNetPnlPct) ?? null,
+    peakNetPnlAt: safeIso(risk?.performanceState?.peakNetPnlAt) ?? null,
+    troughNetPnlUsd: toNum(risk?.performanceState?.troughNetPnlUsd) ?? null,
+    troughNetPnlPct: toNum(risk?.performanceState?.troughNetPnlPct) ?? null,
+    maxDrawdownFromPeakUsd: toNum(risk?.performanceState?.maxDrawdownFromPeakUsd) ?? null,
+    maxDrawdownFromPeakPct: toNum(risk?.performanceState?.maxDrawdownFromPeakPct) ?? null,
+    highestObservedPrice: toNum(risk?.performanceState?.highestObservedPrice) ?? null,
+    lowestObservedPrice: toNum(risk?.performanceState?.lowestObservedPrice) ?? null,
+    mfePeakPrice: toNum(risk?.performanceState?.highestObservedPrice) ?? null,
+    maeTroughPrice: toNum(risk?.performanceState?.lowestObservedPrice) ?? null,
+    givebackUsd: toNum(risk?.performanceState?.givebackUsd) ?? null,
+    givebackPct: toNum(risk?.performanceState?.givebackPct) ?? null,
+    finalCaptureEfficiencyPct: toNum(risk?.performanceState?.finalCaptureEfficiencyPct) ?? null,
+    finalNetPnlUsd: toNum(risk?.performanceState?.finalNetPnlUsd) ?? null,
+    targetBaselineNetUsd: toNum(risk?.performanceState?.targetBaselineNetUsd) ?? null,
+    targetBaselineNetPct: toNum(risk?.performanceState?.targetBaselineNetPct) ?? null,
+    deltaVsTargetUsd: toNum(risk?.performanceState?.deltaVsTargetUsd) ?? null,
+    deltaVsTargetPct: toNum(risk?.performanceState?.deltaVsTargetPct) ?? null,
+    performanceValuationMode: "EXECUTABLE_TAKER_LIQUIDATION",
+    markPriceSource: risk?.performanceState?.markPriceSource ?? null,
     reviewCode: cycle?.reviewCode ?? null,
     reviewReason: cycle?.reviewReason ?? null,
     terminalKind: null,
@@ -746,12 +889,25 @@ function buildClosedCycle(
     holdTimeMinutes,
     durationMinutes,
     capitalUsedUsd: buy != null && qty != null ? buy * qty : null,
-    closePathLabel: closePathLabel(closePath as GridClosePath | null),
+    closePathLabel: closePathLabel(closePath as GridClosePath | null)
+      ?? (exitPolicyVersion === "CYCLE_OWNED_NET_TARGET_V3" ? "Objetivo individual V3" : null),
     trailingActivated: risk?.trailing?.activated ?? false,
     trailingActivatedAt: safeIso(risk?.trailing?.activatedAt) ?? null,
     trailingHighestPrice: toNum(risk?.trailing?.highestPriceSinceBuy) ?? null,
     trailingStopPrice: toNum(risk?.trailing?.currentStopPrice) ?? null,
     trailingReason: risk?.trailing?.reason ?? null,
+    trailingMode: risk?.trailingPolicy?.mode ?? risk?.trailing?.policy?.mode ?? null,
+    trailingAtrPct: toNum(risk?.trailing?.atrPct) ?? null,
+    trailingSmoothedAtrPct: toNum(risk?.trailing?.smoothedAtrPct) ?? null,
+    trailingAtrSource: risk?.trailing?.atrSource ?? null,
+    trailingEffectiveStopPct: toNum(risk?.trailing?.effectiveStopPct) ?? null,
+    trailingBaseStopPct: toNum(risk?.trailing?.baseStopPct) ?? null,
+    trailingProfitFloorPrice: toNum(risk?.trailing?.profitFloorPrice) ?? null,
+    trailingActivationPrice: toNum(risk?.trailing?.activationPrice) ?? null,
+    trailingPolicyEnabled: risk?.trailingPolicy?.enabled ?? null,
+    trailingPolicySource: risk?.trailingPolicy ? "snapshot" : (risk?.trailing?.policy ? "snapshot" : "legacy_config"),
+    trailingPriceTickSize: toNum(risk?.trailingPolicy?.priceTickSize) ?? null,
+    trailingManualStopPct: toNum(risk?.trailingPolicy?.manualStopPct) ?? null,
     stopLossTriggered: risk?.stopLoss?.some(l => l.triggered) ?? false,
     stopLossLayersTriggered: (risk?.stopLoss ?? []).filter(l => l.triggered).map(l => ({
       layer: l.layer,
@@ -773,6 +929,61 @@ function buildClosedCycle(
     simulatedOrderId: risk?.protectiveExit?.simulatedOrderId ?? null,
     makerFillPrice: toNum(risk?.protectiveExit?.fillPrice) ?? null,
     makerFilledAt: safeIso(risk?.protectiveExit?.filledAt) ?? null,
+    // V3.2: Protective maker→taker fallback fields
+    protectiveTriggeredAt: safeIso(risk?.protectiveExit?.protectiveTriggeredAt) ?? null,
+    firstMakerCreatedAt: safeIso(risk?.protectiveExit?.firstMakerCreatedAt) ?? null,
+    lastMakerAttemptAt: safeIso(risk?.protectiveExit?.lastMakerAttemptAt) ?? null,
+    makerAttempts: risk?.protectiveExit?.makerAttempts ?? null,
+    takerFallbackTriggeredAt: safeIso(risk?.protectiveExit?.takerFallbackTriggeredAt) ?? null,
+    takerFallbackReason: risk?.protectiveExit?.takerFallbackReason ?? null,
+    exitFilledAt: safeIso(risk?.protectiveExit?.exitFilledAt) ?? null,
+    liquidityRole: risk?.protectiveExit?.liquidityRole ?? null,
+    takerFillPrice: toNum(risk?.protectiveExit?.takerFillPrice) ?? null,
+    takerFeePct: toNum(risk?.protectiveExit?.takerFeePct) ?? null,
+    takerFeeSource: risk?.protectiveExit?.snapshotFeeSource ?? null,
+    takerFeeQuality: risk?.protectiveExit?.snapshotFeeQuality ?? null,
+    takerFeeExchange: risk?.protectiveExit?.snapshotFeeExchange ?? null,
+    takerFeeUsd: toNum(risk?.protectiveExit?.takerFeeUsd) ?? null,
+    slippageVsFloorUsd: toNum(risk?.protectiveExit?.slippageVsFloorUsd) ?? null,
+    slippageVsFloorPct: toNum(risk?.protectiveExit?.slippageVsFloorPct) ?? null,
+    slippageVsStopUsd: toNum(risk?.protectiveExit?.slippageVsStopUsd) ?? null,
+    slippageVsStopPct: toNum(risk?.protectiveExit?.slippageVsStopPct) ?? null,
+    protectiveElapsedMs: toNum(risk?.protectiveExit?.protectiveElapsedMs) ?? null,
+    // V3.2: Policy snapshot
+    snapshotProtectiveTakerFallbackEnabled: risk?.protectiveExit?.snapshotProtectiveTakerFallbackEnabled ?? null,
+    snapshotProtectiveMakerMaxAttempts: risk?.protectiveExit?.snapshotProtectiveMakerMaxAttempts ?? null,
+    snapshotProtectiveMakerMaxWaitSeconds: risk?.protectiveExit?.snapshotProtectiveMakerMaxWaitSeconds ?? null,
+    snapshotResolvedTakerFeePct: toNum(risk?.protectiveExit?.snapshotResolvedTakerFeePct) ?? null,
+    snapshotFeeSource: risk?.protectiveExit?.snapshotFeeSource ?? null,
+    snapshotFeeQuality: risk?.protectiveExit?.snapshotFeeQuality ?? null,
+    snapshotFeeExchange: risk?.protectiveExit?.snapshotFeeExchange ?? null,
+    // V3.2: Performance state
+    performanceDataAvailable: risk?.performanceState?.performanceDataAvailable ?? false,
+    mfeGrossUsd: toNum(risk?.performanceState?.mfeGrossUsd) ?? null,
+    mfeNetUsd: toNum(risk?.performanceState?.mfeNetUsd) ?? null,
+    maeGrossUsd: toNum(risk?.performanceState?.maeGrossUsd) ?? null,
+    maeNetUsd: toNum(risk?.performanceState?.maeNetUsd) ?? null,
+    peakNetPnlUsd: toNum(risk?.performanceState?.peakNetPnlUsd) ?? null,
+    peakNetPnlPct: toNum(risk?.performanceState?.peakNetPnlPct) ?? null,
+    peakNetPnlAt: safeIso(risk?.performanceState?.peakNetPnlAt) ?? null,
+    troughNetPnlUsd: toNum(risk?.performanceState?.troughNetPnlUsd) ?? null,
+    troughNetPnlPct: toNum(risk?.performanceState?.troughNetPnlPct) ?? null,
+    maxDrawdownFromPeakUsd: toNum(risk?.performanceState?.maxDrawdownFromPeakUsd) ?? null,
+    maxDrawdownFromPeakPct: toNum(risk?.performanceState?.maxDrawdownFromPeakPct) ?? null,
+    highestObservedPrice: toNum(risk?.performanceState?.highestObservedPrice) ?? null,
+    lowestObservedPrice: toNum(risk?.performanceState?.lowestObservedPrice) ?? null,
+    mfePeakPrice: toNum(risk?.performanceState?.highestObservedPrice) ?? null,
+    maeTroughPrice: toNum(risk?.performanceState?.lowestObservedPrice) ?? null,
+    givebackUsd: toNum(risk?.performanceState?.givebackUsd) ?? null,
+    givebackPct: toNum(risk?.performanceState?.givebackPct) ?? null,
+    finalCaptureEfficiencyPct: toNum(risk?.performanceState?.finalCaptureEfficiencyPct) ?? null,
+    finalNetPnlUsd: toNum(risk?.performanceState?.finalNetPnlUsd) ?? null,
+    targetBaselineNetUsd: toNum(risk?.performanceState?.targetBaselineNetUsd) ?? null,
+    targetBaselineNetPct: toNum(risk?.performanceState?.targetBaselineNetPct) ?? null,
+    deltaVsTargetUsd: toNum(risk?.performanceState?.deltaVsTargetUsd) ?? null,
+    deltaVsTargetPct: toNum(risk?.performanceState?.deltaVsTargetPct) ?? null,
+    performanceValuationMode: "EXECUTABLE_TAKER_LIQUIDATION",
+    markPriceSource: risk?.performanceState?.markPriceSource ?? null,
     terminalKind: isCancelled ? "cancelled" : "completed",
     closedAt: completedAt ?? safeIso(sellFilledAt) ?? null,
   };
@@ -1428,7 +1639,7 @@ export function buildGridOperationalViewModel(input: BuildGridOperationalViewMod
       { id: "range", title: "Rango y volatilidad", description: "Cálculo de banda, ATR, Bollinger y rango inteligente.", fields: ["gridRangeControlMode", "adaptiveRangeEnabled", "adaptiveRangeProfile", "adaptiveRangeMinPct", "adaptiveRangeMaxPct", "adaptiveRangeLowVolMaxPct", "adaptiveRangeNormalMaxPct", "adaptiveRangeHighVolMaxPct", "adaptiveRangeTargetFullLevels", "adaptiveRangeMinViableLevels", "bandPeriod", "bandStdDevMultiplier", "atrPeriod", "atrTimeframe"] },
       { id: "spacing", title: "Separación de niveles", description: "Distancia mínima/máxima entre niveles.", fields: ["gridStepMinPct", "gridStepMaxPct", "gridStepAtrMultiplier", "gridMaxLevelPct", "gridMinLevelUsd"] },
       { id: "protection", title: "Protección Pump/Dump", description: "Bloqueo de compras ante movimientos bruscos.", fields: ["pumpGuardDeviationPct", "pumpGuardVolumeSpikeRatio", "pumpGuardCooldownMinutes", "dumpGuardDeviationPct", "dumpGuardVolumeSpikeRatio", "dumpGuardCooldownMinutes"] },
-      { id: "exits", title: "Salidas y HODL", description: "Stop loss y recuperación de posiciones.", fields: ["hodlRecoveryEnabled", "stopLossSoftPct", "stopLossHardPct", "stopLossEmergencyPct", "trailingActivationPct", "trailingStopPct"] },
+      { id: "exits", title: "Salidas y HODL", description: "Trailing, stop loss y recuperación de posiciones.", fields: ["trailingEnabled", "trailingMode", "trailingActivationPct", "trailingStopPct", "trailingAtrMultiplier", "trailingMinPct", "trailingMaxPct", "trailingAtrSmoothingAlpha", "stopLossEnabled", "stopLossSoftPct", "stopLossHardPct", "stopLossEmergencyPct", "hodlRecoveryEnabled", "protectiveTakerFallbackEnabled", "protectiveMakerMaxAttempts", "protectiveMakerMaxWaitSeconds"] },
       { id: "limits", title: "Límites operativos", description: "Máximos de ciclos y órdenes diarias.", fields: ["maxOpenCycles", "maxDailyOrders"] },
       { id: "simulation", title: "Simulación y diagnóstico", description: "Beneficio neto objetivo y parámetros de validación.", fields: ["netProfitTargetPct", "enforceCompactRange", "gridRangeMaxPct", "maxDistanceFromCenterPct", "maxSellDistanceFromNearestBuyPct"] },
     ],

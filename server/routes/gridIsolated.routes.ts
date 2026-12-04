@@ -31,12 +31,14 @@ import { Express, Request, Response } from "express";
 import { gridIsolatedEngine } from "../services/gridIsolated/gridIsolatedEngine";
 import { gridModeLockService } from "../services/gridIsolated/gridModeLockService";
 import { gridReconciliationRunner } from "../services/gridIsolated/gridReconciliationRunner";
+import { resolveGridExecutionFees } from "../services/gridIsolated/gridExecutionFeeResolver";
 import { gridBacktestEngine } from "../services/gridIsolated/gridBacktest";
 import { MarketDataService } from "../services/MarketDataService";
 import { botLogger } from "../services/botLogger";
 import { db } from "../db";
 import { gridIsolatedConfigs, gridIsolatedEvents, gridRangeVersions } from "@shared/schema";
 import { desc, eq, and, sql } from "drizzle-orm";
+import { requireAdminForRealGridMode } from "../services/gridIsolated/gridModeAuthGuard";
 import type { GridMode, GridIsolatedConfig, GridBacktestConfig, ExecutionPolicy, GridMarketContext } from "../services/gridIsolated/gridIsolatedTypes";
 import { executionPolicyLabel, getEffectiveExecutionPolicy, getEffectiveTakerFallbackEnabled } from "../services/gridIsolated/gridIsolatedTypes";
 import { getNaturalGridMessage, getNaturalGridTitle } from "../services/gridIsolated/gridActivityFormatter";
@@ -813,7 +815,15 @@ export function registerGridIsolatedRoutes(app: Express): void {
   app.get("/api/grid-isolated/config", async (_req: Request, res: Response) => {
     try {
       const config = await gridIsolatedEngine.loadConfig();
-      res.json(config);
+      // V3.2: Append canonical effective taker fee (read-only, resolved from fee model)
+      const feeSnapshot = resolveGridExecutionFees();
+      res.json({
+        ...config,
+        effectiveTakerFeePct: feeSnapshot.takerFeePct,
+        effectiveTakerFeeSource: feeSnapshot.feeSource,
+        effectiveTakerFeeQuality: feeSnapshot.feeQuality,
+        effectiveTakerFeeExchange: feeSnapshot.feeExchange,
+      });
     } catch (error) {
       res.status(500).json({ error: String(error) });
     }
@@ -832,6 +842,10 @@ export function registerGridIsolatedRoutes(app: Express): void {
         "trailingActivationPct", "trailingStopPct",
         "stopLossSoftPct", "stopLossHardPct", "stopLossEmergencyPct",
         "hodlRecoveryEnabled",
+        // V3.1 Adaptive ATR Trailing
+        "trailingEnabled", "stopLossEnabled", "trailingMode",
+        "trailingAtrMultiplier", "trailingMinPct", "trailingMaxPct",
+        "trailingAtrSmoothingAlpha",
         "pumpGuardDeviationPct", "pumpGuardVolumeSpikeRatio", "pumpGuardCooldownMinutes",
         "dumpGuardDeviationPct", "dumpGuardVolumeSpikeRatio", "dumpGuardCooldownMinutes",
         "maxOpenCycles", "maxDailyOrders",
@@ -854,6 +868,9 @@ export function registerGridIsolatedRoutes(app: Express): void {
         "adaptiveRangeMinPct", "adaptiveRangeMaxPct",
         "adaptiveRangeLowVolMaxPct", "adaptiveRangeNormalMaxPct", "adaptiveRangeHighVolMaxPct",
         "adaptiveRangeTargetFullLevels", "adaptiveRangeMinViableLevels",
+        // V3.2 Protective taker fallback
+        "protectiveTakerFallbackEnabled", "protectiveMakerMaxAttempts",
+        "protectiveMakerMaxWaitSeconds", "protectiveTakerMaxSlippagePct",
       ];
 
       for (const field of allowedFields) {
@@ -1134,7 +1151,7 @@ export function registerGridIsolatedRoutes(app: Express): void {
 
   // ─── Mode Management ─────────────────────────────────────
 
-  app.post("/api/grid-isolated/mode", async (req: Request, res: Response) => {
+  app.post("/api/grid-isolated/mode", requireAdminForRealGridMode, async (req: Request, res: Response) => {
     try {
       const { mode } = req.body as { mode: GridMode };
       const result = await gridIsolatedEngine.changeMode(mode);

@@ -1,0 +1,5 @@
+ Image orionrt179637789031554-app:test Building 
+ krakenbot-staging-app ==> ==> writing image dryRun-0d854e702760ad97b15de15f939cce40d005a6e1 
+ krakenbot-staging-app ==> ==> naming to orionrt179637789031554-app:test 
+ Image krakenbot-staging-app Built 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Running 
