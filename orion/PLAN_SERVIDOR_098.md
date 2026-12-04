@@ -1,6 +1,6 @@
 # Plan de servidor — migración 098 (IDCA cycle trace) + contrato ORIÓN nuevo
 
-Estado: BORRADOR para revisión. **ensayo desechable ejecutado en VPS; el delta de staging NO está desplegado ni DB real.**
+Estado: **DESPLEGADO EN STAGING el 2026-12-04** (autorización expresa del propietario, respuesta al comentario 7421084256). Evidencia en `deploy/orion/evidencia-staging/`: backup verificado con restauración real (SHA `ddeaf368…bc023d`, 302 tablas, sentinela 49 ciclos, 144 tablas en ambas), 098 aplicada sin errores, 3 archivos con SHAs verificados en sitio, BFF reiniciado y activo, app reconstruida solo con `--no-deps krakenbot-staging-app`, DB con ID y StartedAt idénticos (`7d1ca2db…` / `2026-08-13T14:07:51Z`), matriz de rutas autenticada 200 en contexto BTC/ETH con evaluation ok + idcaContext, ciclos/ticker/velas/fiscal 200, y controles 401/403/405/400 exactos. Residuo documentado: 2 dispositivos de verificación desechables revocados en devices.json (los 17 activos del propietario intactos). PRODUCCIÓN sigue sin tocar.
 Corregido según TANGO 7360603558 y 7360891313: el staging **ya tiene A+B
 desplegadas** (evidencia 7329963539) — este plan NO reaplica la etapa B ni
 usa su rollback; solo añade el delta necesario para el contrato nuevo.
