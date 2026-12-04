@@ -35,6 +35,7 @@ chk "no quedan recursos del proyecto" '[ ! -s "$S/c" ] && [ ! -s "$S/v" ] && [ !
 echo "== Docker caído en todas las operaciones (el defecto reproducido: antes daba exit 0)"; run all125
 chk "exit != 0" '[ "$RCC" != 0 ]'
 chk "NO imprime 'limpieza verificada'" '! echo "$OUTC" | grep -q "^limpieza verificada"'
+chk "el código de error registrado es el real (125, no 0)" 'echo "$OUTC" | grep -q "ERROR(125)" && ! echo "$OUTC" | grep -q "ERROR(0)"'
 chk "informa NO VERIFICADO y la etiqueta para recuperar" 'echo "$OUTC" | grep -q "NO_VERIFICADO" && echo "$OUTC" | grep -q "com.orion.rt=orionrtTEST"'
 chk "no inventa ceros (no 'contenedores=0')" '! echo "$OUTC" | grep -q "contenedores=0"'
 echo "== compose down falla pero borrado por ID funciona"; run down125

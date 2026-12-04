@@ -1,6 +1,6 @@
 # Plan de servidor — migración 098 (IDCA cycle trace) + contrato ORIÓN nuevo
 
-Estado: BORRADOR para revisión. **Nada ejecutado en VPS ni DB real.**
+Estado: BORRADOR para revisión. **ensayo desechable ejecutado en VPS; el delta de staging NO está desplegado ni DB real.**
 Corregido según TANGO 7360603558 y 7360891313: el staging **ya tiene A+B
 desplegadas** (evidencia 7329963539) — este plan NO reaplica la etapa B ni
 usa su rollback; solo añade el delta necesario para el contrato nuevo.
@@ -220,8 +220,10 @@ Docker y `docker cp` REALES:
   `pg_restore -l` (exit real comprobado) → restauración en base desechable de
   nombre único → conteos sentinela `institutional_dca_cycles=1042` y 2 tablas
   → `docker cp` al host → SHA-256 del backup host
-  `10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6` igual al
-  declarado por el script → backup legible de verdad (exit 0 + líneas TABLE);
+  `f510892e8bb3cda29fcb597764f9af6a2e9821ef775fe584cd503461ec38924d` igual al
+  declarado por el script → backup legible de verdad (exit 0 + líneas TABLE)
+  (el SHA `10e03fa0…91af6` corresponde a la pasada 1, interrumpida por el
+  defecto de `wait`, y no se atribuye a esta);
 - `.partial` ajeno preexistente intacto byte a byte tras un éxito;
 - fallos con exit ≠ 0 y sin residuos: origen inexistente (exit 2), DUMP_FILE
   existente (exit 1, SHA y mtime del backup previo **idénticos antes/después**),

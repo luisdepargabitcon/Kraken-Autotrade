@@ -29,11 +29,11 @@ rt_rm_kind(){ # $1=kind $2=id
 rt_cleanup(){
   RT_ID="$1"; CLEAN_ERRS=0; RT_RESIDUAL=""; RT_UNVERIFIED=""
   local o r k id ids
-  if ! o="$(rt_down 2>&1)"; then r=$?; rt_err "compose down: $o" "$r"; fi
+  if o="$(rt_down 2>&1)"; then :; else r=$?; rt_err "compose down: $o" "$r"; fi
   for k in c n v i; do   # orden de dependencia: contenedores, redes, volúmenes, imágenes
-    if ! ids="$(rt_list "$k" 2>&1)"; then r=$?; rt_err "listar $(rt_kind_name $k): $ids" "$r"; continue; fi
+    if ids="$(rt_list "$k" 2>&1)"; then :; else r=$?; rt_err "listar $(rt_kind_name $k): $ids" "$r"; continue; fi
     for id in $ids; do
-      if ! o="$(rt_rm_kind "$k" "$id" 2>&1)"; then r=$?; rt_err "borrar $(rt_kind_name $k) $id: $o" "$r"; fi
+      if o="$(rt_rm_kind "$k" "$id" 2>&1)"; then :; else r=$?; rt_err "borrar $(rt_kind_name $k) $id: $o" "$r"; fi
     done
   done
   local summary=""

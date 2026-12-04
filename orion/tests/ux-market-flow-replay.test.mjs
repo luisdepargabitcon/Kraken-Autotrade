@@ -344,7 +344,10 @@ test('Mercado BTC y ETH: ningún 200 inválido deja la nota vacía (7 cuerpos ×
   const { spawnSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   for (let i = 0; i < 7; i++) {
-    const r = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], { env: { ...process.env, ONLY: String(i) }, encoding: 'utf8', timeout: 120000 });
+    const childEnv = { ...process.env, ONLY: String(i) };
+    delete childEnv.NODE_TEST_CONTEXT;   // con él los hijos salen 0 sin ejecutar nada (TANGO 7421084256-1)
+    const r = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], { env: childEnv, encoding: 'utf8', timeout: 120000 });
     assert.equal(r.status, 0, `cuerpo inválido #${i}: ${r.stdout?.slice(-800)}`);
+    assert.match(r.stdout, /(?:ℹ|#) pass [1-9]/, `cuerpo inválido #${i}: el hijo debe evidenciar pruebas ejecutadas, no solo exit 0: ${r.stdout?.slice(-300)}`);
   }
 });
