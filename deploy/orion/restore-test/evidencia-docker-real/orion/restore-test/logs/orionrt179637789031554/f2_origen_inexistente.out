@@ -1,0 +1,2 @@
+DB desechable de esta ejecución: restore_check_098_1796377896_1421922742
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "no_existe" does not exist

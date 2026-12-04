@@ -1,56 +1,75 @@
 #!/usr/bin/env bash
 # ENSAYO DESECHABLE CON DOCKER REAL — postgres:16-alpine + Compose aislado.
 #
-# ESTADO: **NO EJECUTADO** en el entorno de desarrollo del PR #25 (sin Docker
-# ni WSL; bloqueo de transporte al VPS). Este script existe para ejecutarlo en
-# un host con Docker (NO en el VPS de staging/producción ni contra sus recursos).
-# Su salida íntegra debe archivarse y publicarse tal cual.
-#
-# Garantías de aislamiento:
-#   - Proyecto Compose único (orionrt<ts><rand>) y etiqueta com.orion.rt=<id>
-#     en TODO lo que crea; nada se borra si no lleva esa etiqueta/proyecto.
-#   - Datos y credenciales SINTÉTICOS generados aquí; no se lee .env ni nada
-#     del bot; sin puertos publicados; red propia del proyecto.
-#   - Servicios: krakenbot-staging-db (postgres:16-alpine) y
-#     krakenbot-staging-app (imagen mínima alpine construida aquí).
-#   - No usa los contenedores, la base ni el Compose existentes de staging.
-# Uso:  bash run-docker-real.sh      (exit 0 = todas las comprobaciones OK)
+# Puede ejecutarse en cualquier host con Docker, INCLUIDO el VPS (autorizado por el
+# propietario), porque solo crea recursos NUEVOS y aislados:
+#   - proyecto Compose único (orionrt<ts><rand>), etiqueta com.orion.rt=<id> en
+#     contenedores, volumen, red e imagen propia (LABEL en el Dockerfile);
+#   - sin puertos publicados, sin nombres fijos de contenedor, sin mounts de rutas
+#     del bot/staging/producción; directorio de trabajo en mktemp propio;
+#   - credenciales y datos SINTÉTICOS generados aquí; no se lee .env;
+#   - no instala ni reconfigura Docker; no hace prune global; la imagen base
+#     compartida postgres:16-alpine no se borra.
+# Servicios: krakenbot-staging-db (postgres:16-alpine) y krakenbot-staging-app
+# (imagen mínima alpine construida aquí) — solo dentro del proyecto desechable.
+# Logs completos y conservados: $LOGDIR (por defecto ./logs/<RUNID> junto al script),
+# fuera del directorio temporal que se borra. Exit 0 = todo OK y limpieza verificada.
+# Uso:  bash run-docker-real.sh
 set -euo pipefail
 command -v docker >/dev/null 2>&1 || { echo "NO EJECUTADO: docker no disponible"; exit 3; }
 docker compose version >/dev/null 2>&1 || { echo "NO EJECUTADO: docker compose no disponible"; exit 3; }
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../pg-restore-check.sh"
+. "$HERE/runner-cleanup.lib.sh"
 RUNID="orionrt$(date +%s)${RANDOM}"
 PROJ="$RUNID"
+LOGDIR="${LOGDIR:-$HERE/logs/$RUNID}"
+mkdir -p "$LOGDIR" || { echo "NO EJECUTADO: no puedo crear LOGDIR $LOGDIR"; exit 3; }
+exec > >(tee -a "$LOGDIR/run.log") 2>&1
 WORK="$(mktemp -d)"
 PASS=0; FAIL=0
 ok(){ PASS=$((PASS+1)); echo "  PASS: $*"; }
 ko(){ FAIL=$((FAIL+1)); echo "  FAIL: $*"; }
 chk(){ if eval "$2"; then ok "$1"; else ko "$1  [$2]"; fi; }
 DC(){ docker compose -p "$PROJ" -f "$WORK/compose.yml" "$@"; }
+rt_down(){ [ -f "$WORK/compose.yml" ] || return 0; DC down -v --remove-orphans; }
+# Ejecuta un caso guardando SIEMPRE salida completa y exit en $LOGDIR (no se sobrescriben).
+runcase(){ local n="$1"; shift; RC=0; "$@" > "$LOGDIR/$n.out" 2>&1 || RC=$?; echo "$RC" > "$LOGDIR/$n.rc"; OUT="$(cat "$LOGDIR/$n.out")"; echo "  [$n] exit=$RC (log: $LOGDIR/$n.out)"; }
+legible(){ local r=0; docker exec -i "$DBC" pg_restore -l < "$1" > "$LOGDIR/legible.$(basename "$1").out" 2>&1 || r=$?; [ "$r" = "0" ] && grep -q "TABLE " "$LOGDIR/legible.$(basename "$1").out"; }
 
 cleanup(){
+  local orig=$?
+  trap - EXIT
   set +e
-  echo; echo "== LIMPIEZA (solo recursos del proyecto $PROJ) =="
-  DC down -v --remove-orphans >/dev/null 2>&1
-  docker image rm -f "${RUNID}-app:test" >/dev/null 2>&1
-  LEFT="$(docker ps -aq --filter "label=com.orion.rt=${RUNID}" | wc -l)"
-  VLEFT="$(docker volume ls -q --filter "label=com.orion.rt=${RUNID}" | wc -l)"
-  NLEFT="$(docker network ls -q --filter "label=com.orion.rt=${RUNID}" | wc -l)"
-  ILEFT="$(docker image ls -q "${RUNID}-app:test" | wc -l)"
-  echo "contenedores=$LEFT volúmenes=$VLEFT redes=$NLEFT imágenes=$ILEFT (esperado 0 0 0 0)"
-  [ "$LEFT$VLEFT$NLEFT$ILEFT" = "0000" ] && echo "limpieza verificada" || { echo "RESIDUOS de la pasada: revisar SOLO los etiquetados com.orion.rt=${RUNID}"; FAIL=$((FAIL+1)); }
-  rm -rf "$WORK"
-  echo; echo "RESULTADO: pass=$PASS fail=$FAIL"
-  [ "$FAIL" = "0" ] || exit 1
+  echo; echo "== LIMPIEZA VERIFICADA (solo recursos etiquetados com.orion.rt=$RUNID) =="
+  rt_cleanup "$RUNID" | tee "$LOGDIR/cleanup.log"
+  local crc=${PIPESTATUS[0]}
+  if [ "$crc" != "0" ]; then FAIL=$((FAIL+1)); echo "LIMPIEZA NO VERIFICADA: no se puede afirmar que el entorno quedó limpio."; fi
+  rm -rf "$WORK" || { echo "AVISO: no se pudo borrar el temporal propio $WORK"; FAIL=$((FAIL+1)); }
+  echo; echo "RESULTADO: pass=$PASS fail=$FAIL skip=0 exit_original=$orig cleanup_exit=$crc"
+  echo "Logs conservados en: $LOGDIR"
+  [ "$orig" != "0" ] && exit "$orig"
+  [ "$FAIL" = "0" ] && [ "$crc" = "0" ] || exit 1
+  exit 0
 }
 trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+
+echo "== INVENTARIO previo (solo lectura) =="
+date -u +%FT%TZ; uname -a
+df -Pk "${DOCKER_ROOT_DIR:-/var/lib/docker}" 2>/dev/null | tail -1 || df -Pk / | tail -1
+docker info --format 'docker {{.ServerVersion}} contenedores={{.Containers}} imágenes={{.Images}} root={{.DockerRootDir}}' || { echo "docker info falló: no se puede inventariar"; exit 3; }
+FREE_KB="$(df -Pk "$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /)" 2>/dev/null | awk 'NR==2{print $4}')"
+[ -n "$FREE_KB" ] && [ "$FREE_KB" -ge 1500000 ] || { echo "NO EJECUTADO: espacio libre insuficiente en el root de Docker (${FREE_KB:-?} KB < 1500000 KB)"; exit 3; }
+docker image inspect postgres:16-alpine >/dev/null 2>&1 && echo "imagen base postgres:16-alpine: ya presente (se conserva)" || echo "imagen base postgres:16-alpine: se descargará (compartida, no se borra)"
 
 mkdir -p "$WORK/app" "$WORK/backups"
 PGPASS="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20)"
-cat > "$WORK/app/Dockerfile" <<'DF'
+cat > "$WORK/app/Dockerfile" <<DF
 FROM alpine:3.20
+LABEL com.orion.rt="${RUNID}"
 COPY marker.txt /marker.txt
 CMD ["sh","-c","sleep 100000"]
 DF
@@ -105,34 +124,38 @@ ctrtmp(){ docker exec "$DBC" sh -c 'ls /tmp | grep -c orion_pgcheck_ || true' | 
 
 echo; echo "== 1. ÉXITO: pg-restore-check.sh con docker cp REAL =="
 B1="$WORK/backups/ok.dump"; printf 'PARCIAL-AJENO' > "$B1.partial"
-OUT="$(env "${CE[@]}" DUMP_FILE="$B1" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
-echo "$OUT" | tail -12; echo "exit=$RC"
+runcase c1_exito env "${CE[@]}" DUMP_FILE="$B1" bash "$SCRIPT"
+cat "$LOGDIR/c1_exito.out"
 chk "exit 0 y «ENSAYO COMPLETO»" '[ "$RC" = "0" ] && echo "$OUT" | grep -q "ENSAYO COMPLETO"'
-chk "backup legible en el host (pg_restore -l desde el contenedor vía stdin)" 'docker exec -i "$DBC" pg_restore -l < "$B1" | grep -q "TABLE "'
+chk "backup legible en el host (pg_restore -l exit 0 + TABLE, vía stdin en el contenedor)" 'legible "$B1"'
 chk "SHA del host == SHA declarado por el script" '[ "$(sha256sum "$B1" | cut -d" " -f1)" = "$(echo "$OUT" | grep "ENSAYO COMPLETO" | grep -o "sha256=[0-9a-f]*" | cut -d= -f2)" ]'
 chk "conteos: sentinela 1042 y tablas iguales (declarado por el script)" 'echo "$OUT" | grep -q "institutional_dca_cycles=1042"'
 chk ".partial ajeno preexistente intacto" '[ "$(cat "$B1.partial")" = "PARCIAL-AJENO" ]'
 chk "sin base restore_check_098_* ni temporales en el contenedor; ajena intacta" '[ -z "$(dbs)" ] && [ "$(ctrtmp)" = "0" ] && [ "$(ajena)" = "7" ]'
 
 echo; echo "== 2. FALLOS reales =="
-OUT="$(env "${CE[@]}" SRC_DB=no_existe DUMP_FILE="$WORK/backups/f2.dump" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
+runcase f2_origen_inexistente env "${CE[@]}" SRC_DB=no_existe DUMP_FILE="$WORK/backups/f2.dump" bash "$SCRIPT"
 chk "origen inexistente: exit != 0, sin backup, sin residuos" '[ "$RC" != "0" ] && [ ! -e "$WORK/backups/f2.dump" ] && [ -z "$(dbs)" ] && [ "$(ctrtmp)" = "0" ] && [ "$(ajena)" = "7" ]'
-OUT="$(env "${CE[@]}" DUMP_FILE="$B1" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
-chk "DUMP_FILE existente: exit != 0 y backup previo intacto" '[ "$RC" != "0" ] && [ "$(sha256sum "$B1" | cut -d" " -f1)" != "" ] && echo "$OUT" | grep -q "no se sobrescribe"'
-OUT="$(env "${CE[@]}" CONTAINER_TMP=/ruta/inexistente DUMP_FILE="$WORK/backups/f3.dump" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
+SHA_B1_ANTES="$(sha256sum "$B1" | cut -d" " -f1)"; MT_B1_ANTES="$(stat -c %Y "$B1")"
+runcase f1b_dump_existente env "${CE[@]}" DUMP_FILE="$B1" bash "$SCRIPT"
+chk "DUMP_FILE existente: exit != 0, mensaje y backup previo con el MISMO SHA/mtime" '[ "$RC" != "0" ] && [ "$(sha256sum "$B1" | cut -d" " -f1)" = "$SHA_B1_ANTES" ] && [ "$(stat -c %Y "$B1")" = "$MT_B1_ANTES" ] && echo "$OUT" | grep -q "no se sobrescribe"'
+runcase f3_tmp_inexistente env "${CE[@]}" CONTAINER_TMP=/ruta/inexistente DUMP_FILE="$WORK/backups/f3.dump" bash "$SCRIPT"
 chk "CONTAINER_TMP inexistente: exit != 0 antes del dump" '[ "$RC" != "0" ] && echo "$OUT" | grep -q "sin escritura" && [ ! -e "$WORK/backups/f3.dump" ]'
-OUT="$(env "${CE[@]}" SENTINEL_TABLE=no_existe_tabla DUMP_FILE="$WORK/backups/f4.dump" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
+runcase f4_sentinela_inexistente env "${CE[@]}" SENTINEL_TABLE=no_existe_tabla DUMP_FILE="$WORK/backups/f4.dump" bash "$SCRIPT"
 chk "sentinela inexistente: exit != 0, desechable borrada, sin promover backup" '[ "$RC" != "0" ] && [ -z "$(dbs)" ] && [ ! -e "$WORK/backups/f4.dump" ] && [ "$(ctrtmp)" = "0" ]'
 mkdir -p "$WORK/x"; docker exec "$DBC" sh -c 'mkdir -p /tmp/orion_pgcheck_dirpre && echo AJENO > /tmp/orion_pgcheck_dirpre/c.txt'
-OUT="$(env "${CE[@]}" RUN_ID_OVERRIDE=dirpre DUMP_FILE="$WORK/backups/f5.dump" bash "$SCRIPT" 2>&1)" && RC=0 || RC=$?
+runcase f5_dir_ajeno env "${CE[@]}" RUN_ID_OVERRIDE=dirpre DUMP_FILE="$WORK/backups/f5.dump" bash "$SCRIPT"
 chk "directorio temporal ajeno preexistente: exit != 0 y centinela intacto" '[ "$RC" != "0" ] && [ "$(docker exec "$DBC" cat /tmp/orion_pgcheck_dirpre/c.txt | tr -d "[:space:]")" = "AJENO" ]'
 docker exec "$DBC" rm -rf /tmp/orion_pgcheck_dirpre
 
 echo; echo "== 3. CONCURRENCIA real (dos ejecuciones simultáneas, distinto DUMP_FILE) =="
-( env "${CE[@]}" DUMP_FILE="$WORK/backups/c1.dump" bash "$SCRIPT" > "$WORK/c1.out" 2>&1; echo $? > "$WORK/c1.rc" ) &
-( env "${CE[@]}" DUMP_FILE="$WORK/backups/c2.dump" bash "$SCRIPT" > "$WORK/c2.out" 2>&1; echo $? > "$WORK/c2.rc" ) &
-wait
-chk "ambas exit 0, backups legibles, sin residuos" '[ "$(cat "$WORK/c1.rc")" = "0" ] && [ "$(cat "$WORK/c2.rc")" = "0" ] && [ -s "$WORK/backups/c1.dump" ] && [ -s "$WORK/backups/c2.dump" ] && [ -z "$(dbs)" ] && [ "$(ctrtmp)" = "0" ] && [ "$(ajena)" = "7" ]'
+( R=0; env "${CE[@]}" DUMP_FILE="$WORK/backups/c1.dump" bash "$SCRIPT" > "$LOGDIR/conc1.out" 2>&1 || R=$?; echo $R > "$LOGDIR/conc1.rc" ) &
+PID_C1=$!
+( R=0; env "${CE[@]}" DUMP_FILE="$WORK/backups/c2.dump" bash "$SCRIPT" > "$LOGDIR/conc2.out" 2>&1 || R=$?; echo $R > "$LOGDIR/conc2.rc" ) &
+PID_C2=$!
+wait "$PID_C1" "$PID_C2" || true   # nunca «wait» a secas: esperaría también al tee de la redirección de logs
+echo "  [conc1] exit=$(cat "$LOGDIR/conc1.rc") [conc2] exit=$(cat "$LOGDIR/conc2.rc") (logs completos en $LOGDIR)"
+chk "ambas exit 0, backups legibles, sin residuos" '[ "$(cat "$LOGDIR/conc1.rc")" = "0" ] && [ "$(cat "$LOGDIR/conc2.rc")" = "0" ] && legible "$WORK/backups/c1.dump" && legible "$WORK/backups/c2.dump" && [ -z "$(dbs)" ] && [ "$(ctrtmp)" = "0" ] && [ "$(ajena)" = "7" ]'
 
 echo; echo "== 4. ALCANCE de Compose: up -d --build --no-deps krakenbot-staging-app NO toca la DB =="
 DC up -d
@@ -140,8 +163,8 @@ APPC="$(DC ps -q krakenbot-staging-app)"
 DB_ID0="$(docker inspect -f '{{.Id}}' "$DBC")"; DB_ST0="$(docker inspect -f '{{.State.StartedAt}}' "$DBC")"
 APP_ID0="$(docker inspect -f '{{.Id}}' "$APPC")"
 echo "db:  id=$DB_ID0 startedAt=$DB_ST0"; echo "app: id=$APP_ID0"
-echo "-- dry-run:"; docker compose -p "$PROJ" -f "$WORK/compose.yml" --dry-run up -d --build --no-deps krakenbot-staging-app 2>&1 | tee "$WORK/dry.txt" | tail -8
-chk "el dry-run no menciona la db" '! grep -qi "krakenbot-staging-db" "$WORK/dry.txt"'
+echo "-- dry-run:"; docker compose -p "$PROJ" -f "$WORK/compose.yml" --dry-run up -d --build --no-deps krakenbot-staging-app 2>&1 | tee "$LOGDIR/dry-run.txt" | tail -8
+chk "el dry-run no menciona la db" '! grep -qi "krakenbot-staging-db" "$LOGDIR/dry-run.txt"'
 echo "v2" > "$WORK/app/marker.txt"   # cambio real de la app → reconstrucción
 DC up -d --build --no-deps krakenbot-staging-app
 APPC1="$(DC ps -q krakenbot-staging-app)"

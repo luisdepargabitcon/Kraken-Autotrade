@@ -176,7 +176,7 @@ export function normTicker(raw) {
 const TREND_CATEGORIES = new Set(['alza', 'baja', 'lateral']);
 const ZONE_SEGMENTS = new Set(['caida_fuerte', 'vigilancia', 'equilibrio', 'subida_fuerte']);
 export function normMarketContext(raw) {
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const ev = raw.evaluation && typeof raw.evaluation === 'object' ? raw.evaluation : null;
   const ok = ev?.status === 'ok';
   const lvl = (v) => (v && typeof v === 'object' && num(v.price) != null
@@ -201,7 +201,7 @@ export function normMarketContext(raw) {
       ageMs: num(raw.quality.ageMs),
       gaps: num(raw.quality.gaps),
     } : null,
-    evaluation: { status: ok ? 'ok' : 'unavailable', reason: typeof ev?.reason === 'string' ? ev.reason : null },
+    evaluation: { status: ok ? 'ok' : 'unavailable', recognized: ev?.status === 'ok' || ev?.status === 'unavailable', reason: typeof ev?.reason === 'string' ? ev.reason : null },
     trend: ok && tr && TREND_CATEGORIES.has(tr.category) ? {
       method: typeof tr.method === 'string' ? tr.method : null,
       category: tr.category,

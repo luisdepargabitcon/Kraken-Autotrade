@@ -18,7 +18,7 @@ EXPRESAMENTE EXCLUIDA** (§7 es solo análisis separado).
 | Archivo del delta BFF (OBLIGATORIO, TANGO 7361956780) | `/opt/nexa-ro/bff/read-only-server.mjs` ← `deploy/orion/read-only-server.orion-readonly.mjs` @ PR #25, SHA-256 `1418ac54964a2cdacc6dd3d0b45ed623578322df70dc7ed4bcb7f40325b16dee`. Sin este cambio el BFF responde **403 `route_not_allowed`** a `/market/context/*` y la APK nunca llega al upstream. Servicio `nexa-readonly.service` (systemd), restart `systemctl restart nexa-readonly`. |
 | Versión ORIÓN instalada en staging | `deploy/orion/upstream/server/routes/orion.routes.ts` del paquete `e9b50a0`, SHA-256 `779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85` (checksum verificado en servidor según MANIFEST) |
 | BFF instalado en staging | `/opt/nexa-ro/bff/read-only-server.mjs`, SHA-256 `446e4b8b240189ac74b152e5bae179e9f1ede5fe835dd7e1d93d0f2aa761b555` (variante A, evidencia 7329963539) |
-| APK QA | release [`orion-v0.4.9-qa`](https://github.com/luisdepargabitcon/Kraken-Autotrade/releases/tag/orion-v0.4.9-qa): etiqueta anotada → commit de compilación `0488910bac5b7403e12cfa4d608463319d732a92` (checkout limpio), versionCode 16, SHA-256 `72b73a72fdc4934849db06f93e91fdff7a8b796859ac6c5339113bc73ff5a566`, firma `febafa0b…3b13a` (v2; idéntica a la de `orion-0.4.8-qa.apk` descargado y verificado), manifest `PROCEDENCIA-0.4.9-qa.json`. `orion-v0.4.7-qa` OBSOLETA; `0.4.8` queda superada por 0.4.9 (sin la guardia de assets ni la identidad visible). |
+| APK QA | PENDIENTE-APK-0410 |
 
 **Dependencia dura**: el `orion.routes.ts` nuevo consulta
 `idca_cycle_observations` y `institutional_dca_orders.entry_source` →
@@ -202,37 +202,58 @@ caída de `docker exec` durante la verificación de ausencia, camino normal
 final y control negativo de `f366027` (exit 0 con la ausencia sin verificar).
 
 **Ensayo Docker real (autorizado como DESECHABLE por el propietario, #24
-7394743351 / #22 7394743836): NO EJECUTADO.** Bloqueo exacto: el entorno de
-trabajo no tiene Docker, Podman ni WSL (`docker`: command not found;
-`wsl -l` sin distribuciones), instalarlo exige privilegios de administrador,
-reinicio y varios GB que el equipo no tiene libres (≈4,7 GB), y no se accedió
-al VPS. Ningún resultado de este apartado se atribuye a Docker real: los 220
-casos del shim son SIMULACIÓN. Se entrega `deploy/orion/restore-test/
-run-docker-real.sh` (probado solo sintácticamente; sin Docker sale con exit 3 y
-«NO EJECUTADO»): proyecto Compose aislado único (`orionrt<ts><rand>`) con
-`krakenbot-staging-db` (`postgres:16-alpine`, credenciales y datos
-sintéticos) y `krakenbot-staging-app` (alpine mínima), sin puertos ni
-recursos de staging; ejecuta `pg-restore-check.sh` con `docker cp` real
-(éxito; origen inexistente, DUMP_FILE existente, CONTAINER_TMP inexistente,
-sentinela inexistente, directorio temporal ajeno; `.partial` ajeno;
-concurrencia), prueba `up -d --build --no-deps krakenbot-staging-app` (dry-run
-sin mencionar la db, app recreada, **ID y StartedAt de la db idénticos**,
-datos intactos, rollback acotado) y verifica que la limpieza no deja
-contenedores/volúmenes/redes/imágenes con la etiqueta de la pasada. Debe
-ejecutarse en un host con Docker y archivar la salida íntegra; **sigue siendo
-condición previa a la autorización de staging.**
-
-**LÍMITE DECLARADO**: este equipo NO tiene Docker (ni WSL), por lo que el
-ensayo emula el contenedor con el shim; **no es una ejecución con Docker/PG16
-real**. Comportamiento no cubierto: `docker cp` real, `stat/sha256sum/df` de
-la imagen concreta (alpine/busybox vs debian) y permisos del usuario del
-contenedor. Primer paso obligatorio tras autorización (antes de tocar nada
-de staging): ejecutar el script contra un contenedor `postgres:16-alpine`
-desechable con datos sintéticos y archivar la salida; PARAR si falla. En ese
-mismo entorno Docker desechable (compose de 2 servicios: app + db) se debe
-probar el alcance de `up -d --build --no-deps krakenbot-staging-app` y que el ID/StartedAt
-de la DB no cambia — **esa prueba NO se ha podido ejecutar aquí** (sin Docker)
-y es condición previa explícita.
+7394743351 / #22 7394743836, ejecutado bajo la autorización reiterada del
+TANGO 7404392352): EJECUTADO en el VPS con recursos nuevos y aislados.**
+Host: Ubuntu, Docker 29.2.0, Compose v5.0.1, imagen `postgres:16-alpine` ya
+presente (compartida, no se borró). Proyecto Compose desechable único
+`orionrt179637789031554` con etiqueta `com.orion.rt` en contenedores, volumen,
+red e imagen propia; sin puertos, sin nombres fijos, sin mounts ni credenciales
+del bot, sin tocar los contenedores/bases de staging/producción (inventario
+previo: 13 contenedores ajenos en marcha; post-ensayo: los mismos 13 con los
+mismos uptimes, `krakenbot-staging-db` StartedAt `2026-08-13T14:07:51Z` sin
+cambios, y **cero** recursos con la etiqueta de la pasada en contenedores,
+volúmenes, redes e imágenes). Resultado: **pass=19 fail=0 skip=0,
+exit_original=0 cleanup_exit=0**, con «limpieza verificada» (cada consulta y
+cada borrado con exit 0, verificación final de ausencia real). Cubre, con
+Docker y `docker cp` REALES:
+- éxito completo de `pg-restore-check.sh`: dump en el contenedor → validación
+  `pg_restore -l` (exit real comprobado) → restauración en base desechable de
+  nombre único → conteos sentinela `institutional_dca_cycles=1042` y 2 tablas
+  → `docker cp` al host → SHA-256 del backup host
+  `10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6` igual al
+  declarado por el script → backup legible de verdad (exit 0 + líneas TABLE);
+- `.partial` ajeno preexistente intacto byte a byte tras un éxito;
+- fallos con exit ≠ 0 y sin residuos: origen inexistente (exit 2), DUMP_FILE
+  existente (exit 1, SHA y mtime del backup previo **idénticos antes/después**),
+  CONTAINER_TMP inexistente, sentinela inexistente, directorio temporal ajeno
+  preexistente (centinela `AJENO` intacto);
+- concurrencia real: dos ejecuciones simultáneas, ambas exit 0, ambos dumps
+  legibles de verdad (pg_restore -l exit 0 en cada uno), sin residuos, base
+  ajena sintética con sus 7 filas intactas;
+- alcance de Compose: `up -d --build --no-deps krakenbot-staging-app` — el
+  dry-run no menciona la db, la app sí se recreó (ID nuevo, contenido v2),
+  y **ID y StartedAt de la db idénticos antes/después** con sus 1042 filas
+  intactas; rollback acotado a la app (marker v1) con la db igualmente intacta.
+Logs completos por caso (salida + exit de cada proceso, no sobrescritos) en
+`deploy/orion/restore-test/evidencia-docker-real/` del repo. Incidencia de la
+primera pasada (documentada en `evidencia-docker-real/run1_interrumpida_por_wait/`):
+`wait` sin argumentos esperaba también al `tee` de la redirección de logs y el
+runner quedaba parado tras la concurrencia; corregido esperando solo los PID
+propios (`wait "$PID_C1" "$PID_C2"`) y añadiendo traps TERM/INT que propagan el
+exit. La limpieza verificada se probó además con docker simulado con estado
+(`test-runner-cleanup.sh`, **10/10**: caída total del daemon, fallo de compose
+down, borrado fallido, rm 0 engañoso, consulta final de verificación fallida —
+en todos exit ≠ 0, sin «limpieza verificada» y con rutas/IDs de recuperación).
+**LO QUE SIGUE SIENDO SIMULADO**: los 220 casos del shim (fallos de espacio,
+permisos, concurrencia con mismo DUMP_FILE, `pg_restore -l` parcial, DROP
+fallido, rm/rmdir, docker exec caído…). El ensayo real de arriba validó el
+camino feliz, 5 fallos de requisitos, concurrencia distinta-DUMP_FILE y el
+alcance de Compose con herramientas reales de `postgres:16-alpine` (busybox:
+stat/sha256sum/df funcionaron). Los fallos destructivos de hardware del shim
+(llenar el filesystem, quitar permisos) no son reproducibles sin riesgo en el
+host compartido y quedan cubiertos solo por simulación; se compensan en la
+operación real con el backup verificado ANTES de tocar nada y la parada ante
+cualquier exit ≠ 0.
 
 ```bash
 TS=$(date +%Y%m%d_%H%M%S)

@@ -144,7 +144,12 @@ function renderMarketContext(res, ids = {}) {
   const ctx = raw ? normMarketContext(raw) : null;
   const ok = ctx?.evaluation?.status === 'ok';
   const transportCause = marketContextFailureCause(res)
-    || (res && res.state === 'ok' && !ctx ? 'la respuesta del servidor no contiene un contexto de mercado válido' : null);
+    || (res && res.state === 'ok' && !ctx ? 'la respuesta del servidor no contiene un contexto de mercado válido' : null)
+    || (ctx && !(ok && ctx.zone) ? (
+      !ctx.evaluation.recognized ? 'la respuesta del servidor no incluye una evaluación reconocible (evaluation ausente o con estado desconocido)'
+      : ok ? 'la evaluación llegó como correcta pero sin una zona válida para la banda'
+      : !ctx.evaluation.reason ? 'el servidor marcó la evaluación como no disponible sin indicar el motivo'
+      : null) : null);
   const id = { pill: 'mkt-zone-pill', note: 'mkt-zone-note', band: 'mkt-zone-band', trend: 'mkt-trend', support: 'mkt-support', resistance: 'mkt-resistance', ...ids };
   const pill = $( '#' + id.pill), note = $( '#' + id.note), band = $( '#' + id.band);
   const trendEl = id.trend ? $( '#' + id.trend) : null;

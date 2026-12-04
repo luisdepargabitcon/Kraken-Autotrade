@@ -318,10 +318,33 @@ test('Mercado BTC y ETH: respuestas REALES capturadas del recorrido BFF→ruta s
     assert.ok(!elementFor('#mkt-zone-band').innerHTML.includes('zone-pin'), `${key}: sin marcador con datos insuficientes`);
   }
   // Cuerpo 200 sin contexto válido: causa concreta, no silencio.
+  const emptyBodies = [['{}', {}], ['[]', []], ['evaluation vacío', { evaluation: {} }], ['estado desconocido', { evaluation: { status: 'raro' } }],
+    ['ok sin zona', { evaluation: { status: 'ok' } }], ['unavailable sin motivo', { evaluation: { status: 'unavailable' } }], ['null', null]];
+  for (const [idx, key] of [[0, 'BTC'], [1, 'ETH']]) {
+    for (const [label, body] of emptyBodies.filter((_, i) => String(i) === process.env.ONLY)) {
+      fixtures.marketContextHttp = { status: 200, body };
+      clickSynth('#scr-market', '#mkt-pairs button', idx); await tick(12);
+      const nn = elementFor('#mkt-zone-note').textContent;
+      assert.ok(/Causa: [a-z]/.test(nn), `${key}/200 ${label}: causa visible, no nota vacía: ${nn}`);
+      assert.ok(!elementFor('#mkt-zone-band').innerHTML.includes('zone-pin'), `${key}/200 ${label}: sin marcador`);
+    }
+  }
   fixtures.marketContextHttp = { status: 200, body: 'no-es-un-objeto' };
   clickSynth('#scr-market', '#mkt-pairs button', 0); await tick(12);
   assert.ok(elementFor('#mkt-zone-note').textContent.includes('no contiene un contexto de mercado válido'), 'respuesta 200 sin contexto: causa visible');
   clickSynth('#scr-market', '#mkt-pairs button', 0); await tick(8); // restaurar BTC para los tests siguientes
   fixtures.marketContextHttp = null;
   fixtures.marketContextOk = null;
+});
+
+// Cada cuerpo 200 inválido se ejercita en un proceso propio: acumular las 14
+// navegaciones del arnés DOM simulado en un único proceso agota la memoria.
+test('Mercado BTC y ETH: ningún 200 inválido deja la nota vacía (7 cuerpos × 2 pares, un proceso por cuerpo)', async () => {
+  if (process.env.ONLY !== undefined) return;
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  for (let i = 0; i < 7; i++) {
+    const r = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], { env: { ...process.env, ONLY: String(i) }, encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, `cuerpo inválido #${i}: ${r.stdout?.slice(-800)}`);
+  }
 });
