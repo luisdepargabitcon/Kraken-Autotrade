@@ -1,7 +1,9 @@
 # Auditoría IDCA web original — simplificación y adaptación inteligente
 
-**Versión 0.3 — consolidada** (2026-12-05). Orden: #22 comentario 7424500679;
-revisiones 7431950061 y 7432271860 integradas. Continúa desde `514a350` sin
+**Versión 0.4 — contraauditoría integrada** (2026-12-05). Orden: #22 comentario 7424500679;
+revisiones 7431950061/7432271860 y contraauditoría 7440000038 integradas.
+Las secciones §1–§11 siguientes son la v0.3 conservada; la v0.4 empieza en §12
+con las correcciones, reproducciones, cobertura completa y el diseño único. Continúa desde `514a350` sin
 reiniciar. Sin cambios de parámetros, operativa, despliegues ni APK. Consultas
 de solo lectura a staging; endpoint de performance leído por loopback dentro del
 contenedor (las rutas se registran sin middleware de auth — ver §6.5).
@@ -492,3 +494,317 @@ Ejecutadas: lectura de código baseline (git show HEAD, líneas citadas);
 consultas SQL solo lectura §6.1; performance por loopback §6.3.
 No ejecutadas: réplica aislada del PnL canónico por ciclo (§7.3); hash del
 bundle web (§7.1); ninguna suite de tests por cambio exclusivamente documental.
+
+---
+
+# PARTE v0.4 — CONTRAAUDITORÍA 7440000038 INTEGRADA
+
+## 12. Correcciones aceptadas de v0.3 (los siete puntos del §4 de la contraauditoría)
+
+Todas verificadas contra el baseline prístino (`git show HEAD` en árbol 3ae1831)
+o por reproducción aislada. Las afirmaciones incorrectas de v0.3 quedan
+corregidas aquí y no deben reutilizarse.
+
+### 12.1 Confluencia full SÍ ajusta distancia con `smartAdjustmentEnabled=false` — CORREGIDO
+
+v0.3 afirmó «confluencia = gate, no ajuste; el switch no tiene efecto». Incorrecto
+en la mitad relevante: el flag solo desactiva `computeSmartAdjustment` (rama
+assisted). La rama **full** llama `computeDynamicWithConfidence`
+independientemente del flag (IdcaConfluenceEngine.ts L641+ del baseline) y el
+motor escoge full para `dynamic_intelligent_entry`, reasignando la distancia
+(IdcaEngine.ts L4383+, L4435+). **Reproducción propia ejecutada** (funciones
+copiadas verbatim del baseline, Node 24.12.0, datos sintéticos):
+
+```
+evaluateIdcaEntryConfluence(fixture counter-audit, profile=full,     flag=false) → finalRequiredDistancePct = 1.75
+evaluateIdcaEntryConfluence(fixture,                  profile=assisted, flag=false) → finalRequiredDistancePct = 2.10
+PASS 2/2
+```
+
+Consecuencia: **no se puede basar la eliminación de capas en "confluencia es
+solo un gate"**. El rediseño (§15) trata la rama full como ajuste real de
+distancia. Sí se mantiene que el ajuste *asistido* no tiene consumidor efectivo
+en el llamador (flag fijado a false), lo cual es un defecto UI-distinto
+(control editable sin efecto en ese modo).
+
+### 12.2 Fórmula de régimen: aditiva +0.5/+1.0 puntos, no +20% — CORREGIDO
+
+La traza de v0.3 aplicó +20% por régimen. El código real
+(IdcaDynamicDistanceService.ts baseline) suma puntos porcentuales:
+`regimePenalty = marketScore<40 ? 1.0 : marketScore<60 ? 0.5 : 0.0`, aditivo
+sobre ATR×multiplicador, con `raw = max(feeFloor, atrDistance + penalties)`.
+El ±20% existe pero pertenece al factor de agresividad, no al régimen.
+**Reproducción propia** (ATR=2.1, multiplier=1, sin otras penalizaciones):
+
+```
+score=50 → components.raw = 2.6  (2.1 + 0.5)   PASS
+score=30 → components.raw = 3.1  (2.1 + 1.0)   PASS
+score=70 → components.raw = 2.1  (sin penalización) PASS
+PASS 3/3 — régimen aditivo confirmado; 2.52 (el +20%) nunca aparece
+```
+
+Las cuatro penalizaciones (régimen, presión de ciclo, exposición, salud de dato)
+son todas aditivas con sus propios umbrales — la propuesta de simplificación
+debe conservar esta semántica o reemplazarla explícitamente, no confundirlas.
+
+### 12.3 Unificación de bases de capital puede relajar el límite — CORREGIDO
+
+v0.3/§8.3 decía "no una relajación" sin equivalencia numérica. Contraejemplo de
+la contraauditoría verificado contra la fórmula real (`capitalForCycle =
+allocatedCapital × maxAssetPct/100`, IdbaEngine L2072-2074 baseline): con
+allocated=1000 y maxAsset=80, el guard antiguo compara el uso contra el 80% de
+la reserva de 800 → umbral efectivo 640; usar 80% directo del módulo da 800.
+No son equivalentes. §15.4 diseña la migración conservadora con tabla
+antes/después por configuración real; ninguna equivalencia se asume.
+
+### 12.4 Inventario: correcciones de schema y consumidores — CORREGIDO
+
+Verificado en `shared/schema.ts` baseline:
+
+- `allocatedCapitalUsd` **sí tiene default** `1000.00` (L1104) — v0.3 decía sin default.
+- `protectPrincipal` default true, `reinvestMode` default `none` (L1105-1106).
+- `maxCombinedBtcExposurePct`/`EthExposurePct` defaults 40.00/30.00 (L1110-1111).
+- `executionFeesJson` usa claves **`makerFeePct`/`takerFeePct`** (IdcaEngine L900-901,
+  L4565-4566), no makerPct/takerPct.
+- **Consumidores server de `protectPrincipal`, `reinvestMode`, `maxCombined*`: CERO.**
+  `git grep` en baseline sobre `server/` no devuelve ninguna ocurrencia; solo
+  aparecen en `client/` y `shared/schema.ts`. Son campos de UI persistidos sin
+  efecto en el motor — destino: derivar/retirar con esa calificación explícita,
+  no "consumidor pendiente de localizar".
+- `maxTotalLossPct` sí tiene consumidor (guard de drawdown, ya documentado en v0.3).
+
+### 12.5 PnL y métricas reconciliados con consultas exactas — CERRADO (con divergencia grave cuantificada)
+
+Corrección previa: la tabla es `institutional_dca_cycles` (no `idca_cycles`) y
+`trade_metrics` **no tiene columna cycle_id** — el enlace es
+`source_trade_id = cycle.id::text` con `strategy_type='IDCA'` (IdcaEngine L104).
+Cualquier cobertura citada antes con join por cycle_id era inválida.
+
+Consultas ejecutadas (2026-12-05, solo lectura, `psql -U krakenstaging
+-d krakenbot_staging` dentro de `krakenbot-staging-db`):
+
+```
+-- Agregados (R2):
+SELECT 'closed_live_total|'||count(*) FROM institutional_dca_cycles WHERE status='closed' AND mode='live'
+UNION ALL ... -- salida:
+closed_live_total|47
+closed_live_pnl0_or_null|4
+is_imported|9
+manual_close|1
+sum_stored_pnl|1870.27
+
+-- Cobertura métricas (R3): 47 cerrados live, solo 16 con alguna fila trade_metrics
+-- Por ciclo (R1): id|pair|is_imported|realized_pnl_usd|close_reason|n_orders|n_metrics — 47 filas,
+-- extracto representativo:
+15|BTC/USD|t|1198.41|trailing_exit|1|0
+17|ETH/USD|t|-654.95|manual_close|4|0
+18|ETH/USD|f|1128.01|trailing_exit|2|0
+26|BTC/USD|t|-106.69|fail_safe|2|0
+55|ETH/USD|t|39.85|trailing_exit|1|248
+56|BTC/USD|f|14.12|trailing_exit|4|1631
+65|BTC/USD|f|0.00|fail_safe|4|464
+... (tabla completa en evidencia; ciclos 15-49 con n_metrics=0)
+```
+
+**Divergencia reconciliada y explicada, no ocultada:**
+
+1. **Almacenado: Σrealized_pnl_usd = +1870.27 USD** en los 47 cerrados live.
+2. **Canónico (performance): expectancy −21.2942 × 47 ≈ −1000.83 USD** para la
+   misma cohorte (sujeto a redondeo de medias, como advirtió la contraauditoría).
+3. La diferencia (~2871 USD) no es un error de lectura: son **dos poblaciones de
+   datos distintas**. El stored incluye los ciclos importados con sus PnL
+   persistidos grandes (15: +1198.41 con 1 sola orden; 18: +1128.01 con 2);
+   el canónico recalcula desde órdenes y para importados sin lote de apertura
+   completo en órdenes cae en fuentes degradadas o negativos grandes (17:
+   −654.95 manual_close importado). Los breakeven/tempranos no importados
+   tienen stored pequeño positivo pero el canónico les descuenta costes.
+4. **Conclusión de reconciliación:** ninguna de las dos cifras es «la verdad».
+   El score 45/100, expectancy y PF actuales se construyen sobre una cohorte
+   heterogénea (9 importados + 1 manual + 38 orgánicos) con cobertura de
+   métricas 16/47 (34%) y los ciclos 15-49 sin ninguna muestra MFE/MAE. Toda
+   autoafinación sobre estos agregados queda descartada hasta completar la
+   tabla de calidad por ciclo (§15.5).
+5. Los 4 ciclos con realized=0 son fail_safe/trailing reales (52, 53, 65, 68),
+   no artefactos de exclusión — confirmado por close_reason.
+
+### 12.6 Exposición y autenticación — CORREGIDO Y AMPLIADO (hallazgo propio grave)
+
+v0.3 documentó loopback 200; la contraauditoría pidió no extrapolar. Inventario
+estático completado: **la cadena `auth` no aparece ni una sola vez en
+`server/routes/institutionalDca.routes.ts` del baseline**, no existe middleware
+de sesión en `server/` para estas rutas, y el comentario de arranque las
+registra deliberadamente "antes del chequeo de DB-auth". Evidencia de despliegue
+(solo lectura, 2026-12-05): el contenedor publica
+**`0.0.0.0:3020->5000/tcp` en todas las interfaces** — el acceso no depende de
+nginx ni de proxy alguno; el puerto 3020 responde directamente. Existen sitios
+nginx en el host (pk-staging, nexa-v2, etc.) pero son irrelevantes para este
+puerto. **Conclusión: las rutas IDCA de staging — lectura y escritura de
+configuración, controles operativos incluidos — están expuestas sin
+autenticación a cualquier origen que alcance el puerto 3020.** No se ha probado
+desde fuera ni se ha ejecutado mutación alguna; la evidencia es configuración +
+inventario estático. Es un defecto P0 de seguridad del diseño actual y entra en
+§15 como requisito previo a cualquier rediseño de configuración efectiva.
+
+### 12.7 Protección→trailing es dependencia de estado, no imposibilidad — CORREGIDO
+v0.3 lo describio como imposibilidad. Correcto: es una dependencia de estado --
+el trailing puede quedar retrasado hasta que la proteccion se arme, no
+imposibilitado. La regla `trailing >= proteccion` se propone en §15 como regla
+de diseno validada, no como descripcion del runtime.
+
+## 13. Reproducciones aisladas ejecutadas (resumen)
+
+Funciones copiadas verbatim del baseline 3ae1831, Node 24.12.0, datos
+sinteticos, sin DB ni exchange. Scripts conservados en la evidencia del PR.
+
+| reproduccion | aserciones | resultado |
+|---|---|---|
+| PnL completo vs truncado-500 (BTC y ETH) | 4/4 PASS | completo=40 `source=orders`; truncado=**140** con warning "Using total cost basis (dust tolerance)" -- P1-01 confirmado: venta>compras disponibles se acepta como dust y el recorte de 500 infla el beneficio |
+| Confluencia full vs assisted, flag=false | 2/2 PASS | full=1.75 / assisted=2.10 -- correccion 12.1 |
+| Distancia dinamica aditiva (score 50/30/70) | 3/3 PASS | 2.6 / 3.1 / 2.1 -- correccion 12.2 |
+| **Total** | **9/9 PASS** | diagnostico, no suite de regresion del producto |
+
+Pendientes de reproduccion aislada (declarados, no ocultos): cambio de par
+BTC->ETH con estado de formulario (P1-03, requiere montaje React), edicion
+concurrente de JSON con latencias controladas (P1-05), doble modal en DOM
+(P2-07). La verificacion estatica de los tres esta integrada en §14 sin
+reclamar reproduccion funcional.
+
+## 14. Cobertura completa de pestanas, subpestanas, modales y rutas heredadas
+
+Verificacion estatica propia a SHA fijo integrada con el barrido de la
+contraauditoria. **Ninguna pantalla se marco como probada en UI servida** -- el
+recorrido visual E2E sigue pendiente y no se declara.
+
+| superficie | estado | hallazgos (fuente -> impacto -> destino) |
+|---|---|---|
+| Barra comun (ON/OFF, modo, pausa, emergencia, por par, salud) | inspeccionada | errores de fetch renderizados como estado normal (P2-10) -> operar sobre fallback visual -> separar carga/vacio/error/permiso |
+| Panel (capital, PnL, score, mercado, ciclos) | inspeccionada + P1-02 con datos reales | summary suma realizedPnl de **activos** mientras performance usa cerrados; el 0 y el -1000.83 son alcances distintos (12.5) -> una sola fuente etiquetada por cohorte |
+| Ciclos abiertos (filtros, detalle, importar, editar, compra manual, pausa, cierre, salida programada, TimeStop, eliminar, grid) | inspeccionada | doble modal cierre y TimeStop (P2-07, duplicacion de overlay demostrada estaticamente, sin afirmar doble orden); preview de salida con fee fijo 0.0009 ignorando executionFeesJson (P2-08); CSV sin filtros (P2-09) |
+| Config -> General | inspeccionada | Min Dip presentado como regla general pese a no gobernar distancia inicial (P1-04) -- consumo real: TB L1 y log |
+| Config -> Compras (Resumen/Modo, Asistida, Dinamica, Confluencia, Trailing Buy, Safety, Diagnostico) | inspeccionada + rama full probada | ajuste asistido editable sin efecto en ese llamador; rama full si ajusta (12.1); Safety muestra maxSafetyOrders que no gobierna el guard; TB oculta blocker precisamente en inactive (P2-06) |
+| Config -> Plus/Recovery | inspeccionada | maximo safety sin efecto en checkSafetyBuy; no fusionar reservas/perdidas/exposicion sin equivalencia cuantificada (12.3) |
+| Config -> Distancia Dinamica | inspeccionada + formula probada | misma config editable en dos lugares; formula aditiva confirmada (12.2) |
+| Config -> Ancla/VWAP | inspeccionada | coexistencia con sliders/TB-L1/rebote dinamico sin procedencia visible -> derivada de solo lectura en el diseno |
+| Hybrid/Grid (off/observer/real, preset, estado, diagnosticos, alertas) | inspeccionada | tarjeta de estado selecciona una sola fila sin identificar par/instante (P2-12); preset **escribe** observer+config/alertas, no es previsualizacion; errores como off/sin estado |
+| Historial (ciclos, ordenes, expansion, CSV) | inspeccionada + P1-01 probada | PnL desde ultimas 500 ordenes globales sin prueba de completitud -> inflado reproducido; limites 50/100/500 incoherentes entre vistas; CSV siempre exporta orders; backend tope 10.000 sin indicar completitud |
+| Alertas (estado IDCA + enlace Telegram) | inspeccionada | navegacion circular IDCA<->Telegram (P2-11); `TelegramIdcaTab` consulta `/api/idca/config` -- **prefijo inexistente** en las rutas registradas (verificado: solo `/api/institutional-dca`); estado de entrega no certificable |
+| Ayuda (Guia/Leyenda) | inspeccionada | describe pestanas y subventanas que ya no existen; Fail-Safe "siempre activado" junto a "pendiente de implementacion backend" en la misma tarjeta -- contradictorio |
+| Config adaptativa heredada (Entradas/Salidas/Ejecucion/Avanzado) | inspeccionada | accesible por engranajes sin trigger principal; estado por par no reseteado + doble PATCH (P1-03, flujo de codigo confirmado; reproduccion React pendiente -- declarado); Entradas inicializa profile=balanced/intensidad=50 ignorando lo persistido; Ejecucion: `parseFloat(feeTakerPct)||0.09` convierte 0 valido en 0.09 (P2-08); TWAP/Child/Adaptive/OCO marcados preview -- distincion conservada |
+| Superficies legacy (Simulacion; Eventos->Monitor/Eventos/Terminal/Logs) | inspeccionada | existen TabsContent sin trigger principal: no calificadas como disponibles; el diseno decide acceso explicito o retirada |
+| PATCH /config | inspeccionada | sin esquema de validacion server; escritura de objetos JSON completos desde copia del cliente sin version (P1-05, riesgo acreditado por flujo, no incidencia observada) |
+| `/config/effective` | inspeccionada | devuelve source=sliders para todos los pares sin resolver modo dinamico ni decision de tick -- el nombre "effective" no acredita coincidencia con el motor |
+
+## 15. Diseño único de simplificación (revisado tras contraauditoría)
+
+Sustituye a la propuesta de v0.3 donde difiera. Es diseño de auditoría: no
+autoriza implantación, cambio de parámetros ni operativa.
+
+### 15.1 Navegación
+
+Cinco destinos: **Panel, Posiciones, Historial, Configuración, Diagnóstico**.
+Alertas con acceso directo al subapartado correcto (se elimina el ciclo
+IDCA↔Telegram y se corrige la consulta al prefijo inexistente `/api/idca/config`).
+Ayuda reescrita contra la UI real. Hybrid/Grid dentro de Diagnóstico/avanzado,
+identificado por par e instante, sin mezclarlo con IDCA principal y sin borrar
+sus datos. Superficies legacy (Simulación/Eventos): o reciben acceso explícito
+o se retiran — no se mantienen como contenido huérfano. Distancia dinámica se
+edita en un único lugar.
+
+### 15.2 Configuración efectiva — contrato backend
+
+Un endpoint de configuración efectiva **real**: resuelve por par y modo lo que
+el motor aplicaría (rama del resolver, distancia efectiva, clamps, penalizaciones
+aditivas desglosadas una a una, procedencia de cada valor) reutilizando la caché
+existente. El `/config/effective` actual no cumple ese contrato. El frontend
+muestra, no recalcula una estrategia diferente. Requisito previo de seguridad:
+autenticación en las rutas antes de cualquier rediseño de escritura (§12.6 —
+hoy el puerto 3020 expone lectura y escritura sin auth).
+
+### 15.3 Controles del panel simple
+
+Capital, límites con semántica única y explicada (exposición por activo y
+pérdida máxima — separados, sin fusión sin equivalencia cuantificada), perfil
+prudente/equilibrado/dinámico con los valores efectivos visibles antes de
+guardar, horizonte. Los controles se implementan sobre el contrato de §15.2,
+no sobre escritura directa de columnas. Agrupar visualmente no convierte varios
+límites en un único porcentaje.
+
+### 15.4 Migración conservadora de capital
+
+Tabla antes/después con la configuración real del usuario: para cada par,
+`capitalForCycle` actual, umbral efectivo del guard antiguo y valor equivalente
+en la nueva base. Ninguna migración eleva el umbral efectivo; si la equivalencia
+exacta no existe, se adopta el valor **más restrictivo** y se documenta la
+diferencia. Contraejemplo verificado (§12.3): allocated=1000/maxAsset=80 →
+umbral antiguo 640; la nueva configuración debe reproducir ≤640, no 800.
+
+### 15.5 Calidad de datos antes que adaptación
+
+Tabla por ciclo obligatoria: PnL almacenado/canónico, fuente (`orders`,
+`imported_persisted_pnl`, `insufficient`…), incluido/excluido del agregado con
+motivo, comisiones, cobertura MFE/MAE (hoy 16/47 en cerrados live; ciclos 15-49
+sin ninguna muestra). Poblaciones separadas: REAL/SIM, importado (9) / manual
+(1) / orgánico. El recorte de 500 órdenes se elimina: el PnL se calcula por
+ciclo con sus órdenes completas; `dust` solo acepta residuo válido
+(sellQty ≤ buyQty + tolerancia), nunca venta mayor que compras — el fixture de
+§13 se convierte en test de regresión que exige 40 o error de calidad explícito,
+no aceptación de 140. Una sola fuente para fila/detalle/Panel/performance/CSV.
+Ni score ni expectancy alimentan autoajuste hasta que esa tabla esté completa.
+Las dos cifras irreconciliadas de hoy (+1870.27 almacenado vs ≈−1000.83
+canónico) son el ejemplo fundador de por qué esto es previo a todo lo demás.
+
+### 15.6 Escritura de configuración
+
+Operación única versionada por campo con validación server de rango/unidad/tipo
+y reglas cruzadas; `trailing ≥ protección` entra como regla de diseño nueva
+validada (§12.7), no como descripción del runtime. Sin guardado en arrastre del
+slider; payload contractual por campo (no objeto JSON completo reconstruido
+desde copia local); control de versión o columnas explícitas contra edición
+concurrente; alcance explícito nuevos/abiertos/global — la propagación
+retroactiva existente de trailingMarginPct se muestra al usuario en lugar de
+ocurrir silenciosamente. Prohibido `parseFloat(x) || default` donde 0 es un
+valor válido (P2-08). Estado de formulario identificado por par; un cambio de
+par con formulario sucio exige decisión explícita (P1-03).
+
+### 15.7 Adaptación inteligente
+
+Perfil determinista versionado en sombra primero: misma entrada del tick, ambas
+salidas registradas, cero efecto operativo. Promoción solo con cohortes
+comparables, costes incluidos, cobertura MFE/MAE suficiente y reversión.
+Autoaprendizaje estadístico (LearningV2/proposals): descartado para el horizonte
+del rediseño por tamaño muestral y heterogeneidad demostrados (§12.5); su
+infraestructura inerte se etiqueta como tal o se retira, no se conecta al
+45/100.
+
+### 15.8 Generación 0 / ciclos abiertos
+
+Sin invención de configuración histórica: los abiertos conviven con el motor
+actual hasta cerrar; los controles de riesgo y gestión de abiertos (pausa,
+cierre manual, TimeStop, salida programada) se conservan operativos durante
+toda la convivencia, con un único modal por acción y la acción deshabilitada
+durante la petición. La documentación de convivencia es parte del entregable
+de implementación, no de esta auditoría.
+
+## 16. Pendientes declarados de v0.4 (no completos)
+
+| pendiente | motivo / siguiente acción exacta |
+|---|---|
+| Correspondencia hash bundle ↔ fuente | hash servido capturado 2026-12-05: `index-VE1S09VX.js`, sha256 `7a68b445ae4a85d89ace…`, 2.394.963 B, dentro del contenedor staging; falta build de referencia del baseline para comparar — no ejecutado por coste |
+| Recorrido visual E2E de la UI servida | no ejecutado; la cobertura de §14 es estática + reproducciones aisladas, sin marcar ninguna pantalla como probada en servidor |
+| Reproducción funcional de P1-03 (cambio de par), P1-05 (edición concurrente), P2-07 (doble modal) | requiere montaje React/DOM; verificación estática integrada, reproducción pendiente declarada |
+| Réplica aislada del canónico ciclo a ciclo contra las 47 filas | las consultas exactas ya están publicadas en §12.5; falta exportar órdenes completas y ejecutar el cálculo fuera del servidor |
+| Verificación externa real del puerto 3020 | no probada desde fuera por seguridad; la evidencia es configuración (`0.0.0.0:3020->5000`) + ausencia total de auth en el código |
+| Ejemplos BTC/ETH del panel simple con semántica corregida | se derivan del contrato §15.2 una vez implementado en sombra |
+
+## 17. Evidencia y trazabilidad de esta pasada
+
+- Reproducciones: `repro-pnl.mts` (4/4), `repro-conf-dist.mts` (2/2),
+  `repro-dist2.mts` (3/3) — funciones verbatim del baseline, Node v24.12.0,
+  ejecutadas en entorno aislado local, sin DB/exchange. Scripts y salidas en
+  `AUDITORIAS/evidencia-contrauditoria-2026-12-05/`.
+- Consultas SQL exactas y salidas: §12.5 (copiadas de la ejecución real, solo
+  lectura, 2026-12-05).
+- Acceso servidor: solo lectura autorizada; ninguna escritura, mutación,
+  reinicio ni prueba externa.
+- PRs #23 y #25 en borrador; WIP ajeno intacto; cero cambios de parámetros,
+  estrategia, DB, despliegues ni REAL.
