@@ -1,0 +1,10 @@
+PASS pnl-completo-BTC/USD
+PASS pnl-truncado-defecto-BTC/USD
+PASS pnl-completo-ETH/USD
+PASS pnl-truncado-defecto-ETH/USD
+PASS confluencia-full-ajusta-flagfalse
+PASS confluencia-assisted-no-ajusta-flagfalse
+PASS distancia-aditiva-score50
+PASS distancia-aditiva-score30
+PASS distancia-aditiva-score70
+TOTAL pass=9 fail=0 exit=0
