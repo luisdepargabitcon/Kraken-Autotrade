@@ -161,7 +161,7 @@ completas. La divergencia tiene causa demostrada por ciclo:
 |---|---|---|---|---|
 | 15 (importado) | +1198.41 | +44.37 | −1154.04 | stored = **ingresos brutos de venta, no beneficio neto** (artefacto legacy pre-bee8391 documentado en la cabecera del propio calculador) |
 | 18 (NO importado — corrección a v0.4) | +1128.01 | +85.01 | −1043.00 | mismo artefacto legacy en ciclo orgánico antiguo: el stored persiste proceeds; el canónico neto correcto es 85.01. Confirma que el artefacto no es exclusivo de importados |
-| 52 (importado) | 0.00 | −256.83 | −256.83 | stored nunca escrito (0) en fail_safe con pérdida real |
+| 52 (importado) | 0.00 | −256.83 | −256.83 | stored 0 observado en fail_safe; causa histórica pendiente |
 | 53 (importado) | 0.00 | −309.57 | −309.57 | igual |
 | 65 | 0.00 | −120.38 | −120.38 | igual — fail_safe orgánico |
 | 68 | 0.00 | −2.48 | −2.48 | igual |
@@ -172,8 +172,7 @@ completas. La divergencia tiene causa demostrada por ciclo:
 Suma de la columna delta: −1154.04−1043.00−256.83−309.57−120.38−2.48+16.33−1.11
 = **−2871.08** ≈ delta total −2871.09 (redondeo de céntimos). **La divergencia
 está completamente explicada**: dos artefactos legacy de proceeds-not-profit
-(15 y 18) concentran −2197.04, y cuatro fail_safe con stored nunca escrito
-aportan −689.26. Correcciones a v0.4 integradas: el ciclo 18 tiene
+(15 y 18) concentran −2197.04, y cuatro cierres con stored 0 observado aportan −689.26 (tres fail_safe: 52/53/65; el ciclo 68 tiene close_reason `trailing`, no fail_safe — corregido; «stored nunca escrito» no está acreditado: la redacción correcta es «stored 0 observado; causa histórica de persistencia pendiente»). Correcciones a v0.4 integradas: el ciclo 18 tiene
 `is_imported=false` (mi ejemplo anterior era erróneo en la etiqueta, no en la
 cifra); importados y manual_close son dimensiones solapables — el ciclo 17 es
 ambas cosas; los conteos correctos de la cohorte son: 9 con `is_imported=true`,
@@ -186,10 +185,9 @@ Las 47 filas (id, pair, imported, manual, close_reason, stored, canónico sin
 redondeo prematuro, delta, pnlSource, warnings, nOrders, nMetrics, incluido)
 están en `evidencia-tango-7442712561/reconciliacion-por-ciclo.json` generado por
 el propio script, más la salida de consola en `reconciliacion-output.txt`.
-Hechos adicionales de la tabla: pnlSource `orders` en 43 ciclos,
+Hechos adicionales de la tabla: pnlSource `orders` en 44 ciclos,
 `imported_persisted_pnl` en 2 (17 y 26 — ambos con delta 0, persistido fiable),
-`orders_cycle_capital` en 1 (21), `orders` con warnings en varios; cobertura de
-métricas nula en todos los ciclos ≤53 y presente desde el 54 (nMetrics 19-1631):
+`orders_cycle_capital` en 1 (21), `orders` con warnings en varios; presencia de métricas nula en ciclos ≤51; los ciclos 52 y 53 tienen una única muestra cada uno (n_mfe=1, n_mae=1 — presencia, no cobertura del recorrido); cobertura real solo desde el 54 (nMetrics 19-1631):
 **la muestra MFE/MAE cubre solo 16 de 47 ciclos cerrados live** y ninguno de los
 antiguos — las métricas empezaron a registrarse tarde. Ningún ciclo excluido en
 esta cohorte; si la cohorte cambia (nuevos cierres), las consultas de §4.1 con
@@ -288,9 +286,9 @@ Defaults de `shared/schema.ts` baseline; consumidor verificado por grep sobre
 | allocatedCapitalUsd | 1000.00 | capitalForCycle + drawdown | conservar (panel simple: capital) |
 | protectPrincipal | true | **ninguno** | retirar o implementar con semántica definida — hoy es config sin efecto |
 | reinvestMode | 'none' | **ninguno** | igual — sin efecto en motor |
-| maxModuleExposurePct | 100.00 | guards de exposición de módulo | conservar con semántica única explicada |
-| maxAssetExposurePct | 80.00 | capitalForCycle | conservar; migración §9.3 |
-| maxModuleDrawdownPct | (schema L1109) | checkModuleDrawdown | conservar — límite independiente de exposición |
+| maxModuleExposurePct | 80.00 | guards de exposición de módulo | conservar con semántica única explicada |
+| maxAssetExposurePct | 50.00 | capitalForCycle | conservar; migración §9.3 |
+| maxModuleDrawdownPct | 15.00 | checkModuleDrawdown | conservar — límite independiente de exposición |
 | maxCombinedBtcExposurePct / EthExposurePct | 40.00 / 30.00 | **ninguno** | implementar o retirar — hoy sin efecto |
 | minDipPct | — | TB-L1 + log (no distancia inicial) | renombrar/re-etiquetar en UI como parámetro de trailing buy, no «mínimo de compra» |
 | maxSafetyOrders | — | no gobierna checkSafetyBuy | alinear UI con el guard real o eliminar el control visible |
@@ -371,9 +369,9 @@ donde 0 es válido.
 
 ### 9.6 Ejemplos sintéticos BTC/ETH (ilustrativos, no datos de mercado)
 
-Escenario sintético BTC: allocated 2000, maxAsset 80 → presupuesto par 1600;
-perfil equilibrado → distancia base 2.1%; score 50 → penalización +0.5 →
-distancia efectiva 3.0% mostrada con desglose «base 2.1 + régimen 0.5»; el
+Escenario sintético BTC: allocated 2000, maxAsset 80 → presupuesto par 1600 — el guard compara uso contra 80% de la reserva de 1600, umbral 1280 en ese guard, no 1600 ni capacidad total ejecutable;
+perfil equilibrado → distancia base 2.1% (ilustrativa); score 50 → penalización +0.5 →
+distancia efectiva 2.6% mostrada con desglose «base 2.1 + régimen 0.5»; el
 usuario ve qué compra espera el bot y por qué. ETH: mismo presupuesto; perfil
 dinámico → rama full con confianza, distancia resultante mostrada con
 procedencia «dinámico/full» y fallback declarado si datos insuficientes. Los
@@ -400,3 +398,114 @@ de abiertos operativos durante la convivencia, con modal único por acción.
 
 Nada de lo anterior se declara cerrado. La auditoría cubre lo ordenado con los
 límites explícitos de esta tabla.
+
+---
+
+## 11. Actualización v1.1 — TANGO 7445186145 integrada (2026-12-05)
+
+### 11.1 Réplica exacta del endpoint vs corrección contable — distinción cerrada
+
+`repro-contrato-camel.mts` (verbatim de la reproducción preparada por la revisión,
+ejecutada sobre los JSON publicados; exit=0, ASSERTS-OK) demuestra la diferencia
+de contrato: el endpoint recibe objetos Drizzle en **camelCase** y el calculador
+no reconoce `grossValueUsd/netValueUsd` — solo las variantes snake y
+`valueUsd/value_usd` — así que reconstruye importes por precio×cantidad. Mi
+réplica anterior alimentaba snake_case: reproducía el calculador pero no el
+contrato exacto del endpoint.
+
+| variante | Σ PnL | expectancy (fórmula exacta endpoint, avgWin/avgLoss redondeados a 4 y ponderados) | W/L | ciclo 24 |
+|---|---:|---:|---|---:|
+| snake_case (réplica anterior) | −1000.8167301679858 | −21.2939 | 40/7 | −0.4642 |
+| **camelCase (endpoint real)** | **−1000.8249069511497** | **−21.2942 — coincidencia exacta** | 40/7 | **−0.4626** |
+| camelCase sin phantom_voided (**diagnóstico, no corrección certificada**) | −999.7102835560003 | −21.2704 | 41/6 | **+0.6520** |
+
+La expectativa −21.2942 del endpoint queda reproducida **exactamente** con el
+mapeo real de campos y la fórmula de redondeo del endpoint (routes L1241-1257);
+la diferencia anterior no era «redondeo de medias» genérico sino contrato de
+campos, como demostró la revisión.
+
+### 11.2 Hallazgo P1 confirmado — compra anulada incluida en el cálculo
+
+Ciclo 24: orden de compra de 834.40 USD / 0.01085742 BTC con
+`execution_status=phantom_voided` (no ejecutada por saldo insuficiente) presente
+en la exportación. El baseline `getOrdersByCycle` devuelve todas las filas; el
+calculador normaliza perdiendo el estado y el filtro `!o.status ||
+o.status==="filled"` nunca excluye la anulada. Efecto medido: ciclo 24 pasa de
+−0.4626 (con la anulada) a +0.6520 (sin ella) — **cambia de pérdida a ganancia**
+y el agregado de 40W/7L a 41W/6L. Consecuencia exacta: reproducir el endpoint
+demuestra su comportamiento, **no la corrección contable**; el −999.71 del
+diagnóstico no es un PnL definitivo alternativo (falta validar calidad del resto
+de ejecuciones, lotes y costes). El defecto permanece también en el candidato
+b4f998e. Política de elegibilidad diseñada en §11.5.
+
+### 11.3 Contraste de autenticación candidata — incorporado de la revisión
+
+PR #23 ya incorpora enforcement authV2: `createAuthV2Enforcement` registrado
+antes de las rutas IDCA (server/routes.ts L108 vs L208), sesión Bearer con 401
+sin sesión, CSRF en escrituras, política GET config=`idca:control`,
+PATCH=admin. Cuatro comprobaciones aisladas de la revisión: PASS. El 200 externo
+documentado en §2 corresponde al **motor antiguo desplegado**, no al candidato.
+La remediación debe reutilizar ese diseño (dependencias, clientes web/BFF,
+store/bootstrap/roles, reversión), no implantar otro middleware paralelo.
+
+### 11.4 Harness React/DOM — preparado y operativo, con reproducción DOM del patrón P1-03
+
+Harness aislado preparado: `@testing-library/react@16.1.0` + `jsdom@25.0.1`
+instalados con `--no-save` (package.json intacto), `vitest.harness.config.ts`
+propio en la evidencia, **red bloqueada** (fetch lanza). Ejecución:
+**3/3 PASS exit=0** (`smoke.test.jsx`):
+1. montaje y estado local;
+2. **P1-03 reproducido en DOM real**: el patrón `useState(props)` sin key por
+   par NO resincroniza al cambiar la config BTC→ETH y el guardado envía el valor
+   del par anterior (4.0 de BTC estando en el formulario ETH de 5.5);
+3. bloqueo de red verificado.
+
+Precisión honesta: el componente montado es un componente mínimo que sigue
+**exactamente el patrón** de `SalidasTab`/`AvanzadoTab` (useState inicializado
+desde assetConfig sin resincronizar), no el componente real — montar
+`SalidasTab` real exige sustituir su cadena de hooks `useIdca*`/query-client;
+la cadena de evidencia es: patrón reproducido en DOM + uso del patrón verificado
+estáticamente en los componentes reales con líneas exactas. Pendiente declarado:
+montaje de los componentes reales con hooks sustituidos, concurrencia con
+latencias controladas y doble modal en DOM.
+
+### 11.5 Diseño — política de elegibilidad de órdenes y rectificaciones
+
+**Elegibilidad por estado con evidencia de ejecución** (diseño, no implantado):
+`phantom_voided` y cualquier anulada/voided fuera del cálculo;
+pendientes/inciertas (`needs_verification`, sin `executed_at`) no equivalen a
+fills — excluidas con etiqueta; filas legacy sin execution_status requieren
+tratamiento explícito por evidencia de ejecución (exchange_order_id,
+reconciled_at), no un filtro simplista «solo filled» que borre
+reconciliadas/legacy válidas. La tabla por ciclo debe mostrar el conteo de
+órdenes excluidas y motivo.
+
+Rectificaciones aplicadas al cuerpo del informe: defaults schema correctos
+maxModuleExposurePct **80** / maxAssetExposurePct **50** / maxModuleDrawdownPct
+**15** (distinguidos de seeds/parsers y de la configuración efectiva del
+usuario: allocated 2000, maxAsset 80 en staging); fuentes 44+2+1=47; ciclo 68
+close_reason `trailing`; «stored 0 observado, causa pendiente» en vez de
+«nunca escrito»; ciclos 52/53 con una muestra cada uno (presencia ≠ cobertura);
+ejemplo BTC 2.1+0.5=**2.6**; umbral del guard **1280** para la reserva 1600.
+
+### 11.6 Navegación complementaria ejecutada
+
+Segunda pasada visual read-only (2026-12-05 ~21:59 CET, tick #180): Config →
+General renderiza sliders Min Dip BTC 2.5% / ETH 2.5% con el texto «Porcentaje
+mínimo que debe caer BTC antes de que el sistema estudie una compra» —
+**confirmado visualmente P1-04**: se presenta como regla general de compra pese
+a no gobernar la distancia inicial. Config → Compras accesible con subsección
+Safety Buys presente. ETH pasó a «No entrar» confianza 43 en vivo — el panel
+muestra decisión por par en tiempo real. Resto de subpestañas (Plus/Recovery,
+Distancia Dinámica, Ancla/VWAP) y superficies legacy: verificadas estáticamente;
+su recorrido visual queda declarado pendiente, no oculto.
+
+### 11.7 Pendientes actualizados
+
+| pendiente | estado |
+|---|---|
+| Montaje de componentes reales (SalidasTab/AvanzadoTab/EntradasTab) con hooks sustituidos | harness preparado; montaje real pendiente — patrón ya reproducido en DOM |
+| Concurrencia con latencias controladas (P1-05) y doble modal en DOM (P2-07) | pendiente en harness ya operativo |
+| Recorrido visual de subpestañas Plus/Recovery/Distancia/Ancla y legacy | pendiente declarado |
+| Correspondencia bundle↔fuente por manifest/log de build o comparación controlada | pendiente; vite no la hace imposible — aceptado el reproche, sin afirmar verificación no hecha |
+| Tabla de migración con los abiertos del momento | pertenece a implementación; fórmula y ejemplo numérico ya en §9.3 |
