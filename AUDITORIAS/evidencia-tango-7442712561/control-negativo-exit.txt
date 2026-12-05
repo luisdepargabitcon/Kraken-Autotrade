@@ -1,0 +1,1 @@
+control-negativo exit=1
