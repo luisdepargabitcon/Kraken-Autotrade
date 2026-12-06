@@ -8,6 +8,8 @@ import { botLogger } from "./services/botLogger";
 import { TradingEngine } from "./services/tradingEngine";
 import { eventsWs } from "./services/eventsWebSocket";
 import { terminalWsServer } from "./services/terminalWebSocket";
+import { terminalWsServer as spotTerminalWsServer } from "./services/spot/spotTerminalStream";
+import { positionsWs } from "./services/positionsWebSocket";
 import { environment } from "./services/environment";
 import { registerConfigRoutes } from "./routes/config";
 import { ExchangeFactory } from "./services/exchanges/ExchangeFactory";
@@ -25,6 +27,10 @@ import { db } from "./db";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import { createAuthV2Enforcement, createAuthV2WebSocketUpgradeHandler } from "./services/authV2/authV2Enforcement";
+import { getAuthV2Service } from "./services/authV2/authV2Runtime";
+import { createAuthV2Idempotency } from "./services/authV2/authV2Idempotency";
+import { createDurableFinancialIdempotency } from "./services/authV2/authV2DurableIdempotency";
 
 let tradingEngine: TradingEngine | null = null;
 
@@ -63,23 +69,35 @@ export const MIGRATIONS = [
   // expresa para aplicar migraciones AMA en staging.
   // AMA_MIGRATION_080_AUTOAPPLY = false
   // { id: '080_ama_initial', filePath: path.join(migrationsDir, '080_ama_initial.sql') },
+  // SPOT CANONICAL migration — registered but requires DB_BACKUP before apply
+  { id: '086_spot_canonical_fields', filePath: path.join(migrationsDir, '086_spot_canonical_fields.sql') },
+  // SPOT R10 provenance columns — order_intents + bot_config.spot_real_reserved_capital_usd
+  { id: '087_spot_order_intents_provenance', filePath: path.join(migrationsDir, '087_spot_order_intents_provenance.sql') },
+  // SPOT Forward Twin telemetry — append-only snapshots table
+  { id: '088_spot_forward_twin', filePath: path.join(migrationsDir, '088_spot_forward_twin.sql') },
+  // GRID V3.1 Adaptive ATR Trailing — additive columns, no data loss
+  { id: '093_grid_v31_adaptive_trailing', filePath: path.join(migrationsDir, '093_grid_v31_adaptive_trailing.sql') },
+  // GRID V3.2 Protective taker fallback — additive columns
+  { id: '094_grid_protective_taker_fallback', filePath: path.join(migrationsDir, '094_grid_protective_taker_fallback.sql') },
 ];
 
 
 export function initializeWebSockets(httpServer: Server): void {
   eventsWs.initialize(httpServer);
   terminalWsServer.initialize(httpServer);
-  
+  spotTerminalWsServer.initialize(httpServer);
+  positionsWs.initialize(httpServer);
+
   httpServer.on("upgrade", (req, socket, head) => {
-    const pathname = new URL(req.url || "", `http://${req.headers.host}`).pathname;
-    
-    if (pathname === "/ws/events") {
-      eventsWs.handleUpgrade(req, socket, head);
-    } else if (pathname === "/ws/logs") {
-      terminalWsServer.handleUpgrade(req, socket, head);
-    } else {
-      socket.destroy();
-    }
+    void (async () => {
+      const service = await getAuthV2Service();
+      createAuthV2WebSocketUpgradeHandler(service, {
+        "/ws/events": (q, sck, h) => eventsWs.handleUpgrade(q, sck, h),
+        "/ws/logs": (q, sck, h) => terminalWsServer.handleUpgrade(q, sck, h),
+        "/ws/spot-terminal": (q, sck, h) => spotTerminalWsServer.handleUpgrade(q, sck, h),
+        "/ws/positions": (q, sck, h) => { positionsWs.handleUpgrade(q, sck, h); },
+      })(req, socket, head);
+    })().catch(() => socket.destroy());
   });
 }
 
@@ -87,7 +105,15 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  
+  const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
+  const gatewayAuthority = configuredGatewayAuthority();
+  if (gatewayAuthority) app.use(gatewayAuthority.proxy());
+  app.use(createAuthV2Enforcement({ service: await getAuthV2Service(), gatewayAuthority }));
+  // Durable identity for financial operations first (fail-closed without the
+  // store); the memory layer remains as optimization for everything else.
+  app.use(createDurableFinancialIdempotency());
+  app.use(createAuthV2Idempotency());
+
   // Shared dependencies for modular route files
   const routerDeps: RouterDeps = {
     tradingEngine,
@@ -183,9 +209,37 @@ export async function registerRoutes(
   try {
     const { registerInstitutionalDcaRoutes } = await import('./routes/institutionalDca.routes');
     registerInstitutionalDcaRoutes(app);
+
     console.log('[startup] Institutional DCA routes registered');
   } catch (e: any) {
     console.error('[startup] Failed to register Institutional DCA routes:', e?.message || e);
+  }
+
+  // NEXA v2 authentication contract. Global deny-by-default enforcement is
+  // installed before all API routes above.
+  try {
+    const { registerAuthV2Routes } = await import('./routes/authV2.routes');
+    registerAuthV2Routes(app);
+  } catch (e: any) {
+    console.error('[startup] Failed to register auth v2 routes:', e?.message || e);
+  }
+
+  // ORIÓN — aplicación de observación de solo lectura: contratos de datos.
+  // Los avisos/push son opt-in vía ORION_NOTIFICATIONS=1 y requieren las
+  // migraciones de avisos (etapa C del plan de servidor); sin el flag el
+  // arranque es de solo lectura: cero productor, scan, dispatcher o escrituras.
+  try {
+    const { setupOrion } = await import('./services/orion/orionSetup');
+    const { db } = await import('./db');
+    const { notifications } = await setupOrion(app, {
+      db,
+      resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
+      notificationsEnabled: process.env.ORION_NOTIFICATIONS === '1',
+      vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
+    });
+    console.log(`[startup] ORION routes registered (notifications ${notifications ? 'enabled' : 'read-only'})`);
+  } catch (e: any) {
+    console.error('[startup] Failed to register ORION routes:', e?.message || e);
   }
 
   // Register IDCA Hybrid Intelligent Layers routes
@@ -245,11 +299,11 @@ export async function registerRoutes(
         revolutxApiKey: apiConfig.revolutxApiKey ?? undefined,
         revolutxPrivateKey: apiConfig.revolutxPrivateKey ?? undefined,
         revolutxEnabled: apiConfig.revolutxEnabled ?? false,
-        activeExchange: (apiConfig.activeExchange as "kraken" | "revolutx") ?? "kraken",
-        tradingExchange: ((apiConfig as any).tradingExchange as "kraken" | "revolutx") ?? "kraken",
-        dataExchange: ((apiConfig as any).dataExchange as "kraken" | "revolutx") ?? "kraken",
+        activeExchange: (apiConfig.activeExchange as "kraken" | "revolutx" | null) ?? undefined,
+        tradingExchange: ((apiConfig as any).tradingExchange as "kraken" | "revolutx" | null) ?? undefined,
+        dataExchange: ((apiConfig as any).dataExchange as "kraken" | "revolutx" | null) ?? undefined,
       });
-      console.log(`[startup] ExchangeFactory initialized. Active: ${ExchangeFactory.getActiveExchangeType()}`);
+      console.log(`[startup] ExchangeFactory initialized. Active: ${ExchangeFactory.getActiveExchangeType() ?? 'none'}`);
       
       if (apiConfig.krakenApiKey && apiConfig.krakenApiSecret && apiConfig.krakenConnected) {
         krakenService.initialize({
@@ -366,11 +420,45 @@ export async function registerRoutes(
       console.error('[startup] Failed to initialize LogRetentionScheduler:', e?.message || e);
     }
     
-    // Auto-start if bot was active
+    // SPOT Engine auto-start: R8 — FAIL-CLOSED ownership.
+    // Runtime ownership is resolved from pure module (no heavy deps).
+    // It is ALWAYS SPOT_CANONICAL once deployed, independent of startSpotEngine success.
+    // If startSpotEngine fails, ownership does NOT change — legacy stays supervisor-only.
+    let spotRuntimeOwner = true;
+    try {
+      const { isSpotRuntimeOwner } = await import('./services/spot/spotOwnership');
+      spotRuntimeOwner = isSpotRuntimeOwner();
+    } catch (error: any) {
+      // R8: FAIL-CLOSED — ownership resolution failed, assume SPOT_CANONICAL owns
+      console.error('[startup] CRITICAL: SPOT_OWNERSHIP_RESOLUTION_FAILED_FAIL_CLOSED — legacy entries remain BLOCKED.', error?.message || error);
+    }
+
+    // Log ownership and start SPOT engine
+    try {
+      const { startSpotEngine, SPOT_RUNTIME_OWNER } = await import('./services/spot/spotEngine');
+      const { loadExecutionMode } = await import('./services/spot/spotExecutionModeStore');
+      const spotMode = await loadExecutionMode();
+      console.log(`[startup] SPOT Engine: runtimeOwner=${SPOT_RUNTIME_OWNER}, mode=${spotMode}, canonical=${spotRuntimeOwner}`);
+      await startSpotEngine();
+    } catch (e: any) {
+      // R8: startSpotEngine failure does NOT change ownership
+      console.error('[startup] CRITICAL: SPOT_STARTUP_FAILED_CANONICAL_OWNER_RETAINED — legacy stays SUPERVISOR-ONLY.', e?.message || e);
+    }
+
+    // Auto-start legacy TradingEngine if bot was active
+    // R8: When SPOT_CANONICAL is runtime owner (always true after deploy),
+    // legacy engine starts in SUPERVISOR-ONLY mode regardless of execution mode.
+    // It manages existing legacy positions but can NEVER open new entries.
+    // There is NO path where startSpotEngine failure → legacy full entry engine.
     const botConfig = await storage.getBotConfig();
     if (botConfig?.isActive && krakenService.isInitialized()) {
-      console.log("[startup] Starting trading engine...");
-      tradingEngine.start();
+      if (spotRuntimeOwner) {
+        console.log("[startup] Starting legacy TradingEngine in SUPERVISOR-ONLY mode (SPOT_CANONICAL is runtime owner)...");
+        tradingEngine.start();
+      } else {
+        console.log("[startup] Starting trading engine...");
+        tradingEngine.start();
+      }
     }
 
     // IDCA Scheduler auto-start (routes already registered above)
@@ -422,7 +510,13 @@ export async function registerRoutes(
       const updated = await storage.updateBotConfig(body);
       
       if (req.body.isActive !== undefined && tradingEngine) {
+        // R8: SPOT_CANONICAL is always runtime owner once deployed.
+        // Legacy TradingEngine always starts in SUPERVISOR-ONLY mode.
         if (req.body.isActive) {
+          const { isSpotRuntimeOwner } = await import('./services/spot/spotOwnership');
+          if (isSpotRuntimeOwner()) {
+            console.log('[config] SPOT_CANONICAL is runtime owner. Legacy TradingEngine starting in SUPERVISOR-ONLY mode (no new entries).');
+          }
           await tradingEngine.start();
         } else {
           await tradingEngine.stop();
@@ -538,6 +632,10 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid exchange. Must be 'kraken' or 'revolutx'" });
       }
 
+      if (activeExchange === "kraken") {
+        return res.status(400).json({ error: "KRAKEN_TRADING_FORBIDDEN: Kraken es solo fuente de datos; Revolut X es el unico venue de ejecucion" });
+      }
+
       const config = await storage.getApiConfig();
       
       if (activeExchange === "kraken" && !config?.krakenConnected) {
@@ -546,6 +644,13 @@ export async function registerRoutes(
       
       if (activeExchange === "revolutx" && !config?.revolutxConnected) {
         return res.status(400).json({ error: "Revolut X no está conectado. Configura las credenciales primero." });
+      }
+
+      if (activeExchange === "revolutx") {
+        const revolutStatus = ExchangeFactory.getExchangeStatus().find((status) => status.name === "revolutx");
+        if (!revolutStatus?.enabled || !revolutStatus.configured) {
+          return res.status(400).json({ error: "VENUE_UNAVAILABLE: Revolut X debe estar habilitado e inicializado antes de seleccionarlo" });
+        }
       }
 
       // Update ExchangeFactory runtime state
@@ -1566,7 +1671,12 @@ export async function registerRoutes(
     let prices: Record<string, { price: string; change: string }> = {};
 
     const tradingExchangeType = ExchangeFactory.getTradingExchangeType();
-    const tradingExchange = ExchangeFactory.getTradingExchange();
+    let tradingExchange: ReturnType<typeof ExchangeFactory.getDataExchange> | null = null;
+    try {
+      tradingExchange = ExchangeFactory.getTradingExchange();
+    } catch (e: any) {
+      console.error('[dashboard] Execution venue unavailable:', e?.message || e);
+    }
     const dataExchange = ExchangeFactory.getDataExchange();
 
     const activePairs = botConfig?.activePairs || ["BTC/USD", "ETH/USD", "SOL/USD"];
@@ -1596,11 +1706,11 @@ export async function registerRoutes(
     // Fetch balance + stale tickers with hard 3s timeout
     await Promise.race([
       Promise.all([
-        tradingExchange.isInitialized()
+        tradingExchange?.isInitialized()
           ? tradingExchange.getBalance()
               .then(raw => {
                 for (const [asset, amount] of Object.entries(raw)) {
-                  const sym = normalizeSymbol(asset, tradingExchangeType);
+                  const sym = normalizeSymbol(asset, tradingExchangeType ?? 'none');
                   if (activeAssets.has(sym)) balances[sym] = (balances[sym] || 0) + amount;
                 }
               })
@@ -1621,10 +1731,10 @@ export async function registerRoutes(
       new Promise<void>(r => setTimeout(r, DASHBOARD_COLD_TIMEOUT)),
     ]);
 
-    const exchangeConnected = tradingExchange.isInitialized();
+    const exchangeConnected = tradingExchange?.isInitialized() === true;
     const responseData = {
       exchangeConnected,
-      tradingExchange: tradingExchangeType,
+      tradingExchange: tradingExchangeType ?? 'none',
       dataExchange: ExchangeFactory.getDataExchangeType(),
       krakenConnected: krakenService.isInitialized(),
       telegramConnected: apiConfig?.telegramConnected || false,
@@ -1746,6 +1856,18 @@ export async function registerRoutes(
   registerDryRunRoutes(app, routerDeps);
 
   // ============================================================
+  // SPOT ENDPOINTS — Unified SPOT canonical engine (replaces Normal/DRY split)
+  // ============================================================
+  const { registerSpotRoutes } = await import('./routes/spot.routes');
+  registerSpotRoutes(app, routerDeps);
+
+  // ============================================================
+  // SPOT AI FORWARD TWIN — Advisory intelligence endpoints
+  // ============================================================
+  const { registerSpotAiRoutes } = await import('./routes/spotAi.routes');
+  registerSpotAiRoutes(app, routerDeps);
+
+  // ============================================================
   // AUDIT ENDPOINTS — Trading + IDCA (read-only)
   // ============================================================
   const { registerAuditRoutes } = await import('./routes/audit.routes');
@@ -1854,7 +1976,7 @@ export async function registerRoutes(
         const cfg = await marketMetricsService.getConfig();
         if (cfg.enabled) {
           console.log('[startup] Market Metrics: ejecutando primer refresh...');
-          await marketMetricsService.refresh();
+          await marketMetricsService.refreshIfDue();
         }
       } catch (e: any) {
         console.warn('[startup] Market Metrics primer refresh (non-critical):', e?.message ?? e);

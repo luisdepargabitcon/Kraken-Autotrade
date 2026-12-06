@@ -1,0 +1,17 @@
+== DB (debe ser 7d1ca2db… 2026-08-13T14:07:51.520645211Z)
+7d1ca2db4fe609193a21c6a109337c162e5e4fc94e7afa011de97582e192d8fc 2026-08-13T14:07:51.520645211Z running
+== app logs
+[36m[2026-12-04T20:32:30.245Z] [INFO] [GRID_CYCLES_RECOVERED][0m Recovery completado: 0 ciclos resueltos, 0 en revisión, 0 errores.
+  "errors": 0,
+[SpotEngine] Scan scan-mx9fy4fe started, mode=SHADOW
+[36m[2026-12-04T20:33:30.127Z] [INFO] [GRID_CYCLES_RECOVERED][0m Recovery completado: 0 ciclos resueltos, 0 en revisión, 0 errores.
+  "errors": 0,
+[SpotEngine] Scan scan-mx9fzeq2 started, mode=SHADOW
+[36m[2026-12-04T20:34:30.277Z] [INFO] [GRID_CYCLES_RECOVERED][0m Recovery completado: 0 ciclos resueltos, 0 en revisión, 0 errores.
+  "errors": 0,
+== nexa-readonly
+active
+Dec 04 20:29:48 ubuntu systemd[1]: nexa-readonly.service: Consumed 5.511s CPU time.
+Dec 04 20:29:48 ubuntu systemd[1]: Started NEXA private read-only gateway.
+Dec 04 20:29:48 ubuntu node[293024]: NEXA read-only BFF on 127.0.0.1:3101
+Dec 04 20:29:48 ubuntu node[293024]: NEXA read-only BFF container bind on 172.19.0.1:3101

@@ -12,6 +12,7 @@ import type {
   GridEventType,
   GridMakerExitState,
   GridPendingMakerExit,
+  GridPerformanceState,
   GridTargetCalculation,
   GridTargetKind,
   HodlRecoveryState,
@@ -19,6 +20,9 @@ import type {
   StopLossLayer,
   StopLossLayerType,
   TrailingProtectionState,
+  TrailingAtrSource,
+  TrailingMode,
+  TrailingPolicySnapshot,
 } from "./gridIsolatedTypes";
 
 export type JsonbValidationResult<T> =
@@ -31,7 +35,9 @@ const VALID_GRID_CLOSE_PATHS: (GridClosePath | null)[] = [
   "CYCLE_OWNED_TARGET",
   "LEGACY_PERSISTED_TARGET",
   "TRAILING_MAKER",
+  "TRAILING_TAKER",
   "PROTECTIVE_MAKER",
+  "PROTECTIVE_TAKER",
   "HODL_RECOVERY",
   null,
 ];
@@ -66,6 +72,16 @@ const VALID_MAKER_EXIT_STATES: GridMakerExitState[] = [
   "REQUIRES_REVIEW",
 ];
 
+const VALID_TRAILING_MODES: TrailingMode[] = ["adaptive_atr", "manual"];
+
+const VALID_ATR_SOURCES: (TrailingAtrSource | null)[] = [
+  "current_atr",
+  "persisted_atr",
+  "manual_fallback",
+  "none",
+  null,
+];
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -88,10 +104,36 @@ function finiteNumber(value: unknown): number | null {
   return null;
 }
 
+function validateTrailingPolicy(raw: unknown): TrailingPolicySnapshot | null {
+  if (!isPlainObject(raw)) return null;
+  const mode = VALID_TRAILING_MODES.includes(raw.mode as TrailingMode)
+    ? (raw.mode as TrailingMode)
+    : "adaptive_atr";
+  return {
+    enabled: raw.enabled === true,
+    mode,
+    calculationVersion: finiteNumber(raw.calculationVersion) ?? 1,
+    activationPctEffective: finiteNumber(raw.activationPctEffective) ?? 0,
+    activationPrice: finiteNumber(raw.activationPrice),
+    profitFloorPrice: finiteNumber(raw.profitFloorPrice),
+    atrMultiplier: finiteNumber(raw.atrMultiplier) ?? 0.75,
+    minPct: finiteNumber(raw.minPct) ?? 0.25,
+    maxPct: finiteNumber(raw.maxPct) ?? 1.20,
+    smoothingAlpha: finiteNumber(raw.smoothingAlpha) ?? 0.25,
+    priceTickSize: finiteNumber(raw.priceTickSize) ?? 0.01,
+    // V3.1: manualStopPct — legacy snapshots without this field fall back to
+    // a sentinel of 0 which the risk manager resolves to config.trailingStopPct.
+    manualStopPct: finiteNumber(raw.manualStopPct) ?? 0,
+  };
+}
+
 function validateTrailing(raw: unknown): TrailingProtectionState {
   const obj = isPlainObject(raw) ? raw : {};
   const highestPrice = finiteNumber(obj.highestPriceSinceBuy);
   const currentStop = finiteNumber(obj.currentStopPrice);
+  const atrSource = VALID_ATR_SOURCES.includes(obj.atrSource as TrailingAtrSource | null)
+    ? (obj.atrSource as TrailingAtrSource | null)
+    : null;
   return {
     activated: obj.activated === true,
     activatedAt: toDate(obj.activatedAt),
@@ -99,6 +141,15 @@ function validateTrailing(raw: unknown): TrailingProtectionState {
     trailingStopPct: finiteNumber(obj.trailingStopPct) ?? 0,
     currentStopPrice: currentStop,
     reason: typeof obj.reason === "string" ? obj.reason : "",
+    // V3.1 additive fields (backward compatible — old JSONB without these is fine)
+    policy: validateTrailingPolicy(obj.policy),
+    atrPct: finiteNumber(obj.atrPct),
+    smoothedAtrPct: finiteNumber(obj.smoothedAtrPct),
+    atrSource,
+    effectiveStopPct: finiteNumber(obj.effectiveStopPct),
+    baseStopPct: finiteNumber(obj.baseStopPct),
+    profitFloorPrice: finiteNumber(obj.profitFloorPrice),
+    activationPrice: finiteNumber(obj.activationPrice),
   };
 }
 
@@ -135,6 +186,10 @@ function validatePendingMakerExit(raw: unknown): GridPendingMakerExit {
   const route = VALID_GRID_CLOSE_PATHS.includes(obj.route as GridClosePath | null)
     ? (obj.route as GridClosePath | null)
     : null;
+  const liquidityRole =
+    obj.liquidityRole === "maker" || obj.liquidityRole === "taker"
+      ? (obj.liquidityRole as "maker" | "taker")
+      : null;
   return {
     state,
     route,
@@ -155,6 +210,73 @@ function validatePendingMakerExit(raw: unknown): GridPendingMakerExit {
     bestBidAtFill: finiteNumber(obj.bestBidAtFill),
     bestAskAtFill: finiteNumber(obj.bestAskAtFill),
     cancellationReason: typeof obj.cancellationReason === "string" ? obj.cancellationReason : null,
+    // V3.2 protective maker→taker fallback fields
+    protectiveTriggeredAt: toDate(obj.protectiveTriggeredAt),
+    firstMakerCreatedAt: toDate(obj.firstMakerCreatedAt),
+    lastMakerAttemptAt: toDate(obj.lastMakerAttemptAt),
+    makerAttempts: Number.isFinite(obj.makerAttempts) ? (obj.makerAttempts as number) : 0,
+    protectiveElapsedMs: finiteNumber(obj.protectiveElapsedMs),
+    takerFallbackTriggeredAt: toDate(obj.takerFallbackTriggeredAt),
+    exitFilledAt: toDate(obj.exitFilledAt),
+    liquidityRole,
+    takerFillPrice: finiteNumber(obj.takerFillPrice),
+    takerFeePct: finiteNumber(obj.takerFeePct),
+    takerFeeQuality: typeof obj.takerFeeQuality === "string" ? obj.takerFeeQuality : null,
+    takerFeeExchange: typeof obj.takerFeeExchange === "string" ? obj.takerFeeExchange : null,
+    takerFeeUsd: finiteNumber(obj.takerFeeUsd),
+    slippageVsFloorUsd: finiteNumber(obj.slippageVsFloorUsd),
+    slippageVsFloorPct: finiteNumber(obj.slippageVsFloorPct),
+    slippageVsStopUsd: finiteNumber(obj.slippageVsStopUsd),
+    slippageVsStopPct: finiteNumber(obj.slippageVsStopPct),
+    takerFallbackReason: typeof obj.takerFallbackReason === "string" ? obj.takerFallbackReason : null,
+    // V3.2 Policy snapshot fields
+    snapshotProtectiveTakerFallbackEnabled: typeof obj.snapshotProtectiveTakerFallbackEnabled === "boolean" ? obj.snapshotProtectiveTakerFallbackEnabled : null,
+    snapshotProtectiveMakerMaxAttempts: typeof obj.snapshotProtectiveMakerMaxAttempts === "number" ? obj.snapshotProtectiveMakerMaxAttempts : null,
+    snapshotProtectiveMakerMaxWaitSeconds: typeof obj.snapshotProtectiveMakerMaxWaitSeconds === "number" ? obj.snapshotProtectiveMakerMaxWaitSeconds : null,
+    snapshotProtectiveTakerMaxSlippagePct: typeof obj.snapshotProtectiveTakerMaxSlippagePct === "number" ? obj.snapshotProtectiveTakerMaxSlippagePct : null,
+    snapshotResolvedTakerFeePct: typeof obj.snapshotResolvedTakerFeePct === "number" ? obj.snapshotResolvedTakerFeePct : null,
+    snapshotFeeSource: typeof obj.snapshotFeeSource === "string" ? obj.snapshotFeeSource : null,
+    snapshotFeeQuality: typeof obj.snapshotFeeQuality === "string" ? obj.snapshotFeeQuality : null,
+    snapshotFeeExchange: typeof obj.snapshotFeeExchange === "string" ? obj.snapshotFeeExchange : null,
+  };
+}
+
+function validatePerformanceState(raw: unknown): GridPerformanceState | null {
+  if (raw == null) return null;
+  if (!isPlainObject(raw)) return null;
+  return {
+    performanceDataAvailable: raw.performanceDataAvailable === true,
+    markPriceSource: typeof raw.markPriceSource === "string" ? raw.markPriceSource : null,
+    lastObservedPrice: finiteNumber(raw.lastObservedPrice),
+    lastObservedAt: toDate(raw.lastObservedAt),
+    highestObservedPrice: finiteNumber(raw.highestObservedPrice),
+    highestObservedAt: toDate(raw.highestObservedAt),
+    lowestObservedPrice: finiteNumber(raw.lowestObservedPrice),
+    lowestObservedAt: toDate(raw.lowestObservedAt),
+    mfeGrossUsd: finiteNumber(raw.mfeGrossUsd),
+    mfeGrossPct: finiteNumber(raw.mfeGrossPct),
+    mfeNetUsd: finiteNumber(raw.mfeNetUsd),
+    mfeNetPct: finiteNumber(raw.mfeNetPct),
+    maeGrossUsd: finiteNumber(raw.maeGrossUsd),
+    maeGrossPct: finiteNumber(raw.maeGrossPct),
+    maeNetUsd: finiteNumber(raw.maeNetUsd),
+    maeNetPct: finiteNumber(raw.maeNetPct),
+    peakNetPnlUsd: finiteNumber(raw.peakNetPnlUsd),
+    peakNetPnlPct: finiteNumber(raw.peakNetPnlPct),
+    peakNetPnlAt: toDate(raw.peakNetPnlAt),
+    troughNetPnlUsd: finiteNumber(raw.troughNetPnlUsd),
+    troughNetPnlPct: finiteNumber(raw.troughNetPnlPct),
+    troughNetPnlAt: toDate(raw.troughNetPnlAt),
+    maxDrawdownFromPeakUsd: finiteNumber(raw.maxDrawdownFromPeakUsd),
+    maxDrawdownFromPeakPct: finiteNumber(raw.maxDrawdownFromPeakPct),
+    targetBaselineNetUsd: finiteNumber(raw.targetBaselineNetUsd),
+    targetBaselineNetPct: finiteNumber(raw.targetBaselineNetPct),
+    finalCaptureEfficiencyPct: finiteNumber(raw.finalCaptureEfficiencyPct),
+    finalNetPnlUsd: finiteNumber(raw.finalNetPnlUsd),
+    deltaVsTargetUsd: finiteNumber(raw.deltaVsTargetUsd),
+    deltaVsTargetPct: finiteNumber(raw.deltaVsTargetPct),
+    givebackUsd: finiteNumber(raw.givebackUsd),
+    givebackPct: finiteNumber(raw.givebackPct),
   };
 }
 
@@ -222,8 +344,11 @@ export function validateRiskStateJson(raw: unknown): JsonbValidationResult<GridC
     activeExitRoute,
     pendingExitPrice,
     protectiveExit: validatePendingMakerExit(raw.protectiveExit),
+    performanceState: validatePerformanceState(raw.performanceState),
     stateVersion: 1,
     lastEvaluatedAt: toDate(raw.lastEvaluatedAt),
+    // V3.1: trailing policy snapshot (additive — null for legacy cycles)
+    trailingPolicy: isPlainObject(raw.trailingPolicy) ? validateTrailingPolicy(raw.trailingPolicy) : null,
   };
 
   return { valid: true, value: risk };
@@ -400,6 +525,14 @@ export function safeParseRiskStateJson(raw: unknown): GridCycleRiskState | null 
       trailingStopPct: 0,
       currentStopPrice: null,
       reason: "",
+      policy: null,
+      atrPct: null,
+      smoothedAtrPct: null,
+      atrSource: null,
+      effectiveStopPct: null,
+      baseStopPct: null,
+      profitFloorPrice: null,
+      activationPrice: null,
     },
     stopLoss: [],
     hodl: {
@@ -432,9 +565,37 @@ export function safeParseRiskStateJson(raw: unknown): GridCycleRiskState | null 
       bestBidAtFill: null,
       bestAskAtFill: null,
       cancellationReason: forensic.reason ?? "unknown",
+      protectiveTriggeredAt: null,
+      firstMakerCreatedAt: null,
+      lastMakerAttemptAt: null,
+      makerAttempts: 0,
+      protectiveElapsedMs: null,
+      takerFallbackTriggeredAt: null,
+      exitFilledAt: null,
+      liquidityRole: null,
+      takerFillPrice: null,
+      takerFeePct: null,
+      takerFeeQuality: null,
+      takerFeeExchange: null,
+      takerFeeUsd: null,
+      slippageVsFloorUsd: null,
+      slippageVsFloorPct: null,
+      slippageVsStopUsd: null,
+      slippageVsStopPct: null,
+      takerFallbackReason: null,
+      snapshotProtectiveTakerFallbackEnabled: null,
+      snapshotProtectiveMakerMaxAttempts: null,
+      snapshotProtectiveMakerMaxWaitSeconds: null,
+      snapshotProtectiveTakerMaxSlippagePct: null,
+      snapshotResolvedTakerFeePct: null,
+      snapshotFeeSource: null,
+      snapshotFeeQuality: null,
+      snapshotFeeExchange: null,
     },
+    performanceState: null,
     stateVersion: 1,
     lastEvaluatedAt: null,
+    trailingPolicy: null,
   };
   return empty;
 }
@@ -472,6 +633,32 @@ function defaultReviewRequiredMakerExit(reason: string): GridPendingMakerExit {
     bestBidAtFill: null,
     bestAskAtFill: null,
     cancellationReason: reason,
+    protectiveTriggeredAt: null,
+    firstMakerCreatedAt: null,
+    lastMakerAttemptAt: null,
+    makerAttempts: 0,
+    protectiveElapsedMs: null,
+    takerFallbackTriggeredAt: null,
+    exitFilledAt: null,
+    liquidityRole: null,
+    takerFillPrice: null,
+    takerFeePct: null,
+    takerFeeQuality: null,
+    takerFeeExchange: null,
+    takerFeeUsd: null,
+    slippageVsFloorUsd: null,
+    slippageVsFloorPct: null,
+    slippageVsStopUsd: null,
+    slippageVsStopPct: null,
+    takerFallbackReason: null,
+    snapshotProtectiveTakerFallbackEnabled: null,
+    snapshotProtectiveMakerMaxAttempts: null,
+    snapshotProtectiveMakerMaxWaitSeconds: null,
+    snapshotProtectiveTakerMaxSlippagePct: null,
+    snapshotResolvedTakerFeePct: null,
+    snapshotFeeSource: null,
+    snapshotFeeQuality: null,
+    snapshotFeeExchange: null,
   };
 }
 

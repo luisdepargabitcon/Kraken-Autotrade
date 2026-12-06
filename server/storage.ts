@@ -404,6 +404,23 @@ export interface IStorage {
     asset: string | null;
     pair: string | null;
     value: number;
+    tsProvider: Date | null;
+    tsIngested: Date;
+    meta: Record<string, unknown>;
+  }>>;
+  getMarketMetricSnapshots(params: {
+    source: string;
+    metric: string;
+    asset: string | null;
+    since: Date;
+    limit?: number;
+  }): Promise<Array<{
+    source: string;
+    metric: string;
+    asset: string | null;
+    pair: string | null;
+    value: number;
+    tsProvider: Date | null;
     tsIngested: Date;
     meta: Record<string, unknown>;
   }>>;
@@ -666,7 +683,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(tradesTable.pair, pair),
         eq(tradesTable.type, 'buy'),
-        eq(tradesTable.status, 'filled')
+        eq(tradesTable.status, 'filled'),
+        or(isNull(tradesTable.engineOwner), ne(tradesTable.engineOwner, 'SPOT_CANONICAL')),
       ))
       .orderBy(tradesTable.executedAt);
   }
@@ -676,7 +694,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(tradesTable.status, 'filled'),
         gt(tradesTable.price, '0'),
-        gt(tradesTable.amount, '0')
+        gt(tradesTable.amount, '0'),
+        or(isNull(tradesTable.engineOwner), ne(tradesTable.engineOwner, 'SPOT_CANONICAL')),
       ))
       .orderBy(tradesTable.executedAt)
       .limit(limit);
@@ -690,7 +709,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(tradesTable.status, 'filled'),
         gt(tradesTable.price, '0'),
-        gt(tradesTable.amount, '0')
+        gt(tradesTable.amount, '0'),
+        or(isNull(tradesTable.engineOwner), ne(tradesTable.engineOwner, 'SPOT_CANONICAL')),
       ))
       .orderBy(tradesTable.executedAt);
 
@@ -851,6 +871,7 @@ export class DatabaseStorage implements IStorage {
       eq(tradesTable.status, 'filled'),
       gt(tradesTable.price, '0'),
       gt(tradesTable.amount, '0'),
+      or(isNull(tradesTable.engineOwner), ne(tradesTable.engineOwner, 'SPOT_CANONICAL')),
     ));
 
     const row = result[0];
@@ -871,9 +892,12 @@ export class DatabaseStorage implements IStorage {
     // Hide invalid historical artifacts (e.g. filled trades with price=0) from API/UI.
     // Keep pending trades visible.
     return await db.select().from(tradesTable)
-      .where(or(
-        ne(tradesTable.status, 'filled'),
-        and(gt(tradesTable.price, '0'), gt(tradesTable.amount, '0'))
+      .where(and(
+        or(
+          ne(tradesTable.status, 'filled'),
+          and(gt(tradesTable.price, '0'), gt(tradesTable.amount, '0'))
+        ),
+        or(isNull(tradesTable.engineOwner), ne(tradesTable.engineOwner, 'SPOT_CANONICAL')),
       ))
       .orderBy(desc(tradesTable.createdAt))
       .limit(limit);
@@ -1368,7 +1392,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOpenPositions(): Promise<OpenPosition[]> {
-    return await db.select().from(openPositionsTable);
+    return await db.select().from(openPositionsTable)
+      .where(or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')));
   }
 
   async getOpenPosition(pair: string): Promise<OpenPosition | undefined> {
@@ -1387,7 +1412,10 @@ export class DatabaseStorage implements IStorage {
 
   async getOpenPositionsByPair(pair: string): Promise<OpenPosition[]> {
     return await db.select().from(openPositionsTable)
-      .where(eq(openPositionsTable.pair, pair));
+      .where(and(
+        eq(openPositionsTable.pair, pair),
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
+      ));
   }
 
   async saveOpenPosition(position: InsertOpenPosition): Promise<OpenPosition> {
@@ -1459,8 +1487,12 @@ export class DatabaseStorage implements IStorage {
 
   async getOpenPositionsWithQtyRemaining(): Promise<OpenPosition[]> {
     // Returns only positions with qtyRemaining > 0 (or null which means not yet initialized)
+    // Excludes SPOT_CANONICAL positions to prevent legacy engine from managing SPOT positions.
     return await db.select().from(openPositionsTable)
-      .where(sql`${openPositionsTable.qtyRemaining} > 0 OR ${openPositionsTable.qtyRemaining} IS NULL`)
+      .where(and(
+        sql`${openPositionsTable.qtyRemaining} > 0 OR ${openPositionsTable.qtyRemaining} IS NULL`,
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
+      ))
       .orderBy(openPositionsTable.openedAt);
   }
 
@@ -2904,7 +2936,8 @@ export class DatabaseStorage implements IStorage {
           eq(openPositionsTable.pair, normalizedPair),
           eq(openPositionsTable.pair, altPair)
         ),
-        eq(openPositionsTable.status, 'OPEN')
+        eq(openPositionsTable.status, 'OPEN'),
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
       ));
     
     // Count PENDING_FILL positions
@@ -2916,7 +2949,8 @@ export class DatabaseStorage implements IStorage {
           eq(openPositionsTable.pair, normalizedPair),
           eq(openPositionsTable.pair, altPair)
         ),
-        eq(openPositionsTable.status, 'PENDING_FILL')
+        eq(openPositionsTable.status, 'PENDING_FILL'),
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
       ));
     
     // Count pending order intents (BUY only)
@@ -3063,7 +3097,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(openPositionsTable.status, 'OPEN'),
         sql`total_amount_base = 0`,
-        isNull(openPositionsTable.clientOrderId)
+        isNull(openPositionsTable.clientOrderId),
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
       ));
   }
 
@@ -3126,7 +3161,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(openPositionsTable.status, 'OPEN'),
         sql`total_amount_base = 0`,
-        isNull(openPositionsTable.clientOrderId)
+        isNull(openPositionsTable.clientOrderId),
+        or(isNull(openPositionsTable.engineOwner), ne(openPositionsTable.engineOwner, 'SPOT_CANONICAL')),
       ));
     const [backfilledResult] = await db.select({ count: sql`count(*)` }).from(openPositionsTable)
       .where(and(
@@ -3322,10 +3358,19 @@ export class DatabaseStorage implements IStorage {
     await db.execute(sql`
       INSERT INTO market_metrics_snapshots
         (source, metric, asset, pair, value, ts_provider, ts_ingested, meta)
-      VALUES
-        (${record.source}, ${record.metric}, ${record.asset}, ${record.pair},
-         ${record.value}, ${record.tsProvider}, ${record.tsIngested},
-         ${JSON.stringify(record.meta)}::jsonb)
+      SELECT
+        ${record.source}, ${record.metric}, ${record.asset}, ${record.pair},
+        ${record.value}, ${record.tsProvider}, ${record.tsIngested},
+        ${JSON.stringify(record.meta)}::jsonb
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM market_metrics_snapshots existing
+        WHERE existing.source = ${record.source}
+          AND existing.metric = ${record.metric}
+          AND existing.asset IS NOT DISTINCT FROM ${record.asset}
+          AND COALESCE(existing.ts_provider, existing.ts_ingested) = COALESCE(${record.tsProvider}::timestamptz, ${record.tsIngested}::timestamptz)
+        LIMIT 1
+      )
     `);
   }
 
@@ -3335,19 +3380,22 @@ export class DatabaseStorage implements IStorage {
     asset: string | null;
     pair: string | null;
     value: number;
+    tsProvider: Date | null;
     tsIngested: Date;
     meta: Record<string, unknown>;
   }>> {
-    // Obtener el snapshot más reciente por (metric, asset) en las últimas 24h
+    // Carga acotada: snapshot más reciente por (metric, asset) en las últimas 24h.
     const rows = await db.execute(sql`
       SELECT DISTINCT ON (metric, COALESCE(asset, ''))
         source, metric, asset, pair,
         CAST(value AS FLOAT) AS value,
+        ts_provider,
         ts_ingested,
         meta
       FROM market_metrics_snapshots
       WHERE ts_ingested > NOW() - INTERVAL '24 hours'
       ORDER BY metric, COALESCE(asset, ''), ts_ingested DESC
+      LIMIT 200
     `);
     return (rows.rows as any[]).map(r => ({
       source:     r.source,
@@ -3355,6 +3403,51 @@ export class DatabaseStorage implements IStorage {
       asset:      r.asset ?? null,
       pair:       r.pair ?? null,
       value:      parseFloat(r.value),
+      tsProvider: r.ts_provider ? new Date(r.ts_provider) : null,
+      tsIngested: new Date(r.ts_ingested),
+      meta:       (typeof r.meta === "string" ? JSON.parse(r.meta) : r.meta) ?? {},
+    }));
+  }
+
+  async getMarketMetricSnapshots(params: {
+    source: string;
+    metric: string;
+    asset: string | null;
+    since: Date;
+    limit?: number;
+  }): Promise<Array<{
+    source: string;
+    metric: string;
+    asset: string | null;
+    pair: string | null;
+    value: number;
+    tsProvider: Date | null;
+    tsIngested: Date;
+    meta: Record<string, unknown>;
+  }>> {
+    const limit = Math.max(1, Math.min(params.limit ?? 200, 500));
+    const rows = await db.execute(sql`
+      SELECT
+        source, metric, asset, pair,
+        CAST(value AS FLOAT) AS value,
+        ts_provider,
+        ts_ingested,
+        meta
+      FROM market_metrics_snapshots
+      WHERE source = ${params.source}
+        AND metric = ${params.metric}
+        AND asset IS NOT DISTINCT FROM ${params.asset}
+        AND COALESCE(ts_provider, ts_ingested) >= ${params.since}
+      ORDER BY COALESCE(ts_provider, ts_ingested) ASC
+      LIMIT ${limit}
+    `);
+    return (rows.rows as any[]).map(r => ({
+      source:     r.source,
+      metric:     r.metric,
+      asset:      r.asset ?? null,
+      pair:       r.pair ?? null,
+      value:      parseFloat(r.value),
+      tsProvider: r.ts_provider ? new Date(r.ts_provider) : null,
       tsIngested: new Date(r.ts_ingested),
       meta:       (typeof r.meta === "string" ? JSON.parse(r.meta) : r.meta) ?? {},
     }));

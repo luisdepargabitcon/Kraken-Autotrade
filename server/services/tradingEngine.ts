@@ -415,6 +415,9 @@ interface OpenPosition {
   beProgressiveLevel?: number; // Break-even progressive level (0, 1, 2, 3)
   // Smart Exit Engine: entry context snapshot
   entryContext?: EntryContext;
+  // R9: Immutable per-position provenance — "REAL" or "DRY_RUN"
+  // Set at construction, never changed by global mode toggles.
+  executionProvenance?: "REAL" | "DRY_RUN";
 }
 
 // === ADAPTIVE EXIT ENGINE TYPES ===
@@ -718,7 +721,7 @@ export class TradingEngine {
 
     await this.expireHybridWatchesIfNeeded();
 
-    const exchange = this.getTradingExchangeType();
+    const exchange = (this.getTradingExchangeType() ?? "none");
     const ttlMinutes = Number(cfg?.ttlMinutes ?? 120);
     const cooldownMinutes = Number(cfg?.cooldownMinutes ?? 0);
     const maxActiveWatchesPerPair = Number(cfg?.maxActiveWatchesPerPair ?? 1);
@@ -816,7 +819,7 @@ export class TradingEngine {
     
     // Initialize SpreadFilter with host adapter
     this.spreadFilter = new SpreadFilter({
-      getTradingExchangeType: () => this.getTradingExchangeType(),
+      getTradingExchangeType: () => (this.getTradingExchangeType() ?? "none"),
       getDataExchangeType: () => ExchangeFactory.getDataExchangeType(),
       sendAlertWithSubtype: (msg, cat, sub) => this.telegramService.sendAlertWithSubtype(msg, cat, sub),
       isTelegramInitialized: () => this.telegramService.isInitialized(),
@@ -835,7 +838,7 @@ export class TradingEngine {
     log(`[REGIME_PARAMS] enter=${REGIME_CONFIG.ADX_TREND_ENTRY} exit=${REGIME_CONFIG.ADX_TREND_EXIT} hardExit=${REGIME_CONFIG.ADX_HARD_EXIT} confirm=${REGIME_CONFIG.CONFIRM_SCANS_REQUIRED} minHold=${REGIME_CONFIG.MIN_HOLD_MINUTES} cooldown=${REGIME_CONFIG.NOTIFY_COOLDOWN_MS / 60000}min`, "trading");
     
     // Log exchange configuration
-    log(`[EXCHANGE] Trading: ${ExchangeFactory.getTradingExchangeType()}, Data: ${ExchangeFactory.getDataExchangeType()}`, "trading");
+    log(`[EXCHANGE] Trading: ${(ExchangeFactory.getTradingExchangeType() ?? "none")}, Data: ${ExchangeFactory.getDataExchangeType()}`, "trading");
   }
 
   private createExitHost(): IExitManagerHost {
@@ -848,7 +851,7 @@ export class TradingEngine {
       updatePositionHighestPriceByLotId: (lotId, price) => this.updatePositionHighestPriceByLotId(lotId, price),
       getTradingExchange: () => this.getTradingExchange(),
       getDataExchange: () => this.getDataExchange(),
-      getTradingExchangeType: () => this.getTradingExchangeType(),
+      getTradingExchangeType: () => (this.getTradingExchangeType() ?? "none"),
       getTradingFees: () => this.getTradingFees(),
       getOrderMin: (pair) => this.getOrderMin(pair),
       getAssetBalance: (pair, balances) => this.getAssetBalance(pair, balances),
@@ -943,7 +946,7 @@ export class TradingEngine {
     } catch { return []; }
   }
 
-  private getTradingExchangeType(): ExchangeType {
+  private getTradingExchangeType(): ExchangeType | null {
     return ExchangeFactory.getTradingExchangeType();
   }
 
@@ -1137,7 +1140,7 @@ export class TradingEngine {
     const botConfigCheck = await storage.getBotConfig();
     const positionMode = botConfigCheck?.positionMode || "SINGLE";
     const sgMaxLotsPerPair = botConfigCheck?.sgMaxOpenLotsPerPair ?? 1;
-    const exchangeForGate = this.getTradingExchangeType();
+    const exchangeForGate = (this.getTradingExchangeType() ?? "none");
     const maxLotsForMode = positionMode === "SMART_GUARD" ? sgMaxLotsPerPair : 1;
 
     const { occupiedSlots, currentOpenLots } = await this.getOccupiedLotsForGate(exchangeForGate, pair);
@@ -1242,7 +1245,7 @@ export class TradingEngine {
 
   private async recoverPendingFillPositionsFromDB() {
     try {
-      const exchange = this.getTradingExchangeType();
+      const exchange = (this.getTradingExchangeType() ?? "none");
       const pendingPositions = await storage.getPendingFillPositions(exchange);
       if (!pendingPositions || pendingPositions.length === 0) return;
 
@@ -1939,7 +1942,7 @@ export class TradingEngine {
       try {
         await this.expireHybridWatchesIfNeeded();
         activeHybridWatch = await storage.getActiveHybridReentryWatch({
-          exchange: this.getTradingExchangeType(),
+          exchange: (this.getTradingExchangeType() ?? "none"),
           pair,
           strategy: `momentum_candles_${timeframe}`,
         });
@@ -2375,9 +2378,15 @@ export class TradingEngine {
       return;
     }
 
-    const tradingExchange = this.getTradingExchange();
+    let tradingExchange: IExchangeService;
+    try {
+      tradingExchange = this.getTradingExchange();
+    } catch (error: any) {
+      log(`Execution venue unavailable (${error?.message || error}); trading engine not started`, "trading");
+      return;
+    }
     if (!tradingExchange.isInitialized()) {
-      log(`${ExchangeFactory.getTradingExchangeType()} no está configurado, no se puede iniciar el trading`, "trading");
+      log(`${ExchangeFactory.getTradingExchangeType() ?? "none"} no está configurado, no se puede iniciar el trading`, "trading");
       return;
     }
 
@@ -2605,6 +2614,7 @@ El motor de trading ha sido desactivado.
           sgScaleOutDone: pos.sgScaleOutDone ?? false,
           // Smart Exit Engine entry context (restored from DB)
           entryContext: (pos as any).entryContextJson ?? undefined,
+          executionProvenance: "REAL",
         };
         
         this.openPositions.set(lotId, openPosition);
@@ -2732,6 +2742,7 @@ ${positionsList}
         sgBreakEvenActivated: false,
         sgTrailingActivated: false,
         sgScaleOutDone: false,
+        executionProvenance: "DRY_RUN",
       };
       this.openPositions.set(trade.simTxid, position);
       log(`[DRY_RUN] Posición recuperada: ${trade.pair} (${trade.simTxid}) — ${amountNum.toFixed(8)} @ $${priceNum.toFixed(2)}`, "trading");
@@ -2753,7 +2764,7 @@ ${positionsList}
     try {
       await storage.saveOpenPositionByLotId({
         lotId: position.lotId,
-        exchange: this.getTradingExchangeType(),
+        exchange: (this.getTradingExchangeType() ?? "none"),
         pair,
         entryPrice: position.entryPrice.toString(),
         amount: position.amount.toString(),
@@ -3097,6 +3108,7 @@ ${positionsList}
                 aiSampleId: position.aiSampleId,
                 openedAt: position.openedAt,
                 lotId,
+                executionProvenance: position.executionProvenance,
               };
 
               const success = await this.executeTrade(
@@ -3126,11 +3138,80 @@ ${positionsList}
     }
   }
 
+  /**
+   * Supervisor-only mode: manage existing legacy open positions (exits, SL, TP, trailing, SmartExit, time-stop)
+   * without evaluating new entry signals. Used when SPOT canonical engine is the active runtime owner.
+   */
+  private async manageExistingPositionsOnly(): Promise<void> {
+    try {
+      if (this.openPositions.size === 0) {
+        return;
+      }
+      console.log(`[TradingEngine] Supervisor-only: managing ${this.openPositions.size} existing legacy positions.`);
+
+      const config = await storage.getBotConfig();
+      if (!config) return;
+
+      // Fetch balances for SL/TP checks
+      let balances: any;
+      try {
+        balances = await this.getTradingExchange().getBalance();
+      } catch {
+        balances = {};
+      }
+
+      const stopLossPercent = parseFloat(config.stopLossPercent?.toString() || "5");
+      const takeProfitPercent = parseFloat(config.takeProfitPercent?.toString() || "7");
+      const trailingStopEnabled = config.trailingStopEnabled ?? false;
+      const trailingStopPercent = parseFloat(config.trailingStopPercent?.toString() || "2");
+
+      // R3-4: Use pairs from actual open positions, NOT config.activePairs.
+      // A position must remain protected even if its pair was deactivated for new entries.
+      const legacyOpenPositionPairs = new Set<string>();
+      for (const pos of this.openPositions.values()) {
+        if (pos.pair) legacyOpenPositionPairs.add(pos.pair);
+      }
+
+      // 1. Stop-Loss / Take-Profit / Trailing — protect all open position pairs
+      for (const pair of legacyOpenPositionPairs) {
+        await this.exitManager.checkStopLossTakeProfit(pair, stopLossPercent, takeProfitPercent, trailingStopEnabled, trailingStopPercent, balances);
+      }
+
+      // 2. Smart Exit Engine
+      await this.evaluateOpenPositionsWithSmartExit(config, balances);
+
+      // 3. Time-Stop
+      await this.checkExpiredTimeStopPositions();
+    } catch (error: any) {
+      console.error("[TradingEngine] Supervisor-only error:", error.message);
+    }
+  }
+
   private async runTradingCycle() {
     try {
       const config = await storage.getBotConfig();
       if (!config?.isActive) {
         await this.stop();
+        return;
+      }
+
+      // ── SPOT SINGLE OWNER GUARD ──────────────────────────────────────────
+      // R8: FAIL-CLOSED — if ownership resolution fails, legacy entries stay BLOCKED.
+      // Default is true (canonical owns). Import failure does NOT re-enable legacy.
+      let spotOwnsRuntime = true;
+      try {
+        const { isSpotRuntimeOwner } = await import("./spot/spotOwnership");
+        spotOwnsRuntime = isSpotRuntimeOwner();
+      } catch (error: any) {
+        // R8: FAIL-CLOSED — ownership check failed, assume SPOT_CANONICAL owns
+        console.error("[TradingEngine] CRITICAL: SPOT_OWNERSHIP_RESOLUTION_FAILED_FAIL_CLOSED — legacy entries remain BLOCKED.", error?.message || error);
+      }
+      if (spotOwnsRuntime) {
+        console.log("[TradingEngine] SPOT runtime owner is active (canonical ownership). Legacy new entries DISABLED. Supervisor-only mode.");
+        // Still manage existing open positions (exits, SL, TP, time-stop)
+        // but skip the entry-signal evaluation and order placement phase.
+        // We do this by jumping to position management only.
+        await this.manageExistingPositionsOnly();
         return;
       }
 
@@ -4388,7 +4469,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
           if (alerts?.enabled !== false && alerts?.reentrySignal !== false) {
             this.telegramService.sendHybridGuardReentrySignal({
               pair,
-              exchange: this.getTradingExchangeType(),
+              exchange: (this.getTradingExchangeType() ?? "none"),
               reason: hgInfo.reason,
               watchId: hgInfo.watchId,
               currentPrice,
@@ -4422,7 +4503,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
           regime: currentRegimeForSizing,
           signalConfidence: signal.confidence,
           signalReason: signal.reason,
-          exchange: this.getTradingExchangeType(),
+          exchange: (this.getTradingExchangeType() ?? "none"),
         });
         if (cycleGate.blocked) {
           log(`[ENTRY_HARD_GUARD_BLOCK] ${pair}: pipeline=cycle decisionId=${cycleGate.decisionId} blockers=[${cycleGate.blockers.join(' | ')}]`, "trading");
@@ -4477,7 +4558,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
             if (alerts?.enabled !== false && alerts?.orderExecuted !== false) {
               this.telegramService.sendHybridGuardOrderExecuted({
                 pair,
-                exchange: this.getTradingExchangeType(),
+                exchange: (this.getTradingExchangeType() ?? "none"),
                 reason: hgInfo.reason,
                 watchId: hgInfo.watchId,
                 price: currentPrice,
@@ -4503,7 +4584,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
               hgInfo?.reason === 'ANTI_CRESTA' ? 'watch_released' : 'not_triggered';
             this.telegramService.sendBuyExecutedSnapshot({
               pair,
-              exchange: this.getTradingExchangeType(),
+              exchange: (this.getTradingExchangeType() ?? "none"),
               price: currentPrice,
               volume: finalVolumeCycle.toFixed(8),
               totalUsd: tradeAmountUSD,
@@ -4692,7 +4773,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
         }
 
         const sellContext = existingPosition 
-          ? { entryPrice: existingPosition.entryPrice, aiSampleId: existingPosition.aiSampleId, openedAt: existingPosition.openedAt, lotId: existingPosition.lotId }
+          ? { entryPrice: existingPosition.entryPrice, aiSampleId: existingPosition.aiSampleId, openedAt: existingPosition.openedAt, lotId: existingPosition.lotId, executionProvenance: existingPosition.executionProvenance }
           : undefined;
         const success = await this.executeTrade(pair, "sell", sellVolume.toFixed(8), currentPrice, signal.reason, undefined, undefined, undefined, sellContext);
         if (success) {
@@ -5422,7 +5503,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
           if (alerts?.enabled !== false && alerts?.reentrySignal !== false) {
             this.telegramService.sendHybridGuardReentrySignal({
               pair,
-              exchange: this.getTradingExchangeType(),
+              exchange: (this.getTradingExchangeType() ?? "none"),
               reason: hgInfo.reason,
               watchId: hgInfo.watchId,
               currentPrice,
@@ -5640,7 +5721,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
             if (alerts?.enabled !== false && alerts?.orderExecuted !== false) {
               this.telegramService.sendHybridGuardOrderExecuted({
                 pair,
-                exchange: this.getTradingExchangeType(),
+                exchange: (this.getTradingExchangeType() ?? "none"),
                 reason: hgInfo.reason,
                 watchId: hgInfo.watchId,
                 price: currentPrice,
@@ -5658,7 +5739,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
             hgInfo?.reason === 'ANTI_CRESTA' ? 'watch_released' : 'not_triggered';
           this.telegramService.sendBuyExecutedSnapshot({
             pair,
-            exchange: this.getTradingExchangeType(),
+            exchange: (this.getTradingExchangeType() ?? "none"),
             price: currentPrice,
             volume: finalVolumeCandles.toFixed(8),
             totalUsd: tradeAmountUSD,
@@ -5829,7 +5910,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
         }
 
         const sellContext = existingPosition 
-          ? { entryPrice: existingPosition.entryPrice, aiSampleId: existingPosition.aiSampleId, openedAt: existingPosition.openedAt, lotId: existingPosition.lotId }
+          ? { entryPrice: existingPosition.entryPrice, aiSampleId: existingPosition.aiSampleId, openedAt: existingPosition.openedAt, lotId: existingPosition.lotId, executionProvenance: existingPosition.executionProvenance }
           : undefined;
         const success = await this.executeTrade(pair, "sell", sellVolume.toFixed(8), currentPrice, `${signal.reason} [${selectedStrategyId}]`, undefined, undefined, undefined, sellContext);
         if (success) {
@@ -6291,7 +6372,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
     adjustmentInfo?: { wasAdjusted: boolean; originalAmountUsd: number; adjustedAmountUsd: number },
     strategyMeta?: { strategyId: string; timeframe: string; confidence: number; regime?: string; regimeReason?: string; routerStrategy?: string },
     executionMeta?: { mode: string; usdDisponible: number; orderUsdProposed: number; orderUsdFinal: number; sgMinEntryUsd: number; sgAllowUnderMin_DEPRECATED: boolean; dryRun: boolean; env?: string; floorUsd?: number; availableAfterCushion?: number; sgReasonCode?: SmartGuardReasonCode; minOrderUsd?: number; allowUnderMin?: boolean },
-    sellContext?: { entryPrice: number; entryFee?: number; sellAmount?: number; positionAmount?: number; aiSampleId?: number; openedAt?: number | Date | null; lotId?: string } // For sells: pass entry price and optional fee/amounts for accurate P&L tracking
+    sellContext?: { entryPrice: number; entryFee?: number; sellAmount?: number; positionAmount?: number; aiSampleId?: number; openedAt?: number | Date | null; lotId?: string; executionProvenance?: "REAL" | "DRY_RUN" } // R9: provenance travels from position to executeTrade
   ): Promise<boolean> {
     try {
       // === VALIDACIÓN: Bloquear pares no-USD ===
@@ -6332,8 +6413,24 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
         }
       }
       
-      // === DRY_RUN MODE: Simular sin enviar orden real ===
-      if (this.dryRunMode) {
+      // R9.1: For SELL, execution path depends EXCLUSIVELY on per-position provenance.
+      // DRY_RUN → simulation, REAL → real order, undefined/unknown → fail-closed.
+      // Global dryRunMode is NOT consulted for SELL decisions.
+      // For BUY, keep using this.dryRunMode (legacy new entries blocked by ownership).
+      const isDryRunForThisTrade = type === "sell"
+        ? sellContext?.executionProvenance === "DRY_RUN"
+        : this.dryRunMode;
+
+      // R9.1: Fail-closed for SELL with unknown/missing provenance — ALWAYS, regardless of dryRunMode
+      if (type === "sell" && sellContext?.executionProvenance === undefined) {
+        console.error(`[TradingEngine] CRITICAL: LEGACY_POSITION_PROVENANCE_UNKNOWN_FAIL_CLOSED — SELL blocked for ${pair} lotId=${sellContext?.lotId || 'unknown'} dryRunMode=${this.dryRunMode}. No order sent.`);
+        await botLogger.error("PROVENANCE_UNKNOWN_FAIL_CLOSED", `SELL bloqueado — provenance desconocida para ${pair}`, {
+          pair, type, lotId: sellContext?.lotId, reason, dryRunMode: this.dryRunMode,
+        });
+        return false;
+      }
+
+      if (isDryRunForThisTrade) {
         const envPrefix = `[${environment.envTag}][DRY\\_RUN]`;
         const envPrefixLog = `[${environment.envTag}][DRY_RUN]`;
         
@@ -6475,6 +6572,7 @@ Compra bloqueada en <code>${pair}</code> por datos de mercado degradados.
                 sgBreakEvenActivated: false,
                 sgTrailingActivated: false,
                 sgScaleOutDone: false,
+                executionProvenance: "DRY_RUN",
               };
               this.openPositions.set(simTxid, dryPos);
               log(`${envPrefixLog} Posición DRY_RUN añadida al tracker: ${simTxid} (${pair} ${volumeNum.toFixed(8)} @ $${price.toFixed(2)})`, "trading");
@@ -6623,7 +6721,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
       
       // Generate clientOrderId for bot order attribution (used to match synced trades)
       const clientOrderId = crypto.randomUUID();
-      const exchange = this.getTradingExchangeType();
+      const exchange = (this.getTradingExchangeType() ?? "none");
       
       // PERSIST ORDER INTENT: Store intent BEFORE sending to exchange for attribution
       try {
@@ -7231,6 +7329,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
                 sgTrailingActivated: false,
                 sgScaleOutDone: false,
                 entryContext,
+                executionProvenance: "REAL",
               };
               this.openPositions.set(lotId, newPosition);
               
@@ -7626,6 +7725,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
                 timeStopDisabled: (dbPosition as any).timeStopDisabled ?? undefined,
                 timeStopExpiredAt: (dbPosition as any).timeStopExpiredAt ? new Date((dbPosition as any).timeStopExpiredAt).getTime() : undefined,
                 beProgressiveLevel: (dbPosition as any).beProgressiveLevel ?? undefined,
+                executionProvenance: "REAL",
               };
               this.openPositions.set(lotId, position);
             }
@@ -7670,7 +7770,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
 
         // Registrar el trade de cierre
         const tradeId = `MANUAL-${Date.now()}`;
-        const exchange = this.getTradingExchangeType();
+        const exchange = (this.getTradingExchangeType() ?? "none");
         await storage.createTrade({
           tradeId,
           exchange,
@@ -7783,7 +7883,7 @@ ${pnlEmoji} <b>PnL:</b> <code>${pnlUsd >= 0 ? "+" : ""}$${pnlUsd.toFixed(2)} (${
           type: "sell",
           volume: sellAmountFinal.toFixed(8),
           error: errorMsg,
-          exchange: this.getTradingExchangeType()
+          exchange: (this.getTradingExchangeType() ?? "none")
         });
         return {
           success: false,
@@ -7805,7 +7905,7 @@ ${pnlEmoji} <b>PnL:</b> <code>${pnlUsd >= 0 ? "+" : ""}$${pnlUsd.toFixed(2)} (${
 
       // Registrar el trade de cierre
       const tradeId = `MANUAL-${Date.now()}`;
-      const exchange = this.getTradingExchangeType();
+      const exchange = (this.getTradingExchangeType() ?? "none");
       await storage.createTrade({
         tradeId,
         exchange,
@@ -8071,7 +8171,7 @@ ${pnlEmoji} <b>PnL:</b> <code>${pnlUsd >= 0 ? "+" : ""}$${pnlUsd.toFixed(2)} (${
         return { blocked: false, adjustedVolume: params.tradeVolume };
       }
 
-      const { metrics, stalenessMs } = await marketMetricsService.getLatestMetrics(config);
+      const { metrics, stalenessMs, metricMeta } = await marketMetricsService.getLatestMetrics(config);
 
       const decision = marketMetricsEngine.evaluate(
         {
@@ -8084,8 +8184,10 @@ ${pnlEmoji} <b>PnL:</b> <code>${pnlUsd >= 0 ? "+" : ""}$${pnlUsd.toFixed(2)} (${
         },
         metrics,
         config,
-        stalenessMs
+        stalenessMs,
+        metricMeta
       );
+      marketMetricsService.recordEvaluationInvocation();
 
       // Persistir evaluación en DB (no bloqueante)
       storage.saveMarketMetricEvaluation({
@@ -8103,7 +8205,8 @@ ${pnlEmoji} <b>PnL:</b> <code>${pnlUsd >= 0 ? "+" : ""}$${pnlUsd.toFixed(2)} (${
           adjustments: decision.adjustments,
           scoreBreakdown: decision.details.scoreBreakdown,
         },
-      }).catch((e: any) => log(`[MM_GATE] saveEvaluation error: ${e?.message ?? e}`, "trading"));
+      }).then(() => marketMetricsService.recordEvaluationPersisted())
+        .catch((e: any) => log(`[MM_GATE] saveEvaluation error: ${e?.message ?? e}`, "trading"));
 
       // Actualizar trace con resultado de métricas
       this.updatePairTrace(params.pair, {

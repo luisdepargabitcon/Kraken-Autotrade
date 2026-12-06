@@ -1,7 +1,14 @@
 import crypto from 'crypto';
-import { IExchangeService, ExchangeConfig, Ticker, OHLC, OrderResult, PairMetadata } from './IExchangeService';
+import { IExchangeService, ExchangeConfig, Ticker, OHLC, OrderResult, PairMetadata, SubmissionState } from './IExchangeService';
 import { errorAlertService, ErrorAlertService } from '../ErrorAlertService';
 import { balanceCache } from './BalanceCache';
+import {
+  RevolutXRequestScheduler,
+  REVOLUTX_PRIORITY,
+  normalizeSingleFlightKey,
+  type RevolutXPriority,
+  type ScheduledHttpResponse,
+} from './RevolutXRequestScheduler';
 
 const API_BASE_URL = 'https://revx.revolut.com';
 const REVOLUTX_MIN_TIME_MS = parseInt(process.env.REVOLUTX_MIN_TIME_MS || '250', 10);
@@ -104,6 +111,69 @@ export interface RevolutXPairConstraints {
   reasonCode: string | null;
 }
 
+// ── Pure validation helpers (shared by resolveGridPairConstraints and loadPairMetadata) ──
+
+function parseStrictDecimalPure(value: unknown, positive = true): number | null {
+  if (typeof value !== "string" || !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value.trim())) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && (positive ? parsed > 0 : parsed >= 0) ? parsed : null;
+}
+
+function decimalPrecisionPure(value: string): number {
+  return value.includes(".") ? value.split(".")[1].length : 0;
+}
+
+function failedConstraints(pair: string, normalizedPair: string, region: string, reasonCode: string): RevolutXPairConstraints {
+  return {
+    pair, normalizedPair, executionVenue: "REVOLUT_X",
+    baseCurrency: null, quoteCurrency: null, priceTickSize: null, quantityStep: null,
+    minOrderBase: null, minOrderQuote: null, minOrderUsd: null, maxOrderBase: null,
+    pricePrecision: null, quantityPrecision: null, status: null, region, source: null,
+    fetchedAt: null, expiresAt: null, verified: false, reasonCode,
+  };
+}
+
+/**
+ * Pure validation + parsing of a single RevolutXPairConfigurationRaw entry.
+ * Shared by resolveGridPairConstraints() and loadPairMetadata() — no duplication.
+ * Returns verified constraints on success, failed constraints on validation failure.
+ * Does NOT cache — caller decides caching strategy.
+ */
+export function parseAndValidatePairConfiguration(
+  raw: RevolutXPairConfigurationRaw,
+  pair: string,
+  normalizedPair: string,
+  region: string,
+  source: string,
+): RevolutXPairConstraints {
+  if (typeof raw.status !== "string") return failedConstraints(pair, normalizedPair, region, "PAIR_CONSTRAINTS_UNAVAILABLE");
+  if (raw.status.toLowerCase() !== "active") return failedConstraints(pair, normalizedPair, region, "PAIR_NOT_ACTIVE");
+  const baseStep = parseStrictDecimalPure(raw.base_step);
+  const quoteStep = parseStrictDecimalPure(raw.quote_step);
+  const minOrderBase = parseStrictDecimalPure(raw.min_order_size);
+  const minOrderQuote = parseStrictDecimalPure(raw.min_order_size_quote);
+  const maxOrderBase = parseStrictDecimalPure(raw.max_order_size);
+  if (
+    !baseStep || !quoteStep || !minOrderBase || !minOrderQuote || !maxOrderBase ||
+    maxOrderBase < minOrderBase ||
+    raw.base !== normalizedPair.split("-")[0] ||
+    raw.quote !== normalizedPair.split("-")[1]
+  ) {
+    return failedConstraints(pair, normalizedPair, region, "PAIR_CONSTRAINTS_UNAVAILABLE");
+  }
+  const fetchedAt = new Date();
+  const expiresAt = new Date(fetchedAt.getTime() + PAIR_CONSTRAINTS_TTL_MS);
+  return {
+    pair, normalizedPair, executionVenue: "REVOLUT_X",
+    baseCurrency: raw.base, quoteCurrency: raw.quote,
+    priceTickSize: quoteStep, quantityStep: baseStep, minOrderBase, minOrderQuote,
+    minOrderUsd: raw.quote === "USD" ? minOrderQuote : null, maxOrderBase,
+    pricePrecision: decimalPrecisionPure(raw.quote_step),
+    quantityPrecision: decimalPrecisionPure(raw.base_step),
+    status: raw.status, region, source, fetchedAt, expiresAt, verified: true, reasonCode: null,
+  };
+}
+
 export class RevolutXService implements IExchangeService {
   private static instance: RevolutXService;
   private initialized = false;
@@ -114,6 +184,12 @@ export class RevolutXService implements IExchangeService {
   public readonly exchangeName = 'revolutx';
   public readonly takerFeePct = 0.09;
   public readonly makerFeePct = 0.00;
+
+  private readonly requestScheduler = new RevolutXRequestScheduler({
+    // Unit/integration tests stub global fetch but do not advance the production
+    // spacing timer; scheduler-specific tests cover spacing with an injected clock.
+    minTimeMs: process.env.VITEST ? 0 : REVOLUTX_MIN_TIME_MS,
+  });
 
   // Circuit breaker para endpoints rotos
   private circuitBreakers = new Map<string, {
@@ -126,21 +202,18 @@ export class RevolutXService implements IExchangeService {
   private pairMetadataCache: Map<string, PairMetadata> = new Map();
   private pairConstraintsCache = new Map<string, { value: RevolutXPairConstraints; expiresAt: number }>();
 
-  // Rate limiter — cola FIFO para serializar peticiones privadas
-  private rlQueue: Array<{ fn: () => Promise<any>; resolve: (v: any) => void; reject: (e: any) => void; enqueuedAt: number }> = [];
-  private rlRunning = 0;
-  private rlLastCallTime = 0;
-  private rlTotalCalls = 0;
-
-  private async signedGetJson<T>(path: string, params?: Record<string, string | number | undefined>, orderedKeys?: string[]): Promise<T> {
+  private async signedGetJson<T>(path: string, params?: Record<string, string | number | undefined>, orderedKeys?: string[], retryable = true): Promise<T> {
     if (!this.initialized) throw new Error('Revolut X client not initialized');
 
     const queryString = params && orderedKeys ? this.buildQueryString(params, orderedKeys) : '';
-    const fullUrl = `${API_BASE_URL}${path}${queryString ? `?${queryString}` : ''}`;
-    const headers = this.getHeaders('GET', path, queryString, '');
-
     try {
-      const response = await fetch(fullUrl, { headers });
+      const response = await this.signedFetch({
+        method: 'GET',
+        path,
+        queryString,
+        priority: REVOLUTX_PRIORITY.P3_HISTORY,
+        retryable,
+      });
       if (!response.ok) {
         const statusText = typeof response.statusText === "string" ? response.statusText.trim() : "";
         throw new Error(
@@ -346,6 +419,45 @@ export class RevolutXService implements IExchangeService {
     return parts.join('&');
   }
 
+  private async signedFetch(input: {
+    method: "GET" | "POST" | "DELETE";
+    path: string;
+    queryString?: string;
+    body?: string;
+    priority: RevolutXPriority;
+    endpoint?: string;
+    singleFlight?: boolean;
+    retryable?: boolean;
+  }): Promise<ScheduledHttpResponse> {
+    const endpoint = input.endpoint ?? input.path;
+    if (this.checkCircuitBreaker(endpoint)) {
+      throw new Error(`RevolutX circuit breaker open for ${endpoint}`);
+    }
+
+    const queryString = input.queryString ?? '';
+    const fullUrl = `${API_BASE_URL}${input.path}${queryString ? `?${queryString}` : ''}`;
+    const method = input.method.toUpperCase();
+
+    return this.requestScheduler.schedule({
+      method,
+      endpoint,
+      priority: input.priority,
+      retryable: input.retryable,
+      singleFlightKey: method === 'GET' && input.singleFlight !== false
+        ? normalizeSingleFlightKey(method, input.path, queryString)
+        : undefined,
+      onAuthFailure: failedEndpoint => this.recordFailure(failedEndpoint),
+      requestFactory: () => ({
+        url: fullUrl,
+        init: {
+          method,
+          headers: this.getHeaders(method, input.path, queryString, input.body ?? ''),
+          ...(input.body !== undefined ? { body: input.body } : {}),
+        },
+      }),
+    });
+  }
+
   async listPrivateTrades(params: {
     symbol: string;
     startMs?: number;
@@ -369,25 +481,21 @@ export class RevolutXService implements IExchangeService {
       ['start_date', 'end_date', 'cursor', 'limit']
     );
 
-    const fullUrl = `${API_BASE_URL}${path}${queryString ? `?${queryString}` : ''}`;
-    const headers = this.getHeaders('GET', path, queryString, '');
-
     try {
-      const response = await fetch(fullUrl, { headers });
+      const response = await this.signedFetch({
+        method: 'GET',
+        path,
+        queryString,
+        priority: REVOLUTX_PRIORITY.P1_RECONCILIATION,
+      });
 
       if (!response.ok) {
         const errorText = await response.text();
         if (params.debug) {
-          const timestamp = headers['X-Revx-Timestamp'] || '';
-          const message = timestamp + 'GET' + path + (queryString || '') + '';
-          const msgHash = crypto.createHash('sha256').update(message).digest('hex');
-          const sigPrefix = (headers['X-Revx-Signature'] || '').slice(0, 12);
           console.error('[revolutx] listPrivateTrades DEBUG:', {
             status: response.status,
             path,
             queryString,
-            msgHash,
-            sigPrefix,
           });
         }
         console.error('[revolutx] listPrivateTrades response:', response.status, errorText);
@@ -415,58 +523,27 @@ export class RevolutXService implements IExchangeService {
     }
   }
 
-  /**
-   * Rate-limited queue for RevolutX private API calls.
-   * Ensures minimum delay between requests to avoid rate limits.
-   */
-  private scheduleRL<T>(fn: () => Promise<T>): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      this.rlQueue.push({ fn, resolve, reject, enqueuedAt: Date.now() });
-      void this.drainRL();
-    });
-  }
-
-  private async drainRL(): Promise<void> {
-    if (this.rlRunning >= 1 || this.rlQueue.length === 0) return;
-    this.rlRunning++;
-    const task = this.rlQueue.shift()!;
-
-    const now = Date.now();
-    const wait = REVOLUTX_MIN_TIME_MS - (now - this.rlLastCallTime);
-    if (wait > 0) await new Promise(r => setTimeout(r, wait));
-
-    this.rlLastCallTime = Date.now();
-    this.rlTotalCalls++;
-    const startMs = Date.now();
-    try {
-      task.resolve(await task.fn());
-    } catch (err: any) {
-      const durationMs = Date.now() - startMs;
-      console.log(`[RevolutXRL] ERROR duration=${durationMs}ms err=${err?.message?.slice(0, 80)}`);
-      task.reject(err);
-    } finally {
-      this.rlRunning--;
-      void this.drainRL();
-    }
-  }
-
-  getRateLimiterStats(): { queueLength: number; totalCalls: number } {
-    return { queueLength: this.rlQueue.length, totalCalls: this.rlTotalCalls };
+  getRateLimiterStats() {
+    return this.requestScheduler.getStats();
   }
 
   async getBalance(): Promise<Record<string, number>> {
     if (!this.initialized) throw new Error('Revolut X client not initialized');
 
-    // Check balance cache first
+    // Check balance cache first; concurrent misses share ONE upstream call
+    // (single-flight coalescing, LOW_API doctrine).
     const cached = balanceCache.get('revolutx');
     if (cached) return cached;
 
-    return this.scheduleRL(async () => {
+    return balanceCache.getOrFetchCoalesced('revolutx', async () => {
       const path = '/api/1.0/balances';
-      const headers = this.getHeaders('GET', path);
 
       try {
-        const response = await fetch(API_BASE_URL + path, { headers });
+        const response = await this.signedFetch({
+          method: 'GET',
+          path,
+          priority: REVOLUTX_PRIORITY.P2_BALANCE,
+        });
 
         if (!response.ok) {
           const errorText = await response.text();
@@ -486,7 +563,6 @@ export class RevolutXService implements IExchangeService {
         }
 
         console.log('[revolutx] Balances fetched:', Object.keys(balances).length, 'currencies');
-        balanceCache.set('revolutx', balances);
         return balances;
       } catch (error: any) {
         console.error('[revolutx] getBalance error:', error.message);
@@ -642,9 +718,10 @@ export class RevolutXService implements IExchangeService {
         pair: params.pair,
         type: params.type
       });
-      return { 
-        success: false, 
-        error: `Invalid volume: ${params.volume} (must be finite positive number)` 
+      return {
+        success: false,
+        error: `Invalid volume: ${params.volume} (must be finite positive number)`,
+        submissionState: "REJECTED" as SubmissionState,
       };
     }
 
@@ -677,24 +754,36 @@ export class RevolutXService implements IExchangeService {
     }
     
     const body = JSON.stringify(orderBody);
-    const headers = this.getHeaders('POST', path, '', body);
-    
+
     console.log('[revolutx] Placing order:', JSON.stringify(orderBody, null, 2));
-    
+
     try {
-      const response = await fetch(API_BASE_URL + path, {
+      const response = await this.signedFetch({
         method: 'POST',
-        headers,
-        body
+        path,
+        body,
+        priority: REVOLUTX_PRIORITY.P0_EXECUTION,
+        singleFlight: false,
       });
       
       const data = await response.json() as any;
       
       if (!response.ok) {
         console.error('[revolutx] placeOrder error response:', data);
+        // R10.8-3: Only an explicit, unequivocal HTTP status where a successfully-parsed
+        // body demonstrates the order was rejected/never created maps to REJECTED.
+        // Everything else — including statuses whose semantics leave doubt about whether
+        // the POST reached/created state on the exchange (408 timeout, 409 conflict,
+        // 425 too-early, 429 rate-limited) and all 5xx — MUST be AMBIGUOUS.
+        // Principle: if there is doubt the POST could have landed, AMBIGUOUS.
+        const UNEQUIVOCAL_REJECTION_STATUSES = new Set([400, 401, 403, 404, 422]);
+        const submissionState: SubmissionState = UNEQUIVOCAL_REJECTION_STATUSES.has(response.status)
+          ? "REJECTED"
+          : "AMBIGUOUS";
         return {
           success: false,
-          error: data.message || data.error || data.description || `HTTP ${response.status}`
+          error: data.message || data.error || data.description || `HTTP ${response.status}`,
+          submissionState,
         };
       }
       
@@ -702,17 +791,18 @@ export class RevolutXService implements IExchangeService {
       // Unwrap if needed
       const orderData = data.data || data;
       
-      // CRITICAL: Extract the REAL exchange order ID - NEVER fall back to clientOrderId
+      // R10.5: Extract the REAL exchange order ID - NEVER fall back to clientOrderId
       // RevolutX returns the order ID in 'venue_order_id' field (NOT 'id' or 'order_id')
       const exchangeOrderId = orderData.venue_order_id || orderData.id || orderData.order_id;
-      const resolvedOrderId = exchangeOrderId || clientOrderId; // Only for logging, NOT for venue_order_id
+      // R10.5: No clientOrderId fallback — if no exchange ID, it stays null
+      const resolvedOrderId = exchangeOrderId || null;
       
       // MANDATORY LOGGING: Track exactly what RevolutX returns
       console.log(`[revolutx] placeOrder RESPONSE: { venue_order_id: ${orderData.venue_order_id}, state: ${orderData.state}, client_order_id: ${orderData.client_order_id}, clientOrderId: ${clientOrderId} }`);
       console.log('[revolutx] Order placed successfully:', resolvedOrderId);
       console.log('[revolutx] Order response data:', JSON.stringify(data, null, 2));
       
-      // CRITICAL: If we don't have a real exchange order ID, this is a problem
+      // R10.5: If we don't have a real exchange order ID, this is a problem
       if (!exchangeOrderId) {
         console.error(`[revolutx] WARNING: No exchange order ID returned! venue_order_id=${orderData.venue_order_id}, id=${orderData.id}. FillWatcher will not be able to query order status.`);
       }
@@ -751,8 +841,8 @@ export class RevolutXService implements IExchangeService {
       // If order was ACCEPTED by exchange but price couldn't be determined,
       // return success with pendingFill flag so the engine can reconcile using fills.
       if (!Number.isFinite(executedPrice) || executedPrice <= 0) {
-        // CRITICAL: Use exchangeOrderId (real ID from RevolutX), NOT resolvedOrderId which may be clientOrderId
-        const venueOrderIdForFillWatcher = exchangeOrderId || resolvedOrderId;
+        // R10.5: Use exchangeOrderId only — NO clientOrderId fallback for venueOrderId
+        const venueOrderIdForFillWatcher = exchangeOrderId;
         console.warn(`[revolutx] Order SUBMITTED but executed price not available. Marking as pendingFill.`);
         console.log(`[revolutx] PENDING_FILL IDs: exchangeOrderId=${exchangeOrderId}, venueOrderIdForFillWatcher=${venueOrderIdForFillWatcher}, clientOrderId=${clientOrderId}`);
         return {
@@ -761,6 +851,7 @@ export class RevolutXService implements IExchangeService {
           orderId: venueOrderIdForFillWatcher, // MUST be the real exchange order ID for FillWatcher
           txid: venueOrderIdForFillWatcher,
           clientOrderId: clientOrderId,
+          submissionState: "ACCEPTED" as SubmissionState,
           // price is undefined - must be resolved via reconcile
           volume: executedVolume,
         };
@@ -768,20 +859,25 @@ export class RevolutXService implements IExchangeService {
 
       const executedCost = executedPrice > 0 && executedVolume > 0 ? executedPrice * executedVolume : executedValue;
       
+      // R10.5: orderId is the real exchange order ID only — no clientOrderId fallback
       return {
         success: true,
         orderId: resolvedOrderId,
         txid: resolvedOrderId,
         clientOrderId: clientOrderId,
+        submissionState: "ACCEPTED" as SubmissionState,
         price: executedPrice,
         volume: executedVolume,
         cost: executedCost
       };
     } catch (error: any) {
       console.error('[revolutx] placeOrder error:', error.message);
+      // R10.6: Transport error after POST was sent → AMBIGUOUS, not REJECTED
+      // The order may have been accepted by the exchange but the response was lost.
       return {
         success: false,
-        error: error.message
+        error: error.message,
+        submissionState: "AMBIGUOUS" as SubmissionState,
       };
     }
   }
@@ -790,12 +886,13 @@ export class RevolutXService implements IExchangeService {
     if (!this.initialized) throw new Error('Revolut X client not initialized');
 
     const path = `/api/1.0/orders/${orderId}`;
-    const headers = this.getHeaders('DELETE', path);
-    
+
     try {
-      const response = await fetch(API_BASE_URL + path, {
+      const response = await this.signedFetch({
         method: 'DELETE',
-        headers
+        path,
+        priority: REVOLUTX_PRIORITY.P0_EXECUTION,
+        singleFlight: false,
       });
       
       if (!response.ok) {
@@ -833,7 +930,7 @@ export class RevolutXService implements IExchangeService {
   }
 
   async getPairConfigurations(): Promise<RevolutXPairConfigurationRaw[]> {
-    const response = await this.signedGetJson<unknown>("/api/1.0/configuration/pairs");
+    const response = await this.signedGetJson<unknown>("/api/1.0/configuration/pairs", undefined, undefined, false);
     return extractRevolutXPairConfigurationEntries(response);
   }
 
@@ -844,54 +941,43 @@ export class RevolutXService implements IExchangeService {
     return extractRevolutXPairConfigurationEntries(body);
   }
 
-  async resolveGridPairConstraints(pair: string, region = process.env.REVOLUTX_REGION || "EEA"): Promise<RevolutXPairConstraints> {
+  async resolveGridPairConstraints(pair: string, region = process.env.REVOLUTX_REGION || "EEA", options?: { publicOnly?: boolean }): Promise<RevolutXPairConstraints> {
     const normalizedPair = this.normalizeRevolutXPairKey(pair);
     const cacheKey = `${region}:${normalizedPair}`;
-    const failed = (reasonCode: string): RevolutXPairConstraints => ({ pair, normalizedPair, executionVenue: "REVOLUT_X", baseCurrency: null, quoteCurrency: null, priceTickSize: null, quantityStep: null, minOrderBase: null, minOrderQuote: null, minOrderUsd: null, maxOrderBase: null, pricePrecision: null, quantityPrecision: null, status: null, region, source: null, fetchedAt: null, expiresAt: null, verified: false, reasonCode });
-
     const matchRaw = (entries: RevolutXPairConfigurationRaw[]) => entries.find(item => `${item.base}-${item.quote}`.toUpperCase() === normalizedPair);
 
-    const parseAndValidate = (raw: RevolutXPairConfigurationRaw, source: string): RevolutXPairConstraints => {
-      if (typeof raw.status !== "string") return failed("PAIR_CONSTRAINTS_UNAVAILABLE");
-      if (raw.status.toLowerCase() !== "active") return failed("PAIR_NOT_ACTIVE");
-      const baseStep = this.parseStrictDecimal(raw.base_step);
-      const quoteStep = this.parseStrictDecimal(raw.quote_step);
-      const minOrderBase = this.parseStrictDecimal(raw.min_order_size);
-      const minOrderQuote = this.parseStrictDecimal(raw.min_order_size_quote);
-      const maxOrderBase = this.parseStrictDecimal(raw.max_order_size);
-      if (!baseStep || !quoteStep || !minOrderBase || !minOrderQuote || !maxOrderBase || maxOrderBase < minOrderBase || raw.base !== normalizedPair.split("-")[0] || raw.quote !== normalizedPair.split("-")[1]) {
-        return failed("PAIR_CONSTRAINTS_UNAVAILABLE");
+    // 1. Intentar endpoint autenticado salvo en modo público explícito.
+    // SHADOW usa publicOnly para no originar llamadas firmadas de planificación.
+    if (!options?.publicOnly) {
+      try {
+        const authList = await this.getPairConfigurations();
+        const authRaw = matchRaw(authList);
+        if (authRaw) {
+          const result = parseAndValidatePairConfiguration(authRaw, pair, normalizedPair, region, "revolut_x_authenticated_configuration_pairs");
+          if (result.verified) {
+            this.pairConstraintsCache.set(cacheKey, { value: result, expiresAt: result.expiresAt!.getTime() });
+          }
+          return result;
+        }
+      } catch (authErr) {
+        console.warn("[revolutx] pair constraints authenticated resolution failed", {
+          pair: normalizedPair,
+          reason: sanitizeRevolutXConstraintError(authErr),
+        });
       }
-      const fetchedAt = new Date();
-      const expiresAt = new Date(fetchedAt.getTime() + PAIR_CONSTRAINTS_TTL_MS);
-      const value: RevolutXPairConstraints = {
-        pair, normalizedPair, executionVenue: "REVOLUT_X", baseCurrency: raw.base, quoteCurrency: raw.quote,
-        priceTickSize: quoteStep, quantityStep: baseStep, minOrderBase, minOrderQuote,
-        minOrderUsd: raw.quote === "USD" ? minOrderQuote : null, maxOrderBase,
-        pricePrecision: this.decimalPrecision(raw.quote_step), quantityPrecision: this.decimalPrecision(raw.base_step),
-        status: raw.status, region, source, fetchedAt, expiresAt, verified: true, reasonCode: null
-      };
-      this.pairConstraintsCache.set(cacheKey, { value, expiresAt: expiresAt.getTime() });
-      return value;
-    };
-
-    // 1. Intentar endpoint autenticado.
-    try {
-      const authList = await this.getPairConfigurations();
-      const authRaw = matchRaw(authList);
-      if (authRaw) return parseAndValidate(authRaw, "revolut_x_authenticated_configuration_pairs");
-    } catch (authErr) {
-      console.warn("[revolutx] pair constraints authenticated resolution failed", {
-        pair: normalizedPair,
-        reason: sanitizeRevolutXConstraintError(authErr),
-      });
     }
 
     // 2. Endpoint público EEA si auth falla o no contiene el par / es inválido.
     try {
       const publicList = await this.getPublicPairConfigurations(region);
       const publicRaw = matchRaw(publicList);
-      if (publicRaw) return parseAndValidate(publicRaw, `revolut_x_public_configuration_pairs_${region.toLowerCase()}`);
+      if (publicRaw) {
+        const result = parseAndValidatePairConfiguration(publicRaw, pair, normalizedPair, region, `revolut_x_public_configuration_pairs_${region.toLowerCase()}`);
+        if (result.verified) {
+          this.pairConstraintsCache.set(cacheKey, { value: result, expiresAt: result.expiresAt!.getTime() });
+        }
+        return result;
+      }
     } catch (publicErr) {
       console.warn("[revolutx] pair constraints public resolution failed", {
         pair: normalizedPair,
@@ -907,46 +993,134 @@ export class RevolutXService implements IExchangeService {
     }
 
     // 4. Fail-closed.
-    return failed("PAIR_CONSTRAINTS_UNAVAILABLE");
+    return failedConstraints(pair, normalizedPair, region, "PAIR_CONSTRAINTS_UNAVAILABLE");
   }
 
   async loadPairMetadata(pairs: string[]): Promise<void> {
-    try {
-      console.log(`[revolutx] Loading pair metadata for: ${pairs.join(', ')}`);
-      
-      const [currenciesRes, symbolsRes] = await Promise.all([
-        fetch(API_BASE_URL + '/api/1.0/currencies'),
-        fetch(API_BASE_URL + '/api/1.0/symbols')
-      ]);
-      
-      const currencies = currenciesRes.ok ? await currenciesRes.json() as any[] : [];
-      const symbols = symbolsRes.ok ? await symbolsRes.json() as any[] : [];
-      
-      for (const pair of pairs) {
-        const [base] = pair.split('/');
-        const revPair = this.formatPair(pair);
-        
-        const currencyInfo = currencies.find((c: any) => c.code === base || c.currency === base);
-        const symbolInfo = symbols.find((s: any) => s.symbol === revPair || s.name === revPair);
-        
-        const lotDecimals = currencyInfo?.scale || currencyInfo?.decimals || 8;
-        const orderMin = symbolInfo?.min_order_size || symbolInfo?.min_base_size || 0.0001;
-        const pairDecimals = symbolInfo?.price_scale || 2;
-        
-        this.pairMetadataCache.set(pair, {
-          lotDecimals,
-          orderMin,
-          pairDecimals,
-          stepSize: Math.pow(10, -lotDecimals)
-        });
-        
-        console.log(`[revolutx] ${pair}: lotDecimals=${lotDecimals}, orderMin=${orderMin}`);
-      }
-      
-      console.log(`[revolutx] Pair metadata loaded for ${this.pairMetadataCache.size} pairs`);
-    } catch (error: any) {
-      console.error('[revolutx] Failed to load pair metadata:', error.message);
+    console.log(`[revolutx] Loading pair metadata for: ${pairs.join(', ')}`);
+
+    if (pairs.length === 0) {
+      console.log(`[revolutx] Pair metadata loaded: 0/0 pairs resolved`);
+      return;
     }
+
+    const region = process.env.REVOLUTX_REGION || "EEA";
+
+    // R10.8-4 / REV-C12F: Invalidate both caches for the requested pairs BEFORE attempting
+    // the refresh. Fail-closed: if the refresh fails, getPairMetadata() → null and
+    // readiness must see a BLOCKER, not silently reuse old data.
+    for (const pair of pairs) {
+      this.pairMetadataCache.delete(pair);
+      try {
+        const normalizedPair = this.normalizeRevolutXPairKey(pair);
+        this.pairConstraintsCache.delete(`${region}:${normalizedPair}`);
+      } catch {
+        // Invalid pair format — parseAndValidatePairConfiguration will reject it cleanly.
+      }
+    }
+
+    // BATCH: fetch configuration/pairs ONCE (auth), then ONCE (public fallback if auth failed).
+    // Resolve ALL requested pairs locally from the fetched list.
+    // Maximum requests per execution: 1 auth + 1 public = 2.
+    let configEntries: RevolutXPairConfigurationRaw[] | null = null;
+    let configSource: string | null = null;
+
+    // 1. Single authenticated request.
+    try {
+      configEntries = await this.getPairConfigurations();
+      configSource = "revolut_x_authenticated_configuration_pairs";
+    } catch (authErr) {
+      console.warn("[revolutx] batch metadata: authenticated configuration/pairs failed", {
+        reason: sanitizeRevolutXConstraintError(authErr),
+      });
+    }
+
+    // 2. Single public request ONLY if auth failed.
+    if (!configEntries) {
+      try {
+        configEntries = await this.getPublicPairConfigurations(region);
+        configSource = `revolut_x_public_configuration_pairs_${region.toLowerCase()}`;
+      } catch (publicErr) {
+        console.warn("[revolutx] batch metadata: public configuration/pairs failed", {
+          region,
+          reason: sanitizeRevolutXConstraintError(publicErr),
+        });
+      }
+    }
+
+    // 3. If both failed → fail-closed for ALL pairs.
+    if (!configEntries) {
+      console.error(`[revolutx] Batch metadata: both auth and public endpoints failed — 0/${pairs.length} resolved`);
+      throw new Error(`REVOLUTX_METADATA_REFRESH_FAILED: no configuration/pairs endpoint available (0/${pairs.length})`);
+    }
+
+    // 4. Resolve ALL pairs locally from the fetched list.
+    let successCount = 0;
+    for (const pair of pairs) {
+      let normalizedPair: string;
+      try {
+        normalizedPair = this.normalizeRevolutXPairKey(pair);
+      } catch {
+        console.error(`[revolutx] ${pair}: invalid pair format — metadata NOT cached`);
+        continue;
+      }
+
+      const raw = configEntries.find(item => `${item.base}-${item.quote}`.toUpperCase() === normalizedPair);
+      if (!raw) {
+        console.error(`[revolutx] ${pair}: not found in ${configSource!} — metadata NOT cached (fail-closed)`);
+        continue;
+      }
+
+      // Auth success is authoritative — no public fallback for individual pairs.
+      const constraints = parseAndValidatePairConfiguration(raw, pair, normalizedPair, region, configSource!);
+      if (!constraints.verified || constraints.quantityStep === null || constraints.minOrderBase === null) {
+        console.error(`[revolutx] ${pair}: constraints not verified (reasonCode=${constraints.reasonCode}) — metadata NOT cached (fail-closed)`);
+        continue;
+      }
+
+      // Cache the verified constraints.
+      const cacheKey = `${region}:${normalizedPair}`;
+      this.pairConstraintsCache.set(cacheKey, { value: constraints, expiresAt: constraints.expiresAt!.getTime() });
+
+      // Build PairMetadata exclusively from verified RevolutXPairConstraints.
+      this.pairMetadataCache.set(pair, {
+        lotDecimals: constraints.quantityPrecision ?? this.decimalPrecisionFromStepPublic(constraints.quantityStep),
+        orderMin: constraints.minOrderBase,
+        pairDecimals: constraints.pricePrecision ?? this.decimalPrecisionFromStepPublic(constraints.priceTickSize ?? constraints.quantityStep),
+        stepSize: constraints.quantityStep,
+        baseStep: constraints.quantityStep,
+        quoteStep: constraints.priceTickSize,
+        quantityStep: constraints.quantityStep,
+        minOrderBase: constraints.minOrderBase,
+        minOrderQuote: constraints.minOrderQuote,
+        maxOrderBase: constraints.maxOrderBase,
+        baseCurrency: constraints.baseCurrency,
+        quoteCurrency: constraints.quoteCurrency,
+        status: constraints.status,
+        region: constraints.region,
+        constraintsSource: constraints.source,
+        constraintsFetchedAt: constraints.fetchedAt,
+        constraintsVerified: true,
+      });
+
+      successCount++;
+      console.log(`[revolutx] ${pair}: metadata resolved — source=${constraints.source} quantityStep=${constraints.quantityStep} orderMin=${constraints.minOrderBase}`);
+    }
+
+    console.log(`[revolutx] Pair metadata loaded: ${successCount}/${pairs.length} pairs resolved`);
+
+    // Throw only if ZERO pairs resolved so checkStructuralReadiness adds a blocker.
+    // Partial failures are surfaced by per-pair hasMetadata() checks in checkRealReadiness.
+    if (successCount === 0 && pairs.length > 0) {
+      throw new Error(`REVOLUTX_METADATA_REFRESH_FAILED: no pairs could be resolved (0/${pairs.length})`);
+    }
+  }
+
+  private decimalPrecisionFromStepPublic(step: number | null): number {
+    if (step == null || !Number.isFinite(step) || step <= 0) return 8;
+    const str = step.toString();
+    if (str.includes("e-")) return parseInt(str.split("e-")[1], 10);
+    return str.includes(".") ? str.split(".")[1].length : 0;
   }
 
   getPairMetadata(pair: string): PairMetadata | null {
@@ -993,10 +1167,13 @@ export class RevolutXService implements IExchangeService {
     if (!this.initialized) throw new Error('Revolut X client not initialized');
 
     const path = `/api/1.0/orders/${orderId}`;
-    const headers = this.getHeaders('GET', path);
 
     try {
-      const response = await fetch(API_BASE_URL + path, { headers });
+      const response = await this.signedFetch({
+        method: 'GET',
+        path,
+        priority: REVOLUTX_PRIORITY.P1_RECONCILIATION,
+      });
 
       if (!response.ok) {
         if (response.status === 404) {
@@ -1123,6 +1300,10 @@ export class RevolutXService implements IExchangeService {
     symbol?: string;
     orderId?: string;
     limit?: number;
+    /** strict: los errores de consulta se propagan como excepción en lugar de
+     *  devolver [] — la reconciliación financiera exige distinguir "sin fills"
+     *  de "no se pudo consultar". Los consumidores legacy no lo pasan. */
+    strict?: boolean;
     startMs?: number;
     endMs?: number;
   }): Promise<Array<{
@@ -1163,11 +1344,13 @@ export class RevolutXService implements IExchangeService {
       if (p?.endMs) queryParams.end_date = p.endMs;
 
       const queryString = this.buildQueryString(queryParams, ['order_id', 'start_date', 'end_date', 'limit']);
-      const fullUrl = `${API_BASE_URL}${path}${queryString ? `?${queryString}` : ''}`;
-      const headers = this.getHeaders('GET', path, queryString, '');
-
       try {
-        const response = await fetch(fullUrl, { headers });
+        const response = await this.signedFetch({
+          method: 'GET',
+          path,
+          queryString,
+          priority: REVOLUTX_PRIORITY.P1_RECONCILIATION,
+        });
 
         if (!response.ok) {
           if (response.status === 404) {
@@ -1175,6 +1358,7 @@ export class RevolutXService implements IExchangeService {
           }
           const errorText = await response.text();
           console.error(`[revolutx] getFills(/fills) error: ${response.status} ${errorText}`);
+          if (params?.strict) throw new Error(`REVOLUTX_FILLS_UNAVAILABLE: HTTP ${response.status}`);
           return [];
         }
 
@@ -1194,6 +1378,7 @@ export class RevolutXService implements IExchangeService {
         }));
       } catch (error: any) {
         console.error(`[revolutx] getFills(/fills) exception:`, error.message);
+        if (params?.strict) throw error instanceof Error ? error : new Error(String(error));
         return [];
       }
     };
@@ -1244,6 +1429,7 @@ export class RevolutXService implements IExchangeService {
         });
       } catch (error: any) {
         console.error(`[revolutx] getFills error for ${params.symbol}:`, error.message);
+        if (params?.strict) throw error instanceof Error ? error : new Error(String(error));
         return [];
       }
     }
@@ -1321,7 +1507,6 @@ export class RevolutXService implements IExchangeService {
     const DEFAULT_START = new Date('2020-01-01T00:00:00Z').getTime();
     const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
     // Per-page/window RL retry delays (ms): 10s → 30s → 60s → 120s
-    const REVOLUT_RL_DELAYS = [10_000, 30_000, 60_000, 120_000];
     const INTER_PAGE_DELAY_MS = 1_000;
 
     const startMs = params?.startMs || DEFAULT_START;
@@ -1373,27 +1558,19 @@ export class RevolutXService implements IExchangeService {
         const orderedKeys = ['symbols', 'states', 'types', 'start_date', 'end_date', 'cursor', 'limit'];
         const path = '/api/1.0/orders/historical';
         const queryString = this.buildQueryString(queryParams, orderedKeys);
-        const fullUrl = `${API_BASE_URL}${path}${queryString ? `?${queryString}` : ''}`;
-        const headers = this.getHeaders('GET', path, queryString, '');
-
-        // Per-page RL retry — keeps cursor/window unchanged, never resets
-        let rlAttempt = 0;
         let pageFetched = false;
 
         while (true) {
           try {
-            const response = await fetch(fullUrl, { headers });
+            const response = await this.signedFetch({
+              method: 'GET',
+              path,
+              queryString,
+              priority: REVOLUTX_PRIORITY.P3_HISTORY,
+            });
 
             if (!response.ok) {
               const errorText = await response.text();
-              const isRL = response.status === 429;
-              if (isRL && rlAttempt < REVOLUT_RL_DELAYS.length) {
-                const delay = REVOLUT_RL_DELAYS[rlAttempt];
-                console.warn(`[revolutx] Rate limit on window ${new Date(windowStart).toISOString()}. Retry ${rlAttempt + 1}/${REVOLUT_RL_DELAYS.length} in ${delay / 1000}s…`);
-                await new Promise(r => setTimeout(r, delay));
-                rlAttempt++;
-                continue;
-              }
               console.error(`[revolutx] getHistoricalOrders error: ${response.status} ${errorText}`);
               windowFailed = true;
               break;
@@ -1452,14 +1629,6 @@ export class RevolutXService implements IExchangeService {
 
             break;
           } catch (error: any) {
-            const isRL = error.message?.includes("429") || error.message?.toLowerCase().includes("rate limit");
-            if (isRL && rlAttempt < REVOLUT_RL_DELAYS.length) {
-              const delay = REVOLUT_RL_DELAYS[rlAttempt];
-              console.warn(`[revolutx] Exception rate limit on window ${new Date(windowStart).toISOString()}. Retry ${rlAttempt + 1}/${REVOLUT_RL_DELAYS.length} in ${delay / 1000}s…`);
-              await new Promise(r => setTimeout(r, delay));
-              rlAttempt++;
-              continue;
-            }
             console.error(`[revolutx] getHistoricalOrders exception in window ${new Date(windowStart).toISOString()}: ${error.message}`);
             windowFailed = true;
             break;

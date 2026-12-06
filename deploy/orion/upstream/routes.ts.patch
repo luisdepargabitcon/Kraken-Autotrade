@@ -1,0 +1,38 @@
+--- a/server/routes.ts
++++ b/server/routes.ts
+@@ -200,7 +200,34 @@ export async function registerRoutes(
+     console.log('[startup] Institutional DCA routes registered');
+   } catch (e: any) {
+     console.error('[startup] Failed to register Institutional DCA routes:', e?.message || e);
+   }
+ 
++  // ORIÓN — aplicación de observación de solo lectura. El enforcement va
++  // ACOTADO a /api/orion/*: el resto de rutas conserva el comportamiento
++  // previo (el BFF autentica; el upstream no exige sesión en rutas legacy).
++  // Avisos/push opt-in vía ORION_NOTIFICATIONS=1 (etapa C); sin el flag el
++  // arranque no instancia productor, scan ni dispatcher.
++  try {
++    const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
++    const { createAuthV2Enforcement } = await import('./services/authV2/authV2Enforcement');
++    const { getAuthV2Service } = await import('./services/authV2/authV2Runtime');
++    const orionEnforcement = createAuthV2Enforcement({
++      service: await getAuthV2Service(),
++      gatewayAuthority: configuredGatewayAuthority(),
++    });
++    app.use((req: any, res: any, next: any) =>
++      req.path.startsWith("/api/orion/") ? orionEnforcement(req, res, next) : next());
++    const { setupOrion } = await import('./services/orion/orionSetup');
++    const { db } = await import('./db');
++    const { notifications } = await setupOrion(app, {
++      db,
++      resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
++      notificationsEnabled: process.env.ORION_NOTIFICATIONS === '1',
++      vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
++    });
++    console.log(`[startup] ORION routes registered (notifications ${notifications ? 'enabled' : 'read-only'})`);
++  } catch (e: any) {
++    console.error('[startup] Failed to register ORION routes:', e?.message || e);
++  }
+   // Register IDCA Hybrid Intelligent Layers routes
+   try {
+     const { registerIdcaHybridRoutes } = await import('./routes/idcaHybrid.routes');

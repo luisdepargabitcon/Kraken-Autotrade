@@ -1,0 +1,19 @@
+DB desechable de esta ejecución: restore_check_098_1796413628_1029816012
+origen=11281084899B requerido≈13221044KB libre_host=142797184KB
+libre_CONTAINER_TMP=142797184KB requerido≈13221044KB
+
+== pg_dump -Fc krakenbot_staging -> krakenbot-staging-db:/tmp/orion_pgcheck_1796413628_1029816012/backup.dump ==
+dump (contenedor) OK: 4467939725 bytes, 302 tablas, sha256=ddeaf3684b536e91845e0237a977dbf55cd295ab63f9a9f704335704abbc023d
+copia al host verificada: sha256=ddeaf3684b536e91845e0237a977dbf55cd295ab63f9a9f704335704abbc023d
+libre_PGDATA=134070232KB requerido≈18456911KB
+
+== CREATE DATABASE restore_check_098_1796413628_1029816012 ==
+CREATE DATABASE
+restauración verificada: institutional_dca_cycles=49, tablas=144 en ambas
+
+== DROP DATABASE restore_check_098_1796413628_1029816012 + verificación de ausencia ==
+DROP DATABASE
+
+== Limpieza y verificación de ausencia de los temporales propios del contenedor ==
+
+== ENSAYO COMPLETO — backup host: /opt/krakenbot-staging/backups/staging_pre_098_20261204_202716.dump sha256=ddeaf3684b536e91845e0237a977dbf55cd295ab63f9a9f704335704abbc023d (base desechable restore_check_098_1796413628_1029816012 y temporales del contenedor borrados y verificados ausentes) ==

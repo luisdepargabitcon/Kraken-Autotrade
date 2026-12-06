@@ -20,6 +20,7 @@
 
 import { db } from "../../db";
 import { sql } from "drizzle-orm";
+import { normalizeCandleTimestampMs, getCandleCloseTimeMs } from "../spot/candleTimestamp";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +32,10 @@ export interface OHLCV {
   close: number;
   volume: number;
   isClosed?: boolean; // Opcional: indica si la vela está cerrada
+}
+
+export interface StoredCandlePoint extends OHLCV {
+  fetchedAt: number | null;
 }
 
 export interface CandleRecord extends OHLCV {
@@ -93,9 +98,18 @@ export async function upsertCandles(
     let inserted = 0;
     
     for (const candle of candles) {
-      const openTime = new Date(candle.time);
-      const closeTime = candle.isClosed 
-        ? new Date(candle.time + getTimeframeMs(timeframe) - 1)
+      // FASE 4: normalize sec/ms timestamp at repository boundary.
+      // Kraken returns seconds; DB stores Date (ms). Without normalization,
+      // seconds produce 1970-era dates.
+      const openMs = normalizeCandleTimestampMs(candle.time);
+      if (openMs === null) {
+        // Skip invalid candle instead of persisting corrupt 1970 rows.
+        continue;
+      }
+      const openTime = new Date(openMs);
+      const closeMs = getCandleCloseTimeMs(openMs, timeframe);
+      const closeTime = candle.isClosed && closeMs !== null
+        ? new Date(closeMs - 1)
         : null;
       
       // Upsert usando INSERT ... ON CONFLICT
@@ -169,6 +183,48 @@ export async function getRecentCandles(
     
   } catch (error) {
     console.error(`[MarketCandleRepository] Error getting recent candles for ${pair}/${timeframe}:`, error);
+    return [];
+  }
+}
+
+/**
+ * Obtiene velas recientes de un proveedor concreto sin mezclar fuentes.
+ * Incluye fetched_at original para que los fallback no reetiqueten su recepción.
+ */
+export async function getRecentCandlesBySource(
+  pair: string,
+  timeframe: string,
+  source: string,
+  limit: number = 100,
+): Promise<StoredCandlePoint[]> {
+  try {
+    const result = await db.execute(sql`
+      SELECT 
+        EXTRACT(EPOCH FROM open_time) * 1000 as time,
+        open, high, low, close, volume,
+        is_closed,
+        EXTRACT(EPOCH FROM fetched_at) * 1000 as fetched_at
+      FROM market_candles
+      WHERE pair = ${pair} 
+        AND timeframe = ${timeframe}
+        AND source = ${source}
+        AND is_closed = TRUE
+      ORDER BY open_time DESC
+      LIMIT ${limit}
+    `);
+
+    return result.rows.map(row => ({
+      time: Number(row.time),
+      open: Number(row.open),
+      high: Number(row.high),
+      low: Number(row.low),
+      close: Number(row.close),
+      volume: row.volume == null ? 0 : Number(row.volume),
+      isClosed: Boolean(row.is_closed),
+      fetchedAt: row.fetched_at == null ? null : Number(row.fetched_at),
+    })).reverse();
+  } catch (error) {
+    console.error(`[MarketCandleRepository] Error getting recent candles for ${pair}/${timeframe}/${source}:`, error);
     return [];
   }
 }
@@ -411,6 +467,7 @@ function getTimeframeMs(timeframe: string): number {
 export const MarketCandleRepository = {
   upsertCandles,
   getRecentCandles,
+  getRecentCandlesBySource,
   getCandlesSince,
   getLatestCandle,
   getCoverage,

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07131e">
+<title>ORIÓN</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/orion.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="top-inner">
+      <div class="identity"><span class="glyph">◈</span><span>ORIÓN</span></div>
+      <div class="top-actions">
+        <button id="btn-notifs" class="circle-button" aria-label="Avisos" hidden>◔<span class="badge" id="notif-badge" hidden></span></button>
+        <button id="btn-config" class="circle-button" aria-label="Configuración" hidden>⚙</button>
+      </div>
+    </div>
+  </header>
+  <main class="main" id="main">
+    <!-- Vinculación -->
+    <section class="screen on" id="scr-pair">
+      <p class="eyebrow">Acceso privado</p>
+      <h1 class="title">Vincular este dispositivo</h1>
+      <p class="lead">Introduce tu código personal permanente. ORIÓN es de solo lectura: jamás ejecuta operaciones.</p>
+      <div id="pair-box">
+        <label class="fl" for="pair-server">Servidor</label>
+        <input id="pair-server" class="inp" autocomplete="url" inputmode="url" spellcheck="false">
+        <label class="fl" for="pair-code">Código personal</label>
+        <input id="pair-code" class="inp" autocomplete="off" inputmode="text" spellcheck="false" type="password" placeholder="••••••••">
+        <button class="btn" id="pair-submit">Vincular</button>
+        <p class="note">El código nunca se muestra ni se registra en pantalla tras vincular. La vinculación crea una sesión cifrada y revocable de este dispositivo.</p>
+        <div id="pair-error" class="inline-alert" hidden></div>
+      </div>
+    </section>
+    <!-- Inicio -->
+    <section class="screen" id="scr-home"></section>
+    <!-- IDCA -->
+    <section class="screen" id="scr-idca"></section>
+    <!-- Mercado -->
+    <section class="screen" id="scr-market"></section>
+    <!-- Fiscal -->
+    <section class="screen" id="scr-fiscal"></section>
+  </main>
+  <nav class="bottom" id="nav" hidden>
+    <button data-go="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M6 10.5V20h12v-9.5"/></svg>Inicio</button>
+    <button data-go="idca"><svg viewBox="0 0 24 24"><path d="M4 18 10 12l4 4 6-9"/><path d="M20 7v4h-4"/></svg>IDCA</button>
+    <button data-go="market"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M6 16v-5M11 16V8M16 16v-7M21 16V5"/></svg>Mercado</button>
+    <button data-go="fiscal"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Fiscal</button>
+  </nav>
+  <footer class="footer">ORIÓN — observación privada · solo lectura</footer>
+</div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

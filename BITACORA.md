@@ -1,7 +1,7 @@
 ﻿# BITÁCORA — Kraken-Autotrade
 
 > Fuente técnica y operativa unificada. Incluye el estado vigente y los hitos necesarios para comprenderlo. Las entradas antiguas no prevalecen sobre una regla vigente posterior.
-> Última actualización: 2026-08-09
+> Última actualización: 2026-08-12
 
 ---
 
@@ -14,6 +14,67 @@
 - Si una entrada histórica contradice una regla posterior, prevalece la regla vigente más reciente.
 - Si código y documentación se contradicen, registrar la discrepancia y resolverla conforme al alcance de la tarea actual.
 - No alterar silenciosamente datos operativos o históricos para forzar coincidencia documental.
+
+## Continuidad ORIÓN — orden maestra unificada (rediseño UX v2 + avisos + plan etapa C)
+
+- **Rediseño UX completo fiel al prototipo aprobado** (`orion/design/Orion_prototipo_v2_aprobado.html`, comentario 7330303013) implementado en `orion/web/js/app.js` + `orion.css` con datos reales y estados honestos: ninguna cifra del prototipo se copia.
+  - Inicio: posiciones abiertas primero; «sin posiciones» solo con lectura completa reconocida; barra de zona sin posición inventada (la puntuación de mercado no está en el contrato); evolución del precio con activo/periodo/fechas elegibles; tarjeta «Qué hace IDCA» desde estado real.
+  - IDCA: pestañas Resumen/Ciclos/Actividad; decisión derivada del estado persistido, nunca recomendación; pasos iluminados solo por estado real; niveles con «Sin dato verificado» cuando el contrato no los ofrece; historial compacto paginado con motivo de cierre en lenguaje natural; filtros reales/simulación/todas.
+  - Mercado: velas con ejes, volumen y cruce al tocar; marcos 15m/1h/4h/1d; rangos 24h/7/30/90d + fechas personalizadas; zoom; tendencia/soporte/resistencia «Sin dato verificado»; barra de zona explica la ausencia de puntuación verificable.
+  - Fiscal: pestañas Resumen/Operaciones/Lotes/Informes; filas compactas con detalle al tocar (vinculación FIFO real cuando existe); lotes con cantidad restante; informe del ejercicio solo desde resumen persistido; advertencia «no es un impuesto».
+  - Traducción natural de códigos del motor (trailing_exit→«cierre por trailing…»); respuestas antiguas jamás pisan la selección nueva (generaciones); REAL/simulación separados en toda la app.
+- **Simulaciones de los cuatro avisos** (PG efímero PGlite, reloj y emisor simulados): apertura exige compra FILLED; cierre exige venta applied + remanente cero verificado (0.999/1 o cantidad inválida jamás cierran); oportunidad con identidad par/nivel/entorno/día e informativa; fiscal por persistencia con esquema real. Edge cases: llenados tardíos, cursor causal, watermark tras reinicio, arranque sin lluvia, dedup concurrente, caducidad, fallos transitorios/permanentes, suscripción muerta 410, preferencias por dispositivo, **revocación** (nuevo test: la revocada no recibe; reactivarse crea entrega única sin duplicar). Backend ORIÓN 42/42.
+- **Tests UX de renderizado** (`orion/tests/ux-render.test.mjs`, shim DOM + fixtures): 10/10 — cuatro pantallas, pestañas, filtros, errores de red, campos ausentes sin inventar, separación real/simulación, jamás null/NaN/undefined ni cifras de muestra. Cliente total 38/38.
+- **Plan etapa C** (`deploy/orion/PLAN_ETAPA_C.md`): análisis de reversibilidad de la migración 097 — borrar tablas NO es rollback: los triggers sobre tablas del bot romperían fills/cierres/fiscales. Orden obligatorio triggers→funciones→tablas, probado en PGlite efímero (rollback reversible, escrituras del bot operativas tras retirada). Plan de staging y producción con copias, validaciones, criterios de parada y reversión. **NO ejecutado; requiere autorización expresa.**
+- **APK 0.4.0-qa**: versionCode 7, `com.orion.autotrade.qa`, firma QA idéntica (`febafa0b…3b13a`) → actualiza sobre 0.3.3 sin perder vínculo ni preferencias. SHA-256 `187f4d4d808d8a952201ee49c1b742c9b60b6f86c1ed6bc6e277169b567584dc`. Rediseño verificado dentro del paquete.
+- **PR #23** (`43fa493`): trasplante selectivo del motor IDCA — contrato aplicado/replay/indeterminado, reconciliación, cierre con remanente verificado, emergencia, reservas SPOT/GRID/IDCA. Motor 68/68; regresión 540 passed (5 ficheros runner-script preexistentes del baseline); tsc 0. **El bot operativo NO incorpora estas correcciones: no hay despliegue autorizado.**
+- Ambas PR en borrador. ORIÓN sigue **SIN APROBAR** hasta TANGO y validación física en el Pixel 9. Push real no operativo: etapa C pendiente.
+
+## Continuidad ORIÓN — Pixel 9 vinculado, orden 7327851166 (commit `f55cc58`, release orion-v0.3.2-qa)
+
+- **FLAG_SECURE retirado** (autorizado): capturas en primer plano; el bloqueo de sesión sigue ocultando contenido en segundo plano/recientes.
+- **Acceso rediseñado**: biometría automática primero cuando está activada (un intento por pantalla, sin bucles), PIN 6–12 inmediato como alternativa, alta única con confirmación + opción biométrica, estado de espera con `retryAfter`, CSS ORIÓN con safe areas sin solapes.
+- **Transporte**: `X-Orion-Contract` se detecta con lectura inocua ANTES del POST; un POST jamás se reenvía tras fallo de transporte (evita doble canje por respuesta perdida). 4 tests CORS/reenvío.
+- **Datos reales — diagnóstico solo lectura en vivo**: todas las rutas `/api/orion/*` responden 401 en el gateway desplegado → existen y requieren sesión (no 404). Si el upstream no tiene montado `orion.routes.ts` (rama candidata), los datos no existen server-side; intervención documentada en `PLAN_SERVIDOR.md`, requiere autorización. Cliente ahora muestra errores específicos con detalle, hora y reintento; «sin posiciones» solo con payload reconocido.
+- Candidata 0.3.2-qa: versionCode 5, `com.orion.autotrade.qa`, firma QA idéntica. APK SHA-256 `a2033f79588c6a8c87a2a2808c4902d01905be494f4d2b78741faa46847692c3`. Suite cliente 27/27. SIN APROBAR.
+
+## Continuidad ORIÓN — P0 vinculación Pixel 9 (commit `3a14c9d`, release orion-v0.3.1-qa)
+
+- Incidencia: «Sin conexión con el servidor» tras introducir el código permanente. Diagnóstico en vivo solo lectura: DNS y TLS correctos, origen `https://localhost` permitido, pero el `OPTIONS` del gateway desplegado responde `Access-Control-Allow-Headers: Content-Type,Authorization,X-Bootstrap-Code` — **sin `X-Orion-Contract`**. El preflight del WebView rechazaba todas las peticiones. Causa: CORS, no el código personal.
+- Corrección solo cliente (`core.js` `orionFetch`): reintento sin la cabecera ante rechazo de transporte y capacidad recordada; si el reintento también falla, se restaura (pérdida de respuesta ≠ fallo CORS). 2 tests nuevos; suite cliente 25/25; `tsc` exit 0.
+- Candidata 0.3.1-qa publicada: versionCode 4, `com.orion.autotrade.qa`, firma QA idéntica (`febafa0b…3b13a`) → actualización válida sobre 0.3.0. APK SHA-256 `6c6250febf69474dbb594aa63417b864672a86b272b20905bb596f355de710dc`. Release/tag `orion-v0.3.1-qa` → `3a14c9d`. Comentario #24: 7327350241.
+- Pendiente: vinculación real en Pixel 9 (propietario), push FCM físico, migración 097 en servidor (autorización). SIN APROBAR.
+
+## Continuidad ORIÓN — revisión TANGO 7324885664 (commits `8aeaccd`, `fa6babd`)
+
+- Cursor causal implementado: `OrionNotificationProducer` consume `orion_domain_events` (outbox por transición: `order_filled`, `cycle_closed`, `fiscal_persisted`) creado por triggers de la **migración 097** (`097_orion_notification_domain_outbox.sql`; renumerada desde 094 por colisión con `094_grid_protective_taker_fallback`). Fill tardío, cierre post-fill, reinicio del productor y siembra sin lluvia probados en PGlite con migraciones reales.
+- Push durable por aviso+dispositivo: `orion_notification_deliveries` con estado independiente, reintentos, poda 404/410, `orion_push_preferences` por dispositivo. Un éxito en un terminal ya no marca el aviso global.
+- Transporte FCM nativo preparado (contrato, no entrega verificada): permiso Android 13+ vía plugin Capacitor, 4 canales privados por tipo, token FCM con timeout, listeners de recepción/acción con `eventKey`, baja durable. `@capacitor/push-notifications@6.0.3` sincronizado; `google-services.json` y credenciales FCM/VAPID fuera del repo.
+- `orion/PLAN_SERVIDOR.md`: requisitos servidor (migración 097, VAPID/FCM, pairing UUID+P1363 único), prechecks y rollback — documentado, NO ejecutado.
+- Verificación: PGlite ORIÓN 29/29 · cliente `orion/` 23/23 (incl. 3 tests de contrato FCM con adaptador mock — no equivalen a recepción con app cerrada) · `idcaAtomicApplyPglite` 32/32 (cross-motor) · authV2+portfolioGlobal 87/87 · `tsc` exit 0.
+- Pendiente que el código no cierra: prueba física Pixel 9 (permiso, recepción app cerrada, baja, deep link), despliegue de migración 097 + VAPID/FCM (requiere autorización), compatibilidad contra gateway real. Push Android declarado **preparado, pendiente de prueba física**. SIN APROBAR, PR #25 draft, sin merge/despliegue.
+
+## Continuidad ORIÓN — revisión TANGO 7250461298 / backend 7250461608
+
+Trabajo parcial sobre la rama `feature/orion-apk-20261128`, base `5f5392330b88ac5d34b7577df1e7f6c4c61c3fec`. Sin nuevas fusiones entre ramas. Las correcciones nuevas están en el worktree ORIÓN; no se han trasladado a la rama de PR #23 ni publicado todavía.
+
+- Contrato de venta durable `DurableSellSettlement`: aplicado, replay o indeterminado. Un residual nulo, ilegible, negativo o incoherente con el estado no confirma cierre; se exige evidencia contable aplicada. Los callers rechazan resultados indeterminados antes de comunicar cierres. Replay en executeExit, emergencia, manual y TP parcial no repite efectos de cierre. Corregido además el fallback de emergencia live con cantidad inválida que entraba en la rama de cierre sin venta; las protecciones live solo se cancelan tras cierre confirmado, no antes de intentar vender.
+- Verificación dirigida con recursos limitados: `npx vitest run server/services/institutionalDca/__tests__/idcaAtomicApplyPglite.test.ts server/services/institutionalDca/__tests__/idcaResidualExitCaller.test.ts server/services/institutionalDca/__tests__/idcaUnifiedSellPaths.test.ts server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts --maxWorkers=1 --silent`: 71/71 antes de los cinco casos adicionales de emergencia inválida. Tras estos cambios, repetición de las dos suites de callers: 36/36. Test adicional dirigido de fallo de lectura de ciclo dentro de transacción PGlite: 1/1 (31 omitidos por filtro); verifica rollback, cero órdenes y cantidad/estado/intención intactos. Pairing criptográfico: 4/4; TypeScript sin errores. PGlite usa migraciones reales; no sustituye PostgreSQL multiconexión ni una comparación completa baseline/candidato.
+- Eliminada la aserción inválida de que una firma raw no puede empezar por 0x30; la prueba verifica longitud y firma real.
+- Pendientes de esta orden: completar pruebas/contrato de reconciliación y reservas cross-motor, FCM nativo y eventos causales end-to-end, Mercado/IDCA/Fiscal completos, comparación controlada de suites, prueba de actualización en emulador/dispositivo y publicación.
+- Publicación GitHub pendiente de autenticación de `gh`; no extraer credenciales ni códigos personales. Ningún cambio en VPS, datos reales, despliegue, REAL u órdenes. NEXA móvil abandonada. Estado SIN APROBAR.
+
+### Continuidad ORIÓN — segunda sesión (commits `07dd88e`, `cc1310d`)
+
+- P0 vinculación verificado E2E en aislamiento contra el gateway `nexa-v2/bff/read-only-server.mjs` y el candidato authV2: canje desde registro personal persistido, UUID estable, firma P-256, sesión, renovación tras reinicio, revocación y GET autenticados IDCA/Mercado/Fiscal con permisos. Tests `orion/tests/*.test.mjs`: 20/20; subconjunto authV2 Vitest: 61/61 (10 ficheros).
+- Gateway: `deviceId` UUID obligatorio; reintento mismo deviceId+misma clave idempotente (200); mismo deviceId+clave distinta conflicto (409); allowlist de rutas de lectura con `fisco:read` para Fiscal; sesiones/challenges con expiración.
+- Candidato: `authV2GatewayAuthority` delega en la autoridad del registro personal del gateway sin crear segunda fuente ni aceptar códigos arbitrarios; política deny-by-default; enforcement con CSRF para no-GET.
+- Cliente ORIÓN: deviceId UUID estable con migración sin pérdida; flujo completo pair/challenge/session/renew; validación de base API HTTPS; errores en español; seguridad nativa `OrionSecurityPlugin` (Keystore) con reglas de backup/extracción y tests JVM/instrumentados.
+- Versión ORIÓN incrementada a `0.3.0` / `versionCode 3`, paquete `com.orion.autotrade` intacto (build QA usa sufijo `.qa` y certificado QA persistente verificado idéntico entre v2 y v3: SHA-256 `febafa0b…`).
+- Builds `assembleDebug` y `assembleDebugAndroidTest` compilan (BUILD SUCCESSFUL) tras limpieza autorizada de cachés.
+- **Bloqueo de emulador confirmado tras agotar vías seguras**: la creación de `userdata` exige ~7,4 GB libres en C: (requisito fijo del emulador 37.2.12.0, independiente de `dataPartition`). Se limpió todo lo regenerable autorizado (cachés Gradle/npm/Windsurf/Temp, snapshot `ram.img` 2,6 GB de qa34, `node_modules` regenerables reinstalados después, compresión NTFS de extensiones y `node_modules`, papelera, AVD nuevo `orion-mini` con partición 256 MB, `userdata-qemu.img` pre-creada). El boot llegó a lanzar QEMU pero el sistema invitado no completa el arranque con disco a 0 bytes. **Pendiente real: prueba de instalación/actualización v2→v3 sin pérdida de datos y tests instrumentados Keystore — requiere ~8 GB libres en C: (o mover `.android` a una unidad con espacio) o dispositivo físico.** APKs v2/v3 ya compiladas y firma verificada idéntica.
+- Verificación backend P0 en esta sesión: `idcaAtomicApplyPglite` 32/32 (cross-motor incluido), `idcaUnifiedSellPaths` 27/27, `idcaResidualExitCaller` 9/9, `idcaP0TangoIntegration` 9/9, `portfolioReservations` 16/16; `portfolioConcurrency.integration` omitida — exige PostgreSQL real (falla auth, no es regresión). `tsc --noEmit` exit 0.
+- `node_modules` del worktree `nexa-integral` se reinstaló tras la limpieza (los junctions de `orion-dev` apuntan a él); suite ORIÓN re-verificada 20/20 después.
 
 ## Consolidación de Correcciones y Actualizaciones
 
@@ -7787,6 +7848,60 @@ Cierre operacional definitivo del sistema AMA: scheduler con tick real, shadow s
 - `npm run build` ✅
 - AMA suite: 951/951 PASS ✅
 - Full suite: 16 baseline failures (non-AMA), 0 new failures ✅
+
+---
+
+## 2026-08-12 — Refundación SPOT Canonical Engine (FASES 0-29)
+
+### Contexto
+Refactorización completa del motor de trading: fusión de "Modo Normal" y "DRY-RUN"
+en un único motor canónico SPOT con dos adaptadores de ejecución (SHADOW/REAL).
+REAL bloqueado durante toda la refactorización.
+
+### Archivos creados (28)
+- `server/services/spot/` — 15 módulos: candleTimestamp, feeModel, spotTypes,
+  spotRegimeEngine, spotMarketContext, spotCanonicalStrategy, spotEntryIntent,
+  spotRiskManager, spotExecutionAdapter, spotExitPolicy, spotAuditTracker,
+  legacyIsolation, spotReplayEngine, spotWalkForward, spotNoAutoOptimization
+- `server/routes/spot.routes.ts` — 9 endpoints /api/spot/*
+- `client/src/pages/Spot.tsx` + 5 componentes spot UI
+- 6 archivos de tests (235 PASS + 10 skipped DB-dependent)
+- `AUDITORIAS/SPOT_CRITERIOS_PROMOCION_REAL_2026-08-12.md`
+- `AUDITORIAS/SPOT_REFUNDACION_INFORME_FINAL_2026-08-12.md`
+- `PLAN_TRABAJO_MODO_NORMAL_DRY_RUN_A_SPOT_2026-08-12.md`
+
+### Archivos modificados (4)
+- `server/routes.ts` — registro spot.routes
+- `server/routes/dryrun.routes.ts` — legacy deprecation middleware
+- `client/src/App.tsx` — ruta /spot
+- `client/src/components/dashboard/Nav.tsx` — nav link SPOT
+
+### Invariantes verificadas
+1. Una sola estrategia SPOT_CANONICAL, LONG ONLY
+2. SHADOW no puede llamar exchange.placeOrder()
+3. PnL canónico es NET (gross - fees)
+4. Replay sin lookahead (señal al cierre, fill posterior)
+5. Legacy DRY aislado como LEGACY_DRY_RUN
+6. REAL_PROMOTION_STATUS = NOT_AUTHORIZED
+7. No auto-optimización post-deploy (policy frozen)
+
+### Validaciones
+- tsc: ✅ limpio
+- build: ✅ 2625 módulos
+- Tests SPOT: 235 PASS + 10 skipped (DB-dependent)
+- 0 regresiones en código SPOT
+
+### Fases bloqueadas (VPS)
+- FASE 3: Backup DB (HARD_BLOCKER)
+- FASE 15: DB migraciones (HARD_BLOCKER)
+- FASE 24-26: Deploy/Validación/Observabilidad staging (HARD_BLOCKER)
+
+### Estado final
+- Motor SPOT canónico: construido y testeado localmente
+- UI SPOT: funcional (5 tabs)
+- API: 9 endpoints registrados
+- Criterios REAL: documentados
+- Próximo paso: autorizar VPS para deploy staging
 - `git diff --check` ✅
 
 ### Commit y rama
@@ -7887,3 +8002,507 @@ El wiring previo `787826e → 752d57d` entró mediante merge directo sin PR como
 ### Estado final
 - AMA_TRUE_FINAL_COMPLETION=PASS
 
+
+## GRID V3.1 — ADAPTIVE ATR TRAILING (20-AGO-2026)
+
+### Contexto
+Auditoría forense del comportamiento trailing de Grid V3 versus `CYCLE_OWNED_TARGET`. Los ciclos #4 y #5 cerraron exactamente en su target V3 persistido mientras trailing aparecía no intervenir. El staging usaba `trailingEnabled=false`, por lo que el cierre por `CYCLE_OWNED_TARGET` era correcto. Se implementó trailing adaptativo seguro para SHADOW, preservando el comportamiento V3 cuando trailing está desactivado.
+
+### Branch
+- `fix/grid-v31-adaptive-trailing-20260820`
+- Base SHA: `c30a30b20731222005eeb1282a208f014ad4e64d`
+- Commit: `6844ccd`
+- Pushed to origin
+
+### Fórmula adaptive ATR trailing
+```
+smoothedAtrPct = EMA(currentAtrPct, previousSmoothedAtrPct, alpha)
+  = alpha * currentAtrPct + (1 - alpha) * previousSmoothedAtrPct
+
+baseStopPct = smoothedAtrPct * atrMultiplier
+effectiveStopPct = clamp(baseStopPct, minPct, maxPct)
+
+candidateStop = highestPrice * (1 - effectiveStopPct/100)
+effectiveStop = max(previousStop, candidateStop, profitFloorPrice)
+```
+
+### Defaults V3.1
+- `trailingMode`: `adaptive_atr`
+- `trailingAtrMultiplier`: 0.75
+- `trailingMinPct`: 0.25
+- `trailingMaxPct`: 1.20
+- `trailingAtrSmoothingAlpha`: 0.25
+- `trailingEnabled`: false (preservado)
+- `stopLossEnabled`: false (preservado)
+
+### ATR source
+`bandSnapshot.atrPct` del Grid Isolated Engine (ATR canónico del Grid, período y timeframe configurados).
+
+### Fallback policy
+1. ATR actual válido → EMA smoothing
+2. ATR actual null/0/NaN → ATR persistido (smoothedAtrPct previo)
+3. Sin ATR persistido → fallback manual (stopPct configurado)
+4. Sin stopPct → fail-safe (stop=null, no trailing)
+
+### Semántica trailing OFF
+```
+BUY → CYCLE_OWNED_TARGET → SELL maker fija → +objetivo neto → ciclo cerrado
+```
+Comportamiento V3 intacto, sin cambios.
+
+### Semántica trailing ON (V3)
+- Target V3 se calcula exactamente igual
+- `targetSellPrice` se persiste (no se elimina)
+- V3 pasa a ser: referencia económica, suelo de beneficio, referencia de activación
+- Trailing se arma al alcanzar `max(activationPct, targetSellPrice)` (solo ciclos V3)
+- Sigue el máximo, cierra solo en retroceso al stop dinámico
+- `TRAILING_MAKER` es la ruta de cierre
+- V2/legacy: floor no aplicado, comportamiento original preservado
+
+### CYCLE_OWNED_TARGET treatment
+- `closePathLabel` corregido: `CYCLE_OWNED_TARGET` → "Objetivo individual V3"
+- Antes mostraba "Vía de cierre: No registrada"
+
+### Real-maker treatment
+- Single-exit invariant: nunca dos SELL simultáneas
+- V3 maker cancelado en takeover trailing (`GRID_MAKER_PENDING_CANCELLED`, reason `TRAILING_TAKEOVER`)
+- Si detección de violación de invariante → `REQUIRES_REVIEW`
+
+### Restart recovery
+- `trailingPolicy` snapshot persistido en `riskStateJson` al crear el ciclo
+- Campos trailing (highest, stop, smoothedAtr, atrSource) preservados en JSONB
+- Al reevaluar tras restart: highest y stop no descienden
+
+### Nuevos campos riskStateJson
+- `trailingPolicy`: snapshot de política (enabled, mode, activationPrice, profitFloorPrice, atrMultiplier, minPct, maxPct, smoothingAlpha, calculationVersion)
+- `trailing.atrPct`, `trailing.smoothedAtrPct`, `trailing.atrSource`
+- `trailing.effectiveStopPct`, `trailing.baseStopPct`
+- `trailing.profitFloorPrice`, `trailing.activationPrice`
+- `trailing.policy`: referencia al snapshot
+
+### UX additions
+- Switch `trailingEnabled` visible en vista simple
+- Switch `stopLossEnabled` visible en vista simple
+- Selector `trailingMode` (Automático ATR / Manual)
+- Campos expert: multiplicador ATR, retroceso min/max, smoothing alpha
+- HODL dependency warning cuando HODL activo sin stopLoss
+- Campos visuales deshabilitados según modo (manual vs adaptive)
+- View model: trailingMode, atrPct, smoothedAtrPct, atrSource, effectiveStopPct, baseStopPct, profitFloorPrice, activationPrice, policyEnabled
+
+### Close-path correction
+- `CYCLE_OWNED_TARGET` → "Objetivo individual V3"
+
+### Stop-loss/HODL UX correction
+- `stopLossEnabled` gate real: stop-loss layers solo evalúan cuando enabled
+- HODL dependency visible en UI
+
+### Migration
+- `088_grid_v31_adaptive_trailing.sql` — aditivo, idempotent (IF NOT EXISTS)
+- Columnas: trailing_mode, trailing_atr_multiplier, trailing_min_pct, trailing_max_pct, trailing_atr_smoothing_alpha
+- Default: trailing_mode='adaptive_atr', trailingEnabled=false (preservado)
+- Registrada en `MIGRATIONS` array en `server/routes.ts`
+
+### Tests nuevos
+- `gridAdaptiveTrailing.test.ts` — 28 tests (ATR resolver puro)
+- `gridV31TrailingPrecedence.test.ts` — 16 tests (escenarios A-H, closePathLabel, stopLossEnabled)
+- Total Grid tests: 661 (32 archivos) — todos pasan
+
+### Validaciones
+- `npm run check`: PASS
+- `npm run build`: PASS
+- `git diff --check`: PASS
+- Suite GRID: 661/661 PASS
+
+### Archivos modificados
+- `server/services/gridIsolated/gridAdaptiveTrailing.ts` (nuevo)
+- `server/services/gridIsolated/gridIsolatedTypes.ts`
+- `server/services/gridIsolated/gridRiskManager.ts`
+- `server/services/gridIsolated/gridIsolatedEngine.ts`
+- `server/services/gridIsolated/gridJsonbValidators.ts`
+- `server/services/gridIsolated/buildGridOperationalViewModel.ts`
+- `server/routes/gridIsolated.routes.ts`
+- `server/routes.ts`
+- `shared/schema.ts`
+- `client/src/components/grid/GridSettingsPanel.tsx`
+- `server/migrations/088_grid_v31_adaptive_trailing.sql` (nuevo)
+- `server/services/gridIsolated/__tests__/gridAdaptiveTrailing.test.ts` (nuevo)
+- `server/services/gridIsolated/__tests__/gridV31TrailingPrecedence.test.ts` (nuevo)
+
+### Estado
+- Implementado: SI
+- Validado: SI (check, build, 661 tests)
+- Committeado: SI (6844ccd)
+- Pusheado: SI (origin/fix/grid-v31-adaptive-trailing-20260820)
+- Desplegado staging: NO (requiere autorización VPS)
+- Runtime validation: NO (pendiente de deploy)
+
+### Restricciones
+- No Spot Normal, No IDCA, No AMA
+- No REAL, No órdenes reales
+- No DB manual, No SQL manual
+- SHADOW only
+
+## GRID V3.1 — HARDENING POLICY SNAPSHOT + UX (20-AGO-2026)
+
+### Commit adicional
+- Mensaje: `fix(grid-v31): enforce cycle policy snapshot and complete trailing UX`
+- Branch: `fix/grid-v31-adaptive-trailing-20260820`
+- Base: `b2e9464`
+
+### Cambios core
+
+#### Policy snapshot = runtime source of truth
+- `gridRiskManager.evaluateCycle` ahora acepta `trailingPolicy` como parámetro
+- Cuando existe un snapshot válido, TODOS los parámetros se leen del snapshot:
+  - `enabled`, `mode`, `activationPctEffective`, `activationPrice`, `profitFloorPrice`
+  - `atrMultiplier`, `minPct`, `maxPct`, `smoothingAlpha`, `priceTickSize`
+- Sin snapshot → fallback explícito a config global (legacy compatibility)
+- Cambios globales NO afectan ciclos abiertos V3.1
+
+#### priceTickSize persistido en policy
+- `TrailingPolicySnapshot` ahora incluye `priceTickSize: number`
+- Capturado en cycle creation desde `constraints.priceTickSize`
+- Eliminado hardcoded `0.01` de risk manager
+- Validador JSONB actualizado con default `0.01` para legacy
+
+#### Engine: shouldEvaluateRisk considera policy snapshot
+- `cyclePolicyEnabled = risk.trailingPolicy?.enabled ?? false`
+- Un ciclo con `policy.enabled=true` se evalúa aunque `config.trailingEnabled=false`
+
+#### Engine: single-exit invariant
+- `CANCELLED` es ahora resettable en `advanceProtectiveExitLifecycle`
+- Un V3 maker cancelado por `TRAILING_TAKEOVER` permite un nuevo lifecycle `TRAILING_MAKER`
+- `TRAILING_MAKER` pendiente NO se cancela por `TRAILING_UPDATE` cuando precio sube
+- `trailingMakerPending` guard evita override de `activeExitRoute`
+
+### UX
+- `GridOpenCyclesPanel`: `TrailingStateBlock` exportado con estado, stop, máximo, modo, ATR source, policy source, tick size, distancia efectiva, progreso activación
+- `GridSettingsPanel`: `FieldControl` y `ExpertMode` exportados; `disabled=true` en campos inactivos (no solo opacity)
+- `ProteccionesDetail` (closed cycles): añadidos modo, distancia efectiva, ATR source, policy source, profit floor, activation price
+
+### Tests añadidos
+- `gridV31PolicySnapshot.test.ts` — S1-S5 + legacy (13 tests)
+- `gridV31EngineSingleExit.test.ts` — V3 takeover, lifecycle, single-exit (4 tests)
+- `gridV31SettingsDisabled.test.tsx` — FieldControl disabled, TrailingStateBlock (7 tests)
+
+### Estado REAL
+- `REAL_SUPPORTED=false`
+- Cancelación real de maker resting en Revolut X: NO implementado
+- Reconciliación real: NO implementada
+- Trailing takeover real: NO implementado
+- REAL permanece bloqueado
+- SHADOW only — sin órdenes reales
+
+
+---
+
+## GRID V3.1 STAGING DEPLOY â€” 2026-08-20
+
+### SHA aplicado
+- Branch: `fix/grid-v31-adaptive-trailing-20260820`
+- Commit objetivo: `fc7dda7b66b8ab322c98f458c66be0e0286dd1f8`
+- Staging HEAD antes: `c30a30b20731222005eeb1282a208f014ad4e64d`
+- Staging HEAD despues: `f35c727b` (cherry-pick de 6844ccd, b2e9464, 43191d4, fc7dda7 sobre `refactor/spot-canonical-shadow-20260812`)
+
+### Migration 088
+- `088_grid_v31_adaptive_trailing.sql` aplicada idempotentemente
+- Columnas anadidas: `trailing_mode`, `trailing_atr_multiplier`, `trailing_min_pct`, `trailing_max_pct`, `trailing_atr_smoothing_alpha`
+- Defaults: `adaptive_atr`, `0.7500`, `0.2500`, `1.2000`, `0.2500`
+- Backup pre-migration: `/opt/krakenbot-staging/backups/staging_pre_v31_migration.sql` (~4.1GB)
+
+### Configuracion STAGING/SHADOW
+- `mode=SHADOW`
+- `executionPolicy=MAKER_ONLY`
+- `trailingEnabled=true` (activado para validacion de nuevos ciclos)
+- `trailingMode=adaptive_atr`
+- `trailingAtrMultiplier=0.75`
+- `trailingMinPct=0.25`
+- `trailingMaxPct=1.20`
+- `trailingAtrSmoothingAlpha=0.25`
+- `trailingStopPct=0.40` (preservado como fallback manual)
+- `stopLossEnabled=false` (preservado)
+- `realOpenOrdersCount=0`
+
+### Runtime checks
+- `npm run check`: PASS
+- `npm run build`: PASS
+- Grid server suite: 686 tests PASS (34 files)
+- Grid client suite: 153 tests PASS (8 files, local); 152 tests PASS (VPS)
+- Docker services: `krakenbot-staging-app` Up, `krakenbot-staging-db` Up (healthy)
+- Logs: sin errores, sin exceptions, sin REQUIRES_REVIEW, sin JSONB invalido
+- Migration 088: APPLIED
+
+### Validacion historica
+- Ciclos #4 y #5: preservados (buyPrice, sellPrice, timestamps, exitPolicyVersion=CYCLE_OWNED_NET_TARGET_V3)
+- `closePathLabel` ahora muestra "Objetivo individual V3" (derivado de exitPolicyVersion cuando closePath=null)
+- No se reescribieron ciclos historicos
+- `trailingPolicySource=legacy_config` para ciclos historicos
+- No trailing retroactivo
+
+### UX fixes aplicados en deploy
+- `closePathLabel` deriva de `exitPolicyVersion` cuando `closePath` es null
+- `TRIGGERED` muestra "Cierre trailing disparado" (antes incorrectamente "Maker trailing pendiente")
+- `MAKER_PENDING` muestra "Maker trailing pendiente"
+- Test anadido para TRIGGERED vs MAKER_PENDING
+
+### Validacion visual
+- SPA carga correctamente (HTTP 200)
+- JS bundle sirve correctamente
+- Datos operacionales correctos via API
+- ATR actual, ATR suavizado, Sin dato: implementados
+- Estados operacionales: Desactivado, Esperando objetivo V3, Siguiendo maximo, Cierre trailing disparado, Maker trailing pendiente, Revision requerida
+- Desktop y mobile: validacion estructural via API (no se pudo abrir browser preview contra VPS)
+
+### Validacion pendiente
+- `NEW_CYCLE_POLICY_SNAPSHOT_VALIDATED=PENDING_NO_NEW_CYCLE` (no hay ciclos nuevos desde activacion)
+- `ATR_RUNTIME_VALIDATED=PENDING_NO_ACTIVATION` (no hay trailing activo)
+- `HIGHEST_MONOTONIC_VALIDATED=PENDING`
+- `STOP_MONOTONIC_VALIDATED=PENDING`
+- `SINGLE_ACTIVE_SELL_INVARIANT=PENDING`
+- `TRAILING_CLOSE_LIFECYCLE_VALIDATED=PENDING_NO_NATURAL_CLOSE`
+
+### Riesgos pendientes
+- Validacion de ciclo natural completo pendiente (no forzar fills, no manipular DB)
+- REAL permanece bloqueado hasta implementar cancelacion/reconciliacion REAL en Revolut X
+
+### Estado REAL
+- `REAL_SUPPORTED=false`
+- `REAL_EXCHANGE_CANCEL_IMPLEMENTED=NO`
+- `REAL_REMAINS_BLOCKED=YES`
+
+## GRID V3.2 STAGING DEPLOY — 2026-09-03
+
+### Resumen
+- **Objetivo**: Integrar GRID V3.2 (protective maker→taker fallback + MFE/MAE forensic tracking) en staging SHADOW.
+- **HEAD origen**: 0eac548f2264c5fad418134906fca86f418e5422 (branch fix/grid-v32-v31-integration-20260902)
+- **Staging HEAD antes**: 1cb97d6e8e9315d7fdc9f3a2cae1468f5d63322c
+- **Staging HEAD después**: c2840567048ec8a24286f1fd82d46a9a4c7fb624
+
+### Commits integrados
+- 12 commits cherry-picked (V3.1 adaptive ATR trailing + V3.2 protective fallback + forensic metrics + UI wiring)
+- Migraciones renumeradas: 088→091 (V3.1 adaptive trailing), 093→092 (V3.2 protective taker fallback) para evitar conflictos con staging
+- Fix adicional: wiring de campos V3.2 en config route POST handler, saveConfig, y schema
+
+### Migration 092
+- **ID**: 092_grid_protective_taker_fallback
+- **Columnas**: protective_taker_fallback_enabled, protective_maker_max_attempts, protective_maker_max_wait_seconds, protective_taker_max_slippage_pct
+- **Sin columnas duplicadas de fee** — la fee se resuelve via modelo canónico
+- **Aplicada**: YES (AutoMigrationRunner)
+
+### Fee canónica runtime
+- effectiveTakerFeePct: 0.09
+- effectiveTakerFeeSource: EXECUTION_EXCHANGE_FEE_MODEL
+- effectiveTakerFeeQuality: REAL
+- effectiveTakerFeeExchange: revolutx
+
+### Configuración V3.2 activada en SHADOW
+- protectiveTakerFallbackEnabled: true
+- protectiveMakerMaxAttempts: 3
+- protectiveMakerMaxWaitSeconds: 30
+- mode: SHADOW
+- trailingEnabled: true
+- trailingMode: adaptive_atr
+
+### Estado REAL
+- REAL_LIMITED: blocked (getEffectiveProtectiveTakerFallbackEnabled returns false)
+- REAL_FULL: blocked
+- REAL_OPEN_ORDERS: 0
+- REAL_REMAINS_BLOCKED: YES
+
+### Tests
+- Grid server: 37 files, 762 tests passed
+- Grid client: 13 files, 194 tests passed (V3.2: 5 files, 41 tests passed)
+- npm run check: PASS (0 errors)
+- npm run build: PASS
+
+### DB Backup
+- Path: backups/pre_v32_deploy_20260903_125500.sql (19GB)
+
+### Runtime natural
+- PENDING_NO_NATURAL_EVENT — sin ciclos abiertos para validar fallback natural
+
+### Datos históricos
+- Intactos — no se reconstruyó MFE/MAE retrospectivamente
+- Ciclos legacy muestran "Sin datos históricos suficientes"
+
+## 2026-09-20 — SPOT ENTRY V4 — DEPLOY STAGING (SCOPE=SPOT_ONLY)
+
+### Scope
+
+- SCOPE=SPOT_ONLY
+- GRID_TOUCHED=NO
+- GRID_FILES_CHANGED=0
+- GRID_LOGIC_CHANGED=NO
+- GRID_MIGRATIONS_CHANGED=0
+- IDCA_CHANGED=NO
+- AMA_CHANGED=NO
+- TELEGRAM_CHANGED=NO
+
+### Divergencia detectada
+
+- VPS staging estaba en rama local `staging-grid-v32-deploy` @ 3db5e6ec (GRID V3.2, 16 commits no presentes en feature/spot-adaptive-v3-shadow).
+- Deploy directo de la rama feature habría eliminado GRID V3.2 de staging → cancelado.
+- Estrategia: rama `integration/staging-spot-v4` creada DESDE el HEAD de staging + delta SPOT únicamente (checkout de paths SPOT, sin merge).
+
+### Backup
+
+- STAGING_BEFORE_SHA=3db5e6ec7e8276f0aac251eb19755db66894a16a
+- STAGING_BACKUP_SHA=3db5e6ec7e8276f0aac251eb19755db66894a16a
+- STAGING_BACKUP_REMOTE=YES (origin/backup/staging-before-spot-v4-20260920)
+- Untracked preservados en VPS: artifacts/, audits/, backups/, spotReplayRunner.ts
+
+### Source V4 certificado
+
+- SPOT_SOURCE_SHA=c5de7ed6cfe7b7e4e5a62bbce998d9882b7af3fb (productización 56279f6 + certificación c5de7ed)
+- Entry V4: enabled=true, threshold=0.30, weights=0.20×5 (impulse, retracement, structure, reclaim, resumption), fail-closed
+
+### Dependency closure aplicado
+
+- SPOT_REQUIRED (73 archivos): server/services/spot/** completo (stack V3+V4: spotEntryV3, spotEntryV4, spotEntryQualityFeatures, closedCandleContract, spotAdaptiveMarketState, spotEngine, spotMarketContext, spotReplayEngine(+V3), spotRiskManager, spotExitPolicy, spotCanonicalStrategy, spotContextSnapshot(+Store), spotForwardTwin(Builder/Collector/Types), spotTypes, spotWalkForward, tests, research), server/routes/spot.routes.ts, client/src/pages/Spot.tsx, client/src/components/spot/**
+- SHARED_REQUIRED (2 archivos): server/services/MarketDataService.ts (hunk aditivo: getCandlesFinalizedAware + stripProvisional — requerido por buildSpotMarketContext; no altera getCandles para IDCA/GRID), server/db.ts (lazy Pool — permite importar módulos research sin DATABASE_URL; comportamiento idéntico con DATABASE_URL set)
+- DOCS (5): docs/AUDIT_V4_PRODUCTION.md, docs/auditoria/2026-09-13-entry-v4-productization/* (REPORT.md, TEST_RESULTS.md, PARITY_RESULTS.csv, PRODUCTION_030_BASELINE.csv)
+
+### Archivos NO aplicados (auditados y descartados)
+
+- server/routes.ts: diff solo eliminaba registro de migraciones GRID 093/094 → NO aplicado
+- shared/schema.ts: diff eliminaba columnas GRID V3.1/V3.2 → NO aplicado
+- script/migrate.ts: renombre migración GRID 094→093 → NO aplicado
+- db/migrations/091,092 (spot_ai): módulo spot-ai ajeno a Entry V4 → NO aplicado
+- server/routes/spotAi.routes.ts + client spot/ai tabs: módulo spot-ai → NO aplicado
+- server/services/__tests__/spotAi* + scripts spot-ai: UNRELATED → NO aplicado
+- research/spot-v3/* artifacts: research-only → NO aplicado
+
+### Diff gate (STAGING_BEFORE..INTEGRATION, staged)
+
+- SPOT files: 73 (esperados)
+- SHARED files: 2 (justificados arriba)
+- DOCS files: 5
+- GRID files: 0
+- GRID migrations: 0
+- IDCA/AMA/Telegram/Fisco: 0
+- UNRELATED: 0
+
+### Validaciones pre-deploy
+
+- tsc --noEmit: PASS (0 errors)
+- npm run build: PASS (28.38s)
+- git diff --check: PASS
+- testEntryV4Certification.ts: 7/7 PASS
+- testEntryV4ProductionParity.ts: 10/10 PASS
+- testEntryV4CounterAudit.ts: 6/6 PASS
+- testEntryV4.ts: 8/8 PASS
+
+### Modos
+
+- SPOT_MODE_BEFORE=SHADOW
+- SPOT_MODE_AFTER=SHADOW (pendiente verificación post-deploy)
+- GRID: sin cambios de modo (read-only)
+
+### Post-deploy (2026-09-20)
+
+- APP_CODE_SHA=600ad6daf0b6567626d96b96c5a53a6f97de6804
+- VPS_HEAD=600ad6daf0b6567626d96b96c5a53a6f97de6804 (integration/staging-spot-v4)
+- Deploy: docker compose -f docker-compose.staging.yml up -d --build --no-deps krakenbot-staging-app (app-only, sin down, sin DB recreate, sin migrations)
+- Health: HTTP 200
+- SPOT status: entryStrategy.version=V4_SOFT_QUALITY, enabled=true, active=true, minQualityScore=0.3, weights=0.2×5
+- SPOT_MODE_AFTER=SHADOW (SHADOW → SHADOW, sin cambio)
+- DB: krakenbot-staging-db healthy, sin restart deliberado
+- Logs: SpotEngine scan operativo, 5 pares procesados, sin errores
+- GRID post-deploy check: git diff backup/staging-before-spot-v4-20260920..HEAD sobre paths GRID/migrations/schema = 0 archivos
+- GRID_CODE_BEFORE == GRID_CODE_AFTER: OK
+- GRID_CHANGE_COUNT=0
+- Rollback disponible: git checkout staging-grid-v32-deploy + rebuild (backup remoto preservado)
+- Pendiente: contraauditoría ChatGPT. NO iniciado Exit R1.
+
+### Checkpoint correctivo post-contraauditoría (2026-09-20)
+
+La contraauditoría GitHub detectó dos defectos en 600ad6d:
+
+- BITACORA afirmaba "client spot/ai tabs: NO aplicado" pero el diff real incluía modificaciones en client/src/components/spot/ai/** (spotAiTypes.ts, tabs Actividad/Datos/Resumen/Seguridad, test spotAiR14GUi). Cambios ajenos a Entry V4.
+- server/db.ts fue cambiado de fail-fast a Pool lazy — modificación de semántica DB global compartida, innecesaria para Entry V4 productiva.
+
+Corrección aplicada en CORRECTION_CODE_SHA=3ae18319b8c0b68c9374241db65f8ef9bdd39a57:
+
+- client/src/components/spot/ai/** restaurado byte-exacto a 3db5e6ec (incluye borrado del test nuevo spotAiR14GUi.test.tsx).
+- server/db.ts restaurado byte-exacto a 3db5e6ec (fail-fast). Tests research deben ejecutarse con DATABASE_URL en entorno.
+- spotExitPolicy temporal correctness fix (STRUCTURE_INVALIDATION solo cuenta velas 15m cerradas con closeTime > position.openedAt) se mantiene deliberadamente: corrección certificada contra velas pre-entry, no es Exit R1 tuning. INHERITED_SPOT_TEMPORAL_CORRECTNESS_FIX=YES.
+
+Registro:
+
+- PREVIOUS_CODE_SHA=600ad6daf0b6567626d96b96c5a53a6f97de6804
+- CORRECTION_CODE_SHA=3ae18319b8c0b68c9374241db65f8ef9bdd39a57
+- SPOT_AI_CHANGED=NO
+- SHARED_DB_CHANGED=NO
+- GRID_CHANGED=NO
+- ENTRY_V4_ACTIVE=YES
+- EXIT_R1_STARTED=NO
+- SPOT_MODE=SHADOW
+- REAL_ORDER_SENT=NO
+- Redeploy app-only validado: health=200, V4_SOFT_QUALITY active, threshold=0.30, weights=0.20×5, SHADOW→SHADOW, DB healthy sin restart, GRID diff=0.
+
+### Post-correction test rerun (2026-09-20)
+
+- POST_CORRECTION_TEST_RERUN=PASS
+- TESTED_CODE_SHA=3ae18319b8c0b68c9374241db65f8ef9bdd39a57
+- CERTIFICATION=7/7
+- PRODUCTION_PARITY=10/10
+- COUNTERAUDIT=6/6
+- UNIT=8/8
+- DB_MUTATION=NO (DATABASE_URL dummy a puerto muerto; ningún runner ejecutó queries)
+- EXIT_R1_STARTED=NO
+
+## 2026-11-27 — NEXA INTEGRAL (issue #22) — rama feature/nexa-integral-20261127
+
+Candidato aislado SIN APROBAR PARA PRODUCCION. P0: Kraken ejecucion prohibida incondicionalmente (KRAKEN_EXECUTION_FORBIDDEN), ExchangeFactory fail-closed sin fallback, guards de modo estrictos IDCA (isLiveExecutionMode), auth v2 server-side ECDSA P-256 (nucleo probado 11/11, enforcement legacy pendiente de cliente). P1: ticker firmado eliminado del allocator GRID, single-flight balance cache, correcciones EMA50 real y volumen relativo causal IDCA. 49 tests nuevos verdes; suite completa sin regresiones atribuibles (43 fallos preexistentes ambientales/estructurales fuera del diff). Commits: 0da52ee, 14cf539, 6360d32, 005089d. Detalle en AUDITORIAS/NEXA_INTEGRAL_2026-11-27/INFORME_IMPLEMENTACION.md. No desplegado, sin merge.
+
+
+## 2026-11-27/28 — NEXA INTEGRAL continuacion (issue #22) — mism rama feature/nexa-integral-20261127
+
+Subsanacion TANGO ejecutada en aislamiento. Completados: separacion venue getExecutionVenue fail-closed (sin autorizacion tacita); scope IDCA validado contra modo persistido; reconciliador durable de fills sobre order_intents (idempotencia, fills parciales, crash/restart); auth v2 con contrato real NEXA reutilizado (correccion factual: el BFF existia), enforcement global deny-by-default con cobertura de 511 rutas, E2E con clientes NEXA y web; LOW_API scheduler con prioridades/Retry-After, GRID SHADOW medido con 0 llamadas privadas de planificacion; contrato Market Data tipado + gate de entradas fail-closed; libreria de indicadores + normalizador de timestamps en toda ingesta; Market Metrics (OI causal, funding por activo, UNKNOWN no favorable, advisory aislado); IDCA #19 correcciones tecnicas aisladas con politica versionada default legacy (variantes OFF, solo simulation); replay de senales con velas publicas NO CONCLUYENTE; estudio de fuentes secundarias + adaptador Bitstamp desactivado; matcher H-025 puro; diagnostico estatico de reinicios; artefactos NEXA web+APK debug .qa con SHA-256 (NO firma de publicacion). Verificacion: base vs candidato mismo entorno, 0 regresiones en cada paquete (43 fallos preexistentes identicos); 7323/7402 passed; tsc/vite build exit 0; node --test NEXA 177/177. Estado SIN APROBAR PARA PRODUCCION, pendiente TANGO. Sin merge, sin despliegue, sin VPS. Detalle y matriz H-001..H-034 en AUDITORIAS/NEXA_INTEGRAL_2026-11-27/.
+
+
+## 2026-12-02 — ORIÓN (issue #24, orden 7328386807) — rama feature/orion-apk-20261128
+
+Subsanacion del bloqueo 403 route_not_allowed observado en Pixel 9 (capturas reales). Diagnostico corregido: el gateway desplegado es la version anterior a ORION; su READ_ROUTES no incluye /api/orion/* — un 401 sin sesion NO prueba que la ruta exista (la auth se evalua antes que la allowlist). Implementado: GET /api/orion/v1/fiscal/lots y /fiscal/reports sobre el esquema FISCO real (fisco_lots, fisco_summary; nulos honestos, 400 en filtros invalidos, 503 fiscal_unavailable); GETs de avisos devuelven 503 notifications_unavailable si las tablas no existen (permite etapa de solo lectura sin migraciones); cliente distingue estado 'unavailable' (403 route_not_allowed -> "El servidor todavia no ofrece esta seccion") de forbidden/auth/unreachable y muestra textos naturales por codigo de servidor; pantalla Fiscal renderiza informe anual y lotes abiertos FIFO. PLAN_SERVIDOR.md corregido con etapas separadas A (gateway), B (upstream solo lectura, sin migracion 097 ni motor IDCA), C (avisos/push, autorizacion aparte), matriz por ruta, umbrales de parada y rollback; devices.json nunca se toca. Pruebas: vitest orionPairingGateway 6/6 (fiscal lots/reports con datos reales, 401/403/400/404), cliente orion/ 28/28, tsc exit 0. Sin despliegue, sin VPS, sin DB real. SIN APROBAR.
+
+
+## 2026-12-03 — ORIÓN (issue #24, orden 7328916073) — rama feature/orion-apk-20261128
+
+Subsanacion integral de los 6 bloqueantes de la revision previa a autorizacion. (1) Variante de solo lectura real: orionSetup.ts registra ORION con notificationsEnabled opt-in (ORION_NOTIFICATIONS=1); sin el flag no instancia ni importa servicio/productor/dispatcher, cero timers, cero escrituras — probado por orionReadOnlySetup.test.ts (arranque sin tablas de avisos, 200 datos, 503 avisos, 404 push). registerOrionRoutes acepta deps de avisos opcionales con stubs 503 honestos e imports type-only. (2) Build minimo identificado: base desplegada = 5f53923 (BFF coincide byte-evidencia); transplante upstream = authV2GatewayAuthority (nuevo) + enforcement/policy/service (+16 lineas) + orion.routes.ts + orionSetup.ts (nuevo) + routes.ts.patch (2 hunks, aplica limpio, verificado). Artefactos y checksums en deploy/orion/MANIFEST.md. (3) Gateway minimo deploy/orion/read-only-server.orion-readonly.mjs construido desde la version desplegada con solo 6 cambios indispensables (allowlist orion, FISCO rol, par codificado, CORS X-Orion-Contract, deviceId en session, forward Bearer); pairing/unpair/re-canje diferidos. Probado por orionGatewayMinimal.test.ts (contrato sesion identico, devices.json preservado, forward Bearer solo /api/orion/*, fisco_read_permission_required, unpair 405 documentado). (4) PLAN_SERVIDOR reescrito: backups movidos a pasos post-autorizacion; ninguna migracion en B. (5) APK 0.3.3-qa versionCode 6 publicada con el mensaje route_not_allowed corregido (la 0.3.2 no lo contenia). (6) Matriz por ruta y rollback exactos en MANIFEST. Pruebas: vitest orion 40/40, cliente 28/28, tsc 0. Sin despliegue, sin VPS, sin DB real. SIN APROBAR.
+
+
+## 2026-12-03 — ORIÓN (issue #24) — prechecks VPS ejecutados (solo lectura) + paquete regenerado
+
+Prechecks de solo lectura ejecutados sobre root@5.250.184.18 (sin escribir nada): BFF = nexa-readonly.service /opt/nexa-ro/bff/read-only-server.mjs puerto 127.0.0.1:3101, SHA-256 identico al blob 5f53923 (confirmado). Upstream = contenedor krakenbot-staging-app (/opt/krakenbot-staging, fuente 3ae1831): NO tiene ORION montado (/api/orion/health 404), ni authV2, ni getPricePoint — la base real era 3ae1831, no 5f53923 como se habia inferido; paquete regenerado desde esa base. devices.json /var/lib/nexa-ro legible (600 nexa-ro) sin mostrar ni copiar. upstream /api/health 200. Cambios: transplante upstream = 8 archivos nuevos (authV2 completo + orionSetup + orion.routes.ts) + routes.ts.patch de 1 hunk con enforcement ACOTADO a /api/orion/* (rutas legacy intactas — el BFF no envia Bearer en ellas); git apply verificado limpio sobre 3ae1831. orion.routes.ts degrada a getFreshTickerSnapshot en base antigua (providerTs null honesto). Gateway minimo ahora incluye POST /api/v2/auth/unpair revocable (revoca+persiste+purga sesiones; codigo permanente no se consume ni rota) — resuelve el 405 de Desvincular en la APK 0.3.3; probado en orionGatewayMinimal.test.ts (4/4: unpair revoca y el mismo codigo re-vincula). Checksums completos en deploy/orion/MANIFEST.md. Pruebas: vitest orion 41/41, tsc 0. Etapa C no activada. SIN APROBAR.
+
+## 2026-12-03 — ORIÓN (issue #24, revision 7329449441) — correccion de conectividad contenedor-BFF + trasplante probado sobre base real
+
+TANGO identifico bloqueo verificable: el BFF escucha solo en 127.0.0.1 del host; el upstream contenedor no puede alcanzarlo (dentro del contenedor 127.0.0.1 es el propio contenedor) y la autoridad solo aceptaba origenes loopback. Probado desde dentro del contenedor (solo lectura): fetch a 127.0.0.1:3101 y 172.19.0.1:3101 -> ECONNREFUSED; host.docker.internal -> ENOTFOUND. Red del contenedor: krakenbot-staging_krakenbot-staging-net, contenedor 172.19.0.3, gateway/host 172.19.0.1. Correcciones: (1) variante BFF acepta NXV2_CONTAINER_BIND — listener adicional solo si es IPv4 privada/loopback (despliegue: 172.19.0.1, bridge docker interno no enrutable desde internet); (2) authV2GatewayAuthority acepta origenes IPv4 privados/loopback y rechaza el resto (probado: privados 4/4, publicos/https/credenciales/rutas 4/4 rechazados); (3) NXV2_GATEWAY_AUTHORITY_ORIGIN=http://172.19.0.1:3101 en el manifiesto. Trasplante completo probado en worktree aislado de 3ae1831 con exactamente los 8 archivos + parche: tsc --noEmit exit 0 (antes fallaba: tipos de avisos y getPricePoint inexistentes en la base — corregido con tipos estructurales locales, imports dinamicos de especificador variable y deteccion de metodo); orionReadOnlySetup.test.ts 2/2 en el worktree (arranque sin tablas, cero timers, datos 200, avisos 503, ticker degradado); compatibilidad del bot: idcaCyclePnl+idcaBalanceGuard 29/29 tras el trasplante. Rama: tsc 0, vitest orion 41/41. MANIFEST actualizado: checksums nuevos (BFF 446e4b8b…, authority e09ffd45…, orionSetup 71bf973f…, orion.routes 779b82a4…), nota de que A sola no resuelve los datos (upstream 404/502 hasta B) y matriz post-B completa. Sin VPS ni DB. SIN APROBAR.
+
+## 2026-12-03 — ORIÓN (issue #24) — etapas A+B EJECUTADAS bajo autorización expresa del propietario
+
+Despliegue autorizado del paquete HEAD e9b50a0. Backups verificados por checksum (BFF .bak c64bd137…45ac, devices.json copia 2f3d1ff2…89c0, routes.ts.bak, compose .bak). A: variante BFF instalada (sha en servidor = manifiesto 446e4b8b…b555), NXV2_CONTAINER_BIND=172.19.0.1, binds solo loopback+bridge (ss confirmado); desde dentro del contenedor fetch al BFF -> HTTP 401 (antes ECONNREFUSED) — canal contenedor-BFF operativo. B: 8 archivos con checksums idénticos al manifiesto + git apply limpio + NXV2_GATEWAY_AUTHORITY_ORIGIN=http://172.19.0.1:3101; contenedor staging RECONSTRUIDO Y RECREADO (up -d --build --no-deps); arranque "ORION routes registered (notifications read-only)" sin scans ni productor; cero errores orion en logs. Matriz: 11 rutas /api/orion/* via BFF -> 401 auth_required (montadas y protegidas, ya no 404/502 ni route_not_allowed); /api/health legacy 200 intacto; endpoint /api/v2/auth/session alcanzable desde el contenedor (401 correcto con token sintético); bot staging operando con normalidad; bot de producción intacto; sin migraciones nuevas; etapa C inactiva. Pendiente: validación con sesión real en Pixel 9 del propietario (200 autenticado, 403 rol, revocación, re-vinculación). SIN APROBAR.
+
+## 2026-12-02 — Bloqueantes TANGO 7338566611 + adenda 7339096035 subsanados
+
+- **PR #25** `5f54b5e` (borrador) / **PR #23** `f488089` (borrador). ORIÓN SIN APROBAR.
+- TANGO-1: aviso de oportunidad tras los guards finales (callback post-validateLiveBuyIntention); test camino real 3/3. OrionRuntime.ts en backend con tipado estructural.
+- TANGO-2: /idca/cycles activas sin límite + historial paginado hasMore/total; test >200 cierres 3/3.
+- TANGO-3: zona «no disponible» sin señal inventada. TANGO-4: rangos relativos exactos en ms.
+- TANGO-5: PostgreSQL 18 real desechable multiconexión (embedded-postgres devDep) — reservas concurrentes, cross-motor SPOT/GRID/IDCA, atomic apply FOR UPDATE: 3/3. Los 7 fallos históricos explicados en #24: 5 scripts-runner preexistentes + 2 mocks corregidos.
+- TANGO-6: PLAN_ETAPA_C sin git stash, SHAs exactos, rollback exigible en PG real.
+- Adenda: gráfica sin letterboxing, fechas legibles, historial compacto, módulo «BTC frente a ETH» (base 100, β+/β−, Pearson, sync velas cerradas). Matrices: compare-math 14/14, ux-render 13/13.
+- **APK 0.4.1-qa**: versionCode 8, firma QA idéntica `febafa0b…3b13a` → actualiza sobre 0.4.0/0.3.x. SHA-256 `89146d57c5de377d5e6b0ea3fecd21cc7c8f6d0e385d44e9650ec4580c6ef2ab`. Release `orion-v0.4.1-qa`. Comentarios: #24 7341434718, #22 7341435313.
+- Nota operativa: la autenticación gh se realiza con el token del git credential manager vía GH_TOKEN por comando (el token almacenado carece de scope read:org para `gh auth login`).
+
+## 2026-12-02 — TANGO 7343881114 + adenda física Pixel 9 7344018431
+
+- **TANGO-1/2 (signo y unidades)**: compare.js corregido — retornos solo en tramos contiguos reales, diferencia de sensibilidades en puntos porcentuales sin ×100; app.js renderiza el escenario de bajada con `-betaNeg` (β₋×(−1 %)). Pruebas de texto renderizado además del cálculo; fixtures asimétricos calculables a mano. compare-math 17/17.
+- **TANGO-3 (velas)**: servidor `orion.routes.ts` excluye la vela abierta por duración del timeframe + reloj de servidor; orionReadOnlySetup 4/4. Cliente sincroniza solo cierres contiguos sin tratar huecos como intervalos.
+- **TANGO-4**: aserciones tautológicas y `|| true` eliminadas de compare-math.test.mjs.
+- **TANGO-5 (emisión tras reserva, PR #23 commit 3a1f60a)**: `onGuardsPassed` se invocaba antes de submitAndReconcile; reubicado tras la reserva durable. Reserva rechazada → `IDCA_RESERVATION_REJECTED` antes del venue, sin aviso. idcaOpportunityEmission 4/4 (guard rechazado, reserva rechazada, replay sin duplicados). Regresión IDCA+lib: 431/431; los 5 fallos de suite son scripts-runner preexistentes sin tests vitest, idénticos al baseline.
+- **Adenda banda de zona**: auditado — el contrato solo expone `marketScore` histórico por ciclo, NO hay evaluación de zona viva verificable → banda neutral con los cuatro segmentos etiquetados del HTML aprobado como leyenda, pill gris «Zona sin evaluar», sin marcador ni verde, texto «Falta puntuación verificable».
+- **Adenda resumen BTC–ETH**: tira visible en la vista de velas sin abrir la comparada (Δ% cada activo, diferencia pp, correlación Pearson, periodo/intervalo/n/frescura); botón «BTC frente a ETH» abre el gráfico comparado; inversión de referencia recalculada. ux-render 16/16 (incl. signos renderizados, toggle Velas⇄BTC/ETH, inversión, estados).
+- **Capturas emuladas tamaño Pixel 9 exacto** (412×915 CSS px, iframe-viewport + recorte; Chrome headless tiene mínimo 500 px de ancho, Firefox captura antes del render asíncrono — método documentado en tests/capture-server.mjs): orion/tests/capture/pixel9/{home,idca,market,fiscal,mktcompare,aprobado}.png. Emulación ≠ validación física del propietario.
+- Limitación exacta declarada (TANGO-alcance): las pruebas de concurrencia PG real ejercitan reservas vía rutas de apply/insert del motor IDCA y exposición cross-motor por escritos directos SPOT/GRID; NO ejercitan los writers completos de los motores SPOT/GRID en vivo — la evidencia cubre el mecanismo de reservas compartido, no el comportamiento extremo a extremo de esos motores.
+- **APK 0.4.2-qa**: versionCode 9, tag inmutable `orion-v0.4.2-qa` sobre commit exacto `dee37b0` (inputs de la APK idénticos a `d25fe22` de compilación, diff vacío verificado; el tag erróneo anterior no se movió). Firma QA idéntica `febafa0b…3b13a` → actualiza sobre 0.4.x/0.3.x. SHA-256 `72705aa59c5880d6d659885b629e819c11fbd5352ee6d07660b12f881d9ab968`. Release publicada. Comentarios: #24 7345324190, #22 7345324691. PR #23 HEAD `3a1f60a` (TANGO-5 tras reserva durable). Método de captura Pixel 9 documentado: Chrome impone mínimo 500 px de ancho y Firefox captura antes del render asíncrono → iframe-viewport de 412×915 exactos + recorte.

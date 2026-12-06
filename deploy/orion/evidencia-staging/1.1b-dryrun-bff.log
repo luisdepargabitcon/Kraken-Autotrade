@@ -1,0 +1,9 @@
+== dry-run
+ Image krakenbot-staging-krakenbot-staging-app Building 
+ krakenbot-staging-app ==> ==> writing image dryRun-0d854e702760ad97b15de15f939cce40d005a6e1 
+ krakenbot-staging-app ==> ==> naming to krakenbot-staging-krakenbot-staging-app 
+ Image krakenbot-staging-app Built 
+time="2026-12-04T19:27:26Z" level=warning msg="Found orphan containers ([kraken-bot-app kraken-bot-db]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container krakenbot-staging-app Running 
+== BFF instalado
+446e4b8b240189ac74b152e5bae179e9f1ede5fe835dd7e1d93d0f2aa761b555  /opt/nexa-ro/bff/read-only-server.mjs
