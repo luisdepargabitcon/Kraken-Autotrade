@@ -8,7 +8,8 @@
  * - Visualización de niveles con precios y %
  * - Configuración de trailing buy nivel 1
  */
-import React, { useState } from "react";
+import React, { useRef } from "react";
+import { useIdcaPairDraft } from "@/hooks/useIdcaPairDraft";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,26 +38,25 @@ interface EntradasTabProps {
 
 export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
 
-  const [profile, setProfile] = useState<LadderProfile>("balanced");
-  const [sliderIntensity, setSliderIntensity] = useState(50);
-  const [ladderEnabled, setLadderEnabled] = useState(assetConfig.ladderAtrpEnabled || false);
-  const [depthMode, setDepthMode] = useState<"normal" | "deep" | "manual">(
-    (assetConfig.ladderAtrpConfigJson?.depthMode as "normal" | "deep" | "manual") ?? "normal"
-  );
-  const [targetCoveragePct, setTargetCoveragePct] = useState(
-    assetConfig.ladderAtrpConfigJson?.targetCoveragePct ?? 8
-  );
-  
-  // Coeficientes manuales por nivel
-  const [manualLevelEnabled, setManualLevelEnabled] = useState(
-    assetConfig.ladderAtrpConfigJson?.manualLevelEnabled ?? false
-  );
-  const [manualMultipliers, setManualMultipliers] = useState<number[]>(
-    assetConfig.ladderAtrpConfigJson?.manualMultipliers ?? [0.8, 1.2, 1.6, 2.0, 2.4]
-  );
-  const [manualSizeDistribution, setManualSizeDistribution] = useState<number[]>(
-    assetConfig.ladderAtrpConfigJson?.manualSizeDistribution ?? [25, 25, 20, 15, 15]
-  );
+  const persisted = assetConfig.ladderAtrpConfigJson;
+  const source = {
+    profile: (persisted?.profile ?? "balanced") as LadderProfile,
+    sliderIntensity: persisted?.sliderIntensity ?? 50,
+    ladderEnabled: assetConfig.ladderAtrpEnabled ?? false,
+    depthMode: (persisted?.depthMode ?? "normal") as "normal" | "deep" | "manual",
+    targetCoveragePct: persisted?.targetCoveragePct ?? 8,
+    // Coeficientes manuales por nivel
+    manualLevelEnabled: persisted?.manualLevelEnabled ?? false,
+    manualMultipliers: persisted?.manualMultipliers ?? [0.8, 1.2, 1.6, 2.0, 2.4],
+    manualSizeDistribution: persisted?.manualSizeDistribution ?? [25, 25, 20, 15, 15],
+  };
+  const ladderDraft = useIdcaPairDraft(pair, source, JSON.stringify([assetConfig.updatedAt ?? null, source]));
+  const { profile, sliderIntensity, ladderEnabled, depthMode, targetCoveragePct, manualLevelEnabled, manualMultipliers, manualSizeDistribution } = ladderDraft.value;
+  const setProfile = ladderDraft.field("profile"), setSliderIntensity = ladderDraft.field("sliderIntensity");
+  const setLadderEnabled = ladderDraft.field("ladderEnabled"), setDepthMode = ladderDraft.field("depthMode");
+  const setTargetCoveragePct = ladderDraft.field("targetCoveragePct"), setManualLevelEnabled = ladderDraft.field("manualLevelEnabled");
+  const setManualMultipliers = ladderDraft.field("manualMultipliers"), setManualSizeDistribution = ladderDraft.field("manualSizeDistribution");
+  const savingLadder = useRef(false), savingTrailing = useRef(false);
   
   // Queries
   const ladderPreview = useLadderPreview(pair, profile, sliderIntensity, depthMode, targetCoveragePct, manualLevelEnabled, manualLevelEnabled ? manualMultipliers : undefined, manualLevelEnabled ? manualSizeDistribution : undefined);
@@ -66,10 +66,16 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
 
   // Trailing buy state
   const trailingBuyConfig = assetConfig.trailingBuyLevel1ConfigJson;
-  const [trailingBuyEnabled, setTrailingBuyEnabled] = useState(trailingBuyConfig?.enabled || false);
-  const [triggerLevel, setTriggerLevel] = useState(trailingBuyConfig?.triggerLevel || 0);
-  const [trailingMode, setTrailingMode] = useState<"rebound_pct" | "atrp_fraction">(trailingBuyConfig?.trailingMode || "rebound_pct");
-  const [trailingValue, setTrailingValue] = useState(trailingBuyConfig?.trailingValue || 0.3);
+  const trailingSource = {
+    trailingBuyEnabled: trailingBuyConfig?.enabled ?? false,
+    triggerLevel: trailingBuyConfig?.triggerLevel ?? 0,
+    trailingMode: (trailingBuyConfig?.trailingMode ?? "rebound_pct") as "rebound_pct" | "atrp_fraction",
+    trailingValue: trailingBuyConfig?.trailingValue ?? 0.3,
+  };
+  const trailingDraft = useIdcaPairDraft(pair, trailingSource, JSON.stringify([assetConfig.updatedAt ?? null, trailingSource]));
+  const { trailingBuyEnabled, triggerLevel, trailingMode, trailingValue } = trailingDraft.value;
+  const setTrailingBuyEnabled = trailingDraft.field("trailingBuyEnabled"), setTriggerLevel = trailingDraft.field("triggerLevel");
+  const setTrailingMode = trailingDraft.field("trailingMode"), setTrailingValue = trailingDraft.field("trailingValue");
 
   // Get profile color
   const getProfileColor = (p: LadderProfile) => {
@@ -83,6 +89,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
 
   // Handle ladder config update
   const handleSaveLadderConfig = () => {
+    if (savingLadder.current || ladderDraft.conflict || ladderPreview.isFetching || !ladderPreview.data) return;
     // Validar suma de tamaños si manualLevelEnabled=true
     if (manualLevelEnabled) {
       const sizeSum = manualSizeDistribution.reduce((a, b) => a + b, 0);
@@ -135,11 +142,16 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       rebalanceOnVwap: true,
     };
 
-    updateLadderConfig.mutate({ pair, config });
+    savingLadder.current = true;
+    updateLadderConfig.mutate({ pair, config }, {
+      onSuccess: () => ladderDraft.reset(pair, ladderDraft.value),
+      onSettled: () => { savingLadder.current = false; },
+    });
   };
 
   // Handle trailing buy config update
   const handleSaveTrailingBuyConfig = () => {
+    if (savingTrailing.current || trailingDraft.conflict) return;
     const config = {
       enabled: trailingBuyEnabled,
       triggerLevel,
@@ -152,11 +164,17 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       confirmWithVwap: false,
     };
 
-    updateTrailingBuyConfig.mutate({ pair, config });
+    savingTrailing.current = true;
+    updateTrailingBuyConfig.mutate({ pair, config }, {
+      onSuccess: () => trailingDraft.reset(pair, trailingDraft.value),
+      onSettled: () => { savingTrailing.current = false; },
+    });
   };
 
   return (
     <div className="space-y-6">
+      {ladderDraft.conflict && <div role="alert">La configuración ladder cambió en el servidor.<Button variant="outline" onClick={() => ladderDraft.reset()}>Descartar borrador ladder y recargar</Button></div>}
+      {trailingDraft.conflict && <div role="alert">La configuración Trailing Buy cambió en el servidor.<Button variant="outline" onClick={() => trailingDraft.reset()}>Descartar borrador Trailing Buy y recargar</Button></div>}
       {/* Contexto de Mercado — movido a pestaña Resumen */}
       {marketContext.data && (
         <div className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground border border-border/30 rounded-md bg-muted/10">
@@ -476,7 +494,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
           <div className="flex justify-end">
             <Button 
               onClick={handleSaveLadderConfig}
-              disabled={updateLadderConfig.isPending}
+              disabled={updateLadderConfig.isPending || ladderDraft.conflict || ladderPreview.isFetching || !ladderPreview.data}
             >
               {updateLadderConfig.isPending ? "Guardando..." : "Guardar Configuración"}
             </Button>
@@ -595,7 +613,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
           <div className="flex justify-end">
             <Button 
               onClick={handleSaveTrailingBuyConfig}
-              disabled={updateTrailingBuyConfig.isPending}
+              disabled={updateTrailingBuyConfig.isPending || trailingDraft.conflict}
             >
               {updateTrailingBuyConfig.isPending ? "Guardando..." : "Guardar Trailing Buy"}
             </Button>

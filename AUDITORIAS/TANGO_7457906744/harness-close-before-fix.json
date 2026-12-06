@@ -1,0 +1,244 @@
+{
+  "numTotalTestSuites": 2,
+  "numPassedTestSuites": 0,
+  "numFailedTestSuites": 2,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 18,
+  "numPassedTests": 0,
+  "numFailedTests": 2,
+  "numPendingTests": 16,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1796586095152,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Salidas: mounted real component saves one contractual PATCH without callback mutation",
+          "status": "skipped",
+          "title": "Salidas: mounted real component saves one contractual PATCH without callback mutation",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only P1-03 Salidas real: BTC 4.0 -> ETH 5.5 must reset draft",
+          "status": "skipped",
+          "title": "P1-03 Salidas real: BTC 4.0 -> ETH 5.5 must reset draft",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only P1-03 Avanzado real: BTC -> ETH -> BTC with dirty draft",
+          "status": "skipped",
+          "title": "P1-03 Avanzado real: BTC -> ETH -> BTC with dirty draft",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Entradas real: persisted profile/intensity must hydrate preview",
+          "status": "skipped",
+          "title": "Entradas real: persisted profile/intensity must hydrate preview",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Ejecucion real: zero taker fee must stay zero",
+          "status": "skipped",
+          "title": "Ejecucion real: zero taker fee must stay zero",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Exit modal real: single dialog and no mutation from inspection",
+          "status": "skipped",
+          "title": "Exit modal real: single dialog and no mutation from inspection",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Hybrid real: pair-specific query and no preset/mode write on mount",
+          "status": "skipped",
+          "title": "Hybrid real: pair-specific query and no preset/mode write on mount",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real: all seven top-level tabs mount read-only with real hooks",
+          "status": "skipped",
+          "title": "InstitutionalDca real: all seven top-level tabs mount read-only with real hooks",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Avanzado: dirty revision conflict prevents PATCH until explicit reload",
+          "status": "skipped",
+          "title": "Avanzado: dirty revision conflict prevents PATCH until explicit reload",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Salidas: deferred save cannot duplicate or change its captured pair",
+          "status": "skipped",
+          "title": "Salidas: deferred save cannot duplicate or change its captured pair",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Entradas: keyboard preview and pair round trip preserve isolated dirty drafts without PATCH",
+          "status": "skipped",
+          "title": "Entradas: keyboard preview and pair round trip preserve isolated dirty drafts without PATCH",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Avanzado: invalid value and unavailable source never send defaults",
+          "status": "skipped",
+          "title": "Avanzado: invalid value and unavailable source never send defaults",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real: five configuration sections and seven purchase subsections navigate without writes",
+          "status": "skipped",
+          "title": "InstitutionalDca real: five configuration sections and seven purchase subsections navigate without writes",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real cycle: exit dialog is unique and closes without an instruction",
+          "status": "skipped",
+          "title": "InstitutionalDca real cycle: exit dialog is unique and closes without an instruction",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca legacy: cycle jump reaches all four actual adaptive tabs without writes",
+          "status": "skipped",
+          "title": "InstitutionalDca legacy: cycle jump reaches all four actual adaptive tabs without writes",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only CycleDetailRow Cerrar posición: confirmation must be unique and cancellation must not write",
+          "status": "failed",
+          "title": "CycleDetailRow Cerrar posición: confirmation must be unique and cancellation must not write",
+          "duration": 396.9501,
+          "failureMessages": [
+            "AssertionError: expected [ <h3 …(1)></h3>, <h3 …(1)></h3> ] to have a length of 1 but got 2\n    at Proxy.<anonymous> (file:///<repo>/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (file:///<repo>/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///<repo>/node_modules/chai/index.js:1737:25)\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:285:74\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at listOnTimeout (node:internal/timers:567:9)\n    at processTimers (node:internal/timers:541:7)\n    at file:///<repo>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only CycleDetailRow Desactivar duración: confirmation must be unique and cancellation must not write",
+          "status": "failed",
+          "title": "CycleDetailRow Desactivar duración: confirmation must be unique and cancellation must not write",
+          "duration": 238.7102,
+          "failureMessages": [
+            "AssertionError: expected [ <h3 …(1)></h3>, <h3 …(1)></h3> ] to have a length of 1 but got 2\n    at Proxy.<anonymous> (file:///<repo>/node_modules/@vitest/expect/dist/index.js:1389:20)\n    at Proxy.<anonymous> (file:///<repo>/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///<repo>/node_modules/chai/index.js:1737:25)\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:285:74\n    at runNextTicks (node:internal/process/task_queues:64:5)\n    at listOnTimeout (node:internal/timers:567:9)\n    at processTimers (node:internal/timers:541:7)\n    at file:///<repo>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Transport refuses every non-fixture origin",
+          "status": "skipped",
+          "title": "Transport refuses every non-fixture origin",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        }
+      ],
+      "startTime": 1796586098343,
+      "endTime": 1796586098978.7102,
+      "status": "failed",
+      "message": "",
+      "name": "<repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx"
+    }
+  ]
+}

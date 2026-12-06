@@ -1,0 +1,23 @@
+{
+  "id": "react-forced-negative",
+  "executable": "node",
+  "args": [
+    "--import",
+    "./AUDITORIAS/TANGO_7457906744/network-guard.ts",
+    "node_modules/vitest/vitest.mjs",
+    "run",
+    "--config",
+    "AUDITORIAS/TANGO_7457906744/harness/vitest.config.ts",
+    "--reporter=json",
+    "--outputFile=AUDITORIAS/TANGO_7457906744/harness-forced-negative.json"
+  ],
+  "controls": {
+    "TANGO_HARNESS_NEGATIVE_CONTROL": "1"
+  },
+  "status": 1,
+  "signal": null,
+  "expectedStatus": 1,
+  "error": null,
+  "stdout": "JSON report written to <repo>/AUDITORIAS/TANGO_7457906744/harness-forced-negative.json\n",
+  "stderr": ""
+}

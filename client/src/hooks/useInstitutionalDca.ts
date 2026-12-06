@@ -69,6 +69,7 @@ export interface IdcaConfig {
 
 export interface IdcaAssetConfig {
   id: number;
+  updatedAt?: string;
   pair: string;
   enabled: boolean;
   minDipPct: string;

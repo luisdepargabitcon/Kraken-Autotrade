@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -38,6 +38,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
 
   const [isLoading, setIsLoading] = useState(false);
   const [feesSaving, setFeesSaving] = useState(false);
+  const savingFees = useRef(false);
 
   const updateAssetConfig = useUpdateAssetConfig();
   const { data: idcaConfig } = useIdcaConfig();
@@ -74,13 +75,15 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
   };
 
   const handleSaveFees = async () => {
+    if (savingFees.current || !feesValid || !storedFees) return;
+    savingFees.current = true;
     setFeesSaving(true);
     try {
       await updateIdcaConfig.mutateAsync({
         executionFeesJson: {
           exchange: feeExchange,
-          makerFeePct: parseFloat(feeMakerPct) || 0,
-          takerFeePct: parseFloat(feeTakerPct) || 0.09,
+          makerFeePct: makerPct,
+          takerFeePct: takerPct,
           defaultFeeMode: feeModeDefault,
           includeEntryFeeInCostBasis: true,
           includeExitFeeInNetPnlEstimate: feeIncludeExitInPnl,
@@ -91,13 +94,16 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
     } catch {
       toast({ title: "Error al guardar fees", variant: "destructive" });
     } finally {
+      savingFees.current = false;
       setFeesSaving(false);
     }
   };
 
   const refCapital = 600;
-  const takerPct = parseFloat(feeTakerPct) || 0.09;
-  const makerPct = parseFloat(feeMakerPct) || 0.0;
+  const takerPct = parseFloat(feeTakerPct);
+  const makerPct = parseFloat(feeMakerPct);
+  const feesValid = feeTakerPct.trim() !== '' && feeMakerPct.trim() !== ''
+    && [takerPct, makerPct].every(v => Number.isFinite(v) && v >= 0);
   const activePct = feeModeDefault === "maker" ? makerPct : takerPct;
   const entryFeeEst = (refCapital * activePct / 100);
   const exitFeeEst = (refCapital * activePct / 100);
@@ -244,7 +250,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
           </div>
           <p className="text-[10px] text-slate-500">Ajusta estos valores si tu plan/tarifa Revolut X cambia. Revolut X: maker 0%, taker 0.09%.</p>
 
-          <Button onClick={handleSaveFees} disabled={feesSaving} size="sm" className="w-full gap-2">
+          <Button onClick={handleSaveFees} disabled={feesSaving || !feesValid || !storedFees} size="sm" className="w-full gap-2">
             <Save className="h-3.5 w-3.5" />
             {feesSaving ? "Guardando..." : "Guardar costes Revolut X"}
           </Button>
