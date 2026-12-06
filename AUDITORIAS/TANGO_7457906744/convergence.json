@@ -1,0 +1,1757 @@
+[
+  {
+    "pr": 27,
+    "original": "380d72ad2aa2a65da2ab0b65097fbe5810f80be1",
+    "canonical": "adf36161e0c8455568c3136b84df7cdd7be1e64d",
+    "mergeBase": "f488089a663eba80eb75dcf6433285e3fd7cc9b3",
+    "exclusiveCounts": [
+      "1",
+      "10"
+    ],
+    "files": [
+      {
+        "path": "db/migrations/098_idca_cycle_trace.sql",
+        "originalBlob": "f6e03a5d39206b048bc29d1417bf34ac25d0e896",
+        "canonicalBlob": "f6e03a5d39206b048bc29d1417bf34ac25d0e896",
+        "byteIdentical": true,
+        "originalSha256": "25430d00e0e6315031504db207250a2e864d5cc8bd815ceabaab7e98eb1c2853",
+        "canonicalSha256": "25430d00e0e6315031504db207250a2e864d5cc8bd815ceabaab7e98eb1c2853",
+        "hunks": [
+          {
+            "originalRange": "@@ -0,0 +1,15 @@",
+            "exactAddedLinesPresent": [
+              {
+                "text": "-- Nueva evidencia desde la instalación; no reconstruye extremos históricos.",
+                "lines": [
+                  1
+                ]
+              },
+              {
+                "text": "-- Ejecutar antes del motor que escribe observaciones y del contrato ORIÓN que las lee.",
+                "lines": [
+                  2
+                ]
+              },
+              {
+                "text": "CREATE TABLE IF NOT EXISTS idca_cycle_observations (",
+                "lines": [
+                  3
+                ]
+              },
+              {
+                "text": "cycle_id integer PRIMARY KEY REFERENCES institutional_dca_cycles(id),",
+                "lines": [
+                  4
+                ]
+              },
+              {
+                "text": "favorable jsonb,",
+                "lines": [
+                  5
+                ]
+              },
+              {
+                "text": "adverse jsonb,",
+                "lines": [
+                  6
+                ]
+              },
+              {
+                "text": "observed_count integer NOT NULL DEFAULT 0,",
+                "lines": [
+                  7
+                ]
+              },
+              {
+                "text": "updated_at timestamptz NOT NULL DEFAULT now()",
+                "lines": [
+                  8
+                ]
+              },
+              {
+                "text": ");",
+                "lines": [
+                  9
+                ]
+              },
+              {
+                "text": "ALTER TABLE institutional_dca_orders",
+                "lines": [
+                  11
+                ]
+              },
+              {
+                "text": "ADD COLUMN IF NOT EXISTS entry_source text;",
+                "lines": [
+                  12
+                ]
+              },
+              {
+                "text": "COMMENT ON COLUMN institutional_dca_orders.entry_source IS",
+                "lines": [
+                  14
+                ]
+              },
+              {
+                "text": "'Solo compras nuevas confirmadas: trailing_buy, normal, plus o recovery; NULL significa no documentado.';",
+                "lines": [
+                  15
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "script/migrate.ts",
+        "originalBlob": "29d5c6a0ae4d5d8257b8d34e4857e300ec72e88c",
+        "canonicalBlob": "29d5c6a0ae4d5d8257b8d34e4857e300ec72e88c",
+        "byteIdentical": true,
+        "originalSha256": "6622db4f72ed50d86c0f05eac4c3ae682941f19127ac6e604c9e6216019cfb03",
+        "canonicalSha256": "6622db4f72ed50d86c0f05eac4c3ae682941f19127ac6e604c9e6216019cfb03",
+        "hunks": [
+          {
+            "originalRange": "@@ -1224,0 +1225,6 @@ END $$;",
+            "exactAddedLinesPresent": [
+              {
+                "text": "// IDCA trace 098: add observational extrema and confirmed entry provenance.",
+                "lines": [
+                  1225
+                ]
+              },
+              {
+                "text": "// No backfill or trading configuration change. Deploy only after the",
+                "lines": [
+                  1226
+                ]
+              },
+              {
+                "text": "// authorized database backup and migration precheck.",
+                "lines": [
+                  1227
+                ]
+              },
+              {
+                "text": "const idcaCycleTracePath = path.resolve(process.cwd(), \"db\", \"migrations\", \"098_idca_cycle_trace.sql\");",
+                "lines": [
+                  1228
+                ]
+              },
+              {
+                "text": "await tryExecuteFile(db, idcaCycleTracePath, \"idca_cycle_trace\");",
+                "lines": [
+                  1229
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/services/institutionalDca/IdcaCycleTrace.ts",
+        "originalBlob": "13a30b42fe8d5dccd865a4b1e58db15167d05823",
+        "canonicalBlob": "13a30b42fe8d5dccd865a4b1e58db15167d05823",
+        "byteIdentical": true,
+        "originalSha256": "2de616393d360f70942a4003a40b084d895b02b503ae8889600172662c494d41",
+        "canonicalSha256": "2de616393d360f70942a4003a40b084d895b02b503ae8889600172662c494d41",
+        "hunks": [
+          {
+            "originalRange": "@@ -0,0 +1,29 @@",
+            "exactAddedLinesPresent": [
+              {
+                "text": "import { sql } from \"drizzle-orm\";",
+                "lines": [
+                  1
+                ]
+              },
+              {
+                "text": "/** Observed gross mark-to-market for the remaining open position. No historical backfill. */",
+                "lines": [
+                  3
+                ]
+              },
+              {
+                "text": "export async function recordCycleObservation(",
+                "lines": [
+                  4
+                ]
+              },
+              {
+                "text": "database: { execute: (query: any) => Promise<unknown> },",
+                "lines": [
+                  5
+                ]
+              },
+              {
+                "text": "cycleId: number, price: number, quantity: number, costBasisUsd: number,",
+                "lines": [
+                  6
+                ]
+              },
+              {
+                "text": "observedAt = new Date(),",
+                "lines": [
+                  7
+                ]
+              },
+              {
+                "text": "): Promise<void> {",
+                "lines": [
+                  8
+                ]
+              },
+              {
+                "text": "if (!Number.isInteger(cycleId) || cycleId <= 0 || ![price, quantity, costBasisUsd].every(Number.isFinite)",
+                "lines": [
+                  9
+                ]
+              },
+              {
+                "text": "|| price <= 0 || quantity <= 0 || costBasisUsd <= 0) return;",
+                "lines": [
+                  10
+                ]
+              },
+              {
+                "text": "const pnlUsd = quantity * price - costBasisUsd;",
+                "lines": [
+                  11
+                ]
+              },
+              {
+                "text": "const observation = JSON.stringify({",
+                "lines": [
+                  12
+                ]
+              },
+              {
+                "text": "pnlUsd: Number(pnlUsd.toFixed(4)), pnlPct: Number((pnlUsd / costBasisUsd * 100).toFixed(4)),",
+                "lines": [
+                  13
+                ]
+              },
+              {
+                "text": "price, quantity, costBasisUsd, observedAt: observedAt.toISOString(),",
+                "lines": [
+                  14
+                ]
+              },
+              {
+                "text": "source: \"engine_price_sample\", basis: \"remaining_open_position_gross_estimate\",",
+                "lines": [
+                  15
+                ]
+              },
+              {
+                "text": "});",
+                "lines": [
+                  16
+                ]
+              },
+              {
+                "text": "await database.execute(sql`",
+                "lines": [
+                  17
+                ]
+              },
+              {
+                "text": "INSERT INTO idca_cycle_observations AS existing",
+                "lines": [
+                  18
+                ]
+              },
+              {
+                "text": "(cycle_id, favorable, adverse, observed_count)",
+                "lines": [
+                  19
+                ]
+              },
+              {
+                "text": "VALUES (${cycleId}, ${observation}::jsonb, ${observation}::jsonb, 1)",
+                "lines": [
+                  20
+                ]
+              },
+              {
+                "text": "ON CONFLICT (cycle_id) DO UPDATE SET",
+                "lines": [
+                  21
+                ]
+              },
+              {
+                "text": "favorable = CASE WHEN (EXCLUDED.favorable->>'pnlPct')::numeric > (existing.favorable->>'pnlPct')::numeric",
+                "lines": [
+                  22
+                ]
+              },
+              {
+                "text": "THEN EXCLUDED.favorable ELSE existing.favorable END,",
+                "lines": [
+                  23
+                ]
+              },
+              {
+                "text": "adverse = CASE WHEN (EXCLUDED.adverse->>'pnlPct')::numeric < (existing.adverse->>'pnlPct')::numeric",
+                "lines": [
+                  24
+                ]
+              },
+              {
+                "text": "THEN EXCLUDED.adverse ELSE existing.adverse END,",
+                "lines": [
+                  25
+                ]
+              },
+              {
+                "text": "observed_count = existing.observed_count + 1,",
+                "lines": [
+                  26
+                ]
+              },
+              {
+                "text": "updated_at = now()",
+                "lines": [
+                  27
+                ]
+              },
+              {
+                "text": "`);",
+                "lines": [
+                  28
+                ]
+              },
+              {
+                "text": "}",
+                "lines": [
+                  29
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/services/institutionalDca/IdcaEngine.ts",
+        "originalBlob": "541c626ffe6e85ebde96060a7bab6f82df4c2d85",
+        "canonicalBlob": "fa5ebb0d0bb34cd637dc0010ea0492e10e2d2970",
+        "byteIdentical": false,
+        "originalSha256": "4f87cad6f0aa568b72edf11f90863cc3f8f58787c213415ec944cc587fb156bc",
+        "canonicalSha256": "50f4ce7c285ea67f95b0c12a9fae12475352e1e9c8a3706d2071c07a31095f2a",
+        "hunks": [
+          {
+            "originalRange": "@@ -432 +432 @@ export async function executeExit(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "cycleId: cycle.id, pair, mode,",
+                "lines": [
+                  407,
+                  465,
+                  529,
+                  598,
+                  1061,
+                  2981,
+                  2993,
+                  3246,
+                  3308,
+                  3341,
+                  3464,
+                  3520,
+                  3943,
+                  4015,
+                  4069,
+                  4172,
+                  4210,
+                  4237,
+                  4259,
+                  4313,
+                  4330,
+                  4405,
+                  4442,
+                  4467,
+                  4480,
+                  4522,
+                  4539,
+                  8583,
+                  8656,
+                  8697
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -1617,0 +1618,2 @@ async function evaluatePair(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "await repo.recordCycleObservation(c.id, currentPrice, qty, cap)",
+                "lines": [
+                  1715
+                ]
+              },
+              {
+                "text": ".catch(e => console.warn(`${TAG}[CYCLE_TRACE] ${c.id}: ${e.message}`));",
+                "lines": [
+                  1716
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -2837,0 +2840 @@ async function checkEntry(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entrySource: trailingBuyEntry ? \"trailing_buy\" : \"normal\",",
+                "lines": [
+                  2938,
+                  5479
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -2884 +2887,5 @@ async function checkEntry(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "payloadJson: { price: currentPrice, quantity, capital: executedUsd, sizeProfile: check.sizeProfile, basePrice: bp,",
+                "lines": [
+                  2985
+                ]
+              },
+              {
+                "text": "entrySource: trailingBuyEntry ? \"trailing_buy\" : \"normal\", marketScore: check.marketScore,",
+                "lines": [
+                  2986
+                ]
+              },
+              {
+                "text": "marketScoreStatus: check.marketScoreStatus, weeklyTrend: check.weeklyTrend, monthlyBias: check.monthlyBias,",
+                "lines": [
+                  2987
+                ]
+              },
+              {
+                "text": "volatilityScore: check.volatilityScore, vwapContext: check.vwapContext ?? null,",
+                "lines": [
+                  2988
+                ]
+              },
+              {
+                "text": "contextCapturedAt: new Date().toISOString() },",
+                "lines": [
+                  2989
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -2984,0 +2992,2 @@ async function manageCycle(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "await repo.recordCycleObservation(cycle.id, currentPrice, totalQty, capitalUsed)",
+                "lines": [
+                  3090
+                ]
+              },
+              {
+                "text": ".catch(e => console.warn(`${TAG}[CYCLE_TRACE] ${cycle.id}: ${e.message}`));",
+                "lines": [
+                  3091
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -6545,0 +6555 @@ async function checkPlusActivation(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entrySource: \"plus\",",
+                "lines": [
+                  6664
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -7907,0 +7918 @@ async function executeRecoveryEntry(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entrySource: \"recovery\",",
+                "lines": [
+                  8028
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/services/institutionalDca/IdcaRepository.ts",
+        "originalBlob": "59d28ca612bdec287f0f62815b4cc5f23b4038f0",
+        "canonicalBlob": "59d28ca612bdec287f0f62815b4cc5f23b4038f0",
+        "byteIdentical": true,
+        "originalSha256": "92d9cfdd0f1737f6a4fd5881d7e2712617d87d2706d9c1890a61287938824ab4",
+        "canonicalSha256": "92d9cfdd0f1737f6a4fd5881d7e2712617d87d2706d9c1890a61287938824ab4",
+        "hunks": [
+          {
+            "originalRange": "@@ -5,0 +6 @@ import { normalizeEpochToMs } from \"../marketData/epochNormalizer\";",
+            "exactAddedLinesPresent": [
+              {
+                "text": "import { recordCycleObservation as recordObservation } from \"./IdcaCycleTrace\";",
+                "lines": [
+                  6
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -450,0 +452,7 @@ export async function updateCycle(",
+            "exactAddedLinesPresent": [
+              {
+                "text": "/** Observations are estimates of open-position P&L, not exchange fills or final net P&L.",
+                "lines": [
+                  452
+                ]
+              },
+              {
+                "text": "* One UPSERT compares under PostgreSQL's row lock, so concurrent ticks cannot lose an extreme.",
+                "lines": [
+                  453
+                ]
+              },
+              {
+                "text": "* An old cycle starts being observed only after migration 098 is installed. */",
+                "lines": [
+                  454
+                ]
+              },
+              {
+                "text": "export async function recordCycleObservation(cycleId: number, price: number, quantity: number, costBasisUsd: number): Promise<void> {",
+                "lines": [
+                  455
+                ]
+              },
+              {
+                "text": "await recordObservation(db, cycleId, price, quantity, costBasisUsd);",
+                "lines": [
+                  456
+                ]
+              },
+              {
+                "text": "}",
+                "lines": [
+                  54,
+                  56,
+                  68,
+                  90,
+                  99,
+                  101,
+                  113,
+                  119,
+                  128,
+                  141,
+                  164,
+                  167,
+                  188,
+                  209,
+                  225,
+                  244,
+                  260,
+                  278,
+                  295,
+                  308,
+                  321,
+                  326,
+                  350,
+                  367,
+                  380,
+                  397,
+                  412,
+                  428,
+                  438,
+                  450,
+                  457,
+                  466,
+                  484,
+                  490,
+                  518,
+                  524,
+                  561,
+                  589,
+                  611,
+                  637,
+                  655,
+                  657,
+                  669,
+                  677,
+                  694,
+                  706,
+                  744,
+                  763,
+                  788,
+                  791,
+                  803,
+                  811,
+                  823,
+                  825,
+                  837,
+                  861,
+                  894,
+                  904,
+                  912,
+                  921,
+                  926,
+                  938,
+                  957,
+                  979,
+                  996,
+                  1011,
+                  1012,
+                  1014,
+                  1024,
+                  1047,
+                  1062,
+                  1081,
+                  1115,
+                  1118,
+                  1121,
+                  1132,
+                  1148,
+                  1168,
+                  1190,
+                  1201,
+                  1213,
+                  1239,
+                  1250,
+                  1279,
+                  1320,
+                  1324,
+                  1328
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/services/institutionalDca/__tests__/idcaCycleTracePglite.test.ts",
+        "originalBlob": "0b5ded434b61b54d11ca41375945743491a44010",
+        "canonicalBlob": "0b5ded434b61b54d11ca41375945743491a44010",
+        "byteIdentical": true,
+        "originalSha256": "3ebe9f9474dd84c329e6cf68567c9cf8187981c7927c2161e4b92f1261558024",
+        "canonicalSha256": "3ebe9f9474dd84c329e6cf68567c9cf8187981c7927c2161e4b92f1261558024",
+        "hunks": [
+          {
+            "originalRange": "@@ -0,0 +1,35 @@",
+            "exactAddedLinesPresent": [
+              {
+                "text": "import { describe, it, expect } from \"vitest\";",
+                "lines": [
+                  1
+                ]
+              },
+              {
+                "text": "import { PGlite } from \"@electric-sql/pglite\";",
+                "lines": [
+                  2
+                ]
+              },
+              {
+                "text": "import { drizzle } from \"drizzle-orm/pglite\";",
+                "lines": [
+                  3
+                ]
+              },
+              {
+                "text": "import { readFileSync } from \"node:fs\";",
+                "lines": [
+                  4
+                ]
+              },
+              {
+                "text": "import { recordCycleObservation } from \"../IdcaCycleTrace\";",
+                "lines": [
+                  5
+                ]
+              },
+              {
+                "text": "describe(\"IDCA extrema persistidos en PostgreSQL\", () => {",
+                "lines": [
+                  7
+                ]
+              },
+              {
+                "text": "it(\"conserva máximos y mínimos ante reordenación, cambio de base y replay; no inventa historia\", async () => {",
+                "lines": [
+                  8
+                ]
+              },
+              {
+                "text": "const pg = new PGlite();",
+                "lines": [
+                  9
+                ]
+              },
+              {
+                "text": "try {",
+                "lines": [
+                  10
+                ]
+              },
+              {
+                "text": "await pg.exec(\"CREATE TABLE institutional_dca_cycles (id integer PRIMARY KEY)\");",
+                "lines": [
+                  11
+                ]
+              },
+              {
+                "text": "await pg.exec(\"CREATE TABLE institutional_dca_orders (id integer PRIMARY KEY)\");",
+                "lines": [
+                  12
+                ]
+              },
+              {
+                "text": "await pg.exec(readFileSync(\"db/migrations/098_idca_cycle_trace.sql\", \"utf8\"));",
+                "lines": [
+                  13,
+                  32
+                ]
+              },
+              {
+                "text": "await pg.exec(\"INSERT INTO institutional_dca_cycles VALUES (1), (2)\");",
+                "lines": [
+                  14
+                ]
+              },
+              {
+                "text": "const db = drizzle(pg);",
+                "lines": [
+                  15
+                ]
+              },
+              {
+                "text": "const at = new Date(\"2026-12-02T10:00:00Z\");",
+                "lines": [
+                  16
+                ]
+              },
+              {
+                "text": "await Promise.all([",
+                "lines": [
+                  17
+                ]
+              },
+              {
+                "text": "recordCycleObservation(db, 1, 110, 1, 100, at),",
+                "lines": [
+                  18
+                ]
+              },
+              {
+                "text": "recordCycleObservation(db, 1, 85, 1, 100, at),",
+                "lines": [
+                  19
+                ]
+              },
+              {
+                "text": "recordCycleObservation(db, 1, 105, 2, 200, at),",
+                "lines": [
+                  20
+                ]
+              },
+              {
+                "text": "]);",
+                "lines": [
+                  21
+                ]
+              },
+              {
+                "text": "// Replaying the same price cannot improve either extreme.",
+                "lines": [
+                  22
+                ]
+              },
+              {
+                "text": "await recordCycleObservation(db, 1, 105, 2, 200, at);",
+                "lines": [
+                  23
+                ]
+              },
+              {
+                "text": "const result = await pg.query<any>(\"SELECT * FROM idca_cycle_observations WHERE cycle_id=1\");",
+                "lines": [
+                  24
+                ]
+              },
+              {
+                "text": "expect(result.rows[0].favorable.pnlPct).toBe(10);",
+                "lines": [
+                  25
+                ]
+              },
+              {
+                "text": "expect(result.rows[0].adverse.pnlPct).toBe(-15);",
+                "lines": [
+                  26
+                ]
+              },
+              {
+                "text": "expect(result.rows[0].adverse.costBasisUsd).toBe(100);",
+                "lines": [
+                  27
+                ]
+              },
+              {
+                "text": "expect(result.rows[0].favorable.basis).toBe(\"remaining_open_position_gross_estimate\");",
+                "lines": [
+                  28
+                ]
+              },
+              {
+                "text": "const old = await pg.query(\"SELECT * FROM idca_cycle_observations WHERE cycle_id=2\");",
+                "lines": [
+                  29
+                ]
+              },
+              {
+                "text": "expect(old.rows).toHaveLength(0);",
+                "lines": [
+                  30
+                ]
+              },
+              {
+                "text": "// The migration is safe to rerun before a controlled deployment.",
+                "lines": [
+                  31
+                ]
+              },
+              {
+                "text": "await pg.exec(readFileSync(\"db/migrations/098_idca_cycle_trace.sql\", \"utf8\"));",
+                "lines": [
+                  13,
+                  32
+                ]
+              },
+              {
+                "text": "} finally { await pg.close(); }",
+                "lines": [
+                  33
+                ]
+              },
+              {
+                "text": "});",
+                "lines": [
+                  34,
+                  35
+                ]
+              },
+              {
+                "text": "});",
+                "lines": [
+                  34,
+                  35
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "shared/schema.ts",
+        "originalBlob": "e10723d233a5c819f35c9ef12dc61d699f8b84c6",
+        "canonicalBlob": "e10723d233a5c819f35c9ef12dc61d699f8b84c6",
+        "byteIdentical": true,
+        "originalSha256": "84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb",
+        "canonicalSha256": "84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb",
+        "hunks": [
+          {
+            "originalRange": "@@ -1455,0 +1456 @@ export const institutionalDcaOrders = pgTable(\"institutional_dca_orders\", {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entrySource: text(\"entry_source\"), // new confirmed base buys only; null means undocumented",
+                "lines": [
+                  1456
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "pr": 28,
+    "original": "83cbd9202f1d6d56c677170c6302e82c17700ebd",
+    "canonical": "e2008ee78fda0049019b73c2bce23fe662ed8881",
+    "mergeBase": "73cacd1ddf5d23e6c8a2255af511958e85a2be03",
+    "exclusiveCounts": [
+      "1",
+      "26"
+    ],
+    "files": [
+      {
+        "path": "orion/tests/ux-render.test.mjs",
+        "originalBlob": "94560f802f577343071cdaae9e32abdca73eccc3",
+        "canonicalBlob": "5b2a86e99331f812d482911f8924ed9e856144ec",
+        "byteIdentical": false,
+        "originalSha256": "58b551142600254decbefd645650cf797c2a876742c89ee780f86dceb0655bbd",
+        "canonicalSha256": "8174dd7350c915beec5793df9ebfe61671d3c39ce6c87cb89d358e632f564a75",
+        "hunks": [
+          {
+            "originalRange": "@@ -77,0 +78 @@ const SYNTH = {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "'[data-toggle-hist]': [{ toggleHist: '33' }],",
+                "lines": [
+                  79
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -143,0 +145,3 @@ const openLiveCycle = {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entry_source: 'trailing_buy',",
+                "lines": [
+                  146
+                ]
+              },
+              {
+                "text": "favorable_observation: { pnlUsd: 12.5, pnlPct: 8.33, price: 93500, quantity: 0.0017, costBasisUsd: 150, observedAt: iso(now - 3 * 86400e3), basis: 'remaining_open_position_gross_estimate' },",
+                "lines": [
+                  147
+                ]
+              },
+              {
+                "text": "adverse_observation: { pnlUsd: -7.5, pnlPct: -5, price: 88000, quantity: 0.00162, costBasisUsd: 150, observedAt: iso(now - 4 * 86400e3), basis: 'remaining_open_position_gross_estimate' },",
+                "lines": [
+                  148
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -155,0 +160 @@ const closedCycle = {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "entry_source: 'normal',",
+                "lines": [
+                  161
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -269,0 +275,12 @@ test('IDCA pestaña ciclos: separación real/simulación e historial con motivo",
+            "exactAddedLinesPresent": [
+              {
+                "text": "test('IDCA ficha expandida: extremos observados, procedencia de entrada y lagunas antiguas', async () => {",
+                "lines": [
+                  364
+                ]
+              },
+              {
+                "text": "clickSynth('#scr-idca', '[data-toggle-cyc]', 0); await tick(8);",
+                "lines": [
+                  365
+                ]
+              },
+              {
+                "text": "let h = html('idca');",
+                "lines": [
+                  366
+                ]
+              },
+              {
+                "text": "assert.ok(h.includes('Trailing buy confirmado'));",
+                "lines": [
+                  367
+                ]
+              },
+              {
+                "text": "assert.ok(h.includes('Mejor resultado observado') && h.includes('Peor resultado observado'));",
+                "lines": [
+                  368
+                ]
+              },
+              {
+                "text": "assert.ok(h.includes('base de coste') && h.includes('entre muestras'));",
+                "lines": [
+                  369
+                ]
+              },
+              {
+                "text": "clickSynth('#scr-idca', '[data-toggle-hist]', 0); await tick(8);",
+                "lines": [
+                  370
+                ]
+              },
+              {
+                "text": "h = html('idca');",
+                "lines": [
+                  371
+                ]
+              },
+              {
+                "text": "assert.ok(h.includes('Entrada normal confirmada'));",
+                "lines": [
+                  372
+                ]
+              },
+              {
+                "text": "assert.ok(h.includes('No registrado'), 'no se reconstruyen extremos antiguos');",
+                "lines": [
+                  378
+                ]
+              },
+              {
+                "text": "});",
+                "lines": [
+                  92,
+                  105,
+                  294,
+                  316,
+                  340,
+                  349,
+                  362,
+                  379,
+                  391,
+                  411,
+                  439,
+                  468,
+                  486,
+                  495,
+                  512,
+                  539,
+                  557,
+                  585,
+                  594,
+                  602,
+                  621,
+                  631
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "orion/web/js/app.js",
+        "originalBlob": "38c607bce1668a0c8b800ed4088c4906fb83ac71",
+        "canonicalBlob": "6d9c95fc151d029f08de71ff828447a86a6d575c",
+        "byteIdentical": false,
+        "originalSha256": "bf8fcd3948bf5ffd573f6981b2359942a8ca5a582872eeb6184c985f7f7bed2f",
+        "canonicalSha256": "04a4dac5d08da1dae64f3e30aec8e7175b885c7a618042e7246c53661e96343b",
+        "hunks": [
+          {
+            "originalRange": "@@ -526,0 +527 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}",
+            "exactAddedLinesPresent": [
+              {
+                "text": "${renderCycleTrace(c)}",
+                "lines": [
+                  633,
+                  660
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -552,0 +554 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}",
+            "exactAddedLinesPresent": [
+              {
+                "text": "${renderCycleTrace(c)}",
+                "lines": [
+                  633,
+                  660
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -569,0 +572,17 @@ function renderIdcaCycles(open, hist, { hasMore = false, histTotal = null } = {}",
+            "exactAddedLinesPresent": [
+              {
+                "text": "function renderCycleTrace(c) {",
+                "lines": [
+                  687
+                ]
+              },
+              {
+                "text": "const extreme = (label, observation, color) => observation",
+                "lines": [
+                  688
+                ]
+              },
+              {
+                "text": "? `<div class=\"fact\"><span class=\"muted\">${label} observado</span><b class=\"${color}\">${fmtUsd(observation.pnlUsd)} · ${fmtPct(observation.pnlPct)}</b></div>",
+                "lines": [
+                  689
+                ]
+              },
+              {
+                "text": "<p class=\"note\">${label}: ${fmtTs(observation.observedAt)} · precio ${fmtUsd(observation.price)} · cantidad ${fmtNum(observation.quantity, 8)} · coste restante ${fmtUsd(observation.costBasisUsd)}.</p>`",
+                "lines": [
+                  690
+                ]
+              },
+              {
+                "text": ": `<div class=\"fact\"><span class=\"muted\">${label} observado</span><b>No registrado</b></div>`;",
+                "lines": [
+                  691
+                ]
+              },
+              {
+                "text": "const entry = ({ trailing_buy: 'Trailing buy confirmado', normal: 'Entrada normal confirmada', plus: 'Ciclo Plus confirmado', recovery: 'Ciclo Recovery confirmado' })[c.entrySource] || 'Origen de entrada no registrado';",
+                "lines": [
+                  692
+                ]
+              },
+              {
+                "text": "return `<div class=\"fact\"><span class=\"muted\">Cómo se inició</span><b>${entry}</b></div>",
+                "lines": [
+                  713
+                ]
+              },
+              {
+                "text": "<div class=\"fact\"><span class=\"muted\">Contexto al abrir</span><b>${c.entryContext ?",
+                "lines": [
+                  714
+                ]
+              },
+              {
+                "text": "[c.entryContext.score != null ? `Puntuación ${fmtNum(c.entryContext.score, 0)}/100` : null,",
+                "lines": [
+                  715
+                ]
+              },
+              {
+                "text": "c.entryContext.weeklyTrend ? `tendencia semanal ${esc(c.entryContext.weeklyTrend)}` : null,",
+                "lines": [
+                  716
+                ]
+              },
+              {
+                "text": "c.entryContext.monthlyBias ? `sesgo mensual ${esc(c.entryContext.monthlyBias)}` : null].filter(Boolean).join(' · ') || 'No registrado' : 'No registrado'}</b></div>",
+                "lines": [
+                  717
+                ]
+              },
+              {
+                "text": "${extreme('Mejor resultado', c.favorableObservation, 'mint')}",
+                "lines": [
+                  719
+                ]
+              },
+              {
+                "text": "${extreme('Peor resultado', c.adverseObservation, 'coral')}",
+                "lines": [
+                  720
+                ]
+              },
+              {
+                "text": "}",
+                "lines": [
+                  30,
+                  60,
+                  68,
+                  74,
+                  96,
+                  109,
+                  139,
+                  141,
+                  161,
+                  176,
+                  177,
+                  185,
+                  188,
+                  191,
+                  202,
+                  209,
+                  213,
+                  217,
+                  221,
+                  243,
+                  260,
+                  264,
+                  269,
+                  273,
+                  290,
+                  300,
+                  308,
+                  317,
+                  326,
+                  331,
+                  339,
+                  348,
+                  359,
+                  365,
+                  401,
+                  410,
+                  413,
+                  436,
+                  447,
+                  459,
+                  481,
+                  494,
+                  509,
+                  534,
+                  551,
+                  556,
+                  561,
+                  573,
+                  602,
+                  616,
+                  643,
+                  672,
+                  674,
+                  676,
+                  724,
+                  733,
+                  738,
+                  742,
+                  760,
+                  776,
+                  823,
+                  855,
+                  867,
+                  874,
+                  893,
+                  896,
+                  900,
+                  905,
+                  908,
+                  927,
+                  936,
+                  962,
+                  968,
+                  983,
+                  1011,
+                  1068,
+                  1078,
+                  1083,
+                  1089,
+                  1094,
+                  1118,
+                  1147,
+                  1162,
+                  1166,
+                  1180,
+                  1181,
+                  1183,
+                  1209,
+                  1215,
+                  1236,
+                  1240,
+                  1242,
+                  1261,
+                  1266,
+                  1268,
+                  1289,
+                  1314,
+                  1332,
+                  1383,
+                  1390,
+                  1399,
+                  1401,
+                  1402,
+                  1408,
+                  1421,
+                  1443,
+                  1449,
+                  1452,
+                  1475
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": [
+              "<div class=\"fact\"><span class=\"muted\">Contexto al cerrar</span><b>No registrado por el contrato actual</b></div>",
+              "<p class=\"note\">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "orion/web/js/data.js",
+        "originalBlob": "26e07ce557242424e289062a53b0cd64aea05758",
+        "canonicalBlob": "44eb1196524817953e3e8fa5a303a3b6f8dc3888",
+        "byteIdentical": false,
+        "originalSha256": "41eb52f815ed89ab77f48785d91efdb419e6d3a927fcfbf2ddf11df4c2788f69",
+        "canonicalSha256": "47cb3fd74001f8f43b0c1790132abef151a7a42359128a8481210ac4276bc6a4",
+        "hunks": [
+          {
+            "originalRange": "@@ -58,0 +59,4 @@ export function normCycle(raw) {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "favorableObservation: normObservation(raw.favorableObservation ?? raw.favorable_observation),",
+                "lines": [
+                  60
+                ]
+              },
+              {
+                "text": "adverseObservation: normObservation(raw.adverseObservation ?? raw.adverse_observation),",
+                "lines": [
+                  61
+                ]
+              },
+              {
+                "text": "entrySource: ['trailing_buy', 'normal', 'plus', 'recovery'].includes(raw.entrySource ?? raw.entry_source) ? (raw.entrySource ?? raw.entry_source) : null,",
+                "lines": [
+                  62
+                ]
+              },
+              {
+                "text": "entryContext: normEntryContext(raw.entryContext ?? raw.entry_context),",
+                "lines": [
+                  63
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -63,0 +68,17 @@ export function normCycle(raw) {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "export function normObservation(raw) {",
+                "lines": [
+                  72
+                ]
+              },
+              {
+                "text": "if (!raw || typeof raw !== 'object' || raw.basis !== 'remaining_open_position_gross_estimate') return null;",
+                "lines": [
+                  73
+                ]
+              },
+              {
+                "text": "const pnlUsd = num(raw.pnlUsd), pnlPct = num(raw.pnlPct), price = num(raw.price);",
+                "lines": [
+                  74
+                ]
+              },
+              {
+                "text": "const quantity = num(raw.quantity), costBasisUsd = num(raw.costBasisUsd), observedAt = asTs(raw.observedAt);",
+                "lines": [
+                  75
+                ]
+              },
+              {
+                "text": "if ([pnlUsd, pnlPct, price, quantity, costBasisUsd].some(v => v == null) || !observedAt || quantity <= 0 || costBasisUsd <= 0) return null;",
+                "lines": [
+                  76
+                ]
+              },
+              {
+                "text": "return { pnlUsd, pnlPct, price, quantity, costBasisUsd, observedAt };",
+                "lines": [
+                  77
+                ]
+              },
+              {
+                "text": "}",
+                "lines": [
+                  26,
+                  33,
+                  70,
+                  78,
+                  87,
+                  107,
+                  136,
+                  151,
+                  160,
+                  172,
+                  235,
+                  255,
+                  262
+                ]
+              },
+              {
+                "text": "export function normEntryContext(raw) {",
+                "lines": [
+                  80
+                ]
+              },
+              {
+                "text": "if (!raw || typeof raw !== 'object') return null;",
+                "lines": [
+                  36,
+                  81,
+                  90,
+                  111,
+                  139,
+                  154,
+                  163,
+                  238
+                ]
+              },
+              {
+                "text": "const score = num(raw.marketScore), volatility = num(raw.volatilityScore);",
+                "lines": [
+                  82
+                ]
+              },
+              {
+                "text": "const weeklyTrend = typeof raw.weeklyTrend === 'string' ? raw.weeklyTrend : null;",
+                "lines": [
+                  83
+                ]
+              },
+              {
+                "text": "const monthlyBias = typeof raw.monthlyBias === 'string' ? raw.monthlyBias : null;",
+                "lines": [
+                  84
+                ]
+              },
+              {
+                "text": "if (score == null && volatility == null && !weeklyTrend && !monthlyBias) return null;",
+                "lines": [
+                  85
+                ]
+              },
+              {
+                "text": "return { score, volatility, weeklyTrend, monthlyBias, capturedAt: asTs(raw.contextCapturedAt) };",
+                "lines": [
+                  86
+                ]
+              },
+              {
+                "text": "}",
+                "lines": [
+                  26,
+                  33,
+                  70,
+                  78,
+                  87,
+                  107,
+                  136,
+                  151,
+                  160,
+                  172,
+                  235,
+                  255,
+                  262
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/routes/orion.routes.ts",
+        "originalBlob": "b66c12d8560e67d0409e83be6a1825354f1b7073",
+        "canonicalBlob": "51545eea0f549ff858bde43766d5c40f77cb0b59",
+        "byteIdentical": false,
+        "originalSha256": "13d8363bc9096cf1d117e3e58ee0967ac547903996ce673b057aa64e91d175ef",
+        "canonicalSha256": "0153673aa548ac5a6c2c9dcd8f13440447d2532635af5039d00f0d784676a872",
+        "hunks": [
+          {
+            "originalRange": "@@ -183 +183,8 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "plus_cycles_completed,",
+                "lines": [
+                  212
+                ]
+              },
+              {
+                "text": "(select favorable from idca_cycle_observations where cycle_id = c.id) as favorable_observation,",
+                "lines": [
+                  213
+                ]
+              },
+              {
+                "text": "(select adverse from idca_cycle_observations where cycle_id = c.id) as adverse_observation,",
+                "lines": [
+                  214
+                ]
+              },
+              {
+                "text": "(select entry_source from institutional_dca_orders where cycle_id = c.id",
+                "lines": [
+                  215
+                ]
+              },
+              {
+                "text": "and order_type = 'base_buy' and execution_status in ('filled', 'simulated')",
+                "lines": [
+                  216
+                ]
+              },
+              {
+                "text": "order by executed_at asc, id asc limit 1) as entry_source,",
+                "lines": [
+                  217
+                ]
+              },
+              {
+                "text": "(select payload_json from institutional_dca_events where cycle_id = c.id and event_type = 'cycle_started'",
+                "lines": [
+                  218
+                ]
+              },
+              {
+                "text": "order by created_at asc, id asc limit 1) as entry_context`;",
+                "lines": [
+                  219
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -185 +192 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "`select ${cols} from institutional_dca_cycles c where status in (${OPEN_STATES.map(s => `'${s}'`).join(',')}) order by coalesce(last_buy_at, started_at) desc nulls last`)));",
+                "lines": [
+                  221
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -187 +194 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "select ${sql.raw(cols)} from institutional_dca_cycles c",
+                "lines": [
+                  223
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -218,0 +226,4 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "favorableObservation: c.favorable_observation ?? null,",
+                "lines": [
+                  333
+                ]
+              },
+              {
+                "text": "adverseObservation: c.adverse_observation ?? null,",
+                "lines": [
+                  334
+                ]
+              },
+              {
+                "text": "entrySource: c.entry_source ?? null,",
+                "lines": [
+                  335
+                ]
+              },
+              {
+                "text": "entryContext: c.entry_context ?? null,",
+                "lines": [
+                  336
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      },
+      {
+        "path": "server/services/orion/__tests__/orionReadOnlySetup.test.ts",
+        "originalBlob": "90ae1d456ee64d92caf78a138e8f2e62cde6d8f8",
+        "canonicalBlob": "7c5cdf23b5cc7afe41402ed4d8fa71893224c357",
+        "byteIdentical": false,
+        "originalSha256": "76f4bba1087c0004a9587002301e8097c7d9135288aaa92b4d2dcc2d58a64a6b",
+        "canonicalSha256": "a92205993a77a568bbbaa7d86a736e132a6ea20efc0b56f6249b03ec77fe733f",
+        "hunks": [
+          {
+            "originalRange": "@@ -41,0 +42,7 @@ describe(\"ORIÓN variante de solo lectura (sin avisos ni push)\", () => {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "// Contract prerequisite from PR #23 migration 098 (without loading trading code).",
+                "lines": [
+                  50
+                ]
+              },
+              {
+                "text": "cycle_id integer primary key references institutional_dca_cycles(id),",
+                "lines": [
+                  52
+                ]
+              },
+              {
+                "text": "favorable jsonb, adverse jsonb, observed_count integer not null default 0,",
+                "lines": [
+                  53
+                ]
+              },
+              {
+                "text": "updated_at timestamptz not null default now());",
+                "lines": [
+                  54
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": [
+              "await pg.exec(`create table idca_cycle_observations (",
+              "alter table institutional_dca_orders add column entry_source text;",
+              "alter table institutional_dca_orders add column execution_status text;`);"
+            ]
+          },
+          {
+            "originalRange": "@@ -101,0 +109 @@ describe(\"ORIÓN variante de solo lectura (sin avisos ni push)\", () => {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "expect((body.cycles as any[]).find(c => c.status === \"active\").favorableObservation).toBeNull();",
+                "lines": [
+                  137
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          },
+          {
+            "originalRange": "@@ -112,0 +121,19 @@ describe(\"ORIÓN variante de solo lectura (sin avisos ni push)\", () => {",
+            "exactAddedLinesPresent": [
+              {
+                "text": "it(\"expone extremos y origen confirmados sin reconstruir datos ausentes\", async () => {",
+                "lines": [
+                  149
+                ]
+              },
+              {
+                "text": "await pg.exec(`insert into institutional_dca_cycles (id,pair,mode,status) values (99001,'BTC/USD','live','active');",
+                "lines": [
+                  150
+                ]
+              },
+              {
+                "text": "insert into idca_cycle_observations (cycle_id,favorable,adverse,observed_count) values",
+                "lines": [
+                  151
+                ]
+              },
+              {
+                "text": "(99001,'{\"pnlUsd\":8,\"pnlPct\":4,\"price\":104,\"quantity\":1,\"costBasisUsd\":100,\"observedAt\":\"2026-12-02T10:00:00Z\",\"basis\":\"remaining_open_position_gross_estimate\"}',",
+                "lines": [
+                  152
+                ]
+              },
+              {
+                "text": "'{\"pnlUsd\":-6,\"pnlPct\":-6,\"price\":94,\"quantity\":1,\"costBasisUsd\":100,\"observedAt\":\"2026-12-02T09:00:00Z\",\"basis\":\"remaining_open_position_gross_estimate\"}',2);",
+                "lines": [
+                  153
+                ]
+              },
+              {
+                "text": "insert into institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,net_value_usd,execution_status,entry_source)",
+                "lines": [
+                  154
+                ]
+              },
+              {
+                "text": "values (99001,'BTC/USD','live','base_buy','buy',100,1,100,100,'filled','trailing_buy');",
+                "lines": [
+                  155
+                ]
+              },
+              {
+                "text": "insert into institutional_dca_events (cycle_id,pair,mode,event_type,message,payload_json)",
+                "lines": [
+                  156
+                ]
+              },
+              {
+                "text": "values (99001,'BTC/USD','live','cycle_started','opened','{\"marketScore\":69,\"weeklyTrend\":\"neutral\",\"contextCapturedAt\":\"2026-12-02T10:00:00Z\"}');`);",
+                "lines": [
+                  157
+                ]
+              },
+              {
+                "text": "const response = await fetch(srv.base + \"/api/orion/v1/idca/cycles\", { headers });",
+                "lines": [
+                  158
+                ]
+              },
+              {
+                "text": "expect(response.status).toBe(200);",
+                "lines": [
+                  159
+                ]
+              },
+              {
+                "text": "const body = await response.json() as any;",
+                "lines": [
+                  160
+                ]
+              },
+              {
+                "text": "const c = body.cycles.find((row: any) => row.id === 99001);",
+                "lines": [
+                  161
+                ]
+              },
+              {
+                "text": "expect(c.entrySource).toBe(\"trailing_buy\");",
+                "lines": [
+                  162
+                ]
+              },
+              {
+                "text": "expect(c.favorableObservation.pnlPct).toBe(4);",
+                "lines": [
+                  163
+                ]
+              },
+              {
+                "text": "expect(c.adverseObservation.pnlPct).toBe(-6);",
+                "lines": [
+                  164
+                ]
+              },
+              {
+                "text": "expect(c.entryContext.marketScore).toBe(69);",
+                "lines": [
+                  165
+                ]
+              },
+              {
+                "text": "});",
+                "lines": [
+                  28,
+                  66,
+                  80,
+                  93,
+                  113,
+                  147,
+                  166,
+                  177,
+                  178
+                ]
+              }
+            ],
+            "addedLinesRequiringSemanticReview": []
+          }
+        ]
+      }
+    ]
+  }
+]
