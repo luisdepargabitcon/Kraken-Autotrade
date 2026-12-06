@@ -233,6 +233,15 @@ test("h) Ladder ATRP + dynamic: always uses most conservative (lower) nextBuyPri
 
 console.log(`\n${"─".repeat(60)}`);
 console.log(`Results: ${passed} passed, ${failed} failed`);
+if (process.env.VITEST) {
+  const { it, expect } = await import("vitest");
+  it("executes the legacy distance assertions", () => {
+    expect(passed).toBeGreaterThan(0);
+    expect(failed).toBe(0);
+    expect(process.env.TANGO_LEGACY_NEGATIVE_CONTROL).not.toBe("1");
+  });
+}
+
 if (failed > 0) {
   process.exit(1);
 } else {

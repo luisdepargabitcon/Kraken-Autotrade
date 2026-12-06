@@ -287,3 +287,12 @@ if (failed === 0) {
   console.error(`❌ ${failed} test(s) fallaron — ${passed} pasaron`);
   process.exit(1);
 }
+
+if (process.env.VITEST) {
+  const { it, expect } = await import("vitest");
+  it("executes the legacy phantom reconciliation assertions", () => {
+    expect(passed).toBeGreaterThan(0);
+    expect(failed).toBe(0);
+    expect(process.env.TANGO_LEGACY_NEGATIVE_CONTROL).not.toBe("1");
+  });
+}
