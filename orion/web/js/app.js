@@ -690,8 +690,7 @@ function renderCycleTrace(c) {
        <p class="note">${label}: ${fmtTs(observation.observedAt)} · precio ${fmtUsd(observation.price)} · cantidad ${fmtNum(observation.quantity, 8)} · coste restante ${fmtUsd(observation.costBasisUsd)}.</p>`
     : `<div class="fact"><span class="muted">${label} observado</span><b>No registrado</b></div>`;
   const entry = ({ trailing_buy: 'Trailing buy confirmado', normal: 'Entrada normal confirmada', plus: 'Ciclo Plus confirmado', recovery: 'Ciclo Recovery confirmado' })[c.entrySource] || 'Origen de entrada no registrado';
-  const exit = c.exitContext;
-  const exitText = exit
+  const exitText = exit => exit
     ? [exit.qualityStatus === 'ok' ? 'registrado' : exit.qualityStatus === 'degraded' ? 'degradado' : 'no disponible',
         exit.vwapZone ? `zona ${esc(exit.vwapZone)}` : null,
         exit.drawdownPct != null ? `caída ${fmtNum(exit.drawdownPct, 2)} %` : null,
@@ -701,7 +700,7 @@ function renderCycleTrace(c) {
   const execs = c.executions || [];
   const execHtml = execs.length
     ? `<div class="fact"><span class="muted">Ejecuciones/órdenes</span><b>${execs.length}</b></div>` +
-      execs.slice(-8).map(e => `<p class="note">${fmtTs(e.executedAt)} · ${esc(ORDER_TYPE_LABELS[e.orderType] || e.orderType || 'orden')} · ${esc(EXEC_STATUS_LABELS[e.executionStatus] || e.executionStatus || '—')} · ${fmtNum(e.executedQuantity ?? e.quantity, 8)} acum. @ ${fmtUsd(e.avgFillPrice ?? e.price)} · neto ${fmtUsd(e.netValueUsd)}</p>`).join('') +
+      execs.slice(-8).map(e => `<p class="note">${fmtTs(e.executedAt)} · ${esc(ORDER_TYPE_LABELS[e.orderType] || e.orderType || 'orden')} · ${esc(EXEC_STATUS_LABELS[e.executionStatus] || e.executionStatus || '—')} · ${fmtNum(e.executedQuantity ?? e.quantity, 8)} registrada @ ${fmtUsd(e.avgFillPrice ?? e.price)} · bruto ${fmtUsd(e.grossValueUsd)} · fee ${fmtUsd(e.feesUsd)} · neto ${fmtUsd(e.netValueUsd)}</p>`).join('') +
       (execs.length > 8 ? `<p class="note">… ${execs.length - 8} registros anteriores en la ficha completa del motor.</p>` : '')
     : `<div class="fact"><span class="muted">Ejecuciones/órdenes</span><b>No registrado</b></div>`;
   const reasons = c.reasons || [];
@@ -715,12 +714,13 @@ function renderCycleTrace(c) {
       [c.entryContext.score != null ? `Puntuación ${fmtNum(c.entryContext.score, 0)}/100` : null,
         c.entryContext.weeklyTrend ? `tendencia semanal ${esc(c.entryContext.weeklyTrend)}` : null,
         c.entryContext.monthlyBias ? `sesgo mensual ${esc(c.entryContext.monthlyBias)}` : null].filter(Boolean).join(' · ') || 'No registrado' : 'No registrado'}</b></div>
-    <div class="fact"><span class="muted">${OPEN_STATES.includes(c.status) ? 'Último contexto de venta' : 'Contexto al cerrar'}</span><b>${exitText}</b></div>
-    ${extreme('Mejor resultado', c.favorableObservation, 'mint')}
-    ${extreme('Peor resultado', c.adverseObservation, 'coral')}
+    <div class="fact"><span class="muted">Último contexto de venta</span><b>${exitText(c.exitContext)}</b></div>
+    ${!OPEN_STATES.includes(c.status) ? `<div class="fact"><span class="muted">Contexto de cierre final conciliado</span><b>${exitText(c.closingContext)}</b></div>` : ''}
+    ${extreme('Mayor %', c.favorableObservation, 'mint')}
+    ${extreme('Menor %', c.adverseObservation, 'coral')}
     ${execHtml}
     ${reasonHtml}
-    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. «Ejecuciones/órdenes» son filas persistidas del motor con estado y cantidad ejecutada acumulada, no fills individuales; «Eventos del motor» son registros persistidos del ciclo, no razones de fill verificadas. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
+    <p class="note">Extremos estimados por las muestras del motor sobre la posición que quedaba abierta, con su base de coste en cada instante. No son el resultado neto final ni abarcan precios entre muestras. «Ejecuciones/órdenes» son filas persistidas del motor con estado y cantidades registradas, no fills individuales ni acumulados uniformes acreditados; «Eventos del motor» son registros persistidos del ciclo, no razones de fill verificadas. Los ciclos anteriores a este registro pueden carecer de datos.</p>`;
 }
 
 function renderIdcaActivity(pairCycles) {

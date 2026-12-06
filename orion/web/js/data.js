@@ -62,6 +62,9 @@ export function normCycle(raw) {
     entrySource: ['trailing_buy', 'normal', 'plus', 'recovery'].includes(raw.entrySource ?? raw.entry_source) ? (raw.entrySource ?? raw.entry_source) : null,
     entryContext: normEntryContext(raw.entryContext ?? raw.entry_context),
     exitContext: normExitContext(raw.exitContext ?? raw.exit_context),
+    exitContextRole: raw.exitContextRole ?? raw.exit_context_role ?? null,
+    closingContext: normExitContext(raw.closingContext ?? raw.closing_context),
+    closingContextReason: raw.closingContextReason ?? raw.closing_context_reason ?? null,
     executions: Array.isArray(raw.executions) ? raw.executions.map(normExecution).filter(Boolean) : [],
     reasons: Array.isArray(raw.reasons) ? raw.reasons.map(normCycleReason).filter(Boolean) : [],
     plusCyclesCompleted: num(raw.plusCyclesCompleted ?? raw.plus_cycles_completed),
@@ -71,10 +74,22 @@ export function normCycle(raw) {
 
 export function normObservation(raw) {
   if (!raw || typeof raw !== 'object' || raw.basis !== 'remaining_open_position_gross_estimate') return null;
+  if (['pnlUsd', 'pnlPct', 'price', 'quantity', 'costBasisUsd', 'observedAt']
+    .some(key => !['number', 'string'].includes(typeof raw[key]))) return null;
   const pnlUsd = num(raw.pnlUsd), pnlPct = num(raw.pnlPct), price = num(raw.price);
   const quantity = num(raw.quantity), costBasisUsd = num(raw.costBasisUsd), observedAt = asTs(raw.observedAt);
-  if ([pnlUsd, pnlPct, price, quantity, costBasisUsd].some(v => v == null) || !observedAt || quantity <= 0 || costBasisUsd <= 0) return null;
-  return { pnlUsd, pnlPct, price, quantity, costBasisUsd, observedAt };
+  if ([pnlUsd, pnlPct, price, quantity, costBasisUsd].some(v => v == null) || !observedAt
+    || Date.parse(observedAt) <= 0 || price <= 0 || quantity <= 0 || costBasisUsd <= 0) return null;
+  const estimatedPnl = price * quantity - costBasisUsd;
+  const estimatedPct = estimatedPnl / costBasisUsd * 100;
+  if (![estimatedPnl, estimatedPct].every(Number.isFinite)
+    || Math.abs(pnlUsd - estimatedPnl) > 0.0001
+    || Math.abs(pnlPct - estimatedPct) > 0.0001) return null;
+  return {
+    pnlUsd, pnlPct, price, quantity, costBasisUsd, observedAt, basis: raw.basis,
+    source: typeof raw.source === 'string' ? raw.source : null,
+    qualityStatus: typeof raw.qualityStatus === 'string' ? raw.qualityStatus : null,
+  };
 }
 
 export function normEntryContext(raw) {

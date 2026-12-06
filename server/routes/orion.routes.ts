@@ -62,8 +62,15 @@ function bearer(req: Request): string | null {
   const h = req.headers.authorization || "";
   return h.startsWith("Bearer ") ? h.slice(7) : null;
 }
-function asyncRoute(fn: (req: Request, res: Response) => Promise<void>) {
-  return (req: Request, res: Response) => { fn(req, res).catch((e) => { console.error("[orion] route error", e?.message); res.status(500).json({ error: "internal_error" }); }); };
+function asyncRoute(fn: (req: Request, res: Response) => Promise<void>, contract?: string) {
+  return (req: Request, res: Response) => { fn(req, res).catch((e) => {
+    const code = e?.cause?.code ?? e?.code;
+    const unavailable = contract && ["42P01", "42703"].includes(code);
+    console.error("[orion] route error", unavailable ? code : e?.message);
+    res.status(unavailable ? 503 : 500).json(unavailable
+      ? { error: "schema_contract_unavailable", contract }
+      : { error: "internal_error" });
+  }); };
 }
 
 export interface OrionRoutesDeps {
@@ -212,8 +219,13 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
              plus_cycles_completed,
              (select favorable from idca_cycle_observations where cycle_id = c.id) as favorable_observation,
              (select adverse from idca_cycle_observations where cycle_id = c.id) as adverse_observation,
-             (select entry_source from institutional_dca_orders where cycle_id = c.id
-               and order_type = 'base_buy' and execution_status in ('filled', 'simulated')
+             (select case when entry_source in ('normal','trailing_buy','plus','recovery') then entry_source else null end
+               from institutional_dca_orders where cycle_id = c.id and mode = c.mode
+               and order_type = 'base_buy' and side = 'buy' and quantity > 0 and price > 0
+               and (execution_status = 'filled'
+                 or (execution_status = 'simulated' and c.mode = 'simulation')
+                 or (execution_status in ('partial','partially_filled','reconciled','filled_reconciled','legacy')
+                   and executed_quantity > 0 and avg_fill_price > 0))
                order by executed_at asc, id asc limit 1) as entry_source,
              (select payload_json from institutional_dca_events where cycle_id = c.id and event_type = 'cycle_started'
                order by created_at asc, id asc limit 1) as entry_context`;
@@ -335,6 +347,9 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       entrySource: c.entry_source ?? null,
       entryContext: c.entry_context ?? null,
       exitContext: exitContextByCycle.get(Number(c.id)) ?? null,
+      exitContextRole: exitContextByCycle.has(Number(c.id)) ? "unverified_last_sell_context" : null,
+      closingContext: null,
+      closingContextReason: c.status !== "closed" ? "cycle_not_closed" : exitContextByCycle.has(Number(c.id)) ? "no_durable_execution_reference" : "not_recorded",
       executions: executionsByCycle.get(Number(c.id)) ?? [],
       reasons: reasonsByCycle.get(Number(c.id)) ?? [],
       plusCyclesCompleted: num(c.plus_cycles_completed),
@@ -347,7 +362,7 @@ export function registerOrionRoutes(app: Express, deps: OrionRoutesDeps): void {
       historyLimit: histLimit,
       hasMore: histOffset + histRs.length < histTotal,
     }, serverTime: new Date().toISOString() });
-  }));
+  }, "orion.v1.idca.cycles"));
 
   app.get("/api/orion/v1/idca/status", asyncRoute(async (req, res) => {
     if (!(await requireDevice(req, res))) return;

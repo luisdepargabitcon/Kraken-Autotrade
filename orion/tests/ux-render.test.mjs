@@ -144,8 +144,8 @@ const openLiveCycle = {
   unrealized_pnl_usd: 1.83, tp_target_price: 93944.52, next_buy_price: 87397.49,
   last_buy_at: iso(now - 2 * 86400e3), market_score: 34,
   entry_source: 'trailing_buy',
-  favorable_observation: { pnlUsd: 12.5, pnlPct: 8.33, price: 93500, quantity: 0.0017, costBasisUsd: 150, observedAt: iso(now - 3 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
-  adverse_observation: { pnlUsd: -7.5, pnlPct: -5, price: 88000, quantity: 0.00162, costBasisUsd: 150, observedAt: iso(now - 4 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
+  favorable_observation: { pnlUsd: 8.95, pnlPct: 5.9667, price: 93500, quantity: 0.0017, costBasisUsd: 150, observedAt: iso(now - 3 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
+  adverse_observation: { pnlUsd: -7.44, pnlPct: -4.96, price: 88000, quantity: 0.00162, costBasisUsd: 150, observedAt: iso(now - 4 * 86400e3), basis: 'remaining_open_position_gross_estimate' },
 };
 const openSimCycle = {
   id: 77, pair: 'BTC/USD', status: 'tp_armed', mode: 'simulation',
@@ -365,14 +365,15 @@ test('IDCA ficha expandida: extremos observados, procedencia de entrada y laguna
   clickSynth('#scr-idca', '[data-toggle-cyc]', 0); await tick(8);
   let h = html('idca');
   assert.ok(h.includes('Trailing buy confirmado'));
-  assert.ok(h.includes('Mejor resultado observado') && h.includes('Peor resultado observado'));
+  assert.ok(h.includes('Mayor % observado') && h.includes('Menor % observado'));
   assert.ok(h.includes('base de coste') && h.includes('entre muestras'));
   clickSynth('#scr-idca', '[data-toggle-hist]', 0); await tick(8);
   h = html('idca');
   assert.ok(h.includes('Entrada normal confirmada'));
-  assert.ok(h.includes('Contexto al cerrar') && h.includes('registrado'), 'contexto de cierre presente');
+  assert.ok(h.includes('Último contexto de venta') && h.includes('registrado'), 'contexto de venta conservado');
+  assert.match(h, /Contexto de cierre final conciliado<\/span><b>No registrado<\/b>/, 'el último contexto no acredita un cierre');
   assert.ok(h.includes('Ejecuciones/órdenes') && h.includes('Venta final'), 'ejecuciones/órdenes registradas');
-  assert.ok(h.includes('acum.'), 'cantidad ejecutada acumulada, no fill individual');
+  assert.ok(h.includes('registrada') && !h.includes('acum.'), 'cantidad persistida sin atribuir semántica acumulada no acreditada');
   assert.ok(h.includes('Eventos del motor') && h.includes('Salida trailing confirmada'), 'eventos del motor');
   assert.ok(!h.includes('Razones verificadas'), 'no se presentan eventos como razones de fill');
   assert.ok(h.includes('No registrado'), 'no se reconstruyen extremos antiguos');

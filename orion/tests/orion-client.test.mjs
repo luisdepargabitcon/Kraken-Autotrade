@@ -56,6 +56,31 @@ test('normCycle: lo ausente queda ausente, jamás inventado', async () => {
   assert.equal(normCycle('garbage'), null);
 });
 
+test('normObservation conserva evidencia coherente y rechaza extremos inventados', async () => {
+  const { normObservation } = await import('../web/js/data.js');
+  const valid = {
+    pnlUsd: 4, pnlPct: 4, price: 104, quantity: 1, costBasisUsd: 100,
+    observedAt: '2026-12-02T10:00:00Z', source: 'engine_price_sample',
+    qualityStatus: 'sampled', basis: 'remaining_open_position_gross_estimate',
+  };
+  const observation = normObservation(valid);
+  assert.equal(observation.pnlUsd, 4);
+  assert.equal(observation.pnlPct, 4);
+  assert.equal(observation.source, 'engine_price_sample');
+  assert.equal(observation.qualityStatus, 'sampled');
+  assert.equal(observation.basis, valid.basis);
+  for (const patch of [
+    { price: 0 }, { price: -1 }, { pnlUsd: 8 }, { pnlPct: 8 },
+    { pnlUsd: NaN }, { quantity: Infinity }, { costBasisUsd: 0 },
+    { observedAt: 'invalid' }, { observedAt: -1 }, { observedAt: '' },
+    { observedAt: true }, { quantity: true }, { price: [104] },
+  ]) {
+    assert.equal(normObservation({ ...valid, ...patch }), null, JSON.stringify(patch));
+  }
+  assert.equal(normObservation({ ...valid, pnlUsd: 4.00004, pnlPct: 4.00004 }).pnlUsd, 4.00004);
+  assert.equal(normObservation(null), null);
+});
+
 test('normCandle: valida OHLC coherente, rechaza corruptas', async () => {
   const { normCandle } = await import('../web/js/data.js');
   const good = normCandle({ t: '2026-11-28T10:00:00Z', o: 100, h: 110, l: 95, c: 105, v: 12 });
