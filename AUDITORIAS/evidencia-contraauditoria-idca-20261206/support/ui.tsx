@@ -1,0 +1,34 @@
+// Boundary stand-ins for visual primitives only. IDCA components are unmodified.
+import React,{createContext,useContext,useState} from "react";
+export const Card=({children,...p}:any)=><div {...p}>{children}</div>;
+export const CardContent=Card,CardHeader=Card,CardTitle=Card,CardDescription=Card,Alert=Card,AlertDescription=Card;
+export const Badge=({children}:any)=><span>{children}</span>;
+export const Button=({children,variant,size,...p}:any)=><button {...p}>{children}</button>;
+export const Input=(p:any)=><input {...p}/>;
+export const Label=(p:any)=><label {...p}/>;
+export const Switch=({checked,defaultChecked,onCheckedChange,...p}:any)=><input type="checkbox" checked={checked} defaultChecked={defaultChecked} onChange={e=>onCheckedChange?.(e.target.checked)} {...p}/>;
+export const Slider=({value,onValueChange,...p}:any)=><input type="range" value={value[0]} onChange={e=>onValueChange?.([Number(e.target.value)])} {...p}/>;
+const SelectCtx=createContext<any>(null);
+export const Select=({value,defaultValue,onValueChange,children}:any)=>{const [v,setV]=useState(defaultValue);return <SelectCtx.Provider value={{value:value??v,change:(x:any)=>{setV(x);onValueChange?.(x);}}}>{children}</SelectCtx.Provider>};
+export const SelectTrigger=Card,SelectContent=Card;
+export const SelectValue=()=>{const c=useContext(SelectCtx);return <span>{c?.value}</span>};
+export const SelectItem=({value,children}:any)=>{const c=useContext(SelectCtx);return <button type="button" onClick={()=>c.change(value)}>{children}</button>};
+const TabsCtx=createContext<any>(null);
+export const Tabs=({defaultValue,value:controlled,onValueChange,children}:any)=>{const [internal,setInternal]=useState(defaultValue);const value=controlled??internal;const setValue=(v:any)=>{setInternal(v);onValueChange?.(v)};return <TabsCtx.Provider value={{value,setValue}}>{children}</TabsCtx.Provider>};
+export const TabsList=Card;
+export const TabsTrigger=({value,children}:any)=>{const c=useContext(TabsCtx);return <button type="button" onClick={()=>c.setValue(value)}>{children}</button>};
+export const TabsContent=({value,children}:any)=>{const c=useContext(TabsCtx);return c.value===value?<div>{children}</div>:null;};
+
+export const Tooltip=({children}:any)=><div>{children}</div>;
+export const TooltipContent=({children}:any)=><div>{children}</div>;
+export const TooltipTrigger=({children}:any)=><div>{children}</div>;
+export const Collapsible=({children}:any)=><div>{children}</div>;
+export const CollapsibleContent=({children}:any)=><div>{children}</div>;
+export const CollapsibleTrigger=({children}:any)=><div>{children}</div>;
+export const AlertDialogContent=({children}:any)=><div>{children}</div>;
+export const AlertDialogDescription=({children}:any)=><div>{children}</div>;
+export const AlertDialogFooter=({children}:any)=><div>{children}</div>;
+export const AlertDialogHeader=({children}:any)=><div>{children}</div>;
+export const AlertDialogTitle=({children}:any)=><div>{children}</div>;
+export const AlertDialog=({open,children}:any)=>open?<div role="dialog">{children}</div>:null;
+export const AlertDialogAction=Button,AlertDialogCancel=Button;

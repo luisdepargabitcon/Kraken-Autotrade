@@ -1,0 +1,56 @@
+
+ RUN  v4.0.17 /workspace/scratch/443efe43ee21/idca-real-dom-MoAYIu
+
+ × tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Salidas: BTC to ETH without key sends BTC takeProfitPct to ETH 99ms
+   → expected { pair: 'ETH/USD', …(3) } to match object { pair: 'ETH/USD', …(1) }
+(2 matching properties omitted from actual)
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Salidas control: keyed remount sends ETH value 28ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Avanzado: BTC to ETH without key sends BTC cooldown to ETH 13ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Avanzado control: keyed remount sends ETH cooldown 20ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas: initial save replaces persisted aggressive/80 profile with balanced/50 45ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas: BTC to ETH sends BTC trailing and ladder coverage to ETH 49ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas control: keyed remount restores ETH trailing and coverage 56ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > Adaptive Salidas: one save invokes child and parent mutation twice 96ms
+stdout | tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > CycleDetailRow: opening manual close mounts two confirmations, no mutation
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > Adaptive Avanzado: one save invokes child and parent mutation twice 25ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > DynamicDistancePanel: two edits before refetch send stale whole JSON 31ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > CycleDetailRow: opening manual close mounts two confirmations, no mutation 97ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > ConfigTab: failed configuration query remains labelled loading 4ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > EjecucionTab: zero taker fee becomes 0.09 in save payload 30ms
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 12 passed (13)
+   Start at  10:56:37
+   Duration  2.44s (transform 660ms, setup 178ms, import 726ms, tests 596ms, environment 593ms)
+
+JSON report written to /workspace/scratch/443efe43ee21/idca-real-dom-MoAYIu/negative-report.json
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Salidas: BTC to ETH without key sends BTC takeProfitPct to ETH
+AssertionError: expected { pair: 'ETH/USD', …(3) } to match object { pair: 'ETH/USD', …(1) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "pair": "ETH/USD",
+-   "takeProfitPct": "5.5",
++   "takeProfitPct": "4",
+  }
+
+ ❯ tests/real-components.test.tsx:22:40
+     20|   fireEvent.click(screen.getByRole("button",{name:"Guardar Configuraci…
+     21|   await waitFor(()=>expect(calls.asset).toHaveBeenCalledTimes(1));
+     22|   expect(calls.asset.mock.calls[0][0]).toMatchObject({pair:"ETH/USD",t…
+       |                                        ^
+     23|  });
+     24|  it("Salidas control: keyed remount sends ETH value",async()=>{
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

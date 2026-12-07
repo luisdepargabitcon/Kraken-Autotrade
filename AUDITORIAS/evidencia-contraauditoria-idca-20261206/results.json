@@ -1,0 +1,129 @@
+{
+  "capturedAtUtc": "2026-12-06T10:56:40.393Z",
+  "node": "v24.22.3",
+  "platform": "linux",
+  "results": [
+    {
+      "name": "normal",
+      "exitCode": 0,
+      "passed": 13,
+      "failed": 0,
+      "pending": 0,
+      "cases": [
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added Adaptive Salidas: one save invokes child and parent mutation twice",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added Adaptive Avanzado: one save invokes child and parent mutation twice",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added DynamicDistancePanel: two edits before refetch send stale whole JSON",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added CycleDetailRow: opening manual close mounts two confirmations, no mutation",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added ConfigTab: failed configuration query remains labelled loading",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added EjecucionTab: zero taker fee becomes 0.09 in save payload",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Salidas: BTC to ETH without key sends BTC takeProfitPct to ETH",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Salidas control: keyed remount sends ETH value",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Avanzado: BTC to ETH without key sends BTC cooldown to ETH",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Avanzado control: keyed remount sends ETH cooldown",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas: initial save replaces persisted aggressive/80 profile with balanced/50",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas: BTC to ETH sends BTC trailing and ladder coverage to ETH",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas control: keyed remount restores ETH trailing and coverage",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "name": "negative",
+      "exitCode": 1,
+      "passed": 12,
+      "failed": 1,
+      "pending": 0,
+      "cases": [
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added Adaptive Salidas: one save invokes child and parent mutation twice",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added Adaptive Avanzado: one save invokes child and parent mutation twice",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added DynamicDistancePanel: two edits before refetch send stale whole JSON",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added CycleDetailRow: opening manual close mounts two confirmations, no mutation",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added ConfigTab: failed configuration query remains labelled loading",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual page module, only internal exports added EjecucionTab: zero taker fee becomes 0.09 in save payload",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Salidas: BTC to ETH without key sends BTC takeProfitPct to ETH",
+          "status": "failed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Salidas control: keyed remount sends ETH value",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Avanzado: BTC to ETH without key sends BTC cooldown to ETH",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Avanzado control: keyed remount sends ETH cooldown",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas: initial save replaces persisted aggressive/80 profile with balanced/50",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas: BTC to ETH sends BTC trailing and ladder coverage to ETH",
+          "status": "passed"
+        },
+        {
+          "name": "DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced Entradas control: keyed remount restores ETH trailing and coverage",
+          "status": "passed"
+        }
+      ]
+    }
+  ]
+}

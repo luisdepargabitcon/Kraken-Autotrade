@@ -1,0 +1,32 @@
+{
+  "baseline": "3ae18319b8c0b68c9374241db65f8ef9bdd39a57",
+  "candidate": "adf36161e0c8455568c3136b84df7cdd7be1e64d",
+  "files": [
+    {
+      "file": "source/SalidasTab.tsx",
+      "repositoryPath": "client/src/components/idca/SalidasTab.tsx",
+      "gitBlobSha": "5ad5df1af4bc953d9f2bc3967b02e0a54abcea24"
+    },
+    {
+      "file": "source/AvanzadoTab.tsx",
+      "repositoryPath": "client/src/components/idca/AvanzadoTab.tsx",
+      "gitBlobSha": "c53c116a28ebb27597736d011434aef0863d5a51"
+    },
+    {
+      "file": "source/EntradasTab.tsx",
+      "repositoryPath": "client/src/components/idca/EntradasTab.tsx",
+      "gitBlobSha": "b14f006c9240ba5eec9d224c86eec7c9622c5781"
+    },
+    {
+      "file": "source/InstitutionalDca.original.tsx",
+      "repositoryPath": "client/src/pages/InstitutionalDca.tsx",
+      "gitBlobSha": "d667e67b607e0a839c28b41f192c7cc73e04a81a"
+    },
+    {
+      "file": "source/EjecucionTab.tsx",
+      "repositoryPath": "client/src/components/idca/EjecucionTab.tsx",
+      "gitBlobSha": "62a7ffaf38f52e735e8411b68b2ae6d749017033"
+    }
+  ],
+  "mainTestAdaptation": "Exact original module plus named exports of four internal components; no logic changes."
+}

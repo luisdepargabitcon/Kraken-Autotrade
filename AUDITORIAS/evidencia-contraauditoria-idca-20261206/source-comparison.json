@@ -1,0 +1,152 @@
+[
+  {
+    "path": "client/src/components/idca/AddManualBuyModal.tsx",
+    "sha": "d2bf066b4920849c48d28e8929575f4af1ae4513",
+    "bytes": 13646,
+    "baselineSha": "d2bf066b4920849c48d28e8929575f4af1ae4513"
+  },
+  {
+    "path": "client/src/components/idca/AvanzadoTab.tsx",
+    "sha": "c53c116a28ebb27597736d011434aef0863d5a51",
+    "bytes": 3310,
+    "baselineSha": "c53c116a28ebb27597736d011434aef0863d5a51"
+  },
+  {
+    "path": "client/src/components/idca/EditImportedCycleModal.tsx",
+    "sha": "d5654da98df88002aac0c724a60dba820342c923",
+    "bytes": 27603,
+    "baselineSha": "d5654da98df88002aac0c724a60dba820342c923"
+  },
+  {
+    "path": "client/src/components/idca/EjecucionTab.tsx",
+    "sha": "62a7ffaf38f52e735e8411b68b2ae6d749017033",
+    "bytes": 22641,
+    "baselineSha": "62a7ffaf38f52e735e8411b68b2ae6d749017033"
+  },
+  {
+    "path": "client/src/components/idca/EntradasTab.tsx",
+    "sha": "b14f006c9240ba5eec9d224c86eec7c9622c5781",
+    "bytes": 26123,
+    "baselineSha": "b14f006c9240ba5eec9d224c86eec7c9622c5781"
+  },
+  {
+    "path": "client/src/components/idca/IdcaAnchorStatusCard.tsx",
+    "sha": "5a4f02e3eef8d472c42f5dd501581052cb164e28",
+    "bytes": 22846,
+    "baselineSha": "5a4f02e3eef8d472c42f5dd501581052cb164e28"
+  },
+  {
+    "path": "client/src/components/idca/IdcaCycleExitModal.tsx",
+    "sha": "5acca627161dc0ce3e6cb9d1ae74e6d85aef43ca",
+    "bytes": 17247,
+    "baselineSha": "5acca627161dc0ce3e6cb9d1ae74e6d85aef43ca"
+  },
+  {
+    "path": "client/src/components/idca/IdcaCycleGridOverlay.tsx",
+    "sha": "6e1c8210fa3455e3528093553adee32e3902a344",
+    "bytes": 18318,
+    "baselineSha": "6e1c8210fa3455e3528093553adee32e3902a344"
+  },
+  {
+    "path": "client/src/components/idca/IdcaEventCards.tsx",
+    "sha": "2d102e8a859fe0e034e1f05d0e7285a039cb41f4",
+    "bytes": 80531,
+    "baselineSha": "2d102e8a859fe0e034e1f05d0e7285a039cb41f4"
+  },
+  {
+    "path": "client/src/components/idca/IdcaHybridEventsPanel.tsx",
+    "sha": "cdd73a91e8e6226c25c7582bf79b34bbf95f82d2",
+    "bytes": 15148,
+    "baselineSha": "cdd73a91e8e6226c25c7582bf79b34bbf95f82d2"
+  },
+  {
+    "path": "client/src/components/idca/IdcaHybridPanel.tsx",
+    "sha": "0d9850c7057d31088cad70d32c7c3c06b2e068f9",
+    "bytes": 33088,
+    "baselineSha": "0d9850c7057d31088cad70d32c7c3c06b2e068f9"
+  },
+  {
+    "path": "client/src/components/idca/IdcaLogsPanel.tsx",
+    "sha": "9fda9c14698a2232aaf9d5f362063e3fabdec791",
+    "bytes": 35454,
+    "baselineSha": "9fda9c14698a2232aaf9d5f362063e3fabdec791"
+  },
+  {
+    "path": "client/src/components/idca/IdcaMarketContextCard.tsx",
+    "sha": "a5369b7a921b7c3d1e0a3658d7111137d1a67cfc",
+    "bytes": 37714,
+    "baselineSha": "3456021f98aa915696574cfdd8678fd058f3249e"
+  },
+  {
+    "path": "client/src/components/idca/IdcaMarketPriceHeader.tsx",
+    "sha": "9e0f4a07b29891fcb22063c0f71981b11d291511",
+    "bytes": 13649,
+    "baselineSha": "9e0f4a07b29891fcb22063c0f71981b11d291511"
+  },
+  {
+    "path": "client/src/components/idca/IdcaTerminalPanel.tsx",
+    "sha": "4db008e6d254a63b3ccb5db6657d18c54897d364",
+    "bytes": 18110,
+    "baselineSha": "4db008e6d254a63b3ccb5db6657d18c54897d364"
+  },
+  {
+    "path": "client/src/components/idca/SalidasTab.tsx",
+    "sha": "5ad5df1af4bc953d9f2bc3967b02e0a54abcea24",
+    "bytes": 7921,
+    "baselineSha": "5ad5df1af4bc953d9f2bc3967b02e0a54abcea24"
+  },
+  {
+    "path": "client/src/components/idca/idcaMarketContextHelpers.ts",
+    "sha": "8f31a01ebe740886921d9018b9613ee25b8e71df",
+    "bytes": 14587,
+    "baselineSha": "370ea2a2c8fe80929dad558dda9407fac9c9f36b"
+  },
+  {
+    "path": "client/src/components/idca/idcaTextUtils.ts",
+    "sha": "7c551e8d494c21a5f909e73c4c079bf0a3f38638",
+    "bytes": 1809,
+    "baselineSha": "7c551e8d494c21a5f909e73c4c079bf0a3f38638"
+  },
+  {
+    "path": "client/src/components/telegram/TelegramIdcaHybridTab.tsx",
+    "sha": "2cc0eb02c1b9e0c3c71ab860020b334806455dfd",
+    "bytes": 6570,
+    "baselineSha": "2cc0eb02c1b9e0c3c71ab860020b334806455dfd"
+  },
+  {
+    "path": "client/src/components/telegram/TelegramIdcaTab.tsx",
+    "sha": "4e8d0c0720f7bcd440862215ae7100f24efd8766",
+    "bytes": 3633,
+    "baselineSha": "4e8d0c0720f7bcd440862215ae7100f24efd8766"
+  },
+  {
+    "path": "client/src/pages/InstitutionalDca.tsx",
+    "sha": "d667e67b607e0a839c28b41f192c7cc73e04a81a",
+    "bytes": 335086,
+    "baselineSha": "d667e67b607e0a839c28b41f192c7cc73e04a81a"
+  },
+  {
+    "path": "client/src/hooks/useInstitutionalDca.ts",
+    "sha": "516ebefa4e3a57d008f09107c00529dc0a3b2acb",
+    "bytes": 51859,
+    "baselineSha": "b2c6cf6e70bba8ea18c34c386526ffd9024762f5"
+  },
+  {
+    "path": "server/routes/institutionalDca.routes.ts",
+    "sha": "8a649a87c09d408a8c7be13c904e8b8283415bc5",
+    "bytes": 102540,
+    "baselineSha": "5b4a195af5c3be600c8a27fba292b2f4a671fced"
+  },
+  {
+    "path": "AGENTS.md",
+    "sha": "f45f48153c81983975451d47090371a95499c3f1",
+    "bytes": 3195,
+    "baselineSha": "f45f48153c81983975451d47090371a95499c3f1"
+  },
+  {
+    "path": "AUDITORIAS/IDCA_WEB_SIMPLIFICACION_AUDITORIA_2026-12-04.md",
+    "sha": "b5f2ef12dd1e09c9ebe6a76dcf3af8a3a78ca4d0",
+    "bytes": 33140,
+    "baselineSha": null
+  }
+]

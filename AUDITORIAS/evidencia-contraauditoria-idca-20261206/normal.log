@@ -1,0 +1,28 @@
+
+ RUN  v4.0.17 /workspace/scratch/443efe43ee21/idca-real-dom-MoAYIu
+
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Salidas: BTC to ETH without key sends BTC takeProfitPct to ETH 98ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Salidas control: keyed remount sends ETH value 19ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Avanzado: BTC to ETH without key sends BTC cooldown to ETH 10ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Avanzado control: keyed remount sends ETH cooldown 12ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas: initial save replaces persisted aggressive/80 profile with balanced/50 67ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas: BTC to ETH sends BTC trailing and ladder coverage to ETH 68ms
+ ✓ tests/real-components.test.tsx > DIAGNOSTIC — actual IDCA component modules, boundary hooks replaced > Entradas control: keyed remount restores ETH trailing and coverage 77ms
+stdout | tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > CycleDetailRow: opening manual close mounts two confirmations, no mutation
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+[IDCA_UI][CYCLE_ANCHOR] pair=BTC/USD id=999 price=null source=null
+
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > Adaptive Salidas: one save invokes child and parent mutation twice 105ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > Adaptive Avanzado: one save invokes child and parent mutation twice 24ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > DynamicDistancePanel: two edits before refetch send stale whole JSON 28ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > CycleDetailRow: opening manual close mounts two confirmations, no mutation 103ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > ConfigTab: failed configuration query remains labelled loading 6ms
+ ✓ tests/page-components.test.tsx > DIAGNOSTIC — actual page module, only internal exports added > EjecucionTab: zero taker fee becomes 0.09 in save payload 45ms
+
+ Test Files  2 passed (2)
+      Tests  13 passed (13)
+   Start at  10:56:34
+   Duration  3.02s (transform 1.02s, setup 227ms, import 1.09s, tests 665ms, environment 733ms)
+
+JSON report written to /workspace/scratch/443efe43ee21/idca-real-dom-MoAYIu/normal-report.json

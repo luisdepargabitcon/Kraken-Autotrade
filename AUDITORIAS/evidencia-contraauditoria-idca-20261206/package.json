@@ -1,0 +1,17 @@
+{
+  "name": "idca-readonly-audit-harness",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "node prepare-page.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "vitest": "4.0.17",
+    "jsdom": "25.0.1",
+    "@testing-library/react": "16.1.0",
+    "@testing-library/dom": "10.4.0"
+  }
+}
