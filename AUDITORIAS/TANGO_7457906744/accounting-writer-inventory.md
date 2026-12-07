@@ -62,3 +62,21 @@ Scope: Server-side code paths that can modify `institutional_dca_cycles`, `insti
 - **Medium risk:** `resetSimulation` must remain isolated to `mode='simulation'`.
 - **Medium risk:** Startup reconciliation and historical cleanup use ad-hoc recalculation logic that may diverge from the atomic apply proposal.
 - **Pending:** Full call-graph analysis to confirm which engine paths call each writer; runtime verification that no writer bypasses fee/cost-basis evidence requirements.
+
+## 6. Candidate Progress (branch `candidate/idca-accounting-p0-20261207`)
+
+- `c250945` — strict fee evidence in `RevolutXService`/`IdcaLiveAtomicApply`/`IdcaLiveOrderReconciler`/`IdcaManualBuyService`; atomic-path-only strict aggregation.
+- `e179c09` — writer guards and cost-basis recalc:
+  - `updateCycleWithEditAudit` now enforces a closed field whitelist (`IDCA_EDIT_FIELD_NOT_ALLOWED`); lifecycle/order-derived fields cannot be written via manual edit.
+  - `IdcaStartupReconciliationService` recalcs (`voidPhantomBuyAndRecalculateCycle`, `reconcileBtc24MissingFillsMay23`, `recalculateCycleExcludingOrder`) now keep `totalCostBasisUsd` consistent with recalculated buy cost.
+  - `reconcileBtc24MissingFillsMay23` marks reconciled fills `feeSource='legacy_unknown'` + `needsVerificationReason='fee_unknown_reconciled_fill'` instead of implying confirmed zero fee.
+  - `IdcaHistoricalDuplicateCleanupService` recomputes `totalCostBasisUsd` from buy orders only.
+  - New test `idcaEditImportedPatchGuard.test.ts` (5 tests). Full `institutionalDca/__tests__`: 451/451 pass; `tsc --noEmit` clean.
+
+### Still open in candidate
+
+- `phantom_voided` → real-fill transition (recommended: new linked reconciled order, no reopen) — not implemented.
+- Late-fee/rebate adjustment ledger — migration candidate + disposable-DB tests not implemented.
+- `IdcaExecutionManager`/`IdcaExitManager`/`IdcaExitExecutor` writer review — partially covered via `updateCycle` call sites; dedicated accounting-field audit pending.
+- camelCase/snake_case normalization layer — documented risk, not implemented.
+- Manual-edit recalc still uses user-declared aggregates (audited via `editHistoryJson`); fee evidence for edited economics remains `estimatedFeePct`-based.
