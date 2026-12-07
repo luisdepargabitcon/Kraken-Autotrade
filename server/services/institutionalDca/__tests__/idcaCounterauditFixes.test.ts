@@ -221,3 +221,110 @@ describe("contrauditoría — escritura live por deltas (ramas operativas no sob
     } finally { await pg.close(); }
   });
 });
+
+describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", () => {
+  const ORDER_COLS = "cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source,exchange_order_id";
+  const orderDataFor = (cid: number, exId: string, qty = "0.5", cost = "50") => ({
+    cycleId: cid, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy",
+    price: "100", quantity: qty, grossValueUsd: cost, feesUsd: "0", netValueUsd: cost,
+    executionStatus: "filled", feeSource: "exchange_api", exchangeOrderId: exId,
+  });
+  const ordersOf = async (db: any, id: number) =>
+    (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${id}`)).rows;
+
+  it("escritura unificada: fill + orden + ciclo en una transacción — la evidencia durable existe siempre con su contabilidad", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      const res = await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-unified-1", orderData: orderDataFor(id, "ex-unified-1") as any });
+      expect(res.replayed).toBe(false);
+      expect(res.order).toBeTruthy();
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8);
+      const orders = await ordersOf(db, id);
+      expect(orders).toHaveLength(1);
+      expect(orders[0].exchange_order_id).toBe("ex-unified-1");
+    } finally { await pg.close(); }
+  });
+
+  it("replay idéntico del mismo fill: no-op exacto — ni doble suma ni orden duplicada ni pérdida", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      const args = (): [any, any, any, any] => [id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-replay-1", orderData: orderDataFor(id, "ex-replay-1") as any }];
+      const first = await repo.applyBuyFillAccounting(...args());
+      expect(first.replayed).toBe(false);
+      // Replay tras "reinicio": mismo fill, mismo delta — exactamente la misma contabilidad.
+      const replay = await repo.applyBuyFillAccounting(...args());
+      expect(replay.replayed).toBe(true);
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8); // NO 2.0
+      expect(Number(c.capital_used_usd)).toBeCloseTo(150, 2); // NO 200
+      expect(Number(c.buy_count)).toBe(2); // NO 3
+      expect(await ordersOf(db, id)).toHaveLength(1); // NO duplicada
+      // Tercer replay: sigue sin efecto.
+      await repo.applyBuyFillAccounting(...args());
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
+      expect(await ordersOf(db, id)).toHaveLength(1);
+    } finally { await pg.close(); }
+  });
+
+  it("mismo orderId con delta distinto: evidencia contradictoria — falla cerrado sin persistir nada", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", orderData: orderDataFor(id, "ex-conflict-1") as any });
+      await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.7, costUsdDelta: 70, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", orderData: orderDataFor(id, "ex-conflict-1", "0.7", "70") as any }))
+        .rejects.toThrow(/IDCA_FILL_CONFLICT/);
+      // Nada cambió: ni la cantidad del fill contradictorio ni una segunda orden.
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
+      expect(await ordersOf(db, id)).toHaveLength(1);
+    } finally { await pg.close(); }
+  });
+
+  it("un fill ya contabilizado en OTRO ciclo nunca puede vincularse aquí: conflicto de alcance", async () => {
+    const { pg, db } = await open();
+    try {
+      const idA = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      const idB = await seedCycle(db, { total_quantity: "2", capital_used_usd: "200.00", total_cost_basis_usd: "200.00", avg_entry_price: "100", buy_count: "1" });
+      await repo.applyBuyFillAccounting(idA, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", orderData: orderDataFor(idA, "ex-shared-1") as any });
+      await expect(repo.applyBuyFillAccounting(idB, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", orderData: orderDataFor(idB, "ex-shared-1") as any }))
+        .rejects.toThrow(/IDCA_FILL_SCOPE_CONFLICT/);
+      expect(Number((await cyc(db, idB)).total_quantity)).toBeCloseTo(2, 8);
+      expect(await ordersOf(db, idB)).toHaveLength(0);
+    } finally { await pg.close(); }
+  });
+
+  it("evidencia que no coincide con la orden registrada se rechaza antes de tocar la DB", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-real-1", orderData: orderDataFor(id, "ex-distinto") as any }))
+        .rejects.toThrow(/IDCA_ACCOUNTING_EVIDENCE_MISMATCH/);
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1, 8);
+      expect(await ordersOf(db, id)).toHaveLength(0);
+    } finally { await pg.close(); }
+  });
+
+  it("fallo intermedio en la inserción de la orden: el delta contable se revierte con ella (atomicidad fill+orden+ciclo)", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      // Orden inválida (pair nulo viola NOT NULL) → toda la transacción revierte.
+      const bad = { ...orderDataFor(id, "ex-rollback-1"), pair: null };
+      await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-rollback-1", orderData: bad as any }))
+        .rejects.toThrow();
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1, 8); // delta revertido
+      expect(Number((await cyc(db, id)).buy_count)).toBe(1);
+      expect(await ordersOf(db, id)).toHaveLength(0);
+    } finally { await pg.close(); }
+  });
+});

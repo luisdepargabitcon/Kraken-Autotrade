@@ -96,47 +96,13 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
     newNextBuy = prevNextBuy;
   }
 
-  // ── Update cycle ──
-  // Counter-audit: the accounting portion is applied as a delta over the
-  // fresh locked row (an intervening fill can never be overwritten), and the
-  // optimistic revision rejects the operator action if the cycle changed
-  // since it was read — the operator retries instead of corrupting state.
-  await repo.applyBuyFillAccounting(cycleId, {
-    capitalUsedUsd: newCost.toFixed(2),
-    totalCostBasisUsd: (prevTotalCostBasis + manualNetCost).toFixed(2),
-    totalQuantity: newQty.toFixed(8),
-    avgEntryPrice: newAvg.toFixed(8),
-    buyCount: newBuyCount,
-    lastBuyAt: new Date(executedAt),
-    tpTargetPrice: newTp ? newTp.toFixed(8) : null,
-    nextBuyPrice: newNextBuy ? newNextBuy.toFixed(8) : null,
-    lastManualEditAt: new Date(),
-    lastManualEditReason: "manual_buy_added",
-    editHistoryJson: [
-      ...((cycle as any).editHistoryJson || []),
-      {
-        action: "manual_buy_added",
-        timestamp: new Date().toISOString(),
-        price,
-        quantity,
-        notionalUsd,
-        feesUsd,
-        exchange,
-        previousAvg: prevAvg,
-        newAvg,
-        previousQty: prevQty,
-        newQty,
-        previousCapitalUsed: prevCost,
-        newCapitalUsed: newCost,
-        continueAutomaticManagement,
-      },
-    ],
-  } as any, { qtyDelta: quantity, costUsdDelta: manualNetCost, buyCountDelta: 1 },
-    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: externalOrderId || `manual-buy-cycle-${cycle.id}`, expectedUpdatedAt: (cycle as any).updatedAt ?? null });
-
-  // ── Create order record ──
-  const order = await repo.createOrder({
-    cycleId,
+  // Unified idempotent write (counter-audit S1): in live the manual fill delta,
+  // its order row and the cycle patch commit in ONE transaction. The evidence key
+  // is unique per registration — an externalOrderId replay is a no-op, and two
+  // distinct registrations never collide.
+  const manualEvidence = externalOrderId || `manual-buy-cycle-${cycle.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const buildManualOrderData = (orderCycleId: number) => ({
+    cycleId: orderCycleId,
     pair,
     mode: cycle.mode,
     orderType: "manual_buy",
@@ -175,7 +141,48 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
       previousCapitalUsed: prevCost,
       newCapitalUsed: newCost,
     } as any,
-  } as any);
+  
+  });
+  // ── Update cycle ──
+  // Counter-audit: the accounting portion is applied as a delta over the
+  // fresh locked row (an intervening fill can never be overwritten), and the
+  // optimistic revision rejects the operator action if the cycle changed
+  // since it was read — the operator retries instead of corrupting state.
+  const manualBuyRes = await repo.applyBuyFillAccounting(cycleId, {
+    capitalUsedUsd: newCost.toFixed(2),
+    totalCostBasisUsd: (prevTotalCostBasis + manualNetCost).toFixed(2),
+    totalQuantity: newQty.toFixed(8),
+    avgEntryPrice: newAvg.toFixed(8),
+    buyCount: newBuyCount,
+    lastBuyAt: new Date(executedAt),
+    tpTargetPrice: newTp ? newTp.toFixed(8) : null,
+    nextBuyPrice: newNextBuy ? newNextBuy.toFixed(8) : null,
+    lastManualEditAt: new Date(),
+    lastManualEditReason: "manual_buy_added",
+    editHistoryJson: [
+      ...((cycle as any).editHistoryJson || []),
+      {
+        action: "manual_buy_added",
+        timestamp: new Date().toISOString(),
+        price,
+        quantity,
+        notionalUsd,
+        feesUsd,
+        exchange,
+        previousAvg: prevAvg,
+        newAvg,
+        previousQty: prevQty,
+        newQty,
+        previousCapitalUsed: prevCost,
+        newCapitalUsed: newCost,
+        continueAutomaticManagement,
+      },
+    ],
+  } as any, { qtyDelta: quantity, costUsdDelta: manualNetCost, buyCountDelta: 1 },
+    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: manualEvidence, expectedUpdatedAt: (cycle as any).updatedAt ?? null, orderData: String(cycle.mode).toLowerCase() === "live" ? buildManualOrderData(cycleId) as any : undefined });
+
+  // ── Order record: inserted atomically with the fill in live; simulation keeps the direct insert ──
+  const order = String(cycle.mode).toLowerCase() === "live" ? manualBuyRes.order! : await repo.createOrder(buildManualOrderData(cycleId) as any);
 
   // ── Create audit event ──
   const naturalMessage = continueAutomaticManagement

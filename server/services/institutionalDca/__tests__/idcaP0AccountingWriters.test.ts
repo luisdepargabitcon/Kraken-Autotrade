@@ -470,7 +470,7 @@ describe("edición manual segura y guard de escritura genérica", () => {
       // Escritura live de posición sin evidencia de fill: rechazada.
       await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_REQUIRES_EVIDENCE/);
       // Escritor registrado, modo correcto, evidencia presente, invariantes coherentes: permitido.
-      await repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
+      await repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", avgEntryPrice: "66.66666667", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
       expect((await cyc(db, id)).qty).toBe(1.5);
       // Invariantes contables: cantidad negativa o capital incoherente se rechaza dentro de la transacción sin persistir.
       await expect(repo.updateCycle(id, { totalQuantity: "-2" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-2" })).rejects.toThrow(/IDCA_ACCOUNTING_INVARIANT_VIOLATION/);

@@ -148,6 +148,7 @@ export function assertWriterContract(
 }
 
 const EPS_QTY = 1e-8;
+const DUST_QTY_FOR_CAPITAL_CHECK = 1e-6;
 const EPS_USD = 0.011;
 
 /**
@@ -174,6 +175,12 @@ export function assertAccountingInvariants(row: Record<string, any>, writer: str
   if (qty > EPS_QTY && capital > EPS_USD && costBasis + EPS_USD < capital - EPS_USD) bad.push(`cost_basis_below_capital:${costBasis}<${capital}`);
   if (qty > EPS_QTY && capital > EPS_USD && buyCount < 1) bad.push(`position_without_buy_count`);
   if (!Number.isInteger(buyCount) || buyCount < 0) bad.push(`buy_count_invalid:${buyCount}`);
+  if (!Number.isFinite(avg)) bad.push(`avg_entry_price_not_finite`);
+  // Counter-audit: a significant position with zero capital is incoherent (free
+  // inventory). Dust residuals below the dust threshold after full cost recovery
+  // remain legitimate and are not flagged here.
+  if (qty > DUST_QTY_FOR_CAPITAL_CHECK && capital <= EPS_USD) bad.push(`positive_quantity_without_capital:qty=${qty}`);
+  if (qty > EPS_QTY && capital > EPS_USD && Number.isFinite(avg) && !(avg > 0)) bad.push(`avg_entry_price_not_positive:${avg}`);
   if (qty > EPS_QTY && capital > EPS_USD && avg > 0) {
     const implied = capital / qty;
     const drift = Math.abs(implied - avg) / Math.max(implied, 1e-12);

@@ -534,16 +534,27 @@ export async function applyBuyFillAccounting(
   id: number,
   patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
   fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number },
-  opts: AccountingWriteOptions & { dbInstance?: any } = {}
-): Promise<InstitutionalDcaCycle> {
+  opts: AccountingWriteOptions & { dbInstance?: any; orderData?: Record<string, any> } = {}
+): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder | null; replayed: boolean }> {
   const dbi = opts.dbInstance ?? db;
   // The five accounting fields are recomputed inside the transaction from the
   // fresh row plus the delta — the contract is validated against that write
   // set whether or not the caller's strategy patch already contains them.
   const writeSet = { totalQuantity: "0", capitalUsedUsd: "0", totalCostBasisUsd: "0", avgEntryPrice: "0", buyCount: 0, ...(patch as Record<string, any>) };
   assertWriterContract(writeSet, opts);
-  if (!(fill.qtyDelta > 0) || !(fill.costUsdDelta >= 0) || !Number.isFinite(fill.qtyDelta) || !Number.isFinite(fill.costUsdDelta)) {
+  if (!(fill.qtyDelta > 0) || !(fill.costUsdDelta > 0) || !Number.isFinite(fill.qtyDelta) || !Number.isFinite(fill.costUsdDelta)) {
     throw new Error(`IDCA_ACCOUNTING_INVALID_FILL_DELTA: qty=${fill.qtyDelta} cost=${fill.costUsdDelta}`);
+  }
+  // Counter-audit S1: the durable identity of a consumed fill is its evidence
+  // key (venue exchangeOrderId in live). Identity is verified, not merely
+  // non-empty: in live mode it must match the order row being recorded.
+  const evidenceKey = opts.evidence != null ? String(opts.evidence).trim() : "";
+  const isLiveWriter = String(opts.mode ?? "").toLowerCase() === "live";
+  if (isLiveWriter) {
+    if (!evidenceKey) throw new Error(`IDCA_ACCOUNTING_EVIDENCE_REQUIRED: live fill without durable venue evidence (${opts.accountingWriter})`);
+    if (opts.orderData && opts.orderData.exchangeOrderId != null && String(opts.orderData.exchangeOrderId).trim() !== evidenceKey) {
+      throw new Error(`IDCA_ACCOUNTING_EVIDENCE_MISMATCH: evidence '${evidenceKey}' does not match order '${opts.orderData.exchangeOrderId}' (${opts.accountingWriter})`);
+    }
   }
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx
@@ -561,6 +572,38 @@ export async function applyBuyFillAccounting(
       const expected = new Date(opts.expectedUpdatedAt).getTime();
       if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
         throw new Error(`IDCA_ACCOUNTING_REVISION_CONFLICT: cycle #${id} changed since the caller read it (${opts.accountingWriter})`);
+      }
+    }
+    // ── Durable consumed-fill idempotency ─────────────────────────────────
+    // The fill key is unique per execution. Replay of the SAME fill (identical
+    // quantity) is a no-op — never double-counted, never re-inserted. The same
+    // key with a DIFFERENT quantity is contradictory evidence: fail closed,
+    // never silently drop or merge. A fill key already accounted in ANOTHER
+    // cycle is a scope violation (phantom/double-link protection) and is
+    // rejected regardless of quantity.
+    if (evidenceKey) {
+      const crossRows = await tx
+        .select({ cycleId: institutionalDcaOrders.cycleId })
+        .from(institutionalDcaOrders)
+        .where(and(eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), ne(institutionalDcaOrders.cycleId, id)));
+      if (crossRows.length > 0) {
+        throw new Error(`IDCA_FILL_SCOPE_CONFLICT: fill '${evidenceKey}' already accounted in cycle #${crossRows[0].cycleId} — cannot link to cycle #${id}`);
+      }
+      const sameRows = await tx
+        .select()
+        .from(institutionalDcaOrders)
+        .where(and(eq(institutionalDcaOrders.cycleId, id), eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), eq(institutionalDcaOrders.side, "buy")));
+      const priorBuy = sameRows[0];
+      if (priorBuy) {
+        const priorQty = Number(priorBuy.quantity ?? 0);
+        const tol = Math.max(1e-8, Math.abs(fill.qtyDelta) * 1e-6);
+        if (Math.abs(priorQty - fill.qtyDelta) <= tol) {
+          // Idempotent replay: the fill was fully consumed by the original
+          // transaction (delta + order row + strategy patch). Return the row
+          // unchanged — nothing is summed twice and nothing is lost.
+          return { cycle: current, order: priorBuy, replayed: true };
+        }
+        throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity (recorded ${priorQty}, replay ${fill.qtyDelta}) — manual reconciliation required`);
       }
     }
     const qty = Number(current.totalQuantity ?? 0) + fill.qtyDelta;
@@ -583,7 +626,16 @@ export async function applyBuyFillAccounting(
       .set({ ...merged, updatedAt: nextUpdatedAt })
       .where(eq(institutionalDcaCycles.id, id))
       .returning();
-    return updated;
+    // Unified write: the fill's order row is inserted inside the SAME
+    // transaction as the cycle delta — a crash can never leave accounting
+    // applied without its durable fill evidence nor evidence without
+    // accounting. On replay neither write repeats.
+    let insertedOrder: InstitutionalDcaOrder | null = null;
+    if (opts.orderData) {
+      const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();
+      insertedOrder = rows[0] ?? null;
+    }
+    return { cycle: updated, order: insertedOrder, replayed: false };
   });
 }
 

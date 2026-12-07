@@ -2904,25 +2904,12 @@ async function checkEntry(
     },
     entryDipPct: (check.entryDipPct || 0).toFixed(4),
   };
-  const cycle = mode === "live"
-    ? await repo.applyBuyFillAccounting(provisionalCycleId, cycleValues as any, { qtyDelta: netBaseQty, costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkEntry", mode, evidence: exchangeOrderId ?? undefined })
-    : await repo.createCycle(cycleValues as any);
-
-  // ─── FASE 4: CYCLE_START snapshot — non-blocking, write-only
-  emitIdcaSnapshot({
-    sourceMode: mode === "simulation" ? "IDCA_SIMULATION" : "REAL",
-    cycleId: cycle.id,
-    snapshotType: "CYCLE_START",
-    pair,
-    eventTs: new Date(),
-    entryPrice: avgFillPrice,
-    executedAmount: mode === "live" ? netBaseQty : executedQty,
-    signalScore: check.marketScore ?? undefined,
-  });
-
-  // Create order record with execution tracking
-  const order = await repo.createOrder({
-    cycleId: cycle.id,
+  // Unified idempotent write (counter-audit S1): in live the fill delta, the
+  // order row and the cycle patch commit in ONE transaction — a crash cannot
+  // leave accounting without durable fill evidence nor evidence without
+  // accounting, and an identical replay is a no-op instead of a double-count.
+  const buildEntryOrderData = (orderCycleId: number) => ({
+    cycleId: orderCycleId,
     pair,
     mode,
     orderType: "base_buy",
@@ -2957,6 +2944,28 @@ async function checkEntry(
       feeSource: feeSource || null,
     } : {}),
   });
+  let liveEntryResult: { cycle: any; order: any; replayed: boolean } | null = null;
+  const cycle = mode === "live"
+    ? (liveEntryResult = await repo.applyBuyFillAccounting(provisionalCycleId, cycleValues as any, { qtyDelta: netBaseQty, costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkEntry", mode, evidence: exchangeOrderId ?? undefined, orderData: buildEntryOrderData(provisionalCycleId) as any }), liveEntryResult!.cycle)
+    : await repo.createCycle(cycleValues as any);
+
+
+  // ─── FASE 4: CYCLE_START snapshot — non-blocking, write-only
+  emitIdcaSnapshot({
+    sourceMode: mode === "simulation" ? "IDCA_SIMULATION" : "REAL",
+    cycleId: cycle.id,
+    snapshotType: "CYCLE_START",
+    pair,
+    eventTs: new Date(),
+    entryPrice: avgFillPrice,
+    executedAmount: mode === "live" ? netBaseQty : executedQty,
+    signalScore: check.marketScore ?? undefined,
+  });
+
+
+  // Order record: in live it was already inserted atomically with the fill
+  // inside the same transaction; simulation keeps the legacy direct insert.
+  const order = mode === "live" ? liveEntryResult!.order! : await repo.createOrder(buildEntryOrderData(cycle.id) as any);
 
   // Update simulation wallet
   if (mode === "simulation") {
@@ -3879,23 +3888,10 @@ async function checkSafetyBuy(
 
   // Actualizar ciclo con valores EJECUTADOS
   const prevTotalCostBasis = parseFloat(String((cycle as any).totalCostBasisUsd || cycle.capitalUsedUsd || "0"));
-  await repo.applyBuyFillAccounting(cycle.id, {
-    capitalUsedUsd: newTotalCost.toFixed(2),
-    totalCostBasisUsd: (prevTotalCostBasis + executedUsd).toFixed(2),
-    totalQuantity: newTotalQty.toFixed(8),
-    avgEntryPrice: newAvgPrice.toFixed(8),
-    buyCount: newBuyCount,
-    nextBuyLevelPct: nextLevelPct?.toFixed(2) || null,
-    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
-    tpTargetPct: tpPct.toFixed(2),
-    tpTargetPrice: tpPrice.toFixed(8),
-    tpBreakdownJson: tpBreakdownSafety,
-    lastBuyAt: new Date(),
-  } as any, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode, evidence: exchangeOrderId ?? undefined });
-
-  // Crear orden con valores EJECUTADOS
-  const order = await repo.createOrder({
-    cycleId: cycle.id,
+  // Unified idempotent write (counter-audit S1): fill delta + order row + cycle patch
+  // commit atomically; identical replay is a no-op, never a double-count.
+  const buildOrderData_checkSafetyBuy = (orderCycleId: number) => ({
+    cycleId: orderCycleId,
     pair,
     mode,
     orderType: "safety_buy",
@@ -3928,7 +3924,24 @@ async function checkSafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
+  
   });
+  const buyRes_checkSafetyBuy = await repo.applyBuyFillAccounting(cycle.id, {
+    capitalUsedUsd: newTotalCost.toFixed(2),
+    totalCostBasisUsd: (prevTotalCostBasis + executedUsd).toFixed(2),
+    totalQuantity: newTotalQty.toFixed(8),
+    avgEntryPrice: newAvgPrice.toFixed(8),
+    buyCount: newBuyCount,
+    nextBuyLevelPct: nextLevelPct?.toFixed(2) || null,
+    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
+    tpTargetPct: tpPct.toFixed(2),
+    tpTargetPrice: tpPrice.toFixed(8),
+    tpBreakdownJson: tpBreakdownSafety,
+    lastBuyAt: new Date(),
+  } as any, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkSafetyBuy(cycle.id) as any : undefined });
+
+  // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
+  const order = mode === "live" ? buyRes_checkSafetyBuy.order! : await repo.createOrder(buildOrderData_checkSafetyBuy(cycle.id) as any);
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -6932,22 +6945,10 @@ async function checkPlusSafetyBuy(
   const tpPrice = newAvgPrice * (1 + tpPct / 100);
 
   // Actualizar ciclo SOLO después de fill confirmado
-  await repo.applyBuyFillAccounting(plusCycle.id, {
-    capitalUsedUsd: newTotalCost.toFixed(2),
-    totalQuantity: newTotalQty.toFixed(8),
-    avgEntryPrice: newAvgPrice.toFixed(8),
-    buyCount: newBuyCount,
-    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,
-    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
-    tpTargetPct: tpPct.toFixed(2),
-    tpTargetPrice: tpPrice.toFixed(8),
-    tpBreakdownJson: tpBreakdownPlus,
-    lastBuyAt: new Date(),
-  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkPlusSafetyBuy", mode, evidence: exchangeOrderId ?? undefined });
-
-  // Crear orden con valores EJECUTADOS
-  const plusSafetyOrder = await repo.createOrder({
-    cycleId: plusCycle.id,
+  // Unified idempotent write (counter-audit S1): fill delta + order row + cycle patch
+  // commit atomically; identical replay is a no-op, never a double-count.
+  const buildOrderData_checkPlusSafetyBuy = (orderCycleId: number) => ({
+    cycleId: orderCycleId,
     pair,
     mode,
     orderType: "safety_buy",
@@ -6980,7 +6981,23 @@ async function checkPlusSafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
+  
   });
+  const buyRes_checkPlusSafetyBuy = await repo.applyBuyFillAccounting(plusCycle.id, {
+    capitalUsedUsd: newTotalCost.toFixed(2),
+    totalQuantity: newTotalQty.toFixed(8),
+    avgEntryPrice: newAvgPrice.toFixed(8),
+    buyCount: newBuyCount,
+    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,
+    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
+    tpTargetPct: tpPct.toFixed(2),
+    tpTargetPrice: tpPrice.toFixed(8),
+    tpBreakdownJson: tpBreakdownPlus,
+    lastBuyAt: new Date(),
+  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkPlusSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkPlusSafetyBuy(plusCycle.id) as any : undefined });
+
+  // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
+  const plusSafetyOrder = mode === "live" ? buyRes_checkPlusSafetyBuy.order! : await repo.createOrder(buildOrderData_checkPlusSafetyBuy(plusCycle.id) as any);
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -8301,21 +8318,10 @@ async function checkRecoverySafetyBuy(
   const tpPrice = newAvgPrice * (1 + tpPct / 100);
 
   // Actualizar ciclo SOLO después de fill confirmado
-  await repo.applyBuyFillAccounting(recoveryCycle.id, {
-    capitalUsedUsd: newTotalCost.toFixed(2),
-    totalQuantity: newTotalQty.toFixed(8),
-    avgEntryPrice: newAvgPrice.toFixed(8),
-    buyCount: newBuyCount,
-    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,
-    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
-    tpTargetPct: tpPct.toFixed(2),
-    tpTargetPrice: tpPrice.toFixed(8),
-    lastBuyAt: new Date(),
-  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkRecoverySafetyBuy", mode, evidence: exchangeOrderId ?? undefined });
-
-  // Crear orden con valores EJECUTADOS
-  await repo.createOrder({
-    cycleId: recoveryCycle.id, pair, mode,
+  // Unified idempotent write (counter-audit S1): fill delta + order row + cycle patch
+  // commit atomically; identical replay is a no-op, never a double-count.
+  const buildOrderData_checkRecoverySafetyBuy = (orderCycleId: number) => ({
+    cycleId: orderCycleId, pair, mode,
     orderType: "safety_buy",
     buyIndex: newBuyCount,
     side: "buy",
@@ -8346,7 +8352,22 @@ async function checkRecoverySafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
+  
   });
+  const buyRes_checkRecoverySafetyBuy = await repo.applyBuyFillAccounting(recoveryCycle.id, {
+    capitalUsedUsd: newTotalCost.toFixed(2),
+    totalQuantity: newTotalQty.toFixed(8),
+    avgEntryPrice: newAvgPrice.toFixed(8),
+    buyCount: newBuyCount,
+    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,
+    nextBuyPrice: nextBuyPriceCalc?.toFixed(8) || null,
+    tpTargetPct: tpPct.toFixed(2),
+    tpTargetPrice: tpPrice.toFixed(8),
+    lastBuyAt: new Date(),
+  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkRecoverySafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkRecoverySafetyBuy(recoveryCycle.id) as any : undefined });
+
+  // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
+  if (mode !== "live") await repo.createOrder(buildOrderData_checkRecoverySafetyBuy(recoveryCycle.id) as any);
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
