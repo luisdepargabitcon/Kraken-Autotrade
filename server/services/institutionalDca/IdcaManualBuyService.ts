@@ -97,7 +97,11 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
   }
 
   // ── Update cycle ──
-  await repo.updateCycle(cycleId, {
+  // Counter-audit: the accounting portion is applied as a delta over the
+  // fresh locked row (an intervening fill can never be overwritten), and the
+  // optimistic revision rejects the operator action if the cycle changed
+  // since it was read — the operator retries instead of corrupting state.
+  await repo.applyBuyFillAccounting(cycleId, {
     capitalUsedUsd: newCost.toFixed(2),
     totalCostBasisUsd: (prevTotalCostBasis + manualNetCost).toFixed(2),
     totalQuantity: newQty.toFixed(8),
@@ -127,7 +131,8 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
         continueAutomaticManagement,
       },
     ],
-  } as any, { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle" });
+  } as any, { qtyDelta: quantity, costUsdDelta: manualNetCost, buyCountDelta: 1 },
+    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: externalOrderId || `manual-buy-cycle-${cycle.id}`, expectedUpdatedAt: (cycle as any).updatedAt ?? null });
 
   // ── Create order record ──
   const order = await repo.createOrder({

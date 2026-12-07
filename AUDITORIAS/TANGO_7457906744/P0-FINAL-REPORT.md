@@ -96,3 +96,38 @@ Verified via git refs on 2026-12-07:
 ## 12. Prohibitions respected
 
 No VPS, no operational/real DB, no production/staging, no real orders, no merge, no deploy, no PR state changes, no push to main, no Grid/SPOT/Telegram changes, no UX redesign, no APK work, no prior fixes deleted, no test weakened. Commits/pushes only to `candidate/idca-accounting-p0-20261207` via Git SSH, paths-only `git add`.
+
+## 13. ADDENDUM — SUBSANACIÓN DE CONTRAAUDITORÍA INDEPENDIENTE (2026-12-07, segunda intervención)
+
+La contraauditoría del commit `0321136` detectó cinco grupos de defectos. Subsanación implementada y probada en DB desechable:
+
+### Grupo 1 — Escritores contables (contrato cerrado)
+
+- Nuevo módulo `IdcaAccountingWriterContract.ts`: registro CERRADO de escritores autorizados. Una etiqueta no vacía ya no es suficiente: etiqueta desconocida → `IDCA_ACCOUNTING_WRITER_NOT_AUTHORIZED`; campo fuera del contrato del escritor → `IDCA_ACCOUNTING_FIELDS_OUTSIDE_CONTRACT`; modo no declarado → `IDCA_ACCOUNTING_MODE_REQUIRED`; modo prohibido → `IDCA_ACCOUNTING_MODE_FORBIDDEN`; escritura live de posición sin evidencia → `IDCA_ACCOUNTING_LIVE_REQUIRES_EVIDENCE`; modo declarado discordante con el persistido → `IDCA_ACCOUNTING_MODE_MISMATCH`.
+- Toda escritura contable corre en una transacción con `SELECT ... FOR UPDATE`, validación de invariantes de la fila fusionada (cantidades finitas no negativas, cero-cantidad sin capital, coste base ≥ capital, coherencia avg=capital/qty al 2%, buyCount entero coherente) y concurrencia optimista opcional (`expectedUpdatedAt` → `IDCA_ACCOUNTING_REVISION_CONFLICT`). Cualquier violación revierte todo.
+- Separación LIVE/SIMULATION explícita por escritor: los escritores de salida del motor (`executeTrailingExit`, `executeBreakevenExit`, `closePlusCycle`, `closeRecoveryCycle`, `manualCloseCycle`, `armTakeProfit`, `IdcaExitExecutor`) tienen prohibido escribir contabilidad en live — en live la aplica exclusivamente la transacción atómica del reconciler (TANGO-5 verificado en el código).
+- **Demostración clave exigida**: las compras live del motor ya no recomputan ni sobrescriben cantidades contabilizadas por fills. `applyBuyFillAccounting` aplica qty/coste como DELTA sobre la fila FRESCA bloqueada — los incrementos conmutan con fills concurrentes (prueba: fill intermedio aplicado directamente en la fila + delta del motor calculado sobre datos obsoletos → resultado exacto, sin pérdida ni duplicación). `avgEntryPrice` usa la definición canónica capital/qty, coherente con el motor canónico y el escritor atómico.
+- Sitios convertidos a delta-write: `checkEntry` (promoción del provisional), `checkSafetyBuy`, `checkPlusSafetyBuy`, `checkRecoverySafetyBuy`, `IdcaManualBuyService` (además con revisión optimista — el operario reintenta en conflicto). `IdcaLiveAccounting.legacyPort` pasa modo+evidencia+revisión del ciclo leído.
+- Auditoría de los 12 escritores listados: todos clasificados en el inventario (sección F del inventory).
+
+### Grupo 2 — Motor canónico
+
+- `fees ?? 0` ya no puede ser cero silencioso: contrato cerrado de fee-evidence. Fuentes confirmadas live (`exchange_api`, `venue`, `manual`), simulación (+`estimated_preset`/`inferred`), cero confirmado solo con fuente `none`/`zero_confirmed` y fee 0/nula. Vacío, desconocido, estimado-en-live o amount ausente → incertidumbre explícita (`fee_evidence_unknown`, `fee_amount_missing`).
+- Estados de ejecución admitidos por ALLOWLIST cerrada (`filled`, `partial`, `partially_filled`, `reconciled`, `verified`, `simulated` + legacy inciertos) — lo desconocido no se cuenta NI se descarta en silencio: incertidumbre estructural.
+- La comparación `unchanged` incluye ahora `avgEntryPrice` y el propio texto de motivos bloqueados (no quedan desactualizados).
+- Datos legacy acumulativos: solo el incremento sobre el máximo acumulado por exchange order — una fila nunca re-suma `executedQuantity` acumulada (prueba con 0.4→1.0 y duplicados exactos).
+- Rebuild incierto estructural: NO sobrescribe agregados — conserva la última contabilidad válida, marca `accounting_uncertain` con motivos y mantiene el bloqueo. Incertidumbre solo-de-fees escribe numéricos provisionales marcados. Protección cero automático: inventario previo jamás se anula con filas excluidas pendientes. Ciclo importado sin órdenes: `no_order_evidence` + preservación total.
+- Ajustes huérfanos (orden inexistente en el ciclo) bloquean el rebuild (`adjustment_orphan`); ajustes pendientes solo marcan incertidumbre.
+- `partialSellCount` reconstruido coherentemente (solo ventas no cerradas). Redondeos: los dicta el schema (numeric(18,2) USD, numeric(18,8) qty) — documentado, sin doble redondeo.
+
+### Grupo 3 — Ledger tardío/rebates y reconciler (auditoría conjunta)
+
+Verificado: el reconciler detecta variación de fee con cantidad inalterada (`late_fee_adjustment_ledger_required`); el atomic apply la enruta al ledger durable (`recordAccountingAdjustmentInTx`, tipos `late_fee`/`rebate`, idempotente por `evidence_id`, fail-closed si falta la tabla). Ajustes con orden no resuelta quedan `pending_review` — nunca confirmados en silencio — y el rebuild canónico los incorpora solo cuando son confirmed y no huérfanos. Sin conversión inventada: `quote_amount_usd` NULL permanece pendiente.
+
+### Pruebas nuevas (PGlite desechable, caminos reales)
+
+`idcaCounterauditFixes.test.ts` — 12 pruebas: legacy acumulativo incremental, allowlist de estados, contrato de fees, huérfanos, importado sin órdenes, estructural-no-sobrescribe, protección-cero, fee-level provisional, partialSellCount, delta-write conmutativo con fill intermedio, rechazos live sin evidencia/delta inválido/modo discordante, concurrencia optimista. `idcaP0AccountingWriters` ampliado: rechazo de etiqueta no registrada, modo requerido/prohibido/discordante, campo fuera de contrato, invariante violado sin persistir.
+
+### Estado de validación
+
+Ver `p0-counteraudit-validation.json`. La intervención toca exclusivamente `server/services/institutionalDca/**` y sus tests — la comparación baseline de la suite general del P0 anterior sigue siendo la referencia válida para áreas no-IDCA (spot/grid/telegram/portfolio), pues ningún archivo de esas áreas cambió.

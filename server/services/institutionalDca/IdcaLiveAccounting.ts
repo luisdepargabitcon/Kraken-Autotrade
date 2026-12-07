@@ -2,14 +2,14 @@ import * as repo from "./IdcaRepository";
 
 export interface IdcaAccountingPort {
   getCycleById(cycleId: number): Promise<any>;
-  updateCycle(cycleId: number, patch: Record<string, unknown>): Promise<unknown>;
+  updateCycle(cycleId: number, patch: Record<string, unknown>, opts?: { mode?: string; evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
   createOrder(order: Record<string, unknown>): Promise<unknown>;
   getOrdersByCycle?(cycleId: number): Promise<any[]>;
 }
 
 export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
-  updateCycle: (cycleId, patch) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort" }),
+  updateCycle: (cycleId, patch, opts) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: opts?.mode ?? "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt }),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };
@@ -86,7 +86,7 @@ export async function applyReconciledSellEffect(
     partialSellCount: partialSellCount + 1,
     lastPartialSellAt: new Date(),
     currentPrice: effect.averagePrice.toFixed(8),
-  });
+  }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
 
   await port.createOrder({
     cycleId: effect.cycleId,
@@ -201,7 +201,7 @@ export async function applyReconciledBuyEffect(
     buyCount: newBuyCount,
     lastBuyAt: new Date(),
     currentPrice: effect.averagePrice.toFixed(8),
-  });
+  }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
 
   await port.createOrder({
     cycleId: effect.cycleId,

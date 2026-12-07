@@ -4,6 +4,7 @@ const repoMock = vi.hoisted(() => ({
   createEvent: vi.fn(async () => ({})),
   createOrder: vi.fn(async () => ({})),
   updateCycle: vi.fn(async () => undefined),
+  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => (repoMock.updateCycle as any)(id, patch, opts)),
   getActiveBotCycle: vi.fn(async () => null),
   getAllActiveBotCycles: vi.fn(async () => []),
   getSimulationWallet: vi.fn(async () => ({ availableBalanceUsd: "1000", usedBalanceUsd: "0" })),

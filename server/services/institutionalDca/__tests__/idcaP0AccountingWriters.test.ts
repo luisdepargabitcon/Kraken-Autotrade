@@ -109,9 +109,14 @@ describe("DCA multi-entrada y ventas parciales sucesivas", () => {
       expect(s.c.qty).toBe(0);
       // Coste total adquirido = coste realizado: ninguna comisión descontada dos veces ni perdida.
       expect(Math.abs(s.c.realizedCost - s.c.cost)).toBeLessThanOrEqual(0.03);
-      // Reconstrucción repetida: idempotente, sin escritura.
+      // Reconstrucción repetida: converge y es idempotente — la primera puede
+      // normalizar forma canónica (p.ej. avgEntryPrice=capital/qty tras cierre),
+      // pero una segunda reconstrucción sobre el estado ya canónico nunca escribe.
+      await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
       const again = await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
       expect(again.written).toBe(false);
+      // y el estado sigue coincidiendo con la reconstrucción canónica
+      await expectCycleMatchesCanonical(db, id);
     } finally { await pg.close(); }
   });
 
@@ -450,7 +455,25 @@ describe("edición manual segura y guard de escritura genérica", () => {
       await expect(repo.updateCycle(id, { soloSalida: true, totalQuantity: "5" } as any)).rejects.toThrow(/IDCA_ACCOUNTING_WRITE_REQUIRES_WRITER: totalQuantity/);
       expect((await cyc(db, id)).qty).toBe(1);
       await repo.updateCycle(id, { soloSalida: true } as any); // patch no contable: permitido
-      await repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "test.writer" });
+      // Counter-audit: una etiqueta no registrada ya no es suficiente — se rechaza antes de tocar la DB.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "test.writer" })).rejects.toThrow(/IDCA_ACCOUNTING_WRITER_NOT_AUTHORIZED/);
+      expect((await cyc(db, id)).qty).toBe(1);
+      // Escritor registrado pero sin modo declarado: rechazado.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell" })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_REQUIRED/);
+      // Escritor registrado en modo prohibido (exit writer en live): rechazado.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell", mode: "live" })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_FORBIDDEN/);
+      // Campo fuera del contrato del escritor: rechazado.
+      await expect(repo.updateCycle(id, { totalCostBasisUsd: "5" } as any, { accountingWriter: "IdcaEngine.armTakeProfit", mode: "simulation" })).rejects.toThrow(/IDCA_ACCOUNTING_FIELDS_OUTSIDE_CONTRACT/);
+      expect((await cyc(db, id)).qty).toBe(1);
+      // El modo declarado debe coincidir con el persistido: ciclo live + modo simulation declarado → rechazado.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell", mode: "simulation" })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_MISMATCH/);
+      // Escritura live de posición sin evidencia de fill: rechazada.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_REQUIRES_EVIDENCE/);
+      // Escritor registrado, modo correcto, evidencia presente, invariantes coherentes: permitido.
+      await repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
+      expect((await cyc(db, id)).qty).toBe(1.5);
+      // Invariantes contables: cantidad negativa o capital incoherente se rechaza dentro de la transacción sin persistir.
+      await expect(repo.updateCycle(id, { totalQuantity: "-2" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-2" })).rejects.toThrow(/IDCA_ACCOUNTING_INVARIANT_VIOLATION/);
       expect((await cyc(db, id)).qty).toBe(1.5);
     } finally { await pg.close(); }
   });
@@ -461,14 +484,17 @@ describe("incertidumbre, evidencia histórica insuficiente y aislamiento", () =>
     const o = (id: number, over: Record<string, unknown>) => ({ id, side: "buy", quantity: "1", net_value_usd: "100", fees_usd: "0", execution_status: "filled", executed_at: `2026-01-0${id}`, ...over });
     const unknownFee = resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "legacy_unknown", needs_verification_reason: "fee_unknown_reconciled_fill" })]);
     expect(unknownFee).toEqual({ status: "uncertain", reasons: ["fee_unknown:1"] });
-    expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "inferred_from_default_pct" })]).reasons).toEqual(["fee_estimated:1"]);
-    const pendingExec = rebuildCycleAccountingFromOrders([o(1, {}), o(2, { execution_status: "execution_unknown_pending_reconciliation" })]);
+    // Counter-audit: una fee estimada en live ya no es evidencia confirmada.
+    expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "inferred_from_default_pct" })]).reasons).toEqual(["fee_evidence_unknown:1:inferred_from_default_pct"]);
+    // En simulation la estimación es el modelo mismo: no es incertidumbre.
+    expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "inferred_from_default_pct", mode: "simulation" })]).status).toBe("confirmed");
+    const pendingExec = rebuildCycleAccountingFromOrders([o(1, { fee_source: "exchange_api" }), o(2, { execution_status: "execution_unknown_pending_reconciliation" })]);
     expect(pendingExec.totalQuantity).toBe(1); // lo incierto no se contabiliza por anticipado
-    expect(pendingExec.uncertaintyReasons).toEqual(["execution_unknown:2"]);
+    expect(pendingExec.structuralReasons).toEqual(["execution_pending_evidence:2:execution_unknown_pending_reconciliation"]);
     expect(resolveCycleAccountingCertainty({ status: "needs_reconciliation" }, [o(1, {})]).status).toBe("uncertain");
     expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "exchange_api" })])).toEqual({ status: "confirmed", reasons: [] });
     // Cero confirmado por el venue es certeza; ausencia de datos no.
-    expect(rebuildCycleAccountingFromOrders([o(1, { quantity: "0" })]).uncertaintyReasons).toEqual(["buy_without_positive_data:1"]);
+    expect(rebuildCycleAccountingFromOrders([o(1, { quantity: "0" })]).uncertaintyReasons).toEqual(["fee_evidence_unknown:1:empty", "buy_without_positive_data:1"]);
   });
 
   it("la reconstrucción con evidencia incierta marca el ciclo y no lo declara reconciliado", async () => {

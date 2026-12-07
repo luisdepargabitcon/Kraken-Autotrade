@@ -6,6 +6,7 @@ import { normalizeEpochToMs } from "../marketData/epochNormalizer";
 import { recordCycleObservation as recordObservation } from "./IdcaCycleTrace";
 import { db } from "../../db";
 import { resolveCycleAccountingCertainty, loadCanonicalAdjustments, type AccountingCertainty } from "./IdcaCanonicalAccounting";
+import { assertWriterContract, assertAccountingInvariants, ACCOUNTING_WRITER_REGISTRY, type AccountingWriteOptions } from "./IdcaAccountingWriterContract";
 import { eq, desc, asc, and, sql, lt, ne, inArray } from "drizzle-orm";
 import {
   tradingEngineControls,
@@ -450,24 +451,140 @@ export const CYCLE_ACCOUNTING_FIELDS = new Set<string>([
 ]);
 
 export function assertCycleAccountingWriter(patch: Record<string, any>, accountingWriter?: string): void {
+  // Kept for backwards-compatible import surface; the real enforcement is the
+  // closed writer contract in updateCycle (unknown tags, out-of-contract
+  // fields, forbidden modes and missing live evidence throw). This shim only
+  // validates tag presence and registry membership — never use it as proof of
+  // protection on its own.
   const touched = Object.keys(patch || {}).filter((k) => CYCLE_ACCOUNTING_FIELDS.has(k));
-  if (touched.length > 0 && !accountingWriter?.trim()) {
-    throw new Error(`IDCA_ACCOUNTING_WRITE_REQUIRES_WRITER: ${touched.join(", ")}`);
+  if (!touched.length) return;
+  const tag = accountingWriter?.trim() ?? "";
+  if (!tag) throw new Error(`IDCA_ACCOUNTING_WRITE_REQUIRES_WRITER: ${touched.join(", ")}`);
+  if (!ACCOUNTING_WRITER_REGISTRY[tag]) {
+    throw new Error(`IDCA_ACCOUNTING_WRITER_NOT_AUTHORIZED: '${tag}' is not in the closed writer registry (${touched.join(", ")})`);
   }
 }
 
 export async function updateCycle(
   id: number,
   patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
-  opts: { accountingWriter?: string } = {}
+  opts: AccountingWriteOptions & { dbInstance?: any } = {}
 ): Promise<InstitutionalDcaCycle> {
-  assertCycleAccountingWriter(patch as Record<string, any>, opts.accountingWriter);
-  const [updated] = await db
-    .update(institutionalDcaCycles)
-    .set({ ...patch, updatedAt: new Date() })
-    .where(eq(institutionalDcaCycles.id, id))
-    .returning();
-  return updated;
+  const dbi = opts.dbInstance ?? db;
+  const contract = assertWriterContract(patch as Record<string, any>, opts);
+  if (!contract) {
+    // No accounting fields touched — plain generic update.
+    const [updated] = await dbi
+      .update(institutionalDcaCycles)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(eq(institutionalDcaCycles.id, id))
+      .returning();
+    return updated;
+  }
+  // Accounting write: one transaction — lock the row, enforce optimistic
+  // concurrency when the caller provides the revision it read, validate the
+  // invariants of the merged row, then write. Any violation rolls back.
+  return dbi.transaction(async (tx: any) => {
+    const [current] = await tx
+      .select()
+      .from(institutionalDcaCycles)
+      .where(eq(institutionalDcaCycles.id, id))
+      .for("update");
+    if (!current) throw new Error(`Cycle ${id} not found`);
+    // The declared mode must match the persisted row — a writer can never
+    // apply simulation semantics to a live cycle or vice versa.
+    const persistedMode = String(current.mode ?? "").toLowerCase();
+    const declaredMode = String(opts.mode ?? "").toLowerCase();
+    if (persistedMode && declaredMode && persistedMode !== declaredMode) {
+      throw new Error(`IDCA_ACCOUNTING_MODE_MISMATCH: writer '${opts.accountingWriter}' declared '${declaredMode}' but cycle #${id} persists '${persistedMode}'`);
+    }
+    if (opts.expectedUpdatedAt != null) {
+      const expected = new Date(opts.expectedUpdatedAt).getTime();
+      if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
+        throw new Error(`IDCA_ACCOUNTING_REVISION_CONFLICT: cycle #${id} changed since the caller read it (${opts.accountingWriter})`);
+      }
+    }
+    const merged: Record<string, any> = { ...current, ...(patch as Record<string, any>) };
+    assertAccountingInvariants(merged, String(opts.accountingWriter));
+    // Strictly increasing revision even within the same millisecond.
+    const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(current.updatedAt).getTime() + 1));
+    const [updated] = await tx
+      .update(institutionalDcaCycles)
+      .set({ ...(patch as Record<string, any>), updatedAt: nextUpdatedAt })
+      .where(eq(institutionalDcaCycles.id, id))
+      .returning();
+    return updated;
+  });
+}
+
+/**
+ * Buy-fill accounting write as a DELTA inside one locked transaction.
+ *
+ * Counter-audit subsanación: a live operational branch must never recompute
+ * or overwrite fill-accounted quantities. Position/cost increments commute,
+ * so the merged row is computed from the FRESH locked row plus the fill delta
+ * — an intervening atomic fill (partial exit, reconciler recovery) can never
+ * be overwritten or double-counted, because the delta applies on top of
+ * whatever the row already accounts. avgEntryPrice uses the canonical
+ * definition (capital/quantity), coherent with IdcardCanonicalAccounting and
+ * the atomic writer. Invariants are validated before persisting; any
+ * violation rolls the whole transaction back.
+ */
+export async function applyBuyFillAccounting(
+  id: number,
+  patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
+  fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number },
+  opts: AccountingWriteOptions & { dbInstance?: any } = {}
+): Promise<InstitutionalDcaCycle> {
+  const dbi = opts.dbInstance ?? db;
+  // The five accounting fields are recomputed inside the transaction from the
+  // fresh row plus the delta — the contract is validated against that write
+  // set whether or not the caller's strategy patch already contains them.
+  const writeSet = { totalQuantity: "0", capitalUsedUsd: "0", totalCostBasisUsd: "0", avgEntryPrice: "0", buyCount: 0, ...(patch as Record<string, any>) };
+  assertWriterContract(writeSet, opts);
+  if (!(fill.qtyDelta > 0) || !(fill.costUsdDelta >= 0) || !Number.isFinite(fill.qtyDelta) || !Number.isFinite(fill.costUsdDelta)) {
+    throw new Error(`IDCA_ACCOUNTING_INVALID_FILL_DELTA: qty=${fill.qtyDelta} cost=${fill.costUsdDelta}`);
+  }
+  return dbi.transaction(async (tx: any) => {
+    const [current] = await tx
+      .select()
+      .from(institutionalDcaCycles)
+      .where(eq(institutionalDcaCycles.id, id))
+      .for("update");
+    if (!current) throw new Error(`Cycle ${id} not found`);
+    const persistedMode = String(current.mode ?? "").toLowerCase();
+    const declaredMode = String(opts.mode ?? "").toLowerCase();
+    if (persistedMode && declaredMode && persistedMode !== declaredMode) {
+      throw new Error(`IDCA_ACCOUNTING_MODE_MISMATCH: writer '${opts.accountingWriter}' declared '${declaredMode}' but cycle #${id} persists '${persistedMode}'`);
+    }
+    if (opts.expectedUpdatedAt != null) {
+      const expected = new Date(opts.expectedUpdatedAt).getTime();
+      if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
+        throw new Error(`IDCA_ACCOUNTING_REVISION_CONFLICT: cycle #${id} changed since the caller read it (${opts.accountingWriter})`);
+      }
+    }
+    const qty = Number(current.totalQuantity ?? 0) + fill.qtyDelta;
+    const capital = Number(current.capitalUsedUsd ?? 0) + fill.costUsdDelta;
+    const costBasis = Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) + fill.costUsdDelta;
+    const buyCount = Number(current.buyCount ?? 0) + fill.buyCountDelta;
+    const avg = qty > 1e-8 ? capital / qty : 0;
+    const merged: Record<string, any> = {
+      ...(patch as Record<string, any>),
+      totalQuantity: qty.toFixed(8),
+      capitalUsedUsd: capital.toFixed(2),
+      totalCostBasisUsd: costBasis.toFixed(2),
+      avgEntryPrice: avg.toFixed(8),
+      buyCount,
+    };
+    assertAccountingInvariants({ ...current, ...merged }, String(opts.accountingWriter));
+    const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(current.updatedAt).getTime() + 1));
+    const [updated] = await tx
+      .update(institutionalDcaCycles)
+      .set({ ...merged, updatedAt: nextUpdatedAt })
+      .where(eq(institutionalDcaCycles.id, id))
+      .returning();
+    return updated;
+  });
 }
 
 /** Observations are estimates of open-position P&L, not exchange fills or final net P&L.

@@ -1,0 +1,25 @@
+{
+  "generated": "2026-12-07T20:48:36",
+  "intervention": "counteraudit subsanacion",
+  "tsc_noEmit_exit": 0,
+  "build_exit": 0,
+  "git_diff_check": "clean",
+  "idca_suite": {
+    "total": 494,
+    "passed": 494,
+    "failed": 0,
+    "pending": 0,
+    "suites": 142,
+    "suites_failed": 0,
+    "success": true,
+    "evidence": "p0-counteraudit-idca-suite.json"
+  },
+  "counteraudit_tests": {
+    "file": "idcaCounterauditFixes.test.ts",
+    "tests": 12,
+    "passed": 12
+  },
+  "scope": "exclusively server/services/institutionalDca/** + tests + audit docs; no spot/grid/telegram/portfolio file touched \u2014 prior general-suite baseline comparison remains the valid reference for non-IDCA areas",
+  "infrastructure": "disk C: 100% full at session start (682MB free) \u2014 worked within constraint; postgres.exe processes are system services, not disposable test clusters, untouched",
+  "notes": "mocks updated only to expose the new applyBuyFillAccounting export delegating to the same updateCycle mock \u2014 assertions keep strength; idcaBuyRouteGuards assertion updated for the delta-write signature (legitimate API change)"
+}

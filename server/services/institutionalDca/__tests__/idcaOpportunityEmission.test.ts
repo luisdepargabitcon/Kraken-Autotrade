@@ -16,6 +16,7 @@ const repoMock = vi.hoisted(() => ({
     return stored;
   }),
   updateCycle: vi.fn(async (id: any, values: any) => ({ id, ...values })),
+  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => (repoMock.updateCycle as any)(id, patch, opts)),
   getCycleById: vi.fn(async () => null),
   getActiveBotCycle: vi.fn(async () => null),
   getAllActiveBotCycles: vi.fn(async () => []),

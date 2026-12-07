@@ -1,0 +1,223 @@
+// TANGO P0 — subsanación de contrauditoría independiente. Pruebas de los
+// defectos concretos señalados: escritura live por deltas que conmuta con
+// fills concurrentes, legacy acumulativo sin re-suma, rebuild incierto que
+// conserva la última contabilidad válida, protección contra cero automático,
+// ajustes huérfanos, ciclos importados sin órdenes, contrato cerrado de fees
+// y estados de ejecución admitidos por allowlist.
+import { describe, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+
+const holder = vi.hoisted(() => ({ db: null as any }));
+vi.mock("../../../db", () => ({ get db() { return holder.db; }, pool: {} }));
+
+import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION } from "./helpers/idcaPgliteDb";
+import { rebuildCycleAccountingFromOrders, applyCanonicalRebuild, resolveCycleAccountingCertainty } from "../IdcaCanonicalAccounting";
+import * as repo from "../IdcaRepository";
+
+const PAIR = "BTC/USD";
+
+async function open() {
+  const ctx = await makeIdcaPgliteDb([CANDIDATE_LEDGER_MIGRATION]);
+  holder.db = ctx.db;
+  return ctx;
+}
+async function seedCycle(db: any, over: Record<string, string | number> = {}) {
+  const res = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count)
+    VALUES (${PAIR},'live','active','0','0','0','0',0) RETURNING id`);
+  const id = Number(res.rows[0].id);
+  for (const [k, v] of Object.entries(over)) await db.execute(sql.raw(`UPDATE institutional_dca_cycles SET ${k}='${v}' WHERE id=${id}`));
+  return id;
+}
+const cyc = async (db: any, id: number) => (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${id}`)).rows[0];
+
+describe("contrauditoría — motor canónico", () => {
+  it("legacy acumulativo: varias filas del mismo exchange order solo aportan el incremento", () => {
+    const row = (id: number, cumQ: string, cumU: string) => ({
+      id, side: "buy", quantity: null, executed_quantity: cumQ, executed_usd: cumU,
+      net_value_usd: null, fees_usd: "0", fee_source: "exchange_api", exchange_order_id: "X",
+      execution_status: "filled", executed_at: `2026-01-0${id}`, mode: "live",
+    });
+    // Dos filas parciales legacy acumulativas 0.4→1.0: el inventario es 1.0, no 1.4 ni 0.6+1.0.
+    const r = rebuildCycleAccountingFromOrders([row(1, "0.4", "40"), row(2, "1.0", "100")]);
+    expect(r.totalQuantity).toBeCloseTo(1.0, 8);
+    expect(r.capitalUsedUsd).toBeCloseTo(100, 2);
+    // Una sola fila final (replay ya consolidado): el total sigue siendo 1.0.
+    const solo = rebuildCycleAccountingFromOrders([row(2, "1.0", "100")]);
+    expect(solo.totalQuantity).toBeCloseTo(1.0, 8);
+    // Fila duplicada exacta: no-op explícito, nunca doble.
+    const dup = rebuildCycleAccountingFromOrders([row(1, "0.4", "40"), row(2, "1.0", "100"), { ...row(2, "1.0", "100"), id: 3 }]);
+    expect(dup.totalQuantity).toBeCloseTo(1.0, 8);
+    expect(dup.includedOrderIds).toHaveLength(2);
+  });
+
+  it("estados de ejecución se admiten por allowlist: lo desconocido no se cuenta ni se descarta en silencio", () => {
+    const row = (id: number, status: string) => ({
+      id, side: "buy", quantity: "1", net_value_usd: "100", fees_usd: "0", fee_source: "exchange_api",
+      execution_status: status, executed_at: `2026-01-0${id}`, mode: "live",
+    });
+    const r = rebuildCycleAccountingFromOrders([row(1, "filled"), row(2, "partial"), row(3, "mystery_state"), row(4, "")]);
+    expect(r.totalQuantity).toBeCloseTo(2, 8); // solo los estados contablemente válidos
+    expect(r.structuralReasons).toEqual(["execution_status_unknown:3:mystery_state", "execution_status_unknown:4:empty"]);
+    expect(r.excludedOrderIds).toEqual([3, 4]);
+  });
+
+  it("fee ausente o feeSource vacío marcan incertidumbre y jamás se confirman como cero", () => {
+    const base = { id: 1, side: "buy", quantity: "1", net_value_usd: "100", execution_status: "filled", executed_at: "2026-01-01", mode: "live" };
+    expect(rebuildCycleAccountingFromOrders([{ ...base, fees_usd: null, fee_source: "" }]).uncertaintyReasons)
+      .toEqual(["fee_evidence_unknown:1:empty"]);
+    expect(rebuildCycleAccountingFromOrders([{ ...base, fees_usd: null, fee_source: "exchange_api" }]).uncertaintyReasons)
+      .toEqual(["fee_amount_missing:1"]);
+    // cero confirmado explícito: sin incertidumbre
+    expect(rebuildCycleAccountingFromOrders([{ ...base, fees_usd: null, fee_source: "zero_confirmed" }]).uncertaintyReasons).toEqual([]);
+    expect(rebuildCycleAccountingFromOrders([{ ...base, fees_usd: "0", fee_source: "exchange_api" }]).uncertaintyReasons).toEqual([]);
+    // cero con fee positivo y fuente "none": contradictorio → incierto
+    expect(rebuildCycleAccountingFromOrders([{ ...base, fees_usd: "0.5", fee_source: "none" }]).uncertaintyReasons)
+      .toEqual(["fee_evidence_unknown:1:none"]);
+  });
+
+  it("un ajuste confirmado huérfano bloquea el rebuild; uno pendiente solo marca incertidumbre", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db);
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source)
+        VALUES (${id},${PAIR},'live','safety_buy','buy','100','1','100','0','100','filled','exchange_api')`);
+      await db.execute(sql`INSERT INTO institutional_dca_accounting_adjustments (cycle_id,pair,mode,exchange_order_id,order_id,adjustment_type,fee_asset,amount,side,evidence_status,evidence_id,source)
+        VALUES (${id},${PAIR},'live','x','999999','late_fee','USD','0.5','buy','confirmed','orphan-test','test')`);
+      await expect(db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" })))
+        .rejects.toThrow(/adjustment_orphan/);
+      expect(Number((await cyc(db, id)).total_quantity)).toBe(0);
+    } finally { await pg.close(); }
+  });
+
+  it("ciclo importado sin órdenes: conserva la última contabilidad válida y queda marcado, nunca se convierte en cantidad cero", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "2.5", capital_used_usd: "250.00", total_cost_basis_usd: "250.00", avg_entry_price: "100", buy_count: "1" });
+      const r = await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
+      expect(r.written).toBe(true);
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(2.5, 8); // preservado
+      expect(Number(c.capital_used_usd)).toBeCloseTo(250, 2);
+      expect(Number(c.buy_count)).toBe(1);
+      expect(c.reconciliation_status).toBe("accounting_uncertain");
+      expect(String(c.reconciliation_blocked_reason)).toContain("no_order_evidence");
+    } finally { await pg.close(); }
+  });
+
+  it("rebuild con incertidumbre estructural no sobrescribe agregados aunque el recálculo difiera", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1.5", capital_used_usd: "150.00", total_cost_basis_usd: "150.00", avg_entry_price: "100", buy_count: "1" });
+      // Una compra confirmada reconstruible + una ejecución pendiente de evidencia (estructural).
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source)
+        VALUES (${id},${PAIR},'live','safety_buy','buy','100','1','100','0','100','filled','exchange_api'),
+               (${id},${PAIR},'live','safety_buy','buy','100','0.5','50','0','50','execution_unknown_pending_reconciliation','exchange_api')`);
+      await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
+      const c = await cyc(db, id);
+      // El rebuild calculable daría 1.0 — pero el estado estructural conserva los 1.5 válidos previos.
+      expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8);
+      expect(Number(c.capital_used_usd)).toBeCloseTo(150, 2);
+      expect(c.reconciliation_status).toBe("accounting_uncertain");
+      expect(String(c.reconciliation_blocked_reason)).toContain("execution_pending_evidence");
+    } finally { await pg.close(); }
+  });
+
+  it("protección cero automático: inventario previo nunca se anula cuando hay filas excluidas pendientes", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1.5", capital_used_usd: "150.00", total_cost_basis_usd: "150.00", avg_entry_price: "100", buy_count: "1" });
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source)
+        VALUES (${id},${PAIR},'live','safety_buy','buy','100','1.5','150','0','150','pending','exchange_api')`);
+      await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8);
+      expect(Number(c.capital_used_usd)).toBeCloseTo(150, 2);
+      expect(c.reconciliation_status).toBe("accounting_uncertain");
+    } finally { await pg.close(); }
+  });
+
+  it("incertidumbre solo de fees: escribe numéricos provisionales pero jamás los declara confirmados", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db);
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source,needs_verification_reason)
+        VALUES (${id},${PAIR},'live','safety_buy','buy','100','1','100','0','100','filled','legacy_unknown','fee_unknown_reconciled_fill')`);
+      await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1, 8);
+      expect(c.reconciliation_status).toBe("accounting_uncertain");
+      const certain = resolveCycleAccountingCertainty(c, (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${id}`)).rows);
+      expect(certain.status).toBe("uncertain");
+    } finally { await pg.close(); }
+  });
+
+  it("partialSellCount se reconstruye coherentemente: solo ventas que no cierran", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db);
+      const mk = (oid: number, side: string, qty: string, net: string, status = "filled") =>
+        `(${id},${PAIR}','live','x','${side}','100','${qty}','${net}','0','${net}','${status}','exchange_api')`;
+      await db.execute(sql.raw(`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,execution_status,fee_source) VALUES
+        (${id},'${PAIR}','live','b','buy','100','2','200','0','200','filled','exchange_api'),
+        (${id},'${PAIR}','live','s1','sell','110','0.5','55','0','55','filled','exchange_api'),
+        (${id},'${PAIR}','live','s2','sell','110','0.5','55','0','55','filled','exchange_api')`));
+      await db.transaction((tx: any) => applyCanonicalRebuild(tx, id, { writer: "test" }));
+      const c = await cyc(db, id);
+      expect(Number(c.partial_sell_count)).toBe(2);
+      expect(Number(c.total_quantity)).toBeCloseTo(1, 8);
+    } finally { await pg.close(); }
+  });
+});
+
+describe("contrauditoría — escritura live por deltas (ramas operativas no sobrescriben fills)", () => {
+  it("applyBuyFillAccounting aplica el delta sobre la fila fresca: un fill intermedio nunca se pierde ni se duplica", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      // Primer delta (compra safety 0.5 @100 → +0.5 qty, +50 coste)
+      await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-a" });
+      // Simulación de un fill atómico intermedio aplicado directamente en la fila
+      await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity='1.4', capital_used_usd='140.00', total_cost_basis_usd='190.00' WHERE id=${id}`);
+      // Segundo delta del motor calculado sobre datos obsoletos — pero se aplica sobre la fila FRESCA:
+      // qty final = 1.4 + 0.5 = 1.9, capital = 140 + 50 = 190. Nunca sobrescribe los 1.4 intermedios.
+      await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-b" });
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1.9, 8);
+      expect(Number(c.capital_used_usd)).toBeCloseTo(190, 2);
+      expect(Number(c.buy_count)).toBe(3);
+      expect(Number(c.avg_entry_price)).toBeCloseTo(100, 6); // capital/cantidad canónico
+    } finally { await pg.close(); }
+  });
+
+  it("applyBuyFillAccounting rechaza live sin evidencia, deltas inválidos y modo discordante", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      await expect(repo.applyBuyFillAccounting(id, { totalQuantity: "2" } as any, { qtyDelta: 1, costUsdDelta: 100, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_REQUIRES_EVIDENCE/);
+      await expect(repo.applyBuyFillAccounting(id, { totalQuantity: "2" } as any, { qtyDelta: 0, costUsdDelta: 100, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "x" })).rejects.toThrow(/IDCA_ACCOUNTING_INVALID_FILL_DELTA/);
+      await expect(repo.applyBuyFillAccounting(id, { totalQuantity: "2" } as any, { qtyDelta: 1, costUsdDelta: 100, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation", evidence: "x" })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_MISMATCH/);
+      expect(Number((await cyc(db, id)).total_quantity)).toBe(1);
+    } finally { await pg.close(); }
+  });
+
+  it("dos escrituras concurrentes se serializan y la revisión optimista rechaza la obsoleta", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      const before = (await cyc(db, id)).updated_at;
+      await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-c" });
+      // Un segundo escritor que leyó la revisión ANTES del primer write: conflicto, no corrupción.
+      await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-stale", expectedUpdatedAt: before }))
+        .rejects.toThrow(/IDCA_ACCOUNTING_REVISION_CONFLICT/);
+      // La cantidad no cambió: el write en conflicto nunca persistió.
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
+    } finally { await pg.close(); }
+  });
+});

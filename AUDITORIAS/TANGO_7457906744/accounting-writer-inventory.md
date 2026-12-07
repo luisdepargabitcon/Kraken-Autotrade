@@ -119,3 +119,21 @@ Classification legend: state = CORRECTED (protected + tested on disposable DB) /
 - Engine tagged writers (#5) are event-driven; they are guarded but not yet unified under the canonical rebuild for every partial-exit branch. Residual medium risk, documented for counter-audit.
 - embedded-postgres initdb can flake under heavy parallel boot (infrastructure, not logic); bootstrap retry added, assertions untouched.
 - No writer critical left unclassified; no silent generic-update bypass remains.
+
+## F. Counter-audit subsanación — writer contract (2026-12-07, second intervention)
+
+Supersedes the guard-level classification for the candidate. The closed registry lives in `IdcaAccountingWriterContract.ts` — any writer absent from it cannot write accounting fields at all.
+
+| Writer | Fields allowed | Modes | Live evidence | Write mechanics | State |
+|---|---|---|---|---|---|
+| `IdcaEngine.checkEntry` | qty, capital, costBasis, avg, buyCount | live+sim | required | `applyBuyFillAccounting` delta over fresh locked row; invariants; canonical avg | CORRECTED |
+| `IdcaEngine.checkSafetyBuy` / `checkPlusSafetyBuy` / `checkRecoverySafetyBuy` | same | live+sim | required | same delta mechanism — intervening atomic fills can never be overwritten or double-counted (proven in `idcaCounterauditFixes`) | CORRECTED |
+| `IdcaEngine.armTakeProfit` | qty, realizedPnl | simulation only | n/a | live accounting belongs exclusively to the atomic transaction (TANGO-5 verified); attempting a live accounting write throws MODE_FORBIDDEN | CORRECTED |
+| `IdcaEngine.executeTrailingExit` / `executeBreakevenExit` / `closePlusCycle` / `closeRecoveryCycle` / `manualCloseCycle` | exit set | simulation only | n/a | same separation | CORRECTED |
+| `IdcaExitExecutor.updateCycleAfterSell` | exit set | simulation only | n/a | live path already applied once by reconciler; verified in code | CORRECTED |
+| `IdcaManualBuyService.addManualBuyToCycle` | buy set | live+sim | required | delta write + optimistic revision: operator conflict rejects safely | CORRECTED |
+| `IdcaLiveAccounting.legacyPort` (recovery reconciliation) | buy+exit sets | live+sim | required | mode+evidence+`expectedUpdatedAt` of the read row propagated; conflict rejects, reconciler retries | CORRECTED |
+| `IdcaLiveAtomicApply` | canonical live writer | live | per-side evidence | unchanged — already atomic/transactional; delta validation preserved | CORRECTED (prior) |
+| canonical rebuild writers (startup/cleanup/ledger/phantom) | aggregates | any | order evidence | structurally-uncertain rebuild no longer overwrites numerics; zero-out protection; orphan adjustments block | CORRECTED |
+
+Residual risks honestly documented: engine buy deltas commute with fills, but strategy (non-accounting) fields in the same patch are still absolute values — they are motor state, not fill accounting; `editHistoryJson` merge in manual buy is protected by the optimistic revision rejection. Simulation-mode read-modify-write in exit paths remains protected by invariants+lock; simulation has no atomic filler concurrency.

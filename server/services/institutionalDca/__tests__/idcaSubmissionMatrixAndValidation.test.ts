@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../IdcaRepository", () => ({
   createEvent: vi.fn(async () => ({})),
+  applyBuyFillAccounting: vi.fn(async () => ({})),
 }));
 import {
   InMemoryIdcaIntentStore,
