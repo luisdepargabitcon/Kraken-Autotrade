@@ -11,6 +11,7 @@
 // the computation happens inside the transaction over rows locked FOR UPDATE.
 import { db as defaultDb } from "../../db";
 import { sql } from "drizzle-orm";
+import { recordAccountingAdjustmentInTx, ledgerTableExists } from "./IdcaAccountingAdjustmentLedger";
 
 export interface AtomicSellInput {
   side: "sell";
@@ -323,12 +324,20 @@ export async function applyReconciledOutcomeAtomic(
     // processes can never double-apply: the second one reads the committed
     // appliedQty/appliedGross/appliedFees and computes delta=0.
     let effect = params.effect;
+    let feeRevision: { quoteDelta: number; baseDelta: number; fees: number; costBasisFee?: number; netQty?: number } | null = null;
     if (params.effect.side === "sell") {
       const se = params.effect as AtomicSellInput;
       const deltaQty = Math.max(0, se.cumulativeFilledQty - appliedQtyPrev);
       const deltaGross = Math.max(0, se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd));
       const deltaFees = Math.max(0, se.cumulativeFeesUsd - num(meta.appliedFeesUsd));
       effect = { ...se, deltaQty, deltaGrossValueUsd: deltaGross, deltaFeesUsd: deltaFees, averagePrice: deltaQty > 1e-12 && deltaGross > 0 ? deltaGross / deltaQty : se.averagePrice };
+      const rawFeeDelta = se.cumulativeFeesUsd - num(meta.appliedFeesUsd);
+      // Late fee correction / rebate on an already-applied sell: no quantity
+      // moved, only the fee changed. It goes to the durable ledger, never lost.
+      if (appliedQtyPrev > 0 && Math.abs(se.cumulativeFilledQty - appliedQtyPrev) <= 1e-12
+        && Math.abs(se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd)) <= 1e-10 && Math.abs(rawFeeDelta) > 1e-10) {
+        feeRevision = { quoteDelta: rawFeeDelta, baseDelta: 0, fees: se.cumulativeFeesUsd };
+      }
     }
     if (effect.side === "buy" && effect.cumulativeFilledQty > 0) {
       const be = effect as AtomicBuyInput;
@@ -340,15 +349,43 @@ export async function applyReconciledOutcomeAtomic(
       const deltaFee = be.cumulativeFeesUsd - num(meta.appliedFeesUsd);
       const deltaCostFee = cumulativeFee - num(meta.appliedCostBasisFeeUsd);
       const deltaNet = be.cumulativeNetFilledQty - num(meta.appliedNetQty);
-      if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => !Number.isFinite(v) || v < -1e-10)) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
-      if (deltaQty <= 1e-12 && [deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10)) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
+      if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => !Number.isFinite(v))) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
+      const feeOnly = Math.abs(deltaQty) <= 1e-12 && Math.abs(deltaGross) <= 1e-10
+        && [deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10);
+      if (feeOnly) {
+        // Late fee / rebate on already-applied quantity: durable ledger adjustment.
+        feeRevision = { quoteDelta: deltaCostFee, baseDelta: deltaNet, fees: be.cumulativeFeesUsd, costBasisFee: cumulativeFee, netQty: be.cumulativeNetFilledQty };
+      } else {
+        if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => v < -1e-10)) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
+        if (deltaQty <= 1e-12 && Math.abs(deltaGross) > 1e-10) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
+      }
       effect = { ...be, deltaQty: Math.max(0, deltaQty), deltaGrossValueUsd: Math.max(0, deltaGross), deltaFeesUsd: Math.max(0, deltaFee),
         deltaCostBasisFeeUsd: Math.max(0, deltaCostFee), deltaNetQty: Math.max(0, deltaNet),
         averagePrice: deltaQty > 1e-12 ? deltaGross / deltaQty : be.averagePrice };
     }
     const hasNewFills = unappliedFillIds.length > 0 && (effect.side === "sell" ? effect.deltaQty > 1e-12 : true);
 
-    if (!hasNewFills && !(effect.side === "buy" && num((effect as AtomicBuyInput).cumulativeFilledQty) > appliedQtyPrev)) {
+    if (feeRevision) {
+      // Without the ledger table the revision cannot be recorded: fail closed.
+      if (!(await ledgerTableExists(tx))) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
+      const [baseAsset, quoteAsset] = params.pair.toUpperCase().split("/");
+      const orderKey = params.exchangeOrderId ?? params.clientOrderId;
+      // The intent row is locked and the applied marks advance in this same
+      // transaction, so a replay computes a zero delta and never reaches here:
+      // the sequence number only has to make each real revision unique.
+      const seq = Number((await tx.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE client_order_id=${params.clientOrderId}`)).rows?.[0]?.n ?? 0);
+      const common = { cycleId: params.cycleId, pair: params.pair, exchangeOrderId: orderKey, clientOrderId: params.clientOrderId,
+        source: "reconciler_cumulative_fee_revision", evidence: { feeEvidence: params.feeEvidence ?? [], fillIds: params.mergedFillIds } };
+      if (Math.abs(feeRevision.quoteDelta) > 1e-10) {
+        await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:${seq}:quote:${(feeRevision.costBasisFee ?? feeRevision.fees).toFixed(8)}`,
+          adjustmentType: feeRevision.quoteDelta > 0 ? "late_fee" : "rebate", feeAsset: quoteAsset, amount: feeRevision.quoteDelta });
+      }
+      if (Math.abs(feeRevision.baseDelta) > 1e-10) {
+        await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:${seq}:base:${(feeRevision.netQty ?? 0).toFixed(8)}`,
+          adjustmentType: "fee_correction", feeAsset: baseAsset, amount: -feeRevision.baseDelta });
+      }
+      skipped = "fee_revision_recorded_in_ledger";
+    } else if (!hasNewFills && !(effect.side === "buy" && num((effect as AtomicBuyInput).cumulativeFilledQty) > appliedQtyPrev)) {
       skipped = "no_new_fills";
     } else if (effect.side === "sell" && cycle.status === "closed") {
       skipped = "cycle_already_closed";
@@ -438,14 +475,17 @@ export async function applyReconciledOutcomeAtomic(
         newAppliedFees = newAppliedFees + se.deltaFeesUsd * frac;
       }
     }
+    // The ledger now durably holds the fee delta: advance the applied marks so
+    // the same revision is never recorded or applied twice.
+    if (feeRevision) newAppliedFees = feeRevision.fees;
     const newMeta = {
       ...meta,
       fillIds: appliedNow ? params.mergedFillIds : [...priorFillIds],
       appliedQty: newAppliedQty,
       appliedGrossUsd: newAppliedGross,
       appliedFeesUsd: newAppliedFees,
-      appliedCostBasisFeeUsd: appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd,
-      appliedNetQty: appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty,
+      appliedCostBasisFeeUsd: feeRevision?.costBasisFee ?? (appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd),
+      appliedNetQty: feeRevision?.netQty ?? (appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty),
       observedFeeEvidence: params.feeEvidence ?? [],
       appliedFeeEvidence: appliedNow ? [...(meta.appliedFeeEvidence ?? []), ...(params.feeEvidence ?? []).filter(e => !priorFillIds.has(e.id))] : meta.appliedFeeEvidence ?? [],
       accountingValidationIssues: params.validationIssues ?? [],
@@ -458,7 +498,7 @@ export async function applyReconciledOutcomeAtomic(
 
     return {
       applied: quantityApplied > 0,
-      alreadyApplied: skipped === "no_new_fills" || skipped === "nothing_to_apply",
+      alreadyApplied: skipped === "no_new_fills" || skipped === "nothing_to_apply" || skipped === "fee_revision_recorded_in_ledger",
       skippedReason: skipped,
       quantityApplied,
       sellSettlement: effect.side === "sell"

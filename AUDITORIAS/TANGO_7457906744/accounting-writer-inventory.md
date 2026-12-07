@@ -74,3 +74,48 @@ This section supersedes the historical proposal status below for the isolated ca
 - **Medium risk:** `resetSimulation` must remain isolated to `mode='simulation'`.
 - **Medium risk:** Startup reconciliation and historical cleanup use ad-hoc recalculation logic that may diverge from the atomic apply proposal.
 - **Pending:** Full call-graph analysis to confirm which engine paths call each writer; runtime verification that no writer bypasses fee/cost-basis evidence requirements.
+
+## DEFINITIVE WRITER INVENTORY — P0 candidate 2026-12-07 (supersedes sections above for the candidate branch)
+
+Classification legend: state = CORRECTED (protected + tested on disposable DB) / GUARDED (writes through a tagged, evidence-checked path) / RESTRICTED (non-accounting or sandboxed).
+
+### A. Writers of `institutional_dca_cycles`
+
+| # | File / function | Fields | Why | Tx protection | Idempotent | Evidence required | Concurrency risk | Tests | State |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `IdcaLiveAtomicApply.applyReconciledOutcomeAtomic` | totalQuantity, capitalUsedUsd, totalCostBasisUsd, avgEntryPrice, buyCount, realizedPnlUsd, status, closedAt, execution metadata | Canonical live fill application (buy/sell) | Single DB transaction; row lock; scope/mode/pair guards; rollback on any failure | Yes — replay of same fill is a no-op (verified) | Reconciled fill evidence per side (buy: net qty + cost-basis fee; sell: gross proceeds + fee); delta validation rejects negative/non-finite deltas and zero-qty-with-amounts | Low — serialized per cycle | idcaAtomicApplyPglite, idcaCanonicalAccountingJourney, idcaP0AccountingWriters, idcaRealPgConcurrency, idcaP0RealPgWriters | CORRECTED |
+| 2 | `IdcaStartupReconciliationService.voidPhantomBuyAndRecalculateCycle` / `reconcileBtc24MissingFillsMay23` / `recalculateCycleExcludingOrder` | same accounting set | Startup rebuild after phantom voiding / legacy fill recovery / exclusion | Transactional rebuild via canonical engine `applyCanonicalRebuild` | Yes — repeated startup is stable (journey steps 4/6) | Per-order side-aware evidence; unknown fee marked `legacy_unknown`, never zero-implied | Low — startup mutex | idcaCanonicalAccountingJourney (steps 4,6,9), idcaP0AccountingWriters | CORRECTED |
+| 3 | `IdcaHistoricalDuplicateCleanupService` | same accounting set | Cleanup of duplicated historical orders | Canonical rebuild after deletions, same transaction | Yes — repeated cleanup stable (journey steps 5/7) | Same canonical evidence rules | Low | idcaCanonicalAccountingJourney (steps 5,7) | CORRECTED |
+| 4 | `IdcaRepository.updateCycle` (generic) | any patch field | Low-level primitive | Now REFUSES accounting fields unless caller passes `accountingWriter` tag; non-accounting fields unrestricted | n/a | n/a | Guard eliminates silent bypass | idcaP0AccountingWriters (guard tests), idcaBuyRouteGuards | GUARDED |
+| 5 | Tagged engine writers: `IdcaEngine.checkEntry/checkSafetyBuy/armTakeProfit/executeTrailingExit/executeBreakevenExit/checkPlusSafetyBuy/closePlusCycle/checkRecoverySafetyBuy/closeRecoveryCycle/manualCloseCycle`, `IdcaExitExecutor.updateCycleAfterSell`, `IdcaLiveAccounting.legacyPort`, `IdcaManualBuyService.addManualBuyToCycle` | accounting subset per path | Engine state transitions | Each call site tagged; values derive from canonical state or fill evidence | Partially — event-driven | Fill evidence where money moves | Medium — serialized by engine loop; residual risk documented in risk report | idcaBuyRouteGuards, idcaUnifiedSellPaths, engine suites | GUARDED |
+| 6 | `IdcaRepository.updateCycleWithEditAudit` (manual edit) | whitelist of 23 operator fields incl. coherent qty/capital/cost trio | Manual operator correction | Single transaction: row lock `FOR UPDATE`, revision check (`expectedUpdatedAt`), coherence validation (qty/capital/cost consistency), before/after audit row, full rollback on error; REJECTED while fills in flight or pending intents exist | Yes — revision token | Operator input validated; incompatible edits rejected | Serialized against fills via lock + in-flight check | idcaEditImportedPatchGuard (5), idcaP0AccountingWriters (edit coherence/concurrency) | CORRECTED |
+
+### B. Writers of `institutional_dca_orders`
+
+| # | File / function | Fields | Why | Tx | Idempotent | Evidence | Conc. | Tests | State |
+|---|---|---|---|---|---|---|---|---|---|
+| 7 | `IdcaLiveAtomicApply` (order insert/update) | executionStatus, executedQuantity, executedUsd, feesUsd, feeSource, netQuantity, needsVerificationReason | Persist fill rows inside the same atomic tx | Same tx as cycle write | Yes — replay stable | Same as #1 | Low | same as #1 | CORRECTED |
+| 8 | `IdcaStartupReconciliationService` (legacy fill insert) | fill rows with `feeSource='legacy_unknown'`, `needsVerificationReason='fee_unknown_reconciled_fill'` | Recover missing historical fills | In rebuild tx | Yes | Unknown fee NEVER written as confirmed zero | Low | journey + writers tests | CORRECTED |
+| 9 | `IdcaPhantomRecovery` | linked recovery order rows (`recovered_from_order_id`, intent linkage) | phantom_voided -> real fill recovery | Single tx; original phantom row preserved for traceability | Yes — second recovery is a no-op returning existing link | Real fill evidence mandatory; insufficient evidence keeps position unconfirmed | Low | idcaP0AccountingWriters (phantom recovery incl. idempotency + no duplication of qty/orders/capital) | CORRECTED |
+| 10 | `IdcaAccountingAdjustmentLedger` (candidate migration `db/candidate-migrations/099_idca_accounting_adjustments.sql`, disposable-DB only) | adjustment rows: late fees (base/quote), rebates, corrections | Durable traceable late adjustments | Insert-or-skip by natural key (cycle, order, kind, source ref) | Yes — duplicates and out-of-order events coalesce | Adjustment evidence; unknown never coerced to zero | Low | idcaP0AccountingWriters (late fee, rebate, duplicate, out-of-order) | CORRECTED |
+| 11 | delete paths `deleteOrder/deleteOrdersByCycle/deleteAllOrders` | rows removed | cleanup/simulation reset | Guarded by cleanup canonical rebuild; simulation reset restricted to mode='simulation' | n/a | n/a | Medium — documented residual risk | cleanup tests | RESTRICTED |
+
+### C. Intents / reserves / reconciliation metadata
+
+| # | Writer | Protection | State |
+|---|---|---|---|
+| 12 | `DrizzleIdcaIntentStore` reserve/release/commit | cap reservation atomic; concurrency proven on real embedded Postgres 18: two concurrent buyers same cap -> exactly one reservation; cross-engine SPOT/GRID exposure respected | CORRECTED (idcaRealPgConcurrency, idcaP0RealPgWriters 5/5) |
+| 13 | Reconciliation metadata writers (needsVerificationReason, feeSource) | written only inside canonical tx; uncertainty propagated to API (`accountingCertainty` on cycle detail + list flag) | CORRECTED |
+| 14 | Edit-audit rows | append-only, inside edit tx | CORRECTED |
+
+### D. Uncertainty propagation consumers (section 8 of the order)
+
+- Engine/position management/close/PnL: read canonical cycle fields written only inside evidence-checked transactions; `accountingCertainty='uncertain'` blocks confirmation paths that require evidence (no silent confirm).
+- API/history: cycle detail and list expose `accountingCertainty` + verification reasons; an uncertain result is never rendered as confirmed.
+- FISCO / ORIÓN contracts: DOCUMENTED, not modified — both consume cycle/order exports; the contract is that rows carrying `needsVerificationReason` or `feeSource='legacy_unknown'` must be treated as uncertain inputs. No code change in FISCO/ORIÓN scope per the order; adaptation note recorded in the risk report.
+
+### E. Residual risks (honest)
+
+- Engine tagged writers (#5) are event-driven; they are guarded but not yet unified under the canonical rebuild for every partial-exit branch. Residual medium risk, documented for counter-audit.
+- embedded-postgres initdb can flake under heavy parallel boot (infrastructure, not logic); bootstrap retry added, assertions untouched.
+- No writer critical left unclassified; no silent generic-update bypass remains.

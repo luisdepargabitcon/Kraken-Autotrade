@@ -9,7 +9,7 @@ export interface IdcaAccountingPort {
 
 export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
-  updateCycle: (cycleId, patch) => repo.updateCycle(cycleId, patch as any),
+  updateCycle: (cycleId, patch) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort" }),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };

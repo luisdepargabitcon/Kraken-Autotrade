@@ -66,6 +66,7 @@ interface EditPayload {
   estimatedFeePct?: number;
   editReason: string;
   editAcknowledged: boolean;
+  expectedUpdatedAt?: string | null;
 }
 
 interface ImpactPreview {
@@ -203,6 +204,7 @@ export function EditImportedCycleModal({
     const payload: EditPayload = {
       editReason: EDIT_REASONS.find(r => r.value === editReason)?.label || editReason,
       editAcknowledged,
+      expectedUpdatedAt: (cycle as any).updatedAt ?? null,
     };
 
     // Only include changed values

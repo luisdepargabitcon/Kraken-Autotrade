@@ -208,7 +208,7 @@ describe("guards priorizados de rutas de compra IDCA", () => {
       orderType: "safety_buy",
       executionStatus: "simulated",
     }));
-    expect(repoMock.updateCycle).toHaveBeenCalledWith(41, expect.objectContaining({ buyCount: 2 }));
+    expect(repoMock.updateCycle).toHaveBeenCalledWith(41, expect.objectContaining({ buyCount: 2 }), { accountingWriter: "IdcaEngine.checkSafetyBuy" });
   });
 
   it("safety: live pasa por reconciler y solo actualiza con fill confirmado", async () => {

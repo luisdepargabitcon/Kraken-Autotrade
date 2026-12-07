@@ -5,6 +5,7 @@
 import { normalizeEpochToMs } from "../marketData/epochNormalizer";
 import { recordCycleObservation as recordObservation } from "./IdcaCycleTrace";
 import { db } from "../../db";
+import { resolveCycleAccountingCertainty, loadCanonicalAdjustments, type AccountingCertainty } from "./IdcaCanonicalAccounting";
 import { eq, desc, asc, and, sql, lt, ne, inArray } from "drizzle-orm";
 import {
   tradingEngineControls,
@@ -437,10 +438,30 @@ export async function createCycle(
   return created;
 }
 
+/**
+ * Cycle fields that ARE the accounting state. A generic patch can never write
+ * them: every caller that legitimately does so must name itself as an
+ * accounting writer, so no route or helper can bypass the accounting
+ * protections through this generic update (see accounting-writer-inventory).
+ */
+export const CYCLE_ACCOUNTING_FIELDS = new Set<string>([
+  "totalQuantity", "capitalUsedUsd", "totalCostBasisUsd", "avgEntryPrice", "buyCount",
+  "realizedPnlUsd", "realizedCostBasisUsd", "partialSellCount",
+]);
+
+export function assertCycleAccountingWriter(patch: Record<string, any>, accountingWriter?: string): void {
+  const touched = Object.keys(patch || {}).filter((k) => CYCLE_ACCOUNTING_FIELDS.has(k));
+  if (touched.length > 0 && !accountingWriter?.trim()) {
+    throw new Error(`IDCA_ACCOUNTING_WRITE_REQUIRES_WRITER: ${touched.join(", ")}`);
+  }
+}
+
 export async function updateCycle(
   id: number,
-  patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>
+  patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
+  opts: { accountingWriter?: string } = {}
 ): Promise<InstitutionalDcaCycle> {
+  assertCycleAccountingWriter(patch as Record<string, any>, opts.accountingWriter);
   const [updated] = await db
     .update(institutionalDcaCycles)
     .set({ ...patch, updatedAt: new Date() })
@@ -1171,41 +1192,109 @@ export function assertEditImportedPatchAllowed(patch: Record<string, any>): void
   }
 }
 
+const EDIT_ACCOUNTING_FIELDS = ["avgEntryPrice", "totalQuantity", "capitalUsedUsd"] as const;
+const EDIT_VOIDED_ORDER_STATUSES = new Set(["phantom_voided", "voided", "rejected", "canceled", "cancelled", "failed", "expired", "no_fill", "no_fill_confirmed"]);
+const EDIT_TERMINAL_INTENT_STATUSES = new Set(["filled", "rejected", "expired", "canceled", "cancelled", "failed", "voided", "no_fill"]);
+
+/**
+ * Manual edit of an imported cycle. One transaction:
+ *  - locks the cycle row (serializes with atomic fills, ledger and rebuilds);
+ *  - optimistic revision: an accounting edit must carry the `updatedAt` the
+ *    operator saw; any intervening write (e.g. a new fill) rejects the edit;
+ *  - accounting edits are rejected when venue fills or in-flight intents exist
+ *    (aggregates must then derive from orders, never from a manual patch);
+ *  - quantity, capital and average must stay mutually coherent;
+ *  - before/after are stored in the edit history and in an audit event.
+ * Any error rolls the whole transaction back.
+ */
 export async function updateCycleWithEditAudit(
   cycleId: number,
   patch: Record<string, any>,
-  editHistoryEntry: import("./IdcaTypes").EditHistoryEntry
+  editHistoryEntry: import("./IdcaTypes").EditHistoryEntry,
+  opts: { expectedUpdatedAt?: string | Date | null } = {},
+  dbInstance: any = db
 ): Promise<InstitutionalDcaCycle> {
   assertEditImportedPatchAllowed(patch);
-  // First, get current cycle to retrieve existing edit history
-  const [currentCycle] = await db
-    .select()
-    .from(institutionalDcaCycles)
-    .where(eq(institutionalDcaCycles.id, cycleId))
-    .limit(1);
+  return dbInstance.transaction(async (tx: any) => {
+    const [currentCycle] = await tx
+      .select()
+      .from(institutionalDcaCycles)
+      .where(eq(institutionalDcaCycles.id, cycleId))
+      .for("update");
+    if (!currentCycle) throw new Error(`Cycle ${cycleId} not found`);
 
-  if (!currentCycle) {
-    throw new Error(`Cycle ${cycleId} not found`);
-  }
+    const touchesAccounting = EDIT_ACCOUNTING_FIELDS.some((k) => k in patch && Number(patch[k]) !== Number((currentCycle as any)[k]));
+    if (opts.expectedUpdatedAt != null) {
+      const expected = new Date(opts.expectedUpdatedAt).getTime();
+      if (!Number.isFinite(expected) || expected !== new Date(currentCycle.updatedAt).getTime()) {
+        throw new Error("IDCA_EDIT_REVISION_CONFLICT: el ciclo cambió desde que se cargó; recarga y repite la edición");
+      }
+    } else if (touchesAccounting) {
+      throw new Error("IDCA_EDIT_REVISION_REQUIRED: expectedUpdatedAt es obligatorio para editar cantidad, capital o precio medio");
+    }
 
-  // Build new edit history
-  const existingHistory = (currentCycle.editHistoryJson as import("./IdcaTypes").EditHistoryEntry[]) || [];
-  const newHistory = [...existingHistory, editHistoryEntry];
+    const derived: Record<string, any> = {};
+    let accountingBefore: Record<string, any> | undefined;
+    let accountingAfter: Record<string, any> | undefined;
+    if (touchesAccounting) {
+      if (currentCycle.status === "closed") throw new Error("IDCA_EDIT_BLOCKED_CYCLE_CLOSED");
+      if (!(currentCycle.isImported === true || currentCycle.sourceType === "manual")) throw new Error("IDCA_EDIT_BLOCKED_NOT_IMPORTED");
+      const orders = await tx.select().from(institutionalDcaOrders).where(eq(institutionalDcaOrders.cycleId, cycleId));
+      const venueAccounted = orders.filter((o: any) => !EDIT_VOIDED_ORDER_STATUSES.has(String(o.executionStatus ?? "").toLowerCase())
+        && (o.side === "sell" || (o.exchangeOrderId != null && String(o.exchangeOrderId).trim() !== "")));
+      if (venueAccounted.length > 0) {
+        throw new Error(`IDCA_EDIT_BLOCKED_BY_FILLS: el ciclo tiene fills contabilizados (órdenes ${venueAccounted.map((o: any) => o.id).join(",")})`);
+      }
+      const hasIntents = (await tx.execute(sql`SELECT to_regclass('order_intents') AS t`)).rows?.[0]?.t;
+      if (hasIntents) {
+        const intents = (await tx.execute(sql`SELECT client_order_id, status FROM order_intents WHERE engine_owner='IDCA' AND lot_id=${String(cycleId)}`)).rows ?? [];
+        const inFlight = intents.filter((i: any) => !EDIT_TERMINAL_INTENT_STATUSES.has(String(i.status).toLowerCase()));
+        if (inFlight.length > 0) throw new Error(`IDCA_EDIT_BLOCKED_BY_PENDING_INTENTS: ${inFlight.map((i: any) => i.client_order_id).join(",")}`);
+      }
+      const val = (k: string, cur: unknown) => Number(k in patch ? patch[k] : cur);
+      const qty = val("totalQuantity", currentCycle.totalQuantity);
+      const capital = val("capitalUsedUsd", currentCycle.capitalUsedUsd);
+      const avg = val("avgEntryPrice", currentCycle.avgEntryPrice);
+      const invalid = [qty, capital, avg].some((v) => !Number.isFinite(v) || v < 0);
+      // avg is defined as capital / quantity (capital may include fees): allow up to 2% of fee drift.
+      const incoherent = (qty > 0) !== (capital > 0) || (qty > 0 && (!(avg > 0) || Math.abs(capital / qty - avg) / avg > 0.02));
+      if (invalid || incoherent) {
+        throw new Error(`IDCA_EDIT_INCOHERENT_ACCOUNTING: quantity=${qty} capital=${capital} avgEntryPrice=${avg}`);
+      }
+      // Total acquisition cost stays coherent with the edited open capital.
+      derived.totalCostBasisUsd = (capital + Number(currentCycle.realizedCostBasisUsd ?? 0)).toFixed(2);
+      accountingBefore = { totalQuantity: currentCycle.totalQuantity, capitalUsedUsd: currentCycle.capitalUsedUsd, avgEntryPrice: currentCycle.avgEntryPrice, totalCostBasisUsd: currentCycle.totalCostBasisUsd };
+      accountingAfter = { totalQuantity: String(patch.totalQuantity ?? currentCycle.totalQuantity), capitalUsedUsd: String(patch.capitalUsedUsd ?? currentCycle.capitalUsedUsd), avgEntryPrice: String(patch.avgEntryPrice ?? currentCycle.avgEntryPrice), totalCostBasisUsd: derived.totalCostBasisUsd };
+    }
 
-  // Update cycle with patch + audit fields
-  const [updated] = await db
-    .update(institutionalDcaCycles)
-    .set({
-      ...patch,
-      lastManualEditAt: new Date(),
-      lastManualEditReason: editHistoryEntry.reason,
-      editHistoryJson: newHistory,
-      updatedAt: new Date(),
-    })
-    .where(eq(institutionalDcaCycles.id, cycleId))
-    .returning();
+    const existingHistory = (currentCycle.editHistoryJson as import("./IdcaTypes").EditHistoryEntry[]) || [];
+    const entry = { ...editHistoryEntry, ...(touchesAccounting ? { accountingBefore, accountingAfter, revisionChecked: new Date(currentCycle.updatedAt).toISOString() } : {}) };
+    // Strictly increasing revision even within the same millisecond.
+    const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(currentCycle.updatedAt).getTime() + 1));
 
-  return updated;
+    const [updated] = await tx
+      .update(institutionalDcaCycles)
+      .set({
+        ...patch,
+        ...derived,
+        lastManualEditAt: new Date(),
+        lastManualEditReason: editHistoryEntry.reason,
+        editHistoryJson: [...existingHistory, entry],
+        updatedAt: nextUpdatedAt,
+      })
+      .where(eq(institutionalDcaCycles.id, cycleId))
+      .returning();
+
+    if (touchesAccounting) {
+      await tx.insert(institutionalDcaEvents).values({
+        cycleId, pair: currentCycle.pair, mode: currentCycle.mode,
+        eventType: "imported_cycle_accounting_edited", severity: "warning",
+        message: `Edición manual contable del ciclo importado #${cycleId}: ${editHistoryEntry.reason}`,
+        payloadJson: { before: accountingBefore, after: accountingAfter, reason: editHistoryEntry.reason },
+      });
+    }
+    return updated;
+  });
 }
 
 // ─── IDCA Price Context ────────────────────────────────────────────────
@@ -1366,4 +1455,24 @@ export async function loadAllVwapAnchors(): Promise<IdcaVwapAnchorRow[]> {
 
 export async function deleteVwapAnchor(pair: string): Promise<void> {
   await db.delete(idcaVwapAnchors).where(eq(idcaVwapAnchors.pair, pair));
+}
+
+// ─── Accounting certainty (TANGO P0) ───────────────────────────────
+
+/** Full certainty for one cycle: orders + ledger adjustments + cycle flags. */
+export async function getCycleAccountingCertainty(
+  cycle: InstitutionalDcaCycle,
+  orders?: InstitutionalDcaOrder[]
+): Promise<AccountingCertainty> {
+  const rows = orders ?? await getOrdersByCycle(cycle.id);
+  const adjustments = await loadCanonicalAdjustments(db, cycle.id);
+  return resolveCycleAccountingCertainty(cycle, rows, adjustments);
+}
+
+/** Cheap durable flag for lists/feeds: derived only from the cycle row. */
+export function cycleAccountingFlag(cycle: Pick<InstitutionalDcaCycle, "status" | "reconciliationStatus" | "reconciliationBlockedReason">): AccountingCertainty {
+  const reasons: string[] = [];
+  if (cycle.status === "needs_reconciliation") reasons.push("cycle_needs_reconciliation");
+  if (cycle.reconciliationStatus === "accounting_uncertain") reasons.push(...String(cycle.reconciliationBlockedReason ?? "cycle_marked_accounting_uncertain").split("; "));
+  return { status: reasons.length ? "uncertain" : "confirmed", reasons };
 }

@@ -2905,7 +2905,7 @@ async function checkEntry(
     entryDipPct: (check.entryDipPct || 0).toFixed(4),
   };
   const cycle = mode === "live"
-    ? await repo.updateCycle(provisionalCycleId, cycleValues as any)
+    ? await repo.updateCycle(provisionalCycleId, cycleValues as any, { accountingWriter: "IdcaEngine.checkEntry" })
     : await repo.createCycle(cycleValues as any);
 
   // ─── FASE 4: CYCLE_START snapshot — non-blocking, write-only
@@ -3891,7 +3891,7 @@ async function checkSafetyBuy(
     tpTargetPrice: tpPrice.toFixed(8),
     tpBreakdownJson: tpBreakdownSafety,
     lastBuyAt: new Date(),
-  } as any);
+  } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy" });
 
   // Crear orden con valores EJECUTADOS
   const order = await repo.createOrder({
@@ -4055,7 +4055,7 @@ async function armTakeProfit(
       realizedPnlUsd: netValue.toFixed(2),
     } : {}),
     trailingPct: trailingPct.toFixed(2),
-  });
+  }, { accountingWriter: "IdcaEngine.armTakeProfit" });
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -4293,7 +4293,7 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     realizedPnlUsd: trailingNetProfitUsd.toFixed(2),
     closedAt,
     ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
-  } as any);
+  } as any, { accountingWriter: "IdcaEngine.executeTrailingExit" });
   }
 
   if (mode === "simulation") {
@@ -4503,7 +4503,7 @@ async function executeBreakevenExit(
     realizedPnlUsd: beNetProfitUsd.toFixed(2),
     closedAt: new Date(),
     ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
-  } as any);
+  } as any, { accountingWriter: "IdcaEngine.executeBreakevenExit" });
   }
 
   if (mode === "simulation") {
@@ -6943,7 +6943,7 @@ async function checkPlusSafetyBuy(
     tpTargetPrice: tpPrice.toFixed(8),
     tpBreakdownJson: tpBreakdownPlus,
     lastBuyAt: new Date(),
-  });
+  }, { accountingWriter: "IdcaEngine.checkPlusSafetyBuy" });
 
   // Crear orden con valores EJECUTADOS
   const plusSafetyOrder = await repo.createOrder({
@@ -7079,7 +7079,7 @@ async function closePlusCycle(
     realizedPnlUsd: realizedPnl.toFixed(2),
     currentPrice: currentPrice.toFixed(8),
     closedAt: new Date(),
-  });
+  }, { accountingWriter: "IdcaEngine.closePlusCycle" });
   }
 
   if (mode === "simulation") {
@@ -7682,7 +7682,7 @@ export async function editImportedCycle(
   };
 
   // ── 8. Persist with audit ───────────────────────────────────
-  const updated = await repo.updateCycleWithEditAudit(cycleId, patch, editHistory);
+  const updated = await repo.updateCycleWithEditAudit(cycleId, patch, editHistory, { expectedUpdatedAt: req.expectedUpdatedAt ?? null });
 
   // ── 9. Log event ───────────────────────────────────────────
   const changeList = Object.keys(changes).join(", ");
@@ -8311,7 +8311,7 @@ async function checkRecoverySafetyBuy(
     tpTargetPct: tpPct.toFixed(2),
     tpTargetPrice: tpPrice.toFixed(8),
     lastBuyAt: new Date(),
-  });
+  }, { accountingWriter: "IdcaEngine.checkRecoverySafetyBuy" });
 
   // Crear orden con valores EJECUTADOS
   await repo.createOrder({
@@ -8455,7 +8455,7 @@ async function closeRecoveryCycle(
     totalQuantity: "0",
     realizedPnlUsd: pnlUsd.toFixed(2),
     closedAt,
-  });
+  }, { accountingWriter: "IdcaEngine.closeRecoveryCycle" });
   }
 
   if (mode === "simulation") {
@@ -8681,7 +8681,7 @@ Cantidad: ${quantitySold.toFixed(6)}
     unrealizedPnlPct: "0",
     currentPrice: currentPrice.toFixed(8),
     closedAt,
-  } as any);
+  } as any, { accountingWriter: "IdcaEngine.manualCloseCycle" });
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();

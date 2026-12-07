@@ -1131,6 +1131,7 @@ export interface EditImportedCyclePayload {
   estimatedFeePct?: number | string;
   editReason: string;
   editAcknowledged: boolean;
+  expectedUpdatedAt?: string | null;
 }
 
 export interface EditImportedCycleResult {

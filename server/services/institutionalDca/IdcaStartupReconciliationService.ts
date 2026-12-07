@@ -12,6 +12,7 @@ import { db } from "../../db";
 import { eq, and, ne } from "drizzle-orm";
 import { ExchangeFactory } from "../exchanges/ExchangeFactory";
 import * as repo from "./IdcaRepository";
+import { applyCanonicalRebuild } from "./IdcaCanonicalAccounting";
 import * as telegram from "./IdcaTelegramNotifier";
 import { institutionalDcaCycles, institutionalDcaOrders, institutionalDcaEvents, type InstitutionalDcaOrder } from "@shared/schema";
 
@@ -118,6 +119,7 @@ export async function voidPhantomBuyAndRecalculateCycle(params: {
   console.log(`${TAG} [VOID] Voiding order #${target.id} (cycle #${cycleId} ${pair}) — ${reason}`);
 
   // 5. Transacción: anular + recalcular + evento
+  try {
   await db.transaction(async (trx) => {
     // 5a. Marcar orden como phantom_voided (sin DELETE)
     await trx.update(institutionalDcaOrders)
@@ -129,48 +131,20 @@ export async function voidPhantomBuyAndRecalculateCycle(params: {
       })
       .where(eq(institutionalDcaOrders.id, target.id));
 
-    // 5b. Recalcular ciclo desde órdenes válidas (excluyendo phantom_voided)
-    const validBuys = await trx
-      .select()
-      .from(institutionalDcaOrders)
-      .where(and(
-        eq(institutionalDcaOrders.cycleId, cycleId),
-        eq(institutionalDcaOrders.side, "buy"),
-        ne(institutionalDcaOrders.executionStatus, "phantom_voided")
-      ));
+    // 5b. Reconstrucción canónica única (compras delta, ventas, fees, ajustes).
+    const rebuilt = await applyCanonicalRebuild(trx, cycleId, { writer: "startup_void_phantom_buy", extra: { voidedOrderId: target.id } });
+    const totalQty = rebuilt.accounting.totalQuantity;
+    const totalCost = rebuilt.accounting.capitalUsedUsd;
+    const buyCount = rebuilt.accounting.buyCount;
+    const newAvgPrice = rebuilt.accounting.avgEntryPrice;
 
-    let totalQty = 0;
-    let totalCost = 0;
-    let buyCount = 0;
-    for (const o of validBuys) {
-      const qty  = parseFloat(o.quantity);
-      const cost = parseFloat(o.netValueUsd);
-      if (qty > 0 && cost > 0) {
-        totalQty  += qty;
-        totalCost += cost;
-        buyCount++;
-      }
-    }
-    const newAvgPrice = totalQty > 0 ? totalCost / totalQty : 0;
-
-    console.log(`${TAG} [VOID] Cycle #${cycleId} recalculated: qty=${totalQty.toFixed(8)}, cost=${totalCost.toFixed(2)}, avg=${newAvgPrice.toFixed(2)}, buys=${buyCount}`);
-
-    // 5c. Actualizar agregados del ciclo + desbloquear si el status era needs_reconciliation
-    const cycleUpdate: Record<string, any> = {
-      totalQuantity: totalQty.toFixed(8),
-      capitalUsedUsd: totalCost.toFixed(2),
-      totalCostBasisUsd: totalCost.toFixed(2),
-      avgEntryPrice: newAvgPrice.toFixed(8),
-      buyCount: buyCount,
-      updatedAt: new Date(),
-    };
+    // 5c. Desbloquear si el status era needs_reconciliation (nunca confirmar con evidencia incierta)
     if (cycle.status === "needs_reconciliation") {
-      cycleUpdate.status = "active";
-      cycleUpdate.reconciliationStatus = "reconciled";
+      const uncertain = rebuilt.accounting.uncertaintyReasons.length > 0;
+      await trx.update(institutionalDcaCycles)
+        .set({ status: "active", ...(uncertain ? {} : { reconciliationStatus: "reconciled" }), updatedAt: new Date() })
+        .where(eq(institutionalDcaCycles.id, cycleId));
     }
-    await trx.update(institutionalDcaCycles)
-      .set(cycleUpdate)
-      .where(eq(institutionalDcaCycles.id, cycleId));
 
     // 5d. Evento de auditoría (sin DELETE — pista trazable)
     await trx.insert(institutionalDcaEvents).values({
@@ -195,6 +169,13 @@ export async function voidPhantomBuyAndRecalculateCycle(params: {
     });
   });
 
+  } catch (e: any) {
+    if (String(e?.message).startsWith("IDCA_CANONICAL_REBUILD_BLOCKED")) {
+      console.error(`${TAG} [VOID_BLOCKED] cycle #${cycleId}: ${e.message}`);
+      return { voided: false, reason: e.message, orderId: target.id };
+    }
+    throw e;
+  }
   return { voided: true, reason: "OK", orderId: target.id };
 }
 
@@ -325,55 +306,10 @@ export async function reconcileBtc24MissingFillsMay23(): Promise<{
       "no_fill_confirmed",
       "execution_unknown_pending_reconciliation"
     ];
-    const allBuys = await trx
-      .select()
-      .from(institutionalDcaOrders)
-      .where(and(
-        eq(institutionalDcaOrders.cycleId, cycleId),
-        eq(institutionalDcaOrders.side, "buy")
-      ));
-
-    const validBuys: InstitutionalDcaOrder[] = [];
-    for (const o of allBuys) {
-      const rawStatus = o.executionStatus ?? "";
-      const st = String(rawStatus).trim().toLowerCase();
-      const qty = parseFloat(o.executedQuantity ?? o.quantity);
-      const cost = parseFloat(o.executedUsd ?? o.netValueUsd);
-      const hasPositiveData = qty > 0 && cost > 0;
-      const excluded = EXCLUDED_STATUSES.includes(st);
-      const included = !excluded && hasPositiveData;
-
-      // Log de auditoría detallado para BTC #24
-      const reason = excluded
-        ? "excluded_status"
-        : !hasPositiveData
-          ? "zero_qty_or_cost"
-          : "positive_qty_cost_legacy";
-      console.log(`${TAG} [BTC#24_RECALC_ORDER] orderId=${o.id} status="${rawStatus}" normalized="${st}" qty=${qty.toFixed(8)} cost=${cost.toFixed(2)} included=${included} reason=${reason}`);
-
-      if (included) validBuys.push(o);
-    }
-
-    let totalQty = 0, totalCost = 0, buyCount = 0;
-    for (const o of validBuys) {
-      const qty  = parseFloat(o.executedQuantity ?? o.quantity);
-      const cost = parseFloat(o.executedUsd ?? o.netValueUsd);
-      if (qty > 0 && cost > 0) { totalQty += qty; totalCost += cost; buyCount++; }
-    }
-    const newAvg = totalQty > 0 ? totalCost / totalQty : 0;
-
-    console.log(`${TAG} [BTC#24_FILLS] Recalculated: qty=${totalQty.toFixed(8)} cost=${totalCost.toFixed(2)} avg=${newAvg.toFixed(2)} buys=${buyCount} (validOrders=${validBuys.length})`);
-
-      await trx.update(institutionalDcaCycles)
-      .set({
-        totalQuantity: totalQty.toFixed(8),
-        capitalUsedUsd: totalCost.toFixed(2),
-        totalCostBasisUsd: totalCost.toFixed(2),
-        avgEntryPrice: newAvg.toFixed(8),
-        buyCount,
-        updatedAt: new Date(),
-      })
-      .where(eq(institutionalDcaCycles.id, cycleId));
+    const rebuilt = await applyCanonicalRebuild(trx, cycleId, { writer: "startup_btc24_missing_fills", extra: { inserted } });
+    const totalQty = rebuilt.accounting.totalQuantity;
+    const totalCost = rebuilt.accounting.capitalUsedUsd;
+    const newAvg = rebuilt.accounting.avgEntryPrice;
 
     // 4. Evento de auditoría
     await trx.insert(institutionalDcaEvents).values({
@@ -594,8 +530,16 @@ async function reconcileCycle(
       // Caso A: Fantasma inequívoco con prueba determinista — anular
       console.log(`${TAG} Order ${order.id}: PHANTOM (high confidence) — voiding`);
       result.phantomsFound++;
-      await voidPhantomBuy(order, cycle, phantomCheck.reason);
-      result.phantomsVoided++;
+      try {
+        await voidPhantomBuy(order, cycle, phantomCheck.reason);
+        result.phantomsVoided++;
+      } catch (e: any) {
+        if (!String(e?.message).startsWith("IDCA_CANONICAL_REBUILD_BLOCKED")) throw e;
+        // La transacción se revirtió completa: no se confirma nada sin evidencia coherente.
+        result.ambiguousBlocked++;
+        result.warnings.push(`cycle ${cycle.id}: ${e.message}`);
+        await blockCycleForManualReview(cycle, e.message);
+      }
     } else if (phantomCheck.reason === "legacy_order_no_exchange_order_id_needs_manual_review") {
       // Caso Legacy: Orden sin exchangeOrderId del sistema anterior
       // NO auto-anular, marcar para revisión manual
@@ -864,45 +808,8 @@ async function recalculateCycleExcludingOrder(
   excludedOrder: any,
   trx: any
 ): Promise<void> {
-  // Obtener todas las órdenes válidas del ciclo (excluyendo la anulada)
-  const validOrders = await trx
-    .select()
-    .from(institutionalDcaOrders)
-    .where(and(
-      eq(institutionalDcaOrders.cycleId, cycle.id),
-      eq(institutionalDcaOrders.side, "buy"),
-      ne(institutionalDcaOrders.executionStatus, "phantom_voided")
-    ));
-
-  // Recalcular agregados
-  let totalQty = 0;
-  let totalCost = 0;
-  let buyCount = 0;
-
-  for (const order of validOrders) {
-    const qty = parseFloat(order.quantity);
-    const cost = parseFloat(order.netValueUsd);
-    if (qty > 0 && cost > 0) {
-      totalQty += qty;
-      totalCost += cost;
-      buyCount++;
-    }
-  }
-
-  const newAvgPrice = totalQty > 0 ? totalCost / totalQty : 0;
-
-  // Actualizar ciclo
-  await trx.update(institutionalDcaCycles)
-    .set({
-      totalQuantity: totalQty.toFixed(8),
-      capitalUsedUsd: totalCost.toFixed(2),
-      totalCostBasisUsd: totalCost.toFixed(2),
-      avgEntryPrice: newAvgPrice.toFixed(8),
-      buyCount: buyCount,
-    })
-    .where(eq(institutionalDcaCycles.id, cycle.id));
-
-  console.log(`${TAG} Cycle ${cycle.id} recalculated: qty=${totalQty.toFixed(8)}, cost=${totalCost.toFixed(2)}, avg=${newAvgPrice.toFixed(2)}, buys=${buyCount}`);
+  const rebuilt = await applyCanonicalRebuild(trx, cycle.id, { writer: "startup_auto_void_phantom_buy", extra: { voidedOrderId: excludedOrder?.id } });
+  console.log(`${TAG} Cycle ${cycle.id} rebuilt: qty=${rebuilt.accounting.totalQuantity.toFixed(8)}, cost=${rebuilt.accounting.capitalUsedUsd.toFixed(2)}, buys=${rebuilt.accounting.buyCount}`);
 }
 
 /**

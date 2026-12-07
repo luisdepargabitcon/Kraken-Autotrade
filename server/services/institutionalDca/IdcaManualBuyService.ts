@@ -127,7 +127,7 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
         continueAutomaticManagement,
       },
     ],
-  } as any);
+  } as any, { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle" });
 
   // ── Create order record ──
   const order = await repo.createOrder({

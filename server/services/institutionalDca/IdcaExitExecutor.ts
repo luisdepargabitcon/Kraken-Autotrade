@@ -229,7 +229,7 @@ async function updateCycleAfterSell(
       partialSellCount: oldPartialSellCount + 1,
       lastPartialSellAt: new Date(),
       currentPrice: executionPrice.toFixed(8),
-    } as any);
+    } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell" });
   } else {
     // Full close — cycle closed
     await repo.updateCycle(cycle.id, {
@@ -244,7 +244,7 @@ async function updateCycleAfterSell(
       unrealizedPnlPct: "0",
       currentPrice: executionPrice.toFixed(8),
       closedAt: new Date(),
-    } as any);
+    } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell" });
   }
 }
 

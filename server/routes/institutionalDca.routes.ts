@@ -70,6 +70,8 @@ async function enrichCyclesWithAnchor(cycles: any[]): Promise<any[]> {
       cycleAnchorTimestamp: anchorTs,
       cycleAnchorAgeHours: anchorAgeHours,
       cycleAnchorIsFrozen: anchorPrice != null,
+      // Durable accounting flag (cycle row only); full detail in GET /cycles/:id.
+      accountingCertainty: repo.cycleAccountingFlag(cycle),
     };
   }));
 }
@@ -300,7 +302,9 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       const cycle = await repo.getCycleById(id);
       if (!cycle) return res.status(404).json({ error: "Cycle not found" });
       const orders = await repo.getOrdersByCycle(id);
-      res.json({ ...cycle, orders });
+      // Accounting certainty contract: consumers must not present aggregates or PnL as confirmed when uncertain.
+      const accountingCertainty = await repo.getCycleAccountingCertainty(cycle, orders);
+      res.json({ ...cycle, orders, accountingCertainty });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
@@ -1116,7 +1120,7 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       const {
         avgEntryPrice, quantity, capitalUsedUsd, exchangeSource,
         startedAt, soloSalida, notes, feesPaidUsd, estimatedFeePct,
-        editReason, editAcknowledged,
+        editReason, editAcknowledged, expectedUpdatedAt,
       } = req.body;
 
       // Validation
@@ -1142,6 +1146,7 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
         estimatedFeePct: estimatedFeePct !== undefined ? parseFloat(estimatedFeePct) : undefined,
         editReason: editReason.trim(),
         editAcknowledged: true,
+        expectedUpdatedAt: typeof expectedUpdatedAt === "string" && expectedUpdatedAt ? expectedUpdatedAt : null,
       });
 
       res.json({
@@ -1164,7 +1169,8 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       });
     } catch (e: any) {
       console.error('[IDCA] editImportedCycle error:', e.message);
-      res.status(400).json({ error: e.message });
+      const conflict = /^IDCA_EDIT_(REVISION_CONFLICT|BLOCKED_BY_FILLS|BLOCKED_BY_PENDING_INTENTS)/.test(String(e.message));
+      res.status(conflict ? 409 : 400).json({ error: e.message });
     }
   });
 

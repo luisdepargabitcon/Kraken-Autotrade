@@ -408,6 +408,8 @@ export interface EditImportedCycleRequest {
   // Metadatos de auditoría obligatorios
   editReason: string;          // "Error al introducir precio", etc.
   editAcknowledged: boolean;   // Confirmación de consecuencias
+  /** updatedAt del ciclo que vio el operador (control de revisión concurrente). */
+  expectedUpdatedAt?: string | null;
 }
 
 export interface EditHistoryEntry {

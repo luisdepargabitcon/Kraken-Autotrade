@@ -70,7 +70,14 @@ beforeAll(async () => {
     user: "tango5", password: "tango5", port: PORT, persistent: false,
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
-  await epg.initialise();
+  // embedded-postgres initdb can collide when several disposable clusters boot
+  // at once (infrastructure only): retry the bootstrap, never the assertions.
+  for (let attempt = 1; ; attempt++) {
+    try { await epg.initialise(); break; } catch (e) {
+      if (attempt >= 5) throw e;
+      await new Promise(r => setTimeout(r, 1500 * attempt));
+    }
+  }
   await epg.start();
   const boot = epg.getPgClient("postgres", "127.0.0.1");
   await boot.connect();

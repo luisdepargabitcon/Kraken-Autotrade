@@ -11,12 +11,13 @@
 
 import { db } from "../../db";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { applyCanonicalRebuild } from "./IdcaCanonicalAccounting";
 import { institutionalDcaCycles, institutionalDcaOrders, institutionalDcaEvents } from "@shared/schema";
 
 const TAG = "[IDCA][DUP_FINAL_SELL_CLEANUP]";
 const CLEANUP_KEY = "cycle_22_duplicate_final_sells_2026_05_11";
 
-interface CleanupCandidate {
+export interface CleanupCandidate {
   cycleId: number;
   pair: string;
   totalBoughtQty: number;
@@ -181,7 +182,7 @@ async function isCleanupAlreadyApplied(): Promise<boolean> {
 /**
  * Aplica la limpieza de duplicados con backup obligatorio
  */
-async function applyCleanup(candidate: CleanupCandidate): Promise<void> {
+export async function applyCleanup(candidate: CleanupCandidate): Promise<void> {
   const { cycleId, pair, keepOrderId, duplicateOrderIds, totalBoughtQty, totalSoldQtyAfterCleanup, dustTolerance, totalSoldQtyRaw } = candidate;
 
   if (duplicateOrderIds.length === 0) {
@@ -256,32 +257,13 @@ async function applyCleanup(candidate: CleanupCandidate): Promise<void> {
 
     console.log(`${TAG} deleted duplicate orders count=${duplicateOrderIds.length}`);
 
-    // Recalculate cycle
-    const ordersAfter = await trx
-      .select()
-      .from(institutionalDcaOrders)
-      .where(eq(institutionalDcaOrders.cycleId, cycleId));
-
-    const totalQty = ordersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.quantity || "0"), 0);
-    const totalCost = ordersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.netValueUsd || "0"), 0);
-    const buyOrdersAfter = ordersAfter.filter((o: any) => o.side === "buy");
-    const buyCount = buyOrdersAfter.length;
-    const avg = totalQty > 0 ? totalCost / totalQty : 0;
-    // Cost basis = solo compras (netValueUsd ya incluye comisiones en quote
-    // según convención atómica); las ventas no forman parte del coste de adquisición.
-    const totalCostBasis = buyOrdersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.netValueUsd || "0"), 0);
-
-    await trx
-      .update(institutionalDcaCycles)
-      .set({
-        totalQuantity: totalQty.toFixed(8),
-        capitalUsedUsd: totalCost.toFixed(2),
-        totalCostBasisUsd: totalCostBasis.toFixed(2),
-        avgEntryPrice: avg.toFixed(8),
-        buyCount,
-        updatedAt: new Date(),
-      })
-      .where(eq(institutionalDcaCycles.id, cycleId));
+    // Recalculate cycle through the single canonical rebuild: only valid buys
+    // add inventory, sells consume it, voided/no-fill rows are excluded.
+    const rebuilt = await applyCanonicalRebuild(trx, cycleId, { writer: "historical_duplicate_sell_cleanup", extra: { cleanupId, deletedOrderIds: duplicateOrderIds } });
+    const totalQty = rebuilt.accounting.totalQuantity;
+    const totalCost = rebuilt.accounting.capitalUsedUsd;
+    const avg = rebuilt.accounting.avgEntryPrice;
+    const buyCount = rebuilt.accounting.buyCount;
 
     console.log(`${TAG} cycle recalculated qty=${totalQty.toFixed(8)} cost=${totalCost.toFixed(2)}`);
 
