@@ -556,3 +556,32 @@ describe("incertidumbre, evidencia histórica insuficiente y aislamiento", () =>
     } finally { await pg.close(); }
   });
 });
+
+describe("S4: unicidad phantom cross-cycle", () => {
+  it("la misma evidencia de venue no puede recuperarse en dos ciclos distintos", async () => {
+    const { pg, db } = await open();
+    try {
+      const seedPhantom = async () => {
+        const res = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count)
+          VALUES ('BTC/USD','live','active','1','100','100','100',1) RETURNING id`);
+        const cycleId = res.rows[0].id as number;
+        const ph = await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, voided_reason, voided_at)
+          VALUES (${cycleId},'BTC/USD','live','safety_buy',2,'buy','90','0.5','45','0','45','safety_buy','phantom_voided','no_exchange_evidence',NOW()) RETURNING id`);
+        return { cycleId, phantomId: Number(ph.rows[0].id) };
+      };
+      const c1 = await seedPhantom();
+      const c2 = await seedPhantom();
+      const fills = [{ id: "xf1", quantity: 0.5, price: 90, feeEvidence: "venue_zero" as const }];
+      const first = await recoverPhantomBuyLinked({ cycleId: c1.cycleId, pair: "BTC/USD", phantomOrderId: c1.phantomId, exchangeOrderId: "x-shared-evidence", fills, source: "venue_fills_api" }, db);
+      expect(first.recovered).toBe(true);
+      // Same venue evidence into a DIFFERENT cycle → durable cross-cycle conflict.
+      await expect(recoverPhantomBuyLinked({ cycleId: c2.cycleId, pair: "BTC/USD", phantomOrderId: c2.phantomId, exchangeOrderId: "x-shared-evidence", fills, source: "venue_fills_api" }, db))
+        .rejects.toThrow(/CROSS_CYCLE_CONFLICT/);
+      // No quantity/capital duplicated: cycle 2 remains exactly as seeded.
+      const row2 = (await db.execute(sql`SELECT total_quantity, capital_used_usd FROM institutional_dca_cycles WHERE id=${c2.cycleId}`)).rows[0];
+      expect(Number(row2.total_quantity)).toBeCloseTo(1, 8);
+      expect(Number(row2.capital_used_usd)).toBeCloseTo(100, 2);
+    } finally { await pg.close(); }
+  });
+});
+

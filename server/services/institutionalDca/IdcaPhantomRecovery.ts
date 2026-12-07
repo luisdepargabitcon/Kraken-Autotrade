@@ -88,10 +88,21 @@ export async function recoverPhantomBuyLinked(input: PhantomRecoveryInput, dbIns
       if (String(prior.exchange_order_id ?? "") !== exchangeOrderId) throw new Error("IDCA_PHANTOM_RECOVERY_CONFLICT: phantom already recovered with different evidence");
       return { recovered: false, alreadyRecovered: true, recoveredOrderId: Number(prior.id), phantomOrderId: Number(phantom.id) };
     }
-    // The venue order must not already be accounted by any live row (no duplicate quantity/capital).
+    // Counter-audit S4: uniqueness must be durable CROSS-CYCLE. The same
+    // venue evidence can never be recovered/accounted into two different
+    // cycles — that would duplicate quantity and capital globally. The
+    // advisory xact lock serializes concurrent recovery attempts of the same
+    // evidence even when they target different cycle rows (which a row lock
+    // cannot cover); after lock-wait the committed rows are visible to the
+    // second transaction and the global duplicate check rejects it.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"phantom_evidence:" + exchangeOrderId}))`);
     const dup = orders.find((o: any) => String(o.exchange_order_id ?? "") === exchangeOrderId
       && !CANONICAL_EXCLUDED_STATUSES.has(String(o.execution_status ?? "").trim().toLowerCase()));
     if (dup) throw new Error(`IDCA_PHANTOM_RECOVERY_ALREADY_ACCOUNTED: order ${dup.id}`);
+    const crossRows = (await tx.execute(sql`SELECT id, cycle_id, execution_status FROM institutional_dca_orders
+      WHERE exchange_order_id=${exchangeOrderId} AND cycle_id<>${input.cycleId}`)).rows ?? [];
+    const crossLive = crossRows.filter((o: any) => !CANONICAL_EXCLUDED_STATUSES.has(String(o.execution_status ?? "").trim().toLowerCase()));
+    if (crossLive.length) throw new Error(`IDCA_PHANTOM_RECOVERY_CROSS_CYCLE_CONFLICT: evidence already accounted in cycle ${crossLive[0].cycle_id} order ${crossLive[0].id}`);
     if (String(cycle.status) === "closed") throw new Error("IDCA_PHANTOM_RECOVERY_CYCLE_CLOSED");
 
     let intentRow: any = null;
