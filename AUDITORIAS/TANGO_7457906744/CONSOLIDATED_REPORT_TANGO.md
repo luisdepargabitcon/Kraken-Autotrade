@@ -6,25 +6,29 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 ## 1. Estado inicial y final
 
 - **Initial state:** checkpoint `4392aab607b820205da0e42eff45b1806077a290` on `feature/nexa-integral-20261127` (PR #23), with uncommitted WIP from prior audit work.
-- **Final state (local):** commits `31c683714fb1698f0970440d071e1bea18334868`, `bd009f6`, `bf91f43`, `a6af454`, `756ef84` pushed to `feature/nexa-integral-20261127`; root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
-- **Not deployed, not merged, not approved.** GitHub CLI remains unauthenticated (`gh auth status` fails); all remote reads/publishes are pending.
+- **Final state (local + remote):** `feature/nexa-integral-20261127` pushed through `12199ff` (PR #23 remains draft); isolated test environment under `AUDITORIAS/TANGO_7457906744/test-env/`; accounting candidate committed and pushed on `candidate/idca-accounting-p0-20261207` (`c250945`) in worktree `nexa-accounting-test`; contra-audit evidence `666fba7` (branch `audit/idca-web-completa-20261207`) incorporated.
+- **Not deployed, not merged, not approved.** `gh` CLI remains unauthenticated for API/PR comments; `git` SSH push works and was used to publish commits.
 
 ## 2. Ramas y PR
 
 | PR | Branch | HEAD | Status |
 |----|--------|------|--------|
-| #23 | `feature/nexa-integral-20261127` | `31c683714fb1698f0970440d071e1bea18334868` | Open, draft, not merged |
-| #25 | `feature/orion-apk-20261128` | `94e2b71` (full SHA pending remote verification) | Open, draft, not merged |
+| #23 | `feature/nexa-integral-20261127` | `12199ff` | Open, draft, not merged |
+| — | `candidate/idca-accounting-p0-20261207` | `c250945` | Candidate only, pushed for review; NOT for merge |
+| #25 | `feature/orion-apk-20261128` | `94e2b71` | Open, draft, not merged |
+| #22 evidence | `audit/idca-web-completa-20261207` | `666fba7` | Independent contra-audit; incorporated, not transplanted |
 | #27 | `codex/idca-cycle-trace-20261202` | `380d72ad2aa2a65da2ab0b65097fbe5810f80be1` | Reference only; not transplanted |
 | #28 | `codex/orion-cycle-trace-20261202` | `83cbd9202f1d6d56c677170c6302e82c17700ebd` | Reference only; not transplanted |
 
 ## 3. SHA completos
 
-- `feature/nexa-integral-20261127` HEAD: `756ef84` (fix semantic inventory categorization)
-- Prior commits: `31c683714fb1698f0970440d071e1bea18334868`, `bd009f6`, `bf91f43`, `a6af454`
+- `feature/nexa-integral-20261127` HEAD (pushed): `12199ff` — docs: accounting proposal update with worktree candidate evidence
+- Accounting candidate (pushed, isolated worktree): `c250945` on `candidate/idca-accounting-p0-20261207`
+- Contra-audit incorporated: `666fba7bc32fc57d458b3b85d5cdfafe8b07594e` on `audit/idca-web-completa-20261207`
+- Prior commits: `31c6837`, `bd009f6`, `bf91f43`, `a6af454`, `756ef84`, `6afe98a`, `8be5c64`, `511d255`, `872cf25`
 - Prior checkpoint: `4392aab607b820205da0e42eff45b1806077a290`
 - Parent of prior checkpoint: `9030244652531d1e26983b1810f3c59395e120e2`
-- ORIÓN checkpoint: `94e2b71` (short; full SHA requires remote fetch once `gh` auth is restored)
+- ORIÓN checkpoint: `94e2b71a5f47baf35a521395c613b27bb5d963b6`
 
 ## 4. Inventario semántico IDCA
 
@@ -166,17 +170,38 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 
 ## 17. Bloqueantes
 
-- **GitHub authentication:** `gh` CLI unauthenticated; cannot read Issue #26, PR comments, or publish.
+- **GitHub API/PR comments:** `gh` CLI unauthenticated; cannot read Issue #26 or post PR comments. `git` SSH push works (used for `12199ff` and `c250945`).
 - **Full IDCA redesign:** Not complete; requires consolidated architecture across all tabs.
-- **Accounting P0 adoption:** Requires integration diff, runtime verification, and authorization.
+- **Accounting P0 adoption:** Candidate `c250945` covers atomic apply/reconciler/manual-buy fee evidence only; remaining writers (manual edit guard, startup reconciliation, historical cleanup, phantom_voided reopen, late-fee ledger) still open.
 - **ORIÓN physical QA:** APK built but not installed/tested on Pixel 9.
 
-## 18. Publicaciones pendientes
+## 18. Publicaciones
 
-- Push of dependency-isolation commit (once `gh auth login` succeeds).
-- Push of modal improvements and documentation.
-- ORIÓN APK upload/approval (requires authorized signature and device test).
-- Market Intelligence #26 work (requires issue read access).
+- **Published (git SSH):** `feature/nexa-integral-20261127` → `12199ff`; `candidate/idca-accounting-p0-20261207` → `c250945` (new branch, review only).
+- **Pending:** PR #22 comment with exact results (requires `gh` auth or manual paste); ORIÓN APK upload (requires authorized signature + device test); Market Intelligence #26 work (issue content supplied by owner; no implementation authorized).
+
+## 19. Contra-auditoría #22 (commit `666fba7`, `audit/idca-web-completa-20261207`)
+
+Independent review of `adf3616` with 13 DOM reproductions; findings contrasted against `872cf25`:
+
+**Already fixed at `872cf25` (recognized, not repeated):**
+- BTC/ETH cross-pair draft contamination in Adaptive forms (`useIdcaPairDraft`).
+- Double save in Adaptive parent callbacks.
+- Duplicate close/TimeStop confirmation modals.
+- Fee taker `0` coerced to `0.09` in `EjecucionTab` (finite/non-empty/non-negative validation).
+
+**Still vigente at current HEAD (from code comparison, not re-tested):**
+- `ConfigTab` hidden error state / stale-props JSON in distance editor.
+- Direct `fetch` without authV2 headers in `useIdcaControls`, `useIdcaConfig`, `useIdcaAssetConfigs`, `IdcaHybridPanel`.
+- `/config/effective` derives from sliders, not the effective resolver.
+- `maxSafetyOrders` slider not consumed by `checkSafetyBuy` guard.
+- Overlapping General/Compras controls; `entryUiJson.smartAdjustmentEnabled` not universal authority.
+- History truncation (500 orders global) vs per-cycle detail population.
+- Score 45/100 is heuristic diagnostic, not optimizer; expectancy camelCase/snake_case replica discrepancy (−21.2942 vs −21.2939).
+- Navigation anchors (`idca-config-entry`, `idca-config-advanced`) target missing element IDs.
+- Alert center circular navigation IDCA↔Telegram.
+
+**Simplification design (from contra-audit, pending implementation):** four human decisions (capital, risk limits, management profile versioned, exit policy/horizon); merge Assisted/Dynamic/Distance/Confluence into one versioned resolver; single effective buy plan per cycle; single exit policy; remove execution-preview controls until real; effective-config object contract (`schemaVersion`, `policyVersion`, `configRevision`, `reasonCodes`) shared by UI/diagnostics/previews/engine. No auto-learning from score; shadow-only resolver testing before adoption.
 
 ## 19. Diferencias respecto a las órdenes anteriores
 
