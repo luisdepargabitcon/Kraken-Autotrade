@@ -264,14 +264,19 @@ async function applyCleanup(candidate: CleanupCandidate): Promise<void> {
 
     const totalQty = ordersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.quantity || "0"), 0);
     const totalCost = ordersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.netValueUsd || "0"), 0);
-    const buyCount = ordersAfter.filter((o: any) => o.side === "buy").length;
+    const buyOrdersAfter = ordersAfter.filter((o: any) => o.side === "buy");
+    const buyCount = buyOrdersAfter.length;
     const avg = totalQty > 0 ? totalCost / totalQty : 0;
+    // Cost basis = solo compras (netValueUsd ya incluye comisiones en quote
+    // según convención atómica); las ventas no forman parte del coste de adquisición.
+    const totalCostBasis = buyOrdersAfter.reduce((sum: number, o: any) => sum + parseFloat(o.netValueUsd || "0"), 0);
 
     await trx
       .update(institutionalDcaCycles)
       .set({
         totalQuantity: totalQty.toFixed(8),
         capitalUsedUsd: totalCost.toFixed(2),
+        totalCostBasisUsd: totalCostBasis.toFixed(2),
         avgEntryPrice: avg.toFixed(8),
         buyCount,
         updatedAt: new Date(),

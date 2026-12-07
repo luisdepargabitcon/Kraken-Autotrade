@@ -1131,11 +1131,52 @@ export async function detectPostImportActivity(
   };
 }
 
+/**
+ * Campos que la edición manual de ciclos importados puede escribir.
+ * La lista es cerrada: cualquier otra clave (status, closedAt, realizedPnlUsd,
+ * campos derivados de órdenes/fills) debe rechazarse para evitar que una
+ * edición manual altere estados o contabilidad que solo el motor o la
+ * reconciliación pueden producir.
+ */
+export const EDIT_IMPORTED_ALLOWED_PATCH_FIELDS = new Set<string>([
+  "avgEntryPrice",
+  "totalQuantity",
+  "capitalUsedUsd",
+  "capitalReservedUsd",
+  "currentPrice",
+  "nextBuyLevelPct",
+  "nextBuyPrice",
+  "tpTargetPct",
+  "tpTargetPrice",
+  "tpBreakdownJson",
+  "trailingPct",
+  "unrealizedPnlUsd",
+  "unrealizedPnlPct",
+  "skippedSafetyLevels",
+  "skippedLevelsDetail",
+  "protectionStopPrice",
+  "exchangeSource",
+  "startedAt",
+  "soloSalida",
+  "importNotes",
+  "estimatedFeePct",
+  "estimatedFeeUsd",
+  "importSnapshotJson",
+]);
+
+export function assertEditImportedPatchAllowed(patch: Record<string, any>): void {
+  const rejected = Object.keys(patch || {}).filter((k) => !EDIT_IMPORTED_ALLOWED_PATCH_FIELDS.has(k));
+  if (rejected.length > 0) {
+    throw new Error(`IDCA_EDIT_FIELD_NOT_ALLOWED: ${rejected.join(", ")}`);
+  }
+}
+
 export async function updateCycleWithEditAudit(
   cycleId: number,
   patch: Record<string, any>,
   editHistoryEntry: import("./IdcaTypes").EditHistoryEntry
 ): Promise<InstitutionalDcaCycle> {
+  assertEditImportedPatchAllowed(patch);
   // First, get current cycle to retrieve existing edit history
   const [currentCycle] = await db
     .select()

@@ -159,6 +159,7 @@ export async function voidPhantomBuyAndRecalculateCycle(params: {
     const cycleUpdate: Record<string, any> = {
       totalQuantity: totalQty.toFixed(8),
       capitalUsedUsd: totalCost.toFixed(2),
+      totalCostBasisUsd: totalCost.toFixed(2),
       avgEntryPrice: newAvgPrice.toFixed(8),
       buyCount: buyCount,
       updatedAt: new Date(),
@@ -287,7 +288,12 @@ export async function reconcileBtc24MissingFillsMay23(): Promise<{
         price: fill.price.toFixed(8),
         quantity: fill.qty.toFixed(8),
         grossValueUsd: fill.usd.toFixed(2),
+        // feesUsd queda "0.00" por restricción NOT NULL, pero la comisión real es
+        // DESCONOCIDA: se marca explícitamente para no confundir cero confirmado
+        // con pendiente de evidencia (propuesta contable P0).
         feesUsd: "0.00",
+        feeSource: "legacy_unknown",
+        grossBaseQty: fill.qty.toFixed(8),
         slippageUsd: "0.00",
         netValueUsd: fill.usd.toFixed(2),
         executionStatus: "reconciled",
@@ -299,7 +305,7 @@ export async function reconcileBtc24MissingFillsMay23(): Promise<{
         idempotencyKey: fill.ikey,
         triggerReason: "revolutx_reconciliation",
         humanReason: "Compra ejecutada en Revolut X reconciliada desde historial; originalmente marcada como no_fill: unknown.",
-        needsVerificationReason: null,
+        needsVerificationReason: "fee_unknown_reconciled_fill",
       });
       console.log(`${TAG} [BTC#24_FILLS] Inserted reconciled fill: price=${fill.price} qty=${fill.qty} usd=${fill.usd}`);
       inserted++;
@@ -362,6 +368,7 @@ export async function reconcileBtc24MissingFillsMay23(): Promise<{
       .set({
         totalQuantity: totalQty.toFixed(8),
         capitalUsedUsd: totalCost.toFixed(2),
+        totalCostBasisUsd: totalCost.toFixed(2),
         avgEntryPrice: newAvg.toFixed(8),
         buyCount,
         updatedAt: new Date(),
@@ -889,6 +896,7 @@ async function recalculateCycleExcludingOrder(
     .set({
       totalQuantity: totalQty.toFixed(8),
       capitalUsedUsd: totalCost.toFixed(2),
+      totalCostBasisUsd: totalCost.toFixed(2),
       avgEntryPrice: newAvgPrice.toFixed(8),
       buyCount: buyCount,
     })
