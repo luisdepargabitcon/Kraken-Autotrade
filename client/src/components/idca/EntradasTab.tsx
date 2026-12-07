@@ -118,31 +118,35 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       ? previewMultipliers 
       : [0.8, 1.2, 1.6, 2.0, 2.4];
 
+    // PATCH reemplaza el objeto JSON completo: conservar los campos que la UI
+    // no edita (p.ej. baseMultiplier, sizeDistribution, minDipPct...) para no
+    // sobrescribirlos silenciosamente con defaults al guardar.
     const config = {
+      ...(persisted ?? {}),
       enabled: ladderEnabled,
       profile,
       sliderIntensity,
       // Deep ladder settings
       depthMode,
       targetCoveragePct,
-      minStepPct: 0.5,
-      allowDeepExtension: true,
+      minStepPct: persisted?.minStepPct ?? 0.5,
+      allowDeepExtension: persisted?.allowDeepExtension ?? true,
       // Manual level settings
       manualLevelEnabled,
-      manualMultipliers: manualLevelEnabled ? manualMultipliers : undefined,
-      manualSizeDistribution: manualLevelEnabled ? manualSizeDistribution : undefined,
+      manualMultipliers: manualLevelEnabled ? manualMultipliers : persisted?.manualMultipliers,
+      manualSizeDistribution: manualLevelEnabled ? manualSizeDistribution : persisted?.manualSizeDistribution,
       // Use preview data if available, otherwise defaults
-      baseMultiplier: ladderPreview.data?.marketContext?.atrPct ? 0.8 : 0.8,
-      stepMultiplier: 0.4,
-      maxMultiplier: 4.0,
+      baseMultiplier: persisted?.baseMultiplier ?? 0.8,
+      stepMultiplier: persisted?.stepMultiplier ?? 0.4,
+      maxMultiplier: persisted?.maxMultiplier ?? 4.0,
       effectiveMultipliers,
-      sizeDistribution: [25, 25, 20, 15, 15],
-      minDipPct: 0.8,
-      maxDipPct: 20,
-      maxLevels: 5,
-      adaptiveScaling: true,
-      volatilityScaling: 1.0,
-      rebalanceOnVwap: true,
+      sizeDistribution: persisted?.sizeDistribution ?? [25, 25, 20, 15, 15],
+      minDipPct: persisted?.minDipPct ?? 0.8,
+      maxDipPct: persisted?.maxDipPct ?? 20,
+      maxLevels: persisted?.maxLevels ?? 5,
+      adaptiveScaling: persisted?.adaptiveScaling ?? true,
+      volatilityScaling: persisted?.volatilityScaling ?? 1.0,
+      rebalanceOnVwap: persisted?.rebalanceOnVwap ?? true,
     };
 
     savingLadder.current = true;
@@ -155,16 +159,17 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
   // Handle trailing buy config update
   const handleSaveTrailingBuyConfig = () => {
     if (savingTrailing.current || trailingDraft.conflict) return;
+    // PATCH reemplaza el objeto JSON completo: conservar los campos que la UI
+    // no edita (triggerMode, minVolumeCheck, confirmWithVwap y cualquier clave
+    // futura) para no sobrescribirlos silenciosamente con defaults.
     const config = {
+      ...(trailingBuyConfig ?? {}),
       enabled: trailingBuyEnabled,
       triggerLevel,
-      triggerMode: "dip_pct" as const,
       trailingMode,
       trailingValue,
       maxWaitMinutes,
       cancelOnRecovery,
-      minVolumeCheck: false,
-      confirmWithVwap: false,
     };
 
     savingTrailing.current = true;
