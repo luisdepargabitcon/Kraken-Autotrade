@@ -1407,7 +1407,7 @@ export async function emergencyCloseAll(): Promise<number> {
   }, { eventType: "emergency_close_all", mode, closedCount: closed, triggerSource: "manual" });
 
   await telegram.alertEmergencyClose(mode, closed);
-  
+
   // Limpiar todos los estados de trailing buy para este modo
   for (const pair of INSTITUTIONAL_DCA_ALLOWED_PAIRS) {
     if (TrailingBuyManager.isArmed(pair)) {
@@ -1415,7 +1415,7 @@ export async function emergencyCloseAll(): Promise<number> {
     }
     tbState.resetTrailingBuyTelegramState(pair, mode, "emergency_close");
   }
-  
+
   return closed;
 }
 
@@ -2037,7 +2037,7 @@ async function evaluatePair(
             if (TrailingBuyManager.isArmed(pair)) {
               const tbManagerState = TrailingBuyManager.getState(pair);
               const tbResult = TrailingBuyManager.update(pair, currentPrice);
-              
+
               // Notificar tracking throttled (no en cada tick)
               if (tbManagerState && !tbResult.triggered) {
                 const check = tbState.shouldNotifyTracking(pair, mode, tbManagerState.localLow);
@@ -2053,7 +2053,7 @@ async function evaluatePair(
                   }).catch(e => console.warn(`${TAG}[TELEGRAM] alertTrailingBuyTracking failed: ${e.message}`));
                 }
               }
-              
+
               if (tbResult.triggered) {
                 // ─── HOTFIX: Pre-purchase stale reference guard (task 5) ───────────────
                 // Edge case: anchor renews in a previous stage of the same tick
@@ -2166,7 +2166,7 @@ async function evaluatePair(
         if (trailingBuyLevel1Config?.enabled && !trailingAllowsEntry) {
           // Check if we should trigger trailing buy for specific level
           const triggerLevel = trailingBuyLevel1Config.triggerLevel;
-          
+
           // Get ladder ATRP levels if available
           let triggerPrice: number | undefined;
           if (assetConfig.ladderAtrpEnabled && assetConfig.ladderAtrpConfigJson) {
@@ -2175,7 +2175,7 @@ async function evaluatePair(
               const { idcaLadderAtrpService } = await import('./IdcaLadderAtrpService');
               const frozenAnchor = vwapAnchorMemory.get(pair);
               const ladder = await idcaLadderAtrpService.calculateLadder(
-                pair, 
+                pair,
                 assetConfig.ladderAtrpConfigJson as import('./IdcaTypes').LadderAtrpConfig,
                 undefined,
                 frozenAnchor?.anchorPrice
@@ -2191,7 +2191,7 @@ async function evaluatePair(
               console.error(`${TAG}[TRAILING_BUY_L1] Failed to get ladder ATRP for ${pair}:`, error);
             }
           }
-          
+
           // Fallback to safety orders ONLY if ladder ATRP is NOT enabled
           if (!triggerPrice && !assetConfig.ladderAtrpEnabled && assetConfig.safetyOrdersJson) {
             const safetyOrders = Array.isArray(assetConfig.safetyOrdersJson) ? assetConfig.safetyOrdersJson : [];
@@ -2213,7 +2213,7 @@ async function evaluatePair(
             // Ladder is enabled but triggerPrice not found - do not fallback to VWAP
             console.warn(`${TAG}[TRAILING_BUY_L1] ${pair}: ladder ATRP enabled but triggerPrice not found for level ${triggerLevel}, skipping trailing buy trigger`);
           }
-          
+
           if (triggerPrice) {
             // ── OPCIÓN B: effectiveEntryReference = frozenAnchorPrice (o fallback triggerPrice) ──
             // buyThreshold = effectiveEntryReference * (1 - minDipPct/100)
@@ -2377,7 +2377,7 @@ async function evaluatePair(
           assetConfig.ladderAtrpEnabled || false,
           assetConfig.ladderAtrpConfigJson as import('./IdcaTypes').LadderAtrpConfig | undefined
         );
-        
+
         if (!validation.valid) {
           const warnKey = `${pair}:${mode}`;
           if (!migrationWarnedPairs.has(warnKey)) {
@@ -3410,7 +3410,7 @@ async function handleActiveState(
 
   // Usar nuevo sistema unificado de salidas
   const exitSignals = await idcaExitManager.evaluateExitSignals(cycle, assetConfig, currentPrice);
-  
+
   // Procesar señales de salida
   for (const signal of exitSignals) {
     if (signal.shouldExit) {
@@ -3924,7 +3924,7 @@ async function checkSafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  
+
   });
   const buyRes_checkSafetyBuy = await repo.applyBuyFillAccounting(cycle.id, {
     capitalUsedUsd: newTotalCost.toFixed(2),
@@ -6981,7 +6981,7 @@ async function checkPlusSafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  
+
   });
   const buyRes_checkPlusSafetyBuy = await repo.applyBuyFillAccounting(plusCycle.id, {
     capitalUsedUsd: newTotalCost.toFixed(2),
@@ -8352,7 +8352,7 @@ async function checkRecoverySafetyBuy(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  
+
   });
   const buyRes_checkRecoverySafetyBuy = await repo.applyBuyFillAccounting(recoveryCycle.id, {
     capitalUsedUsd: newTotalCost.toFixed(2),
