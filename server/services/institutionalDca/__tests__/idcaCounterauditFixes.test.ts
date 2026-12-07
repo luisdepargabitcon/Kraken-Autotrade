@@ -392,3 +392,35 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
     } finally { await pg.close(); }
   });
 });
+
+describe("S5: propagación de incertidumbre a gates de exposición", () => {
+  it("exposureIncreaseBlockReason bloquea con marcadores persistentes y permite cuando están limpios", async () => {
+    const { exposureIncreaseBlockReason } = await import("../IdcaCanonicalAccounting");
+    // Monetary/structural uncertainty persisted as blocked reason → blocked
+    expect(exposureIncreaseBlockReason({ reconciliation_blocked_reason: "fee_unknown" })).toContain("fee_unknown");
+    expect(exposureIncreaseBlockReason({ reconciliationBlockedReason: "no_order_evidence" })).toContain("no_order_evidence");
+    // Marked uncertain without textual reason → still blocked
+    expect(exposureIncreaseBlockReason({ reconciliation_status: "accounting_uncertain" })).toBe("accounting_uncertain");
+    // Clean cycle → exposure may increase
+    expect(exposureIncreaseBlockReason({ reconciliation_blocked_reason: null, reconciliation_status: "reconciled" })).toBeNull();
+    expect(exposureIncreaseBlockReason({})).toBeNull();
+  });
+
+  it("la incertidumbre monetaria NO altera el estado operativo del ciclo (salidas preservadas)", async () => {
+    // Canonical rebuild with fee-level uncertainty keeps cycle status untouched:
+    // only reconciliation markers change — exits keep flowing through manageCycle.
+    const { rebuildCycleAccountingFromOrders } = await import("../IdcaCanonicalAccounting");
+    const orders = [{
+      id: 1, cycle_id: 1, pair: "XXBTZUSD", mode: "live", side: "buy",
+      executed_quantity: "1", executed_price: "100", executed_usd: "100",
+      fee_usd: null, fee_source: null, execution_status: "filled", exchange_order_id: "o1",
+    }];
+    const r = rebuildCycleAccountingFromOrders(orders, []);
+    expect(r.uncertaintyReasons.length).toBeGreaterThan(0);
+    expect(r.structuralReasons.length).toBe(0);
+    // Quantities/costs remain computable — position is NOT zeroed nor structurally blocked
+    expect(r.totalQuantity).toBeCloseTo(1, 8);
+    expect(r.capitalUsedUsd).toBeCloseTo(100, 2);
+  });
+});
+

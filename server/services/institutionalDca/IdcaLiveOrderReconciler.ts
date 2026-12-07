@@ -323,6 +323,7 @@ export async function reconcileIntent(
   if (fillsFetchFailed && (orderClaimsQty > 0 || TERMINAL_ANY.has(status0))) {
     validationIssues.push({ code: "fills_evidence_unavailable", detail: "consulta de fills fallo; no se puede corroborar la ejecucion" });
   }
+  let feeRevisionPending = false;
   if (atomicStore) {
     for (const code of agg.feeIssues) validationIssues.push({ code, detail: "Fee evidence is incomplete; accounting remains pending" });
     if (intent.side === "sell" && agg.baseFeesQty > 0) validationIssues.push({ code: "sell_base_fee_inventory_adjustment_required", detail: "No quote-fee substitution" });
@@ -330,7 +331,11 @@ export async function reconcileIntent(
     const appliedEvidence = previousMeta.appliedFeeEvidence ?? [];
     for (const old of appliedEvidence) {
       const observed = agg.entries.find(e => e.id === old.id);
-      if (observed && ["qty", "price", "fee", "feeAsset"].some(key => observed[key] !== old[key])) {
+      // Counter-audit S3: fee/feeAsset revisions are NOT blocking — the
+      // cumulative fee delta is recorded end-to-end through the durable
+      // adjustment ledger inside the atomic transaction. Only quantity/price
+      // revisions are structurally inconsistent and stay fail-closed.
+      if (observed && ["qty", "price"].some(key => observed[key] !== old[key])) {
         validationIssues.push({ code: "applied_fill_revision_requires_durable_adjustment", detail: String(old.id) });
       }
     }
@@ -340,9 +345,15 @@ export async function reconcileIntent(
     if (intent.side === "sell" && (meta.appliedQty ?? 0) > 0 && (!Number.isFinite(previousMeta.appliedGrossUsd) || !Number.isFinite(previousMeta.appliedFeesUsd))) {
       validationIssues.push({ code: "legacy_sell_fee_evidence_required", detail: "No reconstruction of historical sale proceeds or fees" });
     }
-    if (qty > 0 && qty <= (meta.appliedQty ?? 0) + 1e-12 && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10) {
-      validationIssues.push({ code: "late_fee_adjustment_ledger_required", detail: "Quantity unchanged; applied fee markers remain unchanged" });
-    }
+    // Counter-audit S3: a fee-only revision (quantity unchanged, cumulative
+    // fee moved) is applied end-to-end through the durable ledger inside the
+    // atomic transaction — it must NOT block accounting nor force uncertain.
+    // The in-tx recomputation detects it against the locked applied markers
+    // and advances them only after the adjustment is durably recorded.
+    const grossEstimate = qty > 0 ? (agg.entries.length > 0 ? agg.grossValueUsd : qty * avg) : 0;
+    feeRevisionPending = qty > 0 && qty <= (meta.appliedQty ?? 0) + 1e-12
+      && Math.abs(grossEstimate - (meta.appliedGrossUsd ?? 0)) <= 1e-10
+      && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10;
   } else if (!feeSource || feeSource === "none") {
     if (qty > 0) { fees = qty * avg * 0.0009; feeSource = "estimated_preset"; } else feeSource = "none";
   }
@@ -459,7 +470,11 @@ export async function reconcileIntent(
     // In any other state the cumulative inputs are zeroed so the in-tx
     // computations produce nothing: the transaction then only persists the
     // intent status/meta (rejected, expired, uncertain...).
-    const accountingWarranted = ["partial", "filled"].includes(state) && deltaFilledQty > 1e-12 && !(intent.side === "buy" && options.deferBuyAccounting) && validationIssues.length === 0;
+    // Counter-audit S3: a fee-only revision is accounting-worthy even with
+    // zero quantity delta — the atomic transaction routes it to the durable
+    // ledger and advances the applied markers in the same commit.
+    const feeRevisionWarranted = feeRevisionPending;
+    const accountingWarranted = ["partial", "filled"].includes(state) && (deltaFilledQty > 1e-12 || feeRevisionWarranted) && !(intent.side === "buy" && options.deferBuyAccounting) && validationIssues.length === 0;
     const cumQty = accountingWarranted ? qty : 0;
     const cumGross = accountingWarranted ? cumulativeGrossValueUsd : 0;
     const cumFees = accountingWarranted ? fees : 0;

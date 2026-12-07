@@ -345,6 +345,20 @@ export async function applyCanonicalRebuild(trx: any, cycleId: number, opts: { w
   return { written: true, before, after, accounting };
 }
 
+/** Counter-audit S5: cheap persisted-marker gate for EXPOSURE-INCREASING
+ * actions only. Returns the blocking reason when the cycle carries unresolved
+ * accounting uncertainty (structural or monetary), null when exposure may
+ * grow. Exit/risk-reducing paths must NEVER consult this gate — uncertainty
+ * never blocks reducing exposure. Structural uncertainty additionally forces
+ * status needs_reconciliation, which the engine already skips entirely. */
+export function exposureIncreaseBlockReason(cycle: any): string | null {
+  const reason = col(cycle, "reconciliationBlockedReason");
+  if (reason) return String(reason).slice(0, 300);
+  const recon = col(cycle, "reconciliationStatus");
+  if (recon === "accounting_uncertain") return "accounting_uncertain";
+  return null;
+}
+
 export type AccountingCertainty = { status: "confirmed" | "uncertain"; reasons: string[] };
 
 /** Single read contract for every consumer (engine, API, reports, FISCO/ORION feeds). */

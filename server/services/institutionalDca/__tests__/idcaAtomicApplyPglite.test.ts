@@ -52,6 +52,7 @@ async function makeDb() {
   await pg.exec(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g]));
   await pg.exec(mig("098_idca_cycle_trace.sql"));
+  await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "099_idca_accounting_adjustments.sql"), "utf8").split(String.fromCharCode(13)).join(""));
   return { pg, db: drizzle(pg) };
 }
 
@@ -480,3 +481,90 @@ describe("reservas durables PGlite", () => {
     expect(fits.inserted).toBe(true);
   });
 });
+
+function buyParams(cycleId: number, clientOrderId: string, over: Record<string, unknown> = {}) {
+  return {
+    clientOrderId, cycleId, pair: "BTC/USD", exchangeOrderId: "ob1", feeSource: "venue",
+    newStatus: "filled", mergedFillIds: ["fb1"], newFillIds: ["fb1"], terminal: true,
+    fillPrice: 100, fillVolume: 0.5, feeUsd: 0.5,
+    effect: {
+      side: "buy" as const, cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+      cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.5, cumulativeCostBasisFeeUsd: 0.5,
+      deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.5, averagePrice: 100,
+      terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+    },
+    ...over,
+  } as any;
+}
+
+describe("S3: recorrido ledger end-to-end — revisión de fee sobre fill ya aplicado", () => {
+  it("fee tardía se registra en el ledger durable, los marcadores avanzan y el replay es no-op", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      // Order evidence for the pre-existing 1@100 position — without it the
+      // canonical rebuild cannot be faithful and the adjustment correctly
+      // stays pending_review (tested behavior, not a bypass).
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, fee_source)
+        VALUES (${cycleId},'BTC/USD','live','entry','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);
+      await seedIntent(db, "IDCA_buy_ledger_e2e", cycleId, "buy");
+      const first = await applyReconciledOutcomeAtomic(buyParams(cycleId, "IDCA_buy_ledger_e2e"), db);
+      expect(first.applied).toBe(true);
+      const capAfterBuy = Number((await db.execute(sql`SELECT capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0].capital_used_usd);
+
+      // Revision: same quantity/gross, quote fee rose 0.5 -> 0.9 (late fee evidence).
+      const revised = buyParams(cycleId, "IDCA_buy_ledger_e2e", {
+        newFillIds: [],
+        effect: {
+          side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+          cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.9, cumulativeCostBasisFeeUsd: 0.9,
+          deltaQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0.4, averagePrice: 100,
+          terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+        },
+      });
+      const second = await applyReconciledOutcomeAtomic(revised, db);
+      expect(second.skippedReason).toBe("fee_revision_recorded_in_ledger");
+
+      // Ledger holds exactly one durable adjustment for the quote delta.
+      const adjs = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_ledger_e2e'`)).rows;
+      expect(adjs.length).toBe(1);
+      expect(adjs[0].adjustment_type).toBe("late_fee");
+      expect(Number(adjs[0].amount)).toBeCloseTo(0.4, 8);
+
+      // Applied markers advanced: a byte-identical replay records nothing more.
+      const third = await applyReconciledOutcomeAtomic(revised, db);
+      expect(third.skippedReason).not.toBe("fee_revision_recorded_in_ledger");
+      const adjsAfter = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_ledger_e2e'`)).rows;
+      expect(adjsAfter.length).toBe(1);
+
+      // Canonical rebuild incorporated the late fee into cost — capital increased.
+      const capFinal = Number((await db.execute(sql`SELECT capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0].capital_used_usd);
+      expect(capFinal).toBeGreaterThan(capAfterBuy);
+    } finally { await pg.close(); }
+  });
+
+  it("rebate (delta negativo) se registra con signo correcto sin inventar conversión", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      await seedIntent(db, "IDCA_buy_rebate_e2e", cycleId, "buy");
+      await applyReconciledOutcomeAtomic(buyParams(cycleId, "IDCA_buy_rebate_e2e"), db);
+      const revised = buyParams(cycleId, "IDCA_buy_rebate_e2e", {
+        newFillIds: [],
+        effect: {
+          side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+          cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.2, cumulativeCostBasisFeeUsd: 0.2,
+          deltaQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0, averagePrice: 100,
+          terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+        },
+      });
+      const out = await applyReconciledOutcomeAtomic(revised, db);
+      expect(out.skippedReason).toBe("fee_revision_recorded_in_ledger");
+      const adjs = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_rebate_e2e'`)).rows;
+      expect(adjs.length).toBe(1);
+      expect(adjs[0].adjustment_type).toBe("rebate");
+      expect(Number(adjs[0].amount)).toBeLessThan(0);
+    } finally { await pg.close(); }
+  });
+});
+

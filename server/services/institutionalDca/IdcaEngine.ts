@@ -4,6 +4,7 @@
  * Completely isolated from the main bot's TradingEngine.
  */
 import * as repo from "./IdcaRepository";
+import { exposureIncreaseBlockReason } from "./IdcaCanonicalAccounting";
 import { db } from "../../db";
 import { sql } from "drizzle-orm";
 import { TrailingBuyManager } from "./TrailingBuyManager";
@@ -3585,6 +3586,14 @@ async function checkSafetyBuy(
   // Already at max buys
   if (buyCount >= effectiveMaxBuyCount) return;
 
+  // Counter-audit S5: unresolved accounting uncertainty blocks EXPOSURE
+  // INCREASES only — never exits or risk-reducing actions.
+  const uncertaintyBlock = exposureIncreaseBlockReason(cycle as any);
+  if (uncertaintyBlock) {
+    console.log(`${TAG}[SAFETY_BLOCKED_UNCERTAINTY] cycleId=${cycle.id} pair=${pair}: exposure increase blocked — ${uncertaintyBlock}`);
+    return;
+  }
+
   // ─── Lote 4: Guard — No safety buys if exit instruction pending ───────────
   if (await exitRepo.hasPendingExitInstruction(cycle.id)) {
     console.log(`${TAG}[SAFETY_BLOCKED] cycleId=${cycle.id} pair=${pair}: exit instruction pending, blocking safety buy`);
@@ -6822,6 +6831,12 @@ async function checkPlusSafetyBuy(
   // Max entries check
   if (buyCount >= plusCfg.maxPlusEntries) return;
 
+  const plusUncertaintyBlock = exposureIncreaseBlockReason(plusCycle as any);
+  if (plusUncertaintyBlock) {
+    console.log(`${TAG}[PLUS_SAFETY_BLOCKED_UNCERTAINTY] cycleId=${plusCycle.id} pair=${pair}: exposure increase blocked — ${plusUncertaintyBlock}`);
+    return;
+  }
+
   if (resolveIdcaEntryPolicy(config, mode).version === "v2_candidate" && await exitRepo.hasPendingExitInstruction(plusCycle.id)) {
     console.log(`${TAG}[PLUS_SAFETY_BLOCKED] cycleId=${plusCycle.id} pair=${pair}: exit instruction pending, blocking plus safety buy`);
     return;
@@ -8209,6 +8224,12 @@ async function checkRecoverySafetyBuy(
   const buyCount = recoveryCycle.buyCount;
 
   if (buyCount >= rcfg.maxRecoveryEntries) return;
+
+  const recUncertaintyBlock = exposureIncreaseBlockReason(recoveryCycle as any);
+  if (recUncertaintyBlock) {
+    console.log(`${TAG}[RECOVERY_SAFETY_BLOCKED_UNCERTAINTY] cycleId=${recoveryCycle.id} pair=${pair}: exposure increase blocked — ${recUncertaintyBlock}`);
+    return;
+  }
 
   if (resolveIdcaEntryPolicy(config, mode).version === "v2_candidate" && await exitRepo.hasPendingExitInstruction(recoveryCycle.id)) {
     console.log(`${TAG}[RECOVERY_SAFETY_BLOCKED] cycleId=${recoveryCycle.id} pair=${pair}: exit instruction pending, blocking recovery safety buy`);

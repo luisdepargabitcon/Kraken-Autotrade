@@ -52,6 +52,11 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
   if (!cycle) throw new Error("Ciclo no encontrado");
   if (cycle.status === "closed") throw new Error("No se puede añadir compra a un ciclo cerrado");
   if (cycle.pair !== pair) throw new Error(`El par del ciclo (${cycle.pair}) no coincide con el par indicado (${pair})`);
+  // Counter-audit S5: manual buys increase exposure — blocked while the cycle
+  // carries unresolved accounting uncertainty. Exits are never gated.
+  const { exposureIncreaseBlockReason } = await import("./IdcaCanonicalAccounting");
+  const uncertaintyBlock = exposureIncreaseBlockReason(cycle);
+  if (uncertaintyBlock) throw new Error(`Compra manual bloqueada: contabilidad del ciclo incierta (${uncertaintyBlock}). Resuelva la reconciliación antes de aumentar exposición.`);
   if (price <= 0) throw new Error("El precio debe ser mayor que 0");
   if (quantity <= 0) throw new Error("La cantidad debe ser mayor que 0");
   if (notionalUsd <= 0) throw new Error("El valor USD debe ser mayor que 0");
