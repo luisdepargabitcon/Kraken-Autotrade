@@ -1,6 +1,6 @@
 # IDCA Semantic Parameter Inventory
 
-Generated: 2026-12-07T00:04:36.901Z
+Generated: 2026-12-07T00:20:15.606Z
 
 Schema HEAD: 4392aab607b820205da0e42eff45b1806077a290
 Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
@@ -8,9 +8,9 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 ## Summary
 
 - Total fields: 91 (global: 60, asset: 31)
-- Category A (essential): 18
-- Category B (advanced): 49
-- Category C (UI/metadata/candidates): 24
+- Category A (essential): 16
+- Category B (advanced): 34
+- Category C (UI/metadata/candidates): 41
 - Fields with no static consumer: 18
 
 ## Limitations
@@ -69,14 +69,6 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 - Consumer: server/services/institutionalDca/IdcaEngine.ts, server/routes/institutionalDca.routes.ts
 - Risk: high
 - State: active_candidate
-
-### trailingBuyEnabled (asset)
-- Visible: Trailing Buy Enabled
-- Unit: boolean
-- Default: true
-- Consumer: none found
-- Risk: high
-- State: no_static_consumer
 
 ### vwapEnabled (asset)
 - Visible: Vwap Enabled
@@ -139,14 +131,6 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 - Risk: high
 - State: active_candidate
 
-### partialTakeProfitPct (asset)
-- Visible: Partial Take Profit Pct
-- Unit: %
-- Default: "30.00"
-- Consumer: none found
-- Risk: high
-- State: no_static_consumer
-
 ### breakevenEnabled (asset)
 - Visible: Breakeven Enabled
 - Unit: boolean
@@ -173,16 +157,9 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 
 ## Category B — Advanced controls
 
-- **protectPrincipal** (global) — Flag to protect principal capital from losses. [boolean, default true]
-- **reinvestMode** (global) — How profits are reinvested (none, partial, full, etc.). [enum/text, default "none"]
 - **maxModuleExposurePct** (global) — Maximum exposure of the whole module as % of allocated capital. [%, default "80.00"]
 - **maxAssetExposurePct** (global) — Maximum exposure per asset as % of allocated capital. [%, default "50.00"]
 - **maxModuleDrawdownPct** (global) — Maximum allowed drawdown for the module before blocking. [%, default "15.00"]
-- **maxCombinedBtcExposurePct** (global) — Maximum combined BTC exposure across modules. [%, default "40.00"]
-- **maxCombinedEthExposurePct** (global) — Maximum combined ETH exposure across modules. [%, default "30.00"]
-- **blockOnBreakdown** (global) — Block new entries when market structure breaks down. [boolean, default true]
-- **blockOnHighSpread** (global) — Block new entries when bid-ask spread is too high. [boolean, default true]
-- **blockOnSellPressure** (global) — Block new entries when sell pressure is detected. [boolean, default true]
 - **schedulerIntervalSeconds** (global) — Interval between scheduler ticks in seconds. [seconds, default 60]
 - **schedulerIdleSeconds** (global) — Scheduler delay when idle in seconds. [seconds, default 900]
 - **schedulerActiveSeconds** (global) — Scheduler delay when active in seconds. [seconds, default 300]
@@ -193,16 +170,10 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 - **adaptiveTpEnabled** (global) — Enable adaptive take-profit targets. [boolean, default true]
 - **adaptivePositionSizingEnabled** (global) — Enable adaptive position sizing. [boolean, default true]
 - **btcMarketGateForEthEnabled** (global) — Use BTC market conditions to gate ETH entries. [boolean, default true]
-- **learningWindowCycles** (global) — Number of cycles used for learning/analytics window. [integer, default 20]
-- **learningAutoApply** (global) — Automatically apply learned parameter adjustments. [boolean, default false]
 - **minTrailingPctBtc** (global) — Minimum trailing stop percentage for BTC. [decimal, default "0.50"]
 - **maxTrailingPctBtc** (global) — Maximum trailing stop percentage for BTC. [decimal, default "2.50"]
 - **minTrailingPctEth** (global) — Minimum trailing stop percentage for ETH. [decimal, default "0.80"]
 - **maxTrailingPctEth** (global) — Maximum trailing stop percentage for ETH. [decimal, default "3.50"]
-- **minTpPctBtc** (global) — Minimum take-profit percentage for BTC. [decimal, default "2.00"]
-- **maxTpPctBtc** (global) — Maximum take-profit percentage for BTC. [decimal, default "6.00"]
-- **minTpPctEth** (global) — Minimum take-profit percentage for ETH. [decimal, default "2.50"]
-- **maxTpPctEth** (global) — Maximum take-profit percentage for ETH. [decimal, default "8.00"]
 - **marketScoreWeightsJson** (global) — JSON weights for market scoring factors. [JSON object, default {
     ema20_distance: 15, ema50_distance: 10, ema20_slope: 10, ema50_slope: 10,
     rsi: 15, relative_volume: 10, drawdown_from_high: 15, btc_condition: 15,
@@ -213,8 +184,6 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 - **simulationFeePct** (global) — Simulated trading fee percentage. [%, default "0.400"]
 - **simulationSlippagePct** (global) — Simulated slippage percentage. [%, default "0.100"]
 - **simulationTelegramEnabled** (global) — Send Telegram notifications for simulation events. [boolean, default false]
-- **eventRetentionDays** (global) — Days to retain event logs. [days, default 90]
-- **orderArchiveDays** (global) — Days to retain archived orders. [days, default 180]
 - **idcaDynamicAnchorEnabled** (global) — Enable dynamic anchor pricing for IDCA. [boolean, default true]
 - **idcaDynamicAnchorFallbackToLegacy** (global) — Fallback to legacy anchor if dynamic anchor fails. [boolean, default true]
 - **idcaDynamicAnchorEmergencyDisable** (global) — Emergency disable switch for dynamic anchor. [boolean, default false]
@@ -229,6 +198,21 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 ## Category C — UI / metadata / simplification candidates
 
 - **id** (global) — Primary key / row identifier. [identifier, refs=511]
+- **protectPrincipal** (global) — Flag to protect principal capital from losses. [boolean, refs=0]
+- **reinvestMode** (global) — How profits are reinvested (none, partial, full, etc.). [enum/text, refs=0]
+- **maxCombinedBtcExposurePct** (global) — Maximum combined BTC exposure across modules. [%, refs=0]
+- **maxCombinedEthExposurePct** (global) — Maximum combined ETH exposure across modules. [%, refs=0]
+- **blockOnBreakdown** (global) — Block new entries when market structure breaks down. [boolean, refs=0]
+- **blockOnHighSpread** (global) — Block new entries when bid-ask spread is too high. [boolean, refs=0]
+- **blockOnSellPressure** (global) — Block new entries when sell pressure is detected. [boolean, refs=0]
+- **learningWindowCycles** (global) — Number of cycles used for learning/analytics window. [integer, refs=0]
+- **learningAutoApply** (global) — Automatically apply learned parameter adjustments. [boolean, refs=0]
+- **minTpPctBtc** (global) — Minimum take-profit percentage for BTC. [decimal, refs=0]
+- **maxTpPctBtc** (global) — Maximum take-profit percentage for BTC. [decimal, refs=0]
+- **minTpPctEth** (global) — Minimum take-profit percentage for ETH. [decimal, refs=0]
+- **maxTpPctEth** (global) — Maximum take-profit percentage for ETH. [decimal, refs=0]
+- **eventRetentionDays** (global) — Days to retain event logs. [days, refs=0]
+- **orderArchiveDays** (global) — Days to retain archived orders. [days, refs=0]
 - **telegramEnabled** (global) — Enable Telegram notifications. [boolean, refs=6]
 - **telegramChatId** (global) — Telegram chat/channel ID for notifications. [identifier, refs=17]
 - **telegramThreadId** (global) — Telegram forum topic/thread ID. [identifier, refs=43]
@@ -246,10 +230,12 @@ Schema SHA256: 84cf6b948dd94d2045fda892e0b55bfeb2a8dd5701bef51507f6ae1882fca0eb
 - **id** (asset) — Primary key / row identifier. [identifier, refs=511]
 - **pair** (asset) — Trading pair identifier (e.g., BTC/USD, ETH/USD). [text, refs=412]
 - **requireReboundConfirmation** (asset) — Require price rebound confirmation before entry. [boolean, refs=13]
+- **trailingBuyEnabled** (asset) — Enable trailing buy orders. [boolean, refs=0]
 - **ladderAtrpConfigJson** (asset) — JSON configuration for ladder ATRP. [JSON object, refs=16]
 - **trailingBuyLevel1ConfigJson** (asset) — JSON configuration for trailing buy level 1. [JSON object, refs=2]
 - **dynamicDistanceConfigJson** (asset) — JSON configuration for dynamic distance. [JSON object, refs=12]
 - **dynamicReboundConfigJson** (asset) — JSON configuration for dynamic rebound. [JSON object, refs=3]
+- **partialTakeProfitPct** (asset) — Partial take-profit percentage. [%, refs=0]
 - **createdAt** (asset) — Row creation timestamp. [timestamp, refs=22]
 - **updatedAt** (asset) — Row last-updated timestamp. [timestamp, refs=7]
 

@@ -113,6 +113,7 @@ const explanations = {
 
 function inferCategory(field, refs, scope) {
   const name = field.toLowerCase();
+  if (refs === 0) return 'C';
   // Core trading parameters
   if (['mode', 'enabled', 'allocatedcapitalusd', 'entrymode', 'takeprofitpct', 'trailingpct', 'partialtakeprofitpct', 'maxsafetyorders', 'safetyordersjson', 'mindippct', 'reboundminpct', 'cooldownminutesbetweenbuys', 'maxcycledurationhours', 'breakevenenabled', 'trailingbuyenabled', 'vwapenabled', 'ladderatrpenabled'].includes(name)) return 'A';
   // Risk / exposure / scheduler / learning
