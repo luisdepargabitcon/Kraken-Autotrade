@@ -137,3 +137,41 @@ Supersedes the guard-level classification for the candidate. The closed registry
 | canonical rebuild writers (startup/cleanup/ledger/phantom) | aggregates | any | order evidence | structurally-uncertain rebuild no longer overwrites numerics; zero-out protection; orphan adjustments block | CORRECTED |
 
 Residual risks honestly documented: engine buy deltas commute with fills, but strategy (non-accounting) fields in the same patch are still absolute values — they are motor state, not fill accounting; `editHistoryJson` merge in manual buy is protected by the optimistic revision rejection. Simulation-mode read-modify-write in exit paths remains protected by invariants+lock; simulation has no atomic filler concurrency.
+
+## ADDENDUM G — counter-audit 7496816170 writer status (commits 0c9256a, 2b3d855, 76c8641)
+
+### Unified idempotent write path (NEW)
+`IdcaRepository.applyBuyFillAccounting` is now the single LIVE buy-write path:
+fill delta + order row + cycle patch commit in ONE transaction under row lock.
+Consumed-fill durable key = venue exchangeOrderId. Identical replay = no-op;
+contradictory qty = IDCA_FILL_CONFLICT (fail-closed); key accounted in another
+cycle = IDCA_FILL_SCOPE_CONFLICT; evidence must match the order row; strict
+positive deltas; invariants (avg finite/positive, no significant qty without
+capital, coherence capital/cost/avg within 2%). consumedFillCheck "external"
+exists ONLY for the reconciler's cumulative-partial semantics (increment-level
+idempotency is already guaranteed there by cumulative executedQuantity
+accounting); cross-cycle scope check applies in both modes.
+
+### Writer reclassification after rewiring
+| writer | status |
+|---|---|
+| IdcaEngine.checkEntry (live) | UNIFIED — order inserted inside fill tx |
+| IdcaEngine.checkSafetyBuy (live) | UNIFIED — idem |
+| IdcaEngine.checkPlusSafetyBuy (live) | UNIFIED — idem |
+| IdcaEngine.checkRecoverySafetyBuy (live) | UNIFIED — idem |
+| IdcaManualBuyService.addManualBuyToCycle (live) | UNIFIED — unique evidence key per registration; externalOrderId replay is a no-op |
+| IdcaLiveAccounting.legacyPort (buy effect) | DELTA-WRITE converted — fresh-row increment, no more absolute overwrite |
+| IdcaLiveAccounting.legacyPort (sell effect) | PENDING — still absolute read-modify-write (subtractive semantics need a dedicated sell-delta writer) |
+| simulation paths | unchanged direct createOrder — crash-consistency irrelevant for synthetic fills |
+
+### Known residual risks (honest, for the next iteration)
+1. applyReconciledSellEffect: absolute write — an intervening atomic fill
+   between read and write could theoretically be overwritten. Mitigations in
+   place: expectedUpdatedAt optimistic revision (conflict throws instead of
+   corrupting). Proper fix: applySellFillAccounting delta writer.
+2. manageCycle skips ALL automation for needs_reconciliation cycles including
+   risk-reducing exits — counter-audit wants exits preserved. Not yet changed.
+3. Monetary-only uncertainty (unknown fees) does not gate exposure-increasing
+   buys yet; structural uncertainty does (needs_reconciliation status).
+4. updateCycle generic still permits absolute position writes in live with
+   evidence — the delta paths exist but the absolute ones are not yet prohibited.
