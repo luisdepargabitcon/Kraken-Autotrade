@@ -6,22 +6,23 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 ## 1. Estado inicial y final
 
 - **Initial state:** checkpoint `4392aab607b820205da0e42eff45b1806077a290` on `feature/nexa-integral-20261127` (PR #23), with uncommitted WIP from prior audit work.
-- **Final state (local):** root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
+- **Final state (local):** commit `31c683714fb1698f0970440d071e1bea18334868` pushed to `feature/nexa-integral-20261127`; root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
 - **Not deployed, not merged, not approved.** GitHub CLI remains unauthenticated (`gh auth status` fails); all remote reads/publishes are pending.
 
 ## 2. Ramas y PR
 
 | PR | Branch | HEAD | Status |
 |----|--------|------|--------|
-| #23 | `feature/nexa-integral-20261127` | `4392aab607b820205da0e42eff45b1806077a290` | Open, draft, not merged |
+| #23 | `feature/nexa-integral-20261127` | `31c683714fb1698f0970440d071e1bea18334868` | Open, draft, not merged |
 | #25 | `feature/orion-apk-20261128` | `94e2b71` (full SHA pending remote verification) | Open, draft, not merged |
 | #27 | `codex/idca-cycle-trace-20261202` | `380d72ad2aa2a65da2ab0b65097fbe5810f80be1` | Reference only; not transplanted |
 | #28 | `codex/orion-cycle-trace-20261202` | `83cbd9202f1d6d56c677170c6302e82c17700ebd` | Reference only; not transplanted |
 
 ## 3. SHA completos
 
-- `feature/nexa-integral-20261127` HEAD: `4392aab607b820205da0e42eff45b1806077a290`
-- Parent: `9030244652531d1e26983b1810f3c59395e120e2`
+- `feature/nexa-integral-20261127` HEAD: `31c683714fb1698f0970440d071e1bea18334868`
+- Prior checkpoint: `4392aab607b820205da0e42eff45b1806077a290`
+- Parent of prior checkpoint: `9030244652531d1e26983b1810f3c59395e120e2`
 - ORIÓN checkpoint: `94e2b71` (short; full SHA requires remote fetch once `gh` auth is restored)
 
 ## 4. Inventario semántico IDCA
