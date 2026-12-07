@@ -53,7 +53,7 @@
     "client/src/pages/InstitutionalDca.tsx": "b8da1982d2ee860af5bb90bf68f271b3a06bcec9e8ec3e8937cf996676c47dd4",
     "client/src/hooks/useIdcaPairDraft.ts": "ab783c32750d494bd841b4cd659bc3600e897c7231a178266663ee9b4dc74475",
     "client/src/hooks/useInstitutionalDca.ts": "08696f36bd563add51c3c1916e0bf52273cb9c656e1c6427610a88b2f1ddb001",
-    "client/src/components/idca/EntradasTab.tsx": "81133c688d65ba278472c69cc9a2ea735ce434c8904c26208c536029bb2425e6",
+    "client/src/components/idca/EntradasTab.tsx": "ccfc467948dbcdacd3ee39dd2084305a140115a0211c3a1c5457329a55ea0b97",
     "client/src/components/idca/SalidasTab.tsx": "11a23c5e21034d29770c519c757787c6a6e57cb4c514e38bec90fbca517571b6",
     "client/src/components/idca/AvanzadoTab.tsx": "b55ee297abe8e5664f8392f84dc0210f772450f1860a50a8bf2ec6329a7d4be2",
     "client/src/components/idca/EjecucionTab.tsx": "0ce95431b54d4ba898b970712ca4ee9eec801476e43d1b3d0062b11adec34085",
