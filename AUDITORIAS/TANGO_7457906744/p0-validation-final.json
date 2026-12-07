@@ -17,6 +17,25 @@
     "evidence": "p0-journey-before-fix.json",
     "result": "FAILED as expected (qty 1 vs expected 0.7) \u2014 defect reproduced before correction"
   },
-  "general_suite": "pending \u2014 running with maxWorkers=1 (infrastructure memory constraint), results in p0-general-suite.json",
+  "general_suite": {
+    "candidate_0321136": {
+      "total": 7559,
+      "passed": 7459,
+      "failed": 43,
+      "pending": 36,
+      "failed_files": 24,
+      "evidence": "p0-general-suite.json"
+    },
+    "baseline_505cbec_same_files": {
+      "total": 343,
+      "passed": 273,
+      "failed": 43,
+      "pending": 27,
+      "failed_files": 24,
+      "evidence": "p0-baseline-505cbec-failing-suites.json"
+    },
+    "comparison": "IDENTICAL \u2014 the same 24 files and same 43 tests fail on the pre-P0 base commit 505cbec. Zero new failures introduced by the P0 intervention. Failures are pre-existing baseline defects in spot/grid/telegram/portfolio areas untouched by the candidate diff, plus time-dependent assertions (idcaMarketContextHelpers) and suite-collection infrastructure errors.",
+    "note": "Individual reconciliation of the baseline failures is tracked as a separate CASCADE task, outside P0 scope."
+  },
   "notes": "No test weakened/skipped. Only idcaBuyRouteGuards expectation updated for the new updateCycle writer-tag argument (legitimate signature change)."
 }
