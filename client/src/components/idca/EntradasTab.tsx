@@ -71,11 +71,14 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
     triggerLevel: trailingBuyConfig?.triggerLevel ?? 0,
     trailingMode: (trailingBuyConfig?.trailingMode ?? "rebound_pct") as "rebound_pct" | "atrp_fraction",
     trailingValue: trailingBuyConfig?.trailingValue ?? 0.3,
+    maxWaitMinutes: trailingBuyConfig?.maxWaitMinutes ?? 60,
+    cancelOnRecovery: trailingBuyConfig?.cancelOnRecovery ?? true,
   };
   const trailingDraft = useIdcaPairDraft(pair, trailingSource, JSON.stringify([assetConfig.updatedAt ?? null, trailingSource]));
-  const { trailingBuyEnabled, triggerLevel, trailingMode, trailingValue } = trailingDraft.value;
+  const { trailingBuyEnabled, triggerLevel, trailingMode, trailingValue, maxWaitMinutes, cancelOnRecovery } = trailingDraft.value;
   const setTrailingBuyEnabled = trailingDraft.field("trailingBuyEnabled"), setTriggerLevel = trailingDraft.field("triggerLevel");
   const setTrailingMode = trailingDraft.field("trailingMode"), setTrailingValue = trailingDraft.field("trailingValue");
+  const setMaxWaitMinutes = trailingDraft.field("maxWaitMinutes"), setCancelOnRecovery = trailingDraft.field("cancelOnRecovery");
 
   // Get profile color
   const getProfileColor = (p: LadderProfile) => {
@@ -158,8 +161,8 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       triggerMode: "dip_pct" as const,
       trailingMode,
       trailingValue,
-      maxWaitMinutes: 60,
-      cancelOnRecovery: true,
+      maxWaitMinutes,
+      cancelOnRecovery,
       minVolumeCheck: false,
       confirmWithVwap: false,
     };
@@ -590,7 +593,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Timeout (minutos)</Label>
-                  <Select defaultValue="60">
+                  <Select value={maxWaitMinutes.toString()} onValueChange={(value) => setMaxWaitMinutes(parseInt(value))}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -603,7 +606,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
                 </div>
                 <div className="space-y-2">
                   <Label>Cancelar si recupera</Label>
-                  <Switch defaultChecked />
+                  <Switch checked={cancelOnRecovery} onCheckedChange={setCancelOnRecovery} />
                 </div>
               </div>
             </TabsContent>
