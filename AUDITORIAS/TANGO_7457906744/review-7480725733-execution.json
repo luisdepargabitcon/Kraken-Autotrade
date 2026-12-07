@@ -1,0 +1,44 @@
+{
+  "reviewComment": "7480725733",
+  "capturedOn": "2026-12-07",
+  "scope": "First blocking finding only: side-specific reconciliation evidence. P0 remains incomplete.",
+  "sourceCommit": "240631051b7bc5518e7856415e0cafcb939a08ea",
+  "parentCommit": "e179c0992adaf31e2d83e99ad2409c3349a911a9",
+  "branch": "candidate/idca-accounting-p0-20261207",
+  "environment": { "platform": "win32", "node": "v24.12.0", "npm": "11.6.2", "vitest": "4.0.17", "database": "disposable PGlite; real Drizzle store and atomic writer; simulated venue only" },
+  "runs": [
+    {
+      "command": "npx vitest run server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts -t \"sell parcial\" --reporter=json --outputFile=AUDITORIAS/TANGO_7457906744/review-7480725733-side-negative.json",
+      "variant": "Original e179c09 guard restored temporarily with first regression test; test subsequently expanded. Source guard restored to fixed version before final run.",
+      "exitCode": 1,
+      "passed": 0, "failed": 1, "filteredOut": 10,
+      "failure": "expected uncertain to be partial",
+      "report": "review-7480725733-side-negative.json"
+    },
+    {
+      "command": "npx vitest run server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts server/services/institutionalDca/__tests__/idcaLiveOrderReconciler.test.ts server/services/institutionalDca/__tests__/idcaAtomicApplyPglite.test.ts --reporter=json --outputFile=AUDITORIAS/TANGO_7457906744/review-7480725733-side-evidence.json",
+      "variant": "Intermediate buy-only guard fix before sale-evidence guard and final parameterized controls",
+      "exitCode": 0,
+      "passed": 70, "failed": 0,
+      "report": "review-7480725733-side-evidence.json"
+    },
+    {
+      "command": "npx vitest run server/services/institutionalDca/__tests__/ --reporter=json --outputFile=AUDITORIAS/TANGO_7457906744/review-7480725733-side-final.json",
+      "variant": "Final source and tests committed in sourceCommit; no overlap summation with intermediate run",
+      "exitCode": 0,
+      "passed": 455, "failed": 0, "pending": 0,
+      "report": "review-7480725733-side-final.json"
+    },
+    { "command": "npx tsc --noEmit", "variant": "Final source and tests", "exitCode": 0, "output": "" },
+    { "command": "git diff --check", "exitCode": 0 }
+  ],
+  "remainingBlockingFindings": [
+    "Cleanup still sums sell quantities/proceeds into inventory/capital/average; needs shared chronological accounting recalculation and rollback tests.",
+    "Startup mixes cumulative executedQuantity with per-row deltas, misses base fee net inventory and has inconsistent eligibility filters.",
+    "Manual edit whitelist does not provide coherent cost basis, transactional revision checks or serialization with fills; generic updateCycle remains unguarded.",
+    "Unknown fee evidence must propagate to all downstream consumers, closing, PnL, score and reports.",
+    "Durable late-fee/rebate adjustment ledger and linked phantom_voided to real-fill path remain unimplemented."
+  ],
+  "publication": { "githubCommentPosted": false, "reason": "gh auth status exit 1; no alternate credentials used" },
+  "constraints": { "uxStarted": false, "operationalChanges": false, "realDatabaseAccess": false, "realOrders": false, "merge": false, "deployment": false, "prStateModified": false }
+}

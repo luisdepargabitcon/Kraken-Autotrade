@@ -44,7 +44,19 @@ Scope: Server-side code paths that can modify `institutional_dca_cycles`, `insti
 - **Risk:** Any code path that mixes raw SQL results (snake_case) with Drizzle results (camelCase) must normalize consistently. The atomic apply path already contains fallback logic, but other writers (e.g., startup reconciliation) assume Drizzle-returned objects.
 - **Recommendation:** Standardize on Drizzle ORM for all writes, or add a single normalization layer for raw SQL results before accounting calculations.
 
-## 4. Integration Proposal Status
+## Candidate review 7480725733 — capture 2026-12-07
+
+This section supersedes the historical proposal status below for the isolated candidate only. Source: `240631051b7bc5518e7856415e0cafcb939a08ea`, parent `e179c0992adaf31e2d83e99ad2409c3349a911a9`. No operational adoption.
+
+- Reconciler: buy evidence requires applied net quantity and cost-basis fees; sale evidence requires applied gross proceeds and fees, not buy-only markers.
+- Real-path regression: simulated venue → `DrizzleIdcaIntentStore` → `applyReconciledOutcomeAtomic` → disposable PGlite; two partials, terminal, replay with quote fee and confirmed zero fee. Legacy incomplete evidence on either side remains uncertain without cycle/order writes.
+- Final IDCA directory run: **455 passed / 0 failed / 0 pending**; TypeScript exit 0. The original guard fails the regression (exit 1). Intermediate 70-pass run overlaps final results and must not be added to them. Commands, environment, source SHA and named cases: `review-7480725733-execution.json` and linked raw JSON reports.
+- **P0 NOT COMPLETE:** cleanup still mixes sells into inventory/capital/average; startup still mixes cumulative executed quantity and row deltas and may restore base fees as inventory. Both require one accounting recalculation with eligibility/evidence and transactional tests.
+- **P0 NOT COMPLETE:** edit whitelist alone does not preserve cost basis or concurrency. Generic `updateCycle` remains a writer requiring review.
+- **P0 NOT COMPLETE:** unknown-fee propagation, persistent late-fee/rebate ledger, linked phantom recovery and remaining engine writers are not resolved by this commit.
+- No UX work initiated. No PR state changed. No GitHub comment posted (`gh` unauthenticated); evidence is published in the candidate branch only.
+
+## 4. Integration Proposal Status (historical, before candidate iterations)
 
 - The isolated proposal (`live-fee-pipeline-proposal.mts` / `verify-live-fee-pipeline.mts`) modifies `IdcaLiveAtomicApply.ts` and `IdcaLiveOrderReconciler.ts` in memory only.
 - It has **not** been applied to the operational engine.

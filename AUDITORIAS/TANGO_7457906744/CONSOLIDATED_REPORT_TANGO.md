@@ -3,7 +3,17 @@
 Generated: 2026-12-07  
 Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependency isolation, accounting P0 review.
 
-## 1. Estado inicial y final
+## Captura candidata — revisión #22 / 7480725733 (2026-12-07)
+
+Esta copia pertenece a `candidate/idca-accounting-p0-20261207`, no representa el HEAD de PR #23. El contenido posterior es histórico. Captura de código validado: `240631051b7bc5518e7856415e0cafcb939a08ea`, sobre `e179c0992adaf31e2d83e99ad2409c3349a911a9` y `c250945b1ad4e738a49e4bd4f2979702301c5cd8`.
+
+Se corrige únicamente el primer bloqueante: evidencia contable por lado en el reconciliador. Recorrido real Drizzle/atómico en PGlite, ventas parcial→parcial→terminal→replay, fee quote/cero y controles legacy inciertos buy/sell. Suite IDCA final **455/455**, sin omitidos; TypeScript exit 0. Control con guard original exit 1. Los resultados intermedios no se suman.
+
+**P0 sigue sin completar ni aceptar:** recálculo único startup/cleanup, edición coherente/concurrente, propagación de evidencia desconocida, ledger tardío/rebates, recuperación phantom vinculada y escritores restantes. Siguiente actuación: prueba DB que encadene compra atómica acumulada 0.4→1.0 y venta parcial con startup/cleanup, antes de sustituir los recálculos. No se ha iniciado UX.
+
+Trazabilidad completa: `review-7480725733-execution.json`, sus tres informes JSON y `accounting-writer-inventory.md`. `gh auth status` continúa exit 1; no se publicó comentario en #22. Publicación Git SSH de esta iteración se registra en el commit de evidencias. Sin cambios de estado de PR, merge, despliegue, DB real ni órdenes reales.
+
+## 1. Estado inicial y final (captura histórica anterior a la candidata)
 
 - **Initial state:** checkpoint `4392aab607b820205da0e42eff45b1806077a290` on `feature/nexa-integral-20261127` (PR #23), with uncommitted WIP from prior audit work.
 - **Final state (local):** commits `31c683714fb1698f0970440d071e1bea18334868`, `bd009f6`, `bf91f43`, `a6af454`, `756ef84` pushed to `feature/nexa-integral-20261127`; root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
