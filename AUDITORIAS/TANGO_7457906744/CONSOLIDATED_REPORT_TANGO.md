@@ -94,8 +94,8 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 | Live accounting proposal | pass | `live-accounting-proposal.json` |
 | Network guard | pass | `network-guard.json` |
 | Security | 90/90 | `security-after-guard-fix.json` |
-| ORIÓN server | 77/77 | prior evidence |
-| ORIÓN node | 70/70 | prior evidence |
+| ORIÓN server | 77/77 | `orion-dev/orion-server-rerun.json` (rerun 2026-12-07) |
+| ORIÓN node | 70/70 | `node --test tests/*.test.mjs` from `orion-dev/orion` (rerun 2026-12-07) |
 | TypeScript | exit 0 | `npm run check` |
 | Build | exit 0 | `npm run build` |
 
@@ -107,7 +107,7 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
   - SHA256: `200553214e1bd21590a1c7c7800eae2f650a4289762bf0836cb081c45385f111`
   - VersionName: `0.4.11-qa`
   - VersionCode: `18`
-- **Status:** Built and locally verified; **not uploaded, not installed on Pixel 9, not approved**.
+- **Status:** Built and locally verified; server tests 77/77 and node tests 70/70 rerun on 2026-12-07; **not uploaded, not installed on Pixel 9, not approved**.
 - **Pending:** Full contract/tab/notification QA, visual evidence, physical device test.
 
 ## 12. Market Intelligence #26
