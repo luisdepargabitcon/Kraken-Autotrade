@@ -534,7 +534,7 @@ export async function applyBuyFillAccounting(
   id: number,
   patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
   fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number },
-  opts: AccountingWriteOptions & { dbInstance?: any; orderData?: Record<string, any> } = {}
+  opts: AccountingWriteOptions & { dbInstance?: any; orderData?: Record<string, any>; consumedFillCheck?: "strict" | "external" } = {}
 ): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder | null; replayed: boolean }> {
   const dbi = opts.dbInstance ?? db;
   // The five accounting fields are recomputed inside the transaction from the
@@ -581,6 +581,13 @@ export async function applyBuyFillAccounting(
     // never silently drop or merge. A fill key already accounted in ANOTHER
     // cycle is a scope violation (phantom/double-link protection) and is
     // rejected regardless of quantity.
+    // consumedFillCheck "external": the caller (live reconciler) already
+    // guarantees increment-level idempotency through cumulative executedQuantity
+    // accounting — partial fills of the same venue order legitimately repeat the
+    // key with growing cumulative amounts, so strict replay detection would
+    // false-positive. The cross-cycle scope conflict check still applies: a fill
+    // key accounted in ANOTHER cycle is never valid in any semantics.
+    const strictFillCheck = opts.consumedFillCheck !== "external";
     if (evidenceKey) {
       const crossRows = await tx
         .select({ cycleId: institutionalDcaOrders.cycleId })
@@ -593,7 +600,7 @@ export async function applyBuyFillAccounting(
         .select()
         .from(institutionalDcaOrders)
         .where(and(eq(institutionalDcaOrders.cycleId, id), eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), eq(institutionalDcaOrders.side, "buy")));
-      const priorBuy = sameRows[0];
+      const priorBuy = strictFillCheck ? sameRows[0] : undefined;
       if (priorBuy) {
         const priorQty = Number(priorBuy.quantity ?? 0);
         const tol = Math.max(1e-8, Math.abs(fill.qtyDelta) * 1e-6);

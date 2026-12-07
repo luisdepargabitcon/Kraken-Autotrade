@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => {
       getCycleById: vi.fn(),
       getAllActiveCycles: vi.fn(),
       updateCycle: vi.fn(async () => ({})),
-      applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => (mocks.repo.updateCycle as any)(id, patch, opts)),
+      applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (mocks.repo.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
       createOrder: vi.fn(async () => ({})),
       createEvent: vi.fn(async () => ({})),
       getSimulationWallet: vi.fn(),

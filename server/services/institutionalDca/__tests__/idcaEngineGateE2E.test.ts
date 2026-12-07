@@ -9,7 +9,7 @@ const repoMock = vi.hoisted(() => ({
   getActiveImportedCycles: vi.fn(async () => []),
   hasActiveBotCycleForPair: vi.fn(async () => false),
   updateCycle: vi.fn(async () => undefined),
-  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => (repoMock.updateCycle as any)(id, patch, opts)),
+  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (repoMock.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
   createEvent: vi.fn(async () => ({})),
 }));
 

@@ -3,6 +3,7 @@ import * as repo from "./IdcaRepository";
 export interface IdcaAccountingPort {
   getCycleById(cycleId: number): Promise<any>;
   updateCycle(cycleId: number, patch: Record<string, unknown>, opts?: { mode?: string; evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
+  applyBuyFillDelta?(cycleId: number, patch: Record<string, unknown>, fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
   createOrder(order: Record<string, unknown>): Promise<unknown>;
   getOrdersByCycle?(cycleId: number): Promise<any[]>;
 }
@@ -10,6 +11,7 @@ export interface IdcaAccountingPort {
 export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
   updateCycle: (cycleId, patch, opts) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: opts?.mode ?? "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt }),
+  applyBuyFillDelta: (cycleId, patch, fill, opts) => repo.applyBuyFillAccounting(cycleId, patch as any, fill, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };
@@ -193,15 +195,32 @@ export async function applyReconciledBuyEffect(
   const shouldIncrementBuyCount = effect.terminal && !isBaseBuy;
   const newBuyCount = shouldIncrementBuyCount ? Number(cycle.buyCount ?? 0) + 1 : Number(cycle.buyCount ?? 0);
 
-  await port.updateCycle(effect.cycleId, {
-    totalQuantity: newQty.toFixed(8),
-    capitalUsedUsd: newCapital.toFixed(2),
-    totalCostBasisUsd: (oldCostBasis + grossValue).toFixed(2),
-    avgEntryPrice: newAvg.toFixed(8),
-    buyCount: newBuyCount,
+  // Counter-audit S1: the increment is applied as a DELTA over the fresh locked
+  // row when the port supports it — an intervening atomic fill can never be
+  // overwritten by this read-modify-write. Increment-level idempotency stays
+  // with the cumulative executedQuantity accounting above (qtyToApply), which
+  // is why the consumed-fill check is external here: partials of the same venue
+  // order legitimately repeat the key with growing cumulative amounts.
+  const accountingPatch = {
     lastBuyAt: new Date(),
     currentPrice: effect.averagePrice.toFixed(8),
-  }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  };
+  if (port.applyBuyFillDelta) {
+    await port.applyBuyFillDelta(effect.cycleId, accountingPatch, {
+      qtyDelta: positionQtyToApply,
+      costUsdDelta: grossValue,
+      buyCountDelta: shouldIncrementBuyCount ? 1 : 0,
+    }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null });
+  } else {
+    await port.updateCycle(effect.cycleId, {
+      totalQuantity: newQty.toFixed(8),
+      capitalUsedUsd: newCapital.toFixed(2),
+      totalCostBasisUsd: (oldCostBasis + grossValue).toFixed(2),
+      avgEntryPrice: newAvg.toFixed(8),
+      buyCount: newBuyCount,
+      ...accountingPatch,
+    }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  }
 
   await port.createOrder({
     cycleId: effect.cycleId,

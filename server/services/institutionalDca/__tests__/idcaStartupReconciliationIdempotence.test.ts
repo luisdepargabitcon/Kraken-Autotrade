@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("../IdcaRepository", () => ({
   createEvent: vi.fn(async () => ({})),
-  applyBuyFillAccounting: vi.fn(async () => ({})),
+  applyBuyFillAccounting: vi.fn(async () => ({ cycle: {}, order: null, replayed: false })),
 }));
 
 import {

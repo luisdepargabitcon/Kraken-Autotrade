@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const repoMock = vi.hoisted(() => ({
   createEvent: vi.fn(async () => ({})),
-  applyBuyFillAccounting: vi.fn(async () => ({})),
+  applyBuyFillAccounting: vi.fn(async () => ({ cycle: {}, order: null, replayed: false })),
   getActiveBotCycle: vi.fn(async () => null),
   getAllActiveBotCycles: vi.fn(async () => []),
   getClosedRecoveryCyclesCount: vi.fn(async () => 0),

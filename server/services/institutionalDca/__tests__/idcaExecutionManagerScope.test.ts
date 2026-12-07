@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   },
   repo: {
     getCycleById: vi.fn(),
-    applyBuyFillAccounting: vi.fn(async () => ({})),
+    applyBuyFillAccounting: vi.fn(async () => ({ cycle: {}, order: null, replayed: false })),
   },
   reconciler: {
     submitAndReconcile: vi.fn(),
