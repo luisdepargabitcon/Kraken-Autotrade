@@ -32,6 +32,9 @@ export interface AtomicSellInput {
 
 export interface AtomicBuyInput {
   side: "buy";
+  cumulativeCostBasisFeeUsd?: number;
+  deltaCostBasisFeeUsd?: number;
+  deltaNetQty?: number;
   cumulativeFilledQty: number;
   cumulativeNetFilledQty: number;
   cumulativeGrossValueUsd: number;
@@ -61,6 +64,8 @@ export interface AtomicApplyParams {
   feeUsd: number | null;
   dustRemainderQty?: number;
   effect: AtomicSellInput | AtomicBuyInput;
+  feeEvidence?: any[];
+  validationIssues?: string[];
 }
 
 export type DurableSellSettlement =
@@ -210,6 +215,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     : 0;
   const accountedQty = Math.max(previouslyAppliedQty, externallyAccountedQty, initialFloor);
   const qtyToApply = Math.max(0, e.cumulativeFilledQty - accountedQty);
+  if (accountedQty > previouslyAppliedQty + 1e-12) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
   if (qtyToApply <= 1e-12) return null;
 
   const grossValue = e.deltaQty > 0
@@ -217,12 +223,19 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     : qtyToApply * e.averagePrice;
   const feesUsd = e.deltaQty > 0 ? e.deltaFeesUsd * (qtyToApply / e.deltaQty) : 0;
 
-  const positionQtyToApply = qtyToApply * netRatio;
+  const fee = e.deltaCostBasisFeeUsd;
+  const netDelta = e.deltaNetQty;
+  if (typeof fee !== "number" || !Number.isFinite(fee) || fee < 0
+    || typeof netDelta !== "number" || !Number.isFinite(netDelta) || netDelta < 0 || !(e.deltaQty > 0)) {
+    throw new Error("IDCA_FEE_COST_BASIS_EVIDENCE_REQUIRED");
+  }
+  const costBasisFeeUsd = fee * qtyToApply / e.deltaQty;
+  const positionQtyToApply = netDelta * qtyToApply / e.deltaQty;
   const oldQty = Math.max(0, cycleQty);
   const oldCapital = Math.max(0, num(cycle.capital_used_usd ?? cycle.capitalUsedUsd));
   const oldCostBasis = Math.max(0, num(cycle.total_cost_basis_usd ?? cycle.totalCostBasisUsd ?? cycle.capital_used_usd ?? cycle.capitalUsedUsd));
   const newQty = oldQty + positionQtyToApply;
-  const newCapital = oldCapital + grossValue;
+  const newCapital = oldCapital + grossValue + costBasisFeeUsd;
   const newAvg = newQty > 0 ? newCapital / newQty : 0;
   const isBaseBuy = isInitialLike;
   const shouldIncrementBuyCount = e.terminal && !isBaseBuy;
@@ -231,7 +244,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
   const cyclePatch: Record<string, unknown> = {
     total_quantity: newQty.toFixed(8),
     capital_used_usd: newCapital.toFixed(2),
-    total_cost_basis_usd: (oldCostBasis + grossValue).toFixed(2),
+    total_cost_basis_usd: (oldCostBasis + grossValue + costBasisFeeUsd).toFixed(2),
     avg_entry_price: newAvg.toFixed(8),
     buy_count: newBuyCount,
     last_buy_at: new Date(),
@@ -244,10 +257,10 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     side: "buy",
     price: e.averagePrice.toFixed(8),
     quantity: qtyToApply.toFixed(8),
-    gross_value_usd: Math.max(0, grossValue - feesUsd).toFixed(2),
+    gross_value_usd: grossValue.toFixed(2),
     fees_usd: feesUsd.toFixed(4),
     slippage_usd: "0",
-    net_value_usd: grossValue.toFixed(2),
+    net_value_usd: (grossValue + costBasisFeeUsd).toFixed(2),
     trigger_reason: e.triggerReason,
     entry_source: isBaseBuy
       ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : null)
@@ -281,6 +294,14 @@ export async function applyReconciledOutcomeAtomic(
     const intentRow = intentRes.rows?.[0];
     if (!intentRow) throw new Error(`IDCA_INTENT_MISSING_IN_TX: ${params.clientOrderId}`);
     const meta = decodeIntentMeta(intentRow.reason);
+    if (String(intentRow.pair) !== params.pair) {
+      throw new Error(`IDCA_INTENT_PAIR_MISMATCH: intent=${params.clientOrderId}`);
+    }
+    if (String(intentRow.exchange) !== "revolutx"
+      || String(intentRow.lot_id) !== String(params.cycleId) || String(intentRow.side) !== params.effect.side
+      || !["live", "real"].includes(String(intentRow.execution_mode).toLowerCase())) {
+      throw new Error("IDCA_ATOMIC_INTENT_SCOPE_MISMATCH");
+    }
     const priorFillIds = new Set<string>(meta.fillIds ?? []);
     const unappliedFillIds = params.newFillIds.filter(id => !priorFillIds.has(id));
     const appliedQtyPrev = Math.max(0, num(meta.appliedQty));
@@ -308,6 +329,22 @@ export async function applyReconciledOutcomeAtomic(
       const deltaGross = Math.max(0, se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd));
       const deltaFees = Math.max(0, se.cumulativeFeesUsd - num(meta.appliedFeesUsd));
       effect = { ...se, deltaQty, deltaGrossValueUsd: deltaGross, deltaFeesUsd: deltaFees, averagePrice: deltaQty > 1e-12 && deltaGross > 0 ? deltaGross / deltaQty : se.averagePrice };
+    }
+    if (effect.side === "buy" && effect.cumulativeFilledQty > 0) {
+      const be = effect as AtomicBuyInput;
+      const cumulativeFee = be.cumulativeCostBasisFeeUsd;
+      if (typeof cumulativeFee !== "number" || !Number.isFinite(cumulativeFee) || cumulativeFee < 0) throw new Error("IDCA_FEE_COST_BASIS_EVIDENCE_REQUIRED");
+      if (appliedQtyPrev > 0 && (!Number.isFinite(meta.appliedCostBasisFeeUsd) || !Number.isFinite(meta.appliedNetQty))) throw new Error("IDCA_LEGACY_FEE_EVIDENCE_REQUIRED");
+      const deltaQty = be.cumulativeFilledQty - appliedQtyPrev;
+      const deltaGross = be.cumulativeGrossValueUsd - num(meta.appliedGrossUsd);
+      const deltaFee = be.cumulativeFeesUsd - num(meta.appliedFeesUsd);
+      const deltaCostFee = cumulativeFee - num(meta.appliedCostBasisFeeUsd);
+      const deltaNet = be.cumulativeNetFilledQty - num(meta.appliedNetQty);
+      if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => !Number.isFinite(v) || v < -1e-10)) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
+      if (deltaQty <= 1e-12 && [deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10)) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
+      effect = { ...be, deltaQty: Math.max(0, deltaQty), deltaGrossValueUsd: Math.max(0, deltaGross), deltaFeesUsd: Math.max(0, deltaFee),
+        deltaCostBasisFeeUsd: Math.max(0, deltaCostFee), deltaNetQty: Math.max(0, deltaNet),
+        averagePrice: deltaQty > 1e-12 ? deltaGross / deltaQty : be.averagePrice };
     }
     const hasNewFills = unappliedFillIds.length > 0 && (effect.side === "sell" ? effect.deltaQty > 1e-12 : true);
 
@@ -407,8 +444,15 @@ export async function applyReconciledOutcomeAtomic(
       appliedQty: newAppliedQty,
       appliedGrossUsd: newAppliedGross,
       appliedFeesUsd: newAppliedFees,
+      appliedCostBasisFeeUsd: appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd,
+      appliedNetQty: appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty,
+      observedFeeEvidence: params.feeEvidence ?? [],
+      appliedFeeEvidence: appliedNow ? [...(meta.appliedFeeEvidence ?? []), ...(params.feeEvidence ?? []).filter(e => !priorFillIds.has(e.id))] : meta.appliedFeeEvidence ?? [],
+      accountingValidationIssues: params.validationIssues ?? [],
       ...(params.dustRemainderQty != null && params.dustRemainderQty > 0 ? { dustRemainderQty: params.dustRemainderQty } : {}),
-      ...(params.terminal ? { applied: true } : {}),
+      applied: params.terminal && !(params.validationIssues?.length)
+        && ((["rejected", "expired"].includes(params.newStatus) && !(Number(params.fillVolume) > 0))
+          || (Number(params.fillVolume) > 0 && newAppliedQty >= Number(params.fillVolume) - 1e-12)),
     };
     await tx.execute(sql`UPDATE order_intents SET status=${params.newStatus}, exchange_order_id=COALESCE(${params.exchangeOrderId}, exchange_order_id), reason=${encodeIntentMeta(newMeta)}, fill_price=${params.fillPrice}, fill_volume=${params.fillVolume}, fee_usd=${params.feeUsd}, updated_at=NOW() WHERE client_order_id=${params.clientOrderId} AND engine_owner='IDCA'`);
 

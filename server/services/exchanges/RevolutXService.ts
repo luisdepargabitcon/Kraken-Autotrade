@@ -174,6 +174,17 @@ export function parseAndValidatePairConfiguration(
   };
 }
 
+
+export function readStrictFillFee(raw: any): { fee?: number; fee_asset?: string; fee_evidence: string } {
+  const value = raw.fee ?? raw.commission;
+  const missing = value == null || (typeof value === "string" && !value.trim());
+  const validType = ["number", "string"].includes(typeof value);
+  const amount = missing ? undefined : validType ? Number(value) : NaN;
+  const asset = raw.fee_currency ?? raw.fee_asset ?? raw.feeCurrency;
+  return { fee: amount, fee_asset: typeof asset === "string" ? asset.trim().toUpperCase() || undefined : undefined,
+    fee_evidence: missing ? "missing" : Number.isFinite(amount) ? "venue_amount" : "invalid" };
+}
+
 export class RevolutXService implements IExchangeService {
   private static instance: RevolutXService;
   private initialized = false;
@@ -1315,6 +1326,8 @@ export class RevolutXService implements IExchangeService {
     price: number;
     quantity: number;
     fee?: number;
+    fee_asset?: string;
+    fee_evidence?: string;
     created_at: string;
   }>> {
     if (!this.initialized) throw new Error('Revolut X client not initialized');
@@ -1333,6 +1346,8 @@ export class RevolutXService implements IExchangeService {
       price: number;
       quantity: number;
       fee?: number;
+      fee_asset?: string;
+      fee_evidence?: string;
       created_at: string;
     }>> => {
       const path = '/api/1.0/fills';
@@ -1373,7 +1388,7 @@ export class RevolutXService implements IExchangeService {
           side: f.side || '',
           price: parseFloat(f.price || '0'),
           quantity: parseFloat(f.quantity || f.amount || f.size || '0'),
-          fee: parseFloat(f.fee || f.commission || '0'),
+          ...(params?.strict ? readStrictFillFee(f) : { fee: parseFloat(f.fee || f.commission || '0') }),
           created_at: f.created_at || f.timestamp || new Date().toISOString(),
         }));
       } catch (error: any) {
@@ -1423,7 +1438,7 @@ export class RevolutXService implements IExchangeService {
             side: t?.side || t?.type || '',
             price: parseFloat(t?.p ?? t?.price ?? '0'),
             quantity: parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),
-            fee: parseFloat(t?.fee ?? t?.commission ?? '0'),
+            ...(params?.strict ? readStrictFillFee(t) : { fee: parseFloat(t?.fee ?? t?.commission ?? '0') }),
             created_at: createdAtIso,
           };
         });
@@ -1438,6 +1453,7 @@ export class RevolutXService implements IExchangeService {
     if (params?.orderId) {
       const order = await this.getOrder(params.orderId);
       if (order && order.filledSize && order.filledSize > 0) {
+        if (params?.strict) throw new Error("REVOLUTX_STRICT_SYNTHETIC_FILL_FORBIDDEN");
         // Order has fills - construct a synthetic fill from order data
         return [{
           fill_id: `${params.orderId}-fill`,

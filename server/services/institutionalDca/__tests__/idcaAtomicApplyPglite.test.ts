@@ -287,6 +287,7 @@ describe("aplicación atómica PGlite", () => {
       fillPrice: 100, fillVolume: cumQty, feeUsd: cumGross * 0.001,
       effect: {
         side: "buy" as const, cumulativeFilledQty: cumQty, cumulativeNetFilledQty: cumQty * 0.999,
+        cumulativeCostBasisFeeUsd: cumGross * 0.001,
         cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumGross * 0.001,
         deltaQty: cumQty, deltaGrossValueUsd: cumGross, deltaFeesUsd: cumGross * 0.001,
         averagePrice: 100, orderType: "safety_buy", triggerReason: "safety_buy", terminal,
@@ -314,6 +315,7 @@ describe("aplicación atómica PGlite", () => {
       fillPrice: 100, fillVolume: 0.5, feeUsd: 0.05,
       effect: {
         side: "buy" as const, cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.4995,
+        cumulativeCostBasisFeeUsd: 0.05,
         cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.05,
         deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.05,
         averagePrice: 100, orderType: "base_buy", triggerReason: "initial_buy", terminal: true,
@@ -335,6 +337,7 @@ describe("aplicación atómica PGlite", () => {
       fillPrice: 100, fillVolume: 0.5, feeUsd: 0.05,
       effect: {
         side: "buy" as const, cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.4995,
+        cumulativeCostBasisFeeUsd: 0.05,
         cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.05,
         deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.05,
         averagePrice: 100, orderType: "base_buy", triggerReason: "initial_buy", terminal: true,

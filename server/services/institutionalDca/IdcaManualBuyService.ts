@@ -149,6 +149,11 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
     executedQuantity: quantity.toFixed(8),
     executedUsd: manualNetCost.toFixed(2),
     avgFillPrice: price.toFixed(8),
+    grossBaseQty: quantity.toFixed(8),
+    netBaseQty: quantity.toFixed(8),
+    feeAsset: "USD",
+    feeAmount: feesUsd.toFixed(4),
+    feeSource: "manual",
     exchangeOrderId: externalOrderId || undefined,
     rawExchangeResponseJson: {
       manualEntry: true,
