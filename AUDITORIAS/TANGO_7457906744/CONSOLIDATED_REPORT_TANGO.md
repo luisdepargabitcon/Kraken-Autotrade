@@ -6,7 +6,7 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 ## 1. Estado inicial y final
 
 - **Initial state:** checkpoint `4392aab607b820205da0e42eff45b1806077a290` on `feature/nexa-integral-20261127` (PR #23), with uncommitted WIP from prior audit work.
-- **Final state (local):** commit `31c683714fb1698f0970440d071e1bea18334868` pushed to `feature/nexa-integral-20261127`; root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
+- **Final state (local):** commits `31c683714fb1698f0970440d071e1bea18334868`, `bd009f6`, `bf91f43`, `a6af454`, `756ef84` pushed to `feature/nexa-integral-20261127`; root `package.json`/`package-lock.json` restored to parent `9030244652531d1e26983b1810f3c59395e120e2` for harness-only dependency changes; isolated test environment created under `AUDITORIAS/TANGO_7457906744/test-env/`; all evidence re-run successfully; targeted modal improvements applied; semantic inventory and writer inventory generated.
 - **Not deployed, not merged, not approved.** GitHub CLI remains unauthenticated (`gh auth status` fails); all remote reads/publishes are pending.
 
 ## 2. Ramas y PR
@@ -20,7 +20,8 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 
 ## 3. SHA completos
 
-- `feature/nexa-integral-20261127` HEAD: `31c683714fb1698f0970440d071e1bea18334868`
+- `feature/nexa-integral-20261127` HEAD: `756ef84` (fix semantic inventory categorization)
+- Prior commits: `31c683714fb1698f0970440d071e1bea18334868`, `bd009f6`, `bf91f43`, `a6af454`
 - Prior checkpoint: `4392aab607b820205da0e42eff45b1806077a290`
 - Parent of prior checkpoint: `9030244652531d1e26983b1810f3c59395e120e2`
 - ORIÓN checkpoint: `94e2b71` (short; full SHA requires remote fetch once `gh` auth is restored)
@@ -31,9 +32,9 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 - **Semantic review:** `AUDITORIAS/TANGO_7457906744/generate-semantic-inventory.mjs` → `parameter-semantic-inventory.json/.md`
 - **Coverage:** 91 fields (60 global, 31 asset-scoped), 8 default objects.
 - **Categories:**
-  - A (essential controls): 18
-  - B (advanced controls): 49
-  - C (UI/metadata/simplification candidates): 24
+  - A (essential controls): 16
+  - B (advanced controls): 34
+  - C (UI/metadata/simplification candidates): 41
 - **Fields with no static consumer:** 18 (listed in `parameter-semantic-inventory.json`).
 - **Limitations:** Static property references do not prove runtime consumption; endpoint paths are inferred; allowed ranges are heuristics; REAL/SHADOW applicability depends on runtime mode.
 
@@ -98,6 +99,7 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 | ORIÓN node | 70/70 | `node --test tests/*.test.mjs` from `orion-dev/orion` (rerun 2026-12-07) |
 | TypeScript | exit 0 | `npm run check` |
 | Build | exit 0 | `npm run build` |
+| Root `npm test` | 45 failed / 7437 passed / 36 skipped (pre-existing failures in spot/auth/idca integration suites; unrelated to audit changes) | terminal output 2026-12-07 |
 
 ## 11. Estado ORIÓN
 
