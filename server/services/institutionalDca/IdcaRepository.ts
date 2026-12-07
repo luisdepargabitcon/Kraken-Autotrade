@@ -465,6 +465,13 @@ export function assertCycleAccountingWriter(patch: Record<string, any>, accounti
   }
 }
 
+/** Position and realized-P&L fields that must never be written as absolute
+ * values in live mode through the generic channel (counter-audit S1). */
+const CONTRACT_POSITION_PNL_FIELDS = new Set([
+  "totalQuantity", "capitalUsedUsd", "totalCostBasisUsd", "avgEntryPrice", "buyCount",
+  "realizedPnlUsd", "realizedCostBasisUsd", "partialSellCount",
+]);
+
 export async function updateCycle(
   id: number,
   patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
@@ -480,6 +487,19 @@ export async function updateCycle(
       .where(eq(institutionalDcaCycles.id, id))
       .returning();
     return updated;
+  }
+  // Counter-audit S1: in LIVE, position/P&L accounting may ONLY be written as
+  // deltas over the fresh locked row (applyBuyFillAccounting /
+  // applySellFillAccounting) or by the atomic reconciler transaction — never as
+  // absolute values through the generic channel, because any absolute write is
+  // computed from a possibly-stale read and can overwrite fill-accounted
+  // quantities. Operator corrections of imported cycles use the audited
+  // updateCycleWithEditAudit channel, which does not pass through here.
+  if (String(opts.mode ?? "").toLowerCase() === "live") {
+    const absTouched = Object.keys(patch as Record<string, any>).filter((k) => CONTRACT_POSITION_PNL_FIELDS.has(k));
+    if (absTouched.length) {
+      throw new Error(`IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN: writer '${opts.accountingWriter}' attempted an absolute live write of ${absTouched.join(", ")} — use the delta fill writers or the atomic reconciler transaction`);
+    }
   }
   // Accounting write: one transaction — lock the row, enforce optimistic
   // concurrency when the caller provides the revision it read, validate the
@@ -637,6 +657,125 @@ export async function applyBuyFillAccounting(
     // transaction as the cycle delta — a crash can never leave accounting
     // applied without its durable fill evidence nor evidence without
     // accounting. On replay neither write repeats.
+    let insertedOrder: InstitutionalDcaOrder | null = null;
+    if (opts.orderData) {
+      const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();
+      insertedOrder = rows[0] ?? null;
+    }
+    return { cycle: updated, order: insertedOrder, replayed: false };
+  });
+}
+
+/**
+ * Sell-fill accounting write as a DELTA inside one locked transaction.
+ *
+ * Counter-audit subsanación S1: symmetric to applyBuyFillAccounting. The
+ * subtraction applies on the FRESH locked row — an intervening fill (partial
+ * exit, reconciler recovery, terminal close) can never be overwritten or
+ * double-subtracted. Cost basis is removed proportionally by the caller's
+ * delta; realized P&L accumulates atomically in the same transaction. A
+ * terminal close zeroes the position. Consumed-fill idempotency is strict,
+ * identical to the buy path: same evidence key + same qty = no-op replay;
+ * contradictory qty = fail-closed conflict; key in another cycle = scope
+ * conflict. The sell's order row can be inserted inside the same transaction
+ * via orderData — crash-consistency for exits.
+ */
+export async function applySellFillAccounting(
+  id: number,
+  patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
+  sell: {
+    qtyDelta: number;                 // positive: quantity sold
+    costBasisDelta: number;           // positive: cost basis removed proportionally
+    realizedPnlDelta: number;         // signed: realized P&L increment
+    realizedCostBasisDelta: number;   // positive: cost basis derecognized (realized)
+    partialSellCountDelta: number;    // 1 for non-terminal partial sells, 0 otherwise
+    close?: boolean;                  // terminal close: position zeroed
+  },
+  opts: AccountingWriteOptions & { dbInstance?: any; orderData?: Record<string, any>; consumedFillCheck?: "strict" | "external" } = {}
+): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder | null; replayed: boolean }> {
+  const dbi = opts.dbInstance ?? db;
+  const writeSet = { totalQuantity: "0", capitalUsedUsd: "0", realizedPnlUsd: "0", realizedCostBasisUsd: "0", ...(patch as Record<string, any>) };
+  assertWriterContract(writeSet, opts);
+  if (!(sell.qtyDelta > 0) || !(sell.costBasisDelta >= 0) || !Number.isFinite(sell.qtyDelta) || !Number.isFinite(sell.costBasisDelta) || !Number.isFinite(sell.realizedPnlDelta)) {
+    throw new Error(`IDCA_ACCOUNTING_INVALID_SELL_DELTA: qty=${sell.qtyDelta} cost=${sell.costBasisDelta} pnl=${sell.realizedPnlDelta}`);
+  }
+  const evidenceKey = opts.evidence != null ? String(opts.evidence).trim() : "";
+  const isLiveWriter = String(opts.mode ?? "").toLowerCase() === "live";
+  if (isLiveWriter) {
+    if (!evidenceKey) throw new Error(`IDCA_ACCOUNTING_EVIDENCE_REQUIRED: live sell without durable venue evidence (${opts.accountingWriter})`);
+    if (opts.orderData && opts.orderData.exchangeOrderId != null && String(opts.orderData.exchangeOrderId).trim() !== evidenceKey) {
+      throw new Error(`IDCA_ACCOUNTING_EVIDENCE_MISMATCH: evidence '${evidenceKey}' does not match order '${opts.orderData.exchangeOrderId}' (${opts.accountingWriter})`);
+    }
+  }
+  return dbi.transaction(async (tx: any) => {
+    const [current] = await tx
+      .select()
+      .from(institutionalDcaCycles)
+      .where(eq(institutionalDcaCycles.id, id))
+      .for("update");
+    if (!current) throw new Error(`Cycle ${id} not found`);
+    const persistedMode = String(current.mode ?? "").toLowerCase();
+    const declaredMode = String(opts.mode ?? "").toLowerCase();
+    if (persistedMode && declaredMode && persistedMode !== declaredMode) {
+      throw new Error(`IDCA_ACCOUNTING_MODE_MISMATCH: writer '${opts.accountingWriter}' declared '${declaredMode}' but cycle #${id} persists '${persistedMode}'`);
+    }
+    if (opts.expectedUpdatedAt != null) {
+      const expected = new Date(opts.expectedUpdatedAt).getTime();
+      if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
+        throw new Error(`IDCA_ACCOUNTING_REVISION_CONFLICT: cycle #${id} changed since the caller read it (${opts.accountingWriter})`);
+      }
+    }
+    const strictFillCheck = opts.consumedFillCheck !== "external";
+    if (evidenceKey) {
+      const crossRows = await tx
+        .select({ cycleId: institutionalDcaOrders.cycleId })
+        .from(institutionalDcaOrders)
+        .where(and(eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), ne(institutionalDcaOrders.cycleId, id)));
+      if (crossRows.length > 0) {
+        throw new Error(`IDCA_FILL_SCOPE_CONFLICT: fill '${evidenceKey}' already accounted in cycle #${crossRows[0].cycleId} — cannot link to cycle #${id}`);
+      }
+      const sameRows = await tx
+        .select()
+        .from(institutionalDcaOrders)
+        .where(and(eq(institutionalDcaOrders.cycleId, id), eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), eq(institutionalDcaOrders.side, "sell")));
+      const priorSell = strictFillCheck ? sameRows[0] : undefined;
+      if (priorSell) {
+        const priorQty = Number(priorSell.quantity ?? 0);
+        const tol = Math.max(1e-8, Math.abs(sell.qtyDelta) * 1e-6);
+        if (Math.abs(priorQty - sell.qtyDelta) <= tol) {
+          return { cycle: current, order: priorSell, replayed: true };
+        }
+        throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity (recorded ${priorQty}, replay ${sell.qtyDelta}) — manual reconciliation required`);
+      }
+    }
+    const oldQty = Number(current.totalQuantity ?? 0);
+    const oldCapital = Number(current.capitalUsedUsd ?? 0);
+    const close = sell.close === true;
+    const qty = close ? 0 : Math.max(0, oldQty - sell.qtyDelta);
+    const capital = close ? 0 : Math.max(0, oldCapital - sell.costBasisDelta);
+    const costBasis = close ? 0 : Math.max(0, Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) - sell.costBasisDelta);
+    const realizedPnl = Number((current as any).realizedPnlUsd ?? 0) + sell.realizedPnlDelta;
+    const realizedCostBasis = Number((current as any).realizedCostBasisUsd ?? 0) + sell.realizedCostBasisDelta;
+    const partialSellCount = Number((current as any).partialSellCount ?? 0) + sell.partialSellCountDelta;
+    const merged: Record<string, any> = {
+      ...(patch as Record<string, any>),
+      totalQuantity: qty.toFixed(8),
+      capitalUsedUsd: capital.toFixed(2),
+      totalCostBasisUsd: costBasis.toFixed(2),
+      realizedPnlUsd: realizedPnl.toFixed(2),
+      realizedCostBasisUsd: realizedCostBasis.toFixed(2),
+      partialSellCount,
+    };
+    if (qty > 1e-8 && capital > 0.011) {
+      merged.avgEntryPrice = (capital / qty).toFixed(8);
+    }
+    assertAccountingInvariants({ ...current, ...merged }, String(opts.accountingWriter));
+    const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(current.updatedAt).getTime() + 1));
+    const [updated] = await tx
+      .update(institutionalDcaCycles)
+      .set({ ...merged, updatedAt: nextUpdatedAt })
+      .where(eq(institutionalDcaCycles.id, id))
+      .returning();
     let insertedOrder: InstitutionalDcaOrder | null = null;
     if (opts.orderData) {
       const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();

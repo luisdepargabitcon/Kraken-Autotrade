@@ -328,3 +328,67 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
     } finally { await pg.close(); }
   });
 });
+
+describe("contrauditoría S1 — escritor delta de ventas y prohibición de absolutos LIVE", () => {
+  const sellOrderData = (cid: number, exId: string, qty = "0.5") => ({
+    cycleId: cid, pair: PAIR, mode: "live", orderType: "final_sell", side: "sell",
+    price: "110", quantity: qty, grossValueUsd: "55", feesUsd: "0", netValueUsd: "55",
+    executionStatus: "filled", feeSource: "exchange_api", exchangeOrderId: exId,
+  });
+
+  it("applySellFillAccounting resta sobre la fila fresca: un fill intermedio nunca se sobrescribe ni se doble-descuenta", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "2", capital_used_usd: "200.00", total_cost_basis_usd: "200.00", avg_entry_price: "100", buy_count: "2" });
+      await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, costBasisDelta: 50, realizedPnlDelta: 5, realizedCostBasisDelta: 50, partialSellCountDelta: 1 },
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-1", orderData: sellOrderData(id, "ex-sell-1") as any });
+      // Fill de compra intermedio aplicado directamente (simula el escritor atómico)
+      await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity='2.0', capital_used_usd='210.00', total_cost_basis_usd='210.00' WHERE id=${id}`);
+      // Segunda venta calculada sobre datos obsoletos — la resta se aplica sobre la fila FRESCA:
+      // qty = 2.0 - 0.5 = 1.5 (nunca pisa el fill intermedio), capital = 210 - 50 = 160.
+      await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, costBasisDelta: 50, realizedPnlDelta: 5, realizedCostBasisDelta: 50, partialSellCountDelta: 1 },
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-2", orderData: sellOrderData(id, "ex-sell-2") as any });
+      const c = await cyc(db, id);
+      expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8);
+      expect(Number(c.capital_used_usd)).toBeCloseTo(160, 2);
+      expect(Number(c.realized_pnl_usd)).toBeCloseTo(10, 2);
+      expect(Number(c.partial_sell_count)).toBe(2);
+    } finally { await pg.close(); }
+  });
+
+  it("replay idéntico de venta: no-op exacto; cierre terminal idempotente; misma clave distinta cantidad falla cerrado", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      const args = (): [any, any, any, any] => [id, {} as any, { qtyDelta: 1, costBasisDelta: 100, realizedPnlDelta: 10, realizedCostBasisDelta: 100, partialSellCountDelta: 0, close: true },
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1", orderData: sellOrderData(id, "ex-close-1", "1") as any }];
+      const first = await repo.applySellFillAccounting(...args());
+      expect(first.replayed).toBe(false);
+      expect(Number(first.cycle.totalQuantity)).toBeCloseTo(0, 8);
+      // Replay tras reinicio: no-op — no vuelve a restar ni duplica la orden.
+      const replay = await repo.applySellFillAccounting(...args());
+      expect(replay.replayed).toBe(true);
+      const orders = (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${id}`)).rows;
+      expect(orders).toHaveLength(1);
+      // Conflicto: misma clave con cantidad distinta.
+      await expect(repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, costBasisDelta: 50, realizedPnlDelta: 5, realizedCostBasisDelta: 50, partialSellCountDelta: 1 },
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1" })).rejects.toThrow(/IDCA_FILL_CONFLICT/);
+    } finally { await pg.close(); }
+  });
+
+  it("prohibición de absolutos LIVE: updateCycle genérico no puede escribir posición ni PnL en live aunque haya evidencia", async () => {
+    const { pg, db } = await open();
+    try {
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
+      await expect(repo.updateCycle(id, { totalQuantity: "2" } as any,
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-abs-1" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN/);
+      await expect(repo.updateCycle(id, { realizedPnlUsd: "50" } as any,
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-abs-2" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN/);
+      // Nada cambió.
+      expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1, 8);
+      // Los campos no contables siguen permitidos en live.
+      await repo.updateCycle(id, { currentPrice: "101" } as any);
+      expect(Number((await cyc(db, id)).current_price)).toBeCloseTo(101, 2);
+    } finally { await pg.close(); }
+  });
+});

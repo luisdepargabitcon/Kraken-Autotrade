@@ -4,6 +4,7 @@ export interface IdcaAccountingPort {
   getCycleById(cycleId: number): Promise<any>;
   updateCycle(cycleId: number, patch: Record<string, unknown>, opts?: { mode?: string; evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
   applyBuyFillDelta?(cycleId: number, patch: Record<string, unknown>, fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
+  applySellFillDelta?(cycleId: number, patch: Record<string, unknown>, sell: { qtyDelta: number; costBasisDelta: number; realizedPnlDelta: number; realizedCostBasisDelta: number; partialSellCountDelta: number; close?: boolean }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
   createOrder(order: Record<string, unknown>): Promise<unknown>;
   getOrdersByCycle?(cycleId: number): Promise<any[]>;
 }
@@ -12,6 +13,7 @@ export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
   updateCycle: (cycleId, patch, opts) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: opts?.mode ?? "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt }),
   applyBuyFillDelta: (cycleId, patch, fill, opts) => repo.applyBuyFillAccounting(cycleId, patch as any, fill, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
+  applySellFillDelta: (cycleId, patch, sell, opts) => repo.applySellFillAccounting(cycleId, patch as any, sell, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };
@@ -69,26 +71,51 @@ export async function applyReconciledSellEffect(
   const prevRealizedCostBasis = parseFloat(String(cycle.realizedCostBasisUsd || "0"));
   const partialSellCount = Number(cycle.partialSellCount ?? 0);
 
-  await port.updateCycle(effect.cycleId, closed ? {
-    status: "closed",
-    closeReason: effect.closeReason ?? effect.triggerReason,
-    totalQuantity: "0",
-    capitalUsedUsd: "0",
-    realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
-    realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
-    unrealizedPnlUsd: "0",
-    unrealizedPnlPct: "0",
-    currentPrice: effect.averagePrice.toFixed(8),
-    closedAt: new Date(),
-  } : {
-    totalQuantity: remainingQty.toFixed(8),
-    capitalUsedUsd: remainingCost.toFixed(2),
-    realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
-    realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
-    partialSellCount: partialSellCount + 1,
-    lastPartialSellAt: new Date(),
-    currentPrice: effect.averagePrice.toFixed(8),
-  }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  // Counter-audit S1: the subtraction applies as a DELTA over the fresh locked
+  // row when the port supports it — an intervening fill can never be
+  // overwritten or double-subtracted by this read-modify-write cycle. Terminal
+  // closes zero the position atomically with the realized-PnL accumulation.
+  if (port.applySellFillDelta) {
+    await port.applySellFillDelta(effect.cycleId, closed ? {
+      status: "closed",
+      closeReason: effect.closeReason ?? effect.triggerReason,
+      unrealizedPnlUsd: "0",
+      unrealizedPnlPct: "0",
+      currentPrice: effect.averagePrice.toFixed(8),
+      closedAt: new Date(),
+    } : {
+      lastPartialSellAt: new Date(),
+      currentPrice: effect.averagePrice.toFixed(8),
+    }, {
+      qtyDelta: quantitySold,
+      costBasisDelta: costBasisSold,
+      realizedPnlDelta: realizedPnlIncrement,
+      realizedCostBasisDelta: costBasisSold,
+      partialSellCountDelta: closed ? 0 : 1,
+      close: closed,
+    }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null });
+  } else {
+    await port.updateCycle(effect.cycleId, closed ? {
+      status: "closed",
+      closeReason: effect.closeReason ?? effect.triggerReason,
+      totalQuantity: "0",
+      capitalUsedUsd: "0",
+      realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
+      realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
+      unrealizedPnlUsd: "0",
+      unrealizedPnlPct: "0",
+      currentPrice: effect.averagePrice.toFixed(8),
+      closedAt: new Date(),
+    } : {
+      totalQuantity: remainingQty.toFixed(8),
+      capitalUsedUsd: remainingCost.toFixed(2),
+      realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
+      realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
+      partialSellCount: partialSellCount + 1,
+      lastPartialSellAt: new Date(),
+      currentPrice: effect.averagePrice.toFixed(8),
+    }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  }
 
   await port.createOrder({
     cycleId: effect.cycleId,

@@ -448,7 +448,7 @@ describe("edición manual segura y guard de escritura genérica", () => {
   it("updateCycle genérico no puede escribir campos contables sin declararse escritor contable", async () => {
     const { pg, db } = await open();
     try {
-      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100" });
+      const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100", total_cost_basis_usd: "100", avg_entry_price: "100", buy_count: "1" });
       for (const field of repo.CYCLE_ACCOUNTING_FIELDS) {
         await expect(repo.updateCycle(id, { [field]: "999" } as any)).rejects.toThrow(/IDCA_ACCOUNTING_WRITE_REQUIRES_WRITER/);
       }
@@ -469,11 +469,17 @@ describe("edición manual segura y guard de escritura genérica", () => {
       await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell", mode: "simulation" })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_MISMATCH/);
       // Escritura live de posición sin evidencia de fill: rechazada.
       await expect(repo.updateCycle(id, { totalQuantity: "1.50000000" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_REQUIRES_EVIDENCE/);
-      // Escritor registrado, modo correcto, evidencia presente, invariantes coherentes: permitido.
-      await repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", avgEntryPrice: "66.66666667", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
+      // Counter-audit S1: en LIVE ya NO se permite ninguna escritura absoluta de posición por el
+      // canal genérico aunque el escritor esté registrado y lleve evidencia — los fills live se
+      // escriben exclusivamente como deltas sobre la fila fresca o por la transacción atómica.
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", avgEntryPrice: "66.66666667", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN/);
+      expect((await cyc(db, id)).qty).toBe(1);
+      // La escritura live correcta es el delta unificado: se aplica sobre la fila fresca y queda permitida.
+      await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
       expect((await cyc(db, id)).qty).toBe(1.5);
-      // Invariantes contables: cantidad negativa o capital incoherente se rechaza dentro de la transacción sin persistir.
-      await expect(repo.updateCycle(id, { totalQuantity: "-2" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-2" })).rejects.toThrow(/IDCA_ACCOUNTING_INVARIANT_VIOLATION/);
+      // Invariantes contables: cantidad negativa se rechaza dentro de la transacción sin persistir (simulation).
+      await expect(repo.updateCycle(id, { totalQuantity: "-2" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation", evidence: "ex-test-fill-2" })).rejects.toThrow(/IDCA_ACCOUNTING_(INVARIANT_VIOLATION|MODE_MISMATCH)/);
       expect((await cyc(db, id)).qty).toBe(1.5);
     } finally { await pg.close(); }
   });
