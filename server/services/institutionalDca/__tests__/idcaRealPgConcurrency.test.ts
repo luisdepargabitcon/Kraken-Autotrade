@@ -15,8 +15,10 @@ import EmbeddedPostgres from "embedded-postgres";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 import { insertIntentWithReservation, computePendingExposure } from "../IdcaLiveReservations";
+import { recordCycleObservation } from "../IdcaCycleTrace";
 
 function mig(name: string): string {
   return fs.readFileSync(path.resolve(process.cwd(), "db/migrations", name), "utf8").split(String.fromCharCode(13)).join("");
@@ -58,7 +60,7 @@ async function execSchema(dbInstance: any) {
   await dbInstance.execute(sql.raw(strip(mig("033_idca_exit_instructions.sql"), [/COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g])));
-  await dbInstance.execute(sql.raw("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS entry_source text;"));
+  await dbInstance.execute(sql.raw(mig("098_idca_cycle_trace.sql")));
 }
 
 beforeAll(async () => {
@@ -138,6 +140,7 @@ describe("TANGO-5: concurrencia real multiconexión en PostgreSQL desechable", (
     const cyc = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count)
       VALUES ('BTC/USD','live','active','1','100','100','100',1) RETURNING id`);
     const cycleId = cyc.rows[0].id as number;
+    await recordCycleObservation(db, cycleId, 140, 1, 100, new Date("2026-01-01T00:00:00Z"));
     await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
       VALUES ('sell-cc-1','revolutx','BTC/USD','sell','1','accepted_pending','sell-cc-1','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"tango5"}')`);
     const params = {
@@ -150,17 +153,94 @@ describe("TANGO-5: concurrencia real multiconexión en PostgreSQL desechable", (
         closePosition: false, orderType: "take_profit", triggerReason: "take_profit",
       },
     } as any;
-    const results = await Promise.allSettled([
+    const results = await Promise.all([
       applyReconciledOutcomeAtomic(params, db),
       applyReconciledOutcomeAtomic(params, db),
     ]);
     // como máximo una aplicación puede tener éxito; la contabilidad no se duplica
-    const applied = results.filter(r => r.status === "fulfilled").length;
-    expect(applied).toBeGreaterThanOrEqual(1);
+    const applied = results.filter(r => r.applied).length;
+    expect(applied).toBe(1);
     const check = await db.execute(sql`SELECT total_quantity::text AS q, capital_used_usd::text AS c FROM institutional_dca_cycles WHERE id=${cycleId}`);
     // 1 - 0.5 = 0.5 exactamente una vez: nunca 0 ni valores duplicados
     expect(parseFloat(check.rows[0].q)).toBeCloseTo(0.5, 8);
-    const fills = await db.execute(sql`SELECT execution_status FROM institutional_dca_orders WHERE cycle_id=${cycleId}`);
-    void fills;
+    expect(parseFloat(check.rows[0].c)).toBeCloseTo(50, 8);
+    const fills = await db.execute(sql`SELECT execution_status, quantity FROM institutional_dca_orders WHERE cycle_id=${cycleId}`);
+    expect(fills.rows).toHaveLength(1);
+    expect(Number(fills.rows[0].quantity)).toBeCloseTo(0.5, 8);
+    const replay = await applyReconciledOutcomeAtomic(params, drizzle(pool));
+    expect(replay.applied).toBe(false);
+    await recordCycleObservation(db, cycleId, 150, Number(check.rows[0].q), Number(check.rows[0].c), new Date("2026-01-01T00:01:00Z"));
+    const observation = await db.execute(sql`SELECT favorable FROM idca_cycle_observations WHERE cycle_id=${cycleId}`);
+    expect(observation.rows[0].favorable.quantity).toBe(0.5);
+    expect(observation.rows[0].favorable.costBasisUsd).toBe(50);
+    expect(observation.rows[0].favorable.pnlPct).toBe(50);
+    expect(observation.rows[0].favorable.pnlUsd).toBe(25);
+  });
+
+  it("D) muestras concurrentes en conexiones distintas conservan ambos extremos de 098", async () => {
+    await db.execute(sql.raw(mig("098_idca_cycle_trace.sql")));
+    const constraints = await db.execute(sql`SELECT contype FROM pg_constraint WHERE conrelid='idca_cycle_observations'::regclass`);
+    expect(constraints.rows.map((r: any) => r.contype)).toEqual(expect.arrayContaining(["p", "f"]));
+    const cycle = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair,mode,status,total_quantity,capital_used_usd) VALUES ('ETH/USD','simulation','active','1','100') RETURNING id`);
+    const id = Number(cycle.rows[0].id);
+    const clients = await Promise.all([pool.connect(), pool.connect()]);
+    try {
+      const pids = await Promise.all(clients.map(c => c.query("select pg_backend_pid() as pid")));
+      expect(pids[0].rows[0].pid).not.toBe(pids[1].rows[0].pid);
+      await Promise.all([
+        recordCycleObservation(drizzle(clients[0]), id, 120, 1, 100, new Date("2026-01-01T00:00:00Z")),
+        recordCycleObservation(drizzle(clients[1]), id, 80, 1, 100, new Date("2026-01-01T00:01:00Z")),
+      ]);
+      const result = await db.execute(sql`SELECT favorable, adverse FROM idca_cycle_observations WHERE cycle_id=${id}`);
+      expect(result.rows).toHaveLength(1);
+      expect(result.rows[0].favorable.pnlUsd).toBe(20);
+      expect(result.rows[0].adverse.pnlUsd).toBe(-20);
+      expect(result.rows[0].favorable.source).toBe("engine_price_sample");
+      expect(result.rows[0].adverse.basis).toBe("remaining_open_position_gross_estimate");
+      await recordCycleObservation(db, id, 120, 1, 100, new Date("2025-12-31T00:00:00Z"));
+      const replay = await db.execute(sql`SELECT favorable, adverse, observed_count FROM idca_cycle_observations WHERE cycle_id=${id}`);
+      expect(replay.rows[0].observed_count).toBe(3);
+      expect(replay.rows[0].favorable).toEqual(result.rows[0].favorable);
+      expect(replay.rows[0].adverse).toEqual(result.rows[0].adverse);
+    } finally {
+      clients.forEach(c => c.release());
+    }
+  });
+
+  it("E) interrupción después de insertar orden revierte toda la transacción y permite un único replay", async () => {
+    const cycle = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair,mode,status,total_quantity,capital_used_usd,total_cost_basis_usd,avg_entry_price,buy_count)
+      VALUES ('ETH/USD','live','active','1','100','100','100',1) RETURNING id`);
+    const cycleId = Number(cycle.rows[0].id);
+    const key = "sell-crash-replay";
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
+      VALUES (${key},'revolutx','ETH/USD','sell','1','accepted_pending',${key},'IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{}')`);
+    const params = { clientOrderId: key, cycleId, pair: "ETH/USD", exchangeOrderId: "synthetic-crash-order", feeSource: "venue",
+      newStatus: "filled", mergedFillIds: ["crash-fill"], newFillIds: ["crash-fill"], terminal: true,
+      fillPrice: 110, fillVolume: 1, feeUsd: 0,
+      effect: { side: "sell", cumulativeFilledQty: 1, cumulativeGrossValueUsd: 110, cumulativeFeesUsd: 0,
+        deltaQty: 1, deltaGrossValueUsd: 110, deltaFeesUsd: 0, averagePrice: 110, closePosition: true,
+        orderType: "take_profit", triggerReason: "take_profit" } } as any;
+    const dialect = new PgDialect();
+    const interrupted = { transaction: (work: any) => db.transaction((tx: any) => work({
+      execute: async (query: any) => {
+        const result = await tx.execute(query);
+        if (/INSERT INTO institutional_dca_orders/.test(dialect.sqlToQuery(query).sql)) throw new Error("SYNTHETIC_INTERRUPTION_AFTER_ORDER_INSERT");
+        return result;
+      },
+    })) };
+    await expect(applyReconciledOutcomeAtomic(params, interrupted)).rejects.toThrow("SYNTHETIC_INTERRUPTION_AFTER_ORDER_INSERT");
+    const untouched = await db.execute(sql`SELECT total_quantity,capital_used_usd,status FROM institutional_dca_cycles WHERE id=${cycleId}`);
+    expect(Number(untouched.rows[0].total_quantity)).toBe(1);
+    expect(Number(untouched.rows[0].capital_used_usd)).toBe(100);
+    expect(untouched.rows[0].status).toBe("active");
+    expect((await db.execute(sql`SELECT id FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows).toHaveLength(0);
+    const intent = await db.execute(sql`SELECT status,reason FROM order_intents WHERE client_order_id=${key}`);
+    expect(intent.rows[0].status).toBe("accepted_pending");
+    expect(intent.rows[0].reason).toBe("IDCA_META:{}");
+    const recovered = await applyReconciledOutcomeAtomic(params, drizzle(pool));
+    expect(recovered.applied).toBe(true);
+    expect(recovered.closed).toBe(true);
+    expect((await applyReconciledOutcomeAtomic(params, drizzle(pool))).applied).toBe(false);
+    expect((await db.execute(sql`SELECT id FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows).toHaveLength(1);
   });
 });

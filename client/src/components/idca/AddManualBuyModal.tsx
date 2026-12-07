@@ -4,7 +4,7 @@
  * IMPORTANT: This does NOT execute any real order.
  * It only records a buy the user already made and recalculates cycle metrics.
  */
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -26,6 +26,7 @@ interface AddManualBuyModalProps {
     id: number;
     pair: string;
     status: string;
+    mode?: string;
     totalQuantity: string | number;
     avgEntryPrice: string | number | null;
     capitalUsedUsd: string | number;
@@ -62,6 +63,21 @@ export function AddManualBuyModal({ open, onOpenChange, cycle }: AddManualBuyMod
   const [continueAuto, setContinueAuto] = useState(true);
   const [acknowledged, setAcknowledged] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setPrice("");
+      setQuantity("");
+      setFeesUsd("0");
+      setExternalOrderId("");
+      setNote("");
+      setAcknowledged(false);
+      setContinueAuto(true);
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      setExecutedAt(now.toISOString().slice(0, 16));
+    }
+  }, [open, cycle?.id]);
+
   const priceNum = parseFloat(price) || 0;
   const qtyNum = parseFloat(quantity) || 0;
   const feesNum = parseFloat(feesUsd) || 0;
@@ -84,6 +100,12 @@ export function AddManualBuyModal({ open, onOpenChange, cycle }: AddManualBuyMod
   const newNextBuy = prevNextBuy; // will be recalculated by engine on next tick
 
   const canSave = priceNum > 0 && qtyNum > 0 && notionalUsd > 0 && feesNum >= 0 && acknowledged;
+
+  const validationErrors: string[] = [];
+  if (price !== "" && !(priceNum > 0)) validationErrors.push("El precio debe ser mayor que 0.");
+  if (quantity !== "" && !(qtyNum > 0)) validationErrors.push("La cantidad debe ser mayor que 0.");
+  if (feesUsd !== "" && !(feesNum >= 0)) validationErrors.push("Las fees no pueden ser negativas.");
+  if (!acknowledged) validationErrors.push("Debes confirmar que entiendes que no se ejecuta una orden real.");
 
   const handleSave = () => {
     if (!canSave) return;
@@ -146,6 +168,12 @@ export function AddManualBuyModal({ open, onOpenChange, cycle }: AddManualBuyMod
           <Badge variant="outline" className="text-xs">#{cycle.id}</Badge>
           <span className="text-muted-foreground ml-2">Estado:</span>
           <Badge variant="outline" className="text-xs">{cycle.status}</Badge>
+          {cycle.mode && (
+            <>
+              <span className="text-muted-foreground ml-2">Modo:</span>
+              <Badge variant="secondary" className="text-xs">{cycle.mode}</Badge>
+            </>
+          )}
         </div>
 
         {isSoloSalida && (
@@ -205,6 +233,17 @@ export function AddManualBuyModal({ open, onOpenChange, cycle }: AddManualBuyMod
             <Input type="text" placeholder="Motivo de la compra manual" value={note} onChange={(e) => setNote(e.target.value)} className="h-8 text-xs" />
           </div>
         </div>
+
+        {validationErrors.length > 0 && (
+          <Alert variant="destructive" className="border-red-500/30 bg-red-500/5">
+            <AlertTriangle className="h-4 w-4 text-red-400" />
+            <AlertDescription className="text-xs text-red-300">
+              <ul className="list-disc list-inside space-y-0.5">
+                {validationErrors.map((err, i) => <li key={i}>{err}</li>)}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Management options */}
         <div className="space-y-2 border-t border-border/20 pt-3">

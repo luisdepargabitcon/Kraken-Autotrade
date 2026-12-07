@@ -1,0 +1,345 @@
+--- a/server/services/institutionalDca/IdcaLiveAtomicApply.ts
++++ b/server/services/institutionalDca/IdcaLiveAtomicApply.ts
+@@ -32,6 +32,9 @@
+ 
+ export interface AtomicBuyInput {
+   side: "buy";
++  cumulativeCostBasisFeeUsd?: number;
++  deltaCostBasisFeeUsd?: number;
++  deltaNetQty?: number;
+   cumulativeFilledQty: number;
+   cumulativeNetFilledQty: number;
+   cumulativeGrossValueUsd: number;
+@@ -61,6 +64,8 @@
+   feeUsd: number | null;
+   dustRemainderQty?: number;
+   effect: AtomicSellInput | AtomicBuyInput;
++  feeEvidence?: any[];
++  validationIssues?: string[];
+ }
+ 
+ export type DurableSellSettlement =
+@@ -210,6 +215,7 @@
+     : 0;
+   const accountedQty = Math.max(previouslyAppliedQty, externallyAccountedQty, initialFloor);
+   const qtyToApply = Math.max(0, e.cumulativeFilledQty - accountedQty);
++  if (accountedQty > previouslyAppliedQty + 1e-12) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+   if (qtyToApply <= 1e-12) return null;
+ 
+   const grossValue = e.deltaQty > 0
+@@ -217,12 +223,19 @@
+     : qtyToApply * e.averagePrice;
+   const feesUsd = e.deltaQty > 0 ? e.deltaFeesUsd * (qtyToApply / e.deltaQty) : 0;
+ 
+-  const positionQtyToApply = qtyToApply * netRatio;
++  const fee = e.deltaCostBasisFeeUsd;
++  const netDelta = e.deltaNetQty;
++  if (typeof fee !== "number" || !Number.isFinite(fee) || fee < 0
++    || typeof netDelta !== "number" || !Number.isFinite(netDelta) || netDelta < 0 || !(e.deltaQty > 0)) {
++    throw new Error("IDCA_FEE_COST_BASIS_EVIDENCE_REQUIRED");
++  }
++  const costBasisFeeUsd = fee * qtyToApply / e.deltaQty;
++  const positionQtyToApply = netDelta * qtyToApply / e.deltaQty;
+   const oldQty = Math.max(0, cycleQty);
+   const oldCapital = Math.max(0, num(cycle.capital_used_usd ?? cycle.capitalUsedUsd));
+   const oldCostBasis = Math.max(0, num(cycle.total_cost_basis_usd ?? cycle.totalCostBasisUsd ?? cycle.capital_used_usd ?? cycle.capitalUsedUsd));
+   const newQty = oldQty + positionQtyToApply;
+-  const newCapital = oldCapital + grossValue;
++  const newCapital = oldCapital + grossValue + costBasisFeeUsd;
+   const newAvg = newQty > 0 ? newCapital / newQty : 0;
+   const isBaseBuy = isInitialLike;
+   const shouldIncrementBuyCount = e.terminal && !isBaseBuy;
+@@ -231,7 +244,7 @@
+   const cyclePatch: Record<string, unknown> = {
+     total_quantity: newQty.toFixed(8),
+     capital_used_usd: newCapital.toFixed(2),
+-    total_cost_basis_usd: (oldCostBasis + grossValue).toFixed(2),
++    total_cost_basis_usd: (oldCostBasis + grossValue + costBasisFeeUsd).toFixed(2),
+     avg_entry_price: newAvg.toFixed(8),
+     buy_count: newBuyCount,
+     last_buy_at: new Date(),
+@@ -244,10 +257,10 @@
+     side: "buy",
+     price: e.averagePrice.toFixed(8),
+     quantity: qtyToApply.toFixed(8),
+-    gross_value_usd: Math.max(0, grossValue - feesUsd).toFixed(2),
++    gross_value_usd: grossValue.toFixed(2),
+     fees_usd: feesUsd.toFixed(4),
+     slippage_usd: "0",
+-    net_value_usd: grossValue.toFixed(2),
++    net_value_usd: (grossValue + costBasisFeeUsd).toFixed(2),
+     trigger_reason: e.triggerReason,
+     entry_source: isBaseBuy
+       ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : null)
+@@ -281,6 +294,11 @@
+     const intentRow = intentRes.rows?.[0];
+     if (!intentRow) throw new Error(`IDCA_INTENT_MISSING_IN_TX: ${params.clientOrderId}`);
+     const meta = decodeIntentMeta(intentRow.reason);
++    if (String(intentRow.exchange) !== "revolutx" || String(intentRow.pair) !== params.pair
++      || String(intentRow.lot_id) !== String(params.cycleId) || String(intentRow.side) !== params.effect.side
++      || !["live", "real"].includes(String(intentRow.execution_mode).toLowerCase())) {
++      throw new Error("IDCA_ATOMIC_INTENT_SCOPE_MISMATCH");
++    }
+     const priorFillIds = new Set<string>(meta.fillIds ?? []);
+     const unappliedFillIds = params.newFillIds.filter(id => !priorFillIds.has(id));
+     const appliedQtyPrev = Math.max(0, num(meta.appliedQty));
+@@ -308,6 +326,22 @@
+       const deltaGross = Math.max(0, se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd));
+       const deltaFees = Math.max(0, se.cumulativeFeesUsd - num(meta.appliedFeesUsd));
+       effect = { ...se, deltaQty, deltaGrossValueUsd: deltaGross, deltaFeesUsd: deltaFees, averagePrice: deltaQty > 1e-12 && deltaGross > 0 ? deltaGross / deltaQty : se.averagePrice };
++    }
++    if (effect.side === "buy" && effect.cumulativeFilledQty > 0) {
++      const be = effect as AtomicBuyInput;
++      const cumulativeFee = be.cumulativeCostBasisFeeUsd;
++      if (typeof cumulativeFee !== "number" || !Number.isFinite(cumulativeFee) || cumulativeFee < 0) throw new Error("IDCA_FEE_COST_BASIS_EVIDENCE_REQUIRED");
++      if (appliedQtyPrev > 0 && (!Number.isFinite(meta.appliedCostBasisFeeUsd) || !Number.isFinite(meta.appliedNetQty))) throw new Error("IDCA_LEGACY_FEE_EVIDENCE_REQUIRED");
++      const deltaQty = be.cumulativeFilledQty - appliedQtyPrev;
++      const deltaGross = be.cumulativeGrossValueUsd - num(meta.appliedGrossUsd);
++      const deltaFee = be.cumulativeFeesUsd - num(meta.appliedFeesUsd);
++      const deltaCostFee = cumulativeFee - num(meta.appliedCostBasisFeeUsd);
++      const deltaNet = be.cumulativeNetFilledQty - num(meta.appliedNetQty);
++      if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => !Number.isFinite(v) || v < -1e-10)) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
++      if (deltaQty <= 1e-12 && [deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10)) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
++      effect = { ...be, deltaQty: Math.max(0, deltaQty), deltaGrossValueUsd: Math.max(0, deltaGross), deltaFeesUsd: Math.max(0, deltaFee),
++        deltaCostBasisFeeUsd: Math.max(0, deltaCostFee), deltaNetQty: Math.max(0, deltaNet),
++        averagePrice: deltaQty > 1e-12 ? deltaGross / deltaQty : be.averagePrice };
+     }
+     const hasNewFills = unappliedFillIds.length > 0 && (effect.side === "sell" ? effect.deltaQty > 1e-12 : true);
+ 
+@@ -407,8 +441,15 @@
+       appliedQty: newAppliedQty,
+       appliedGrossUsd: newAppliedGross,
+       appliedFeesUsd: newAppliedFees,
++      appliedCostBasisFeeUsd: appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd,
++      appliedNetQty: appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty,
++      observedFeeEvidence: params.feeEvidence ?? [],
++      appliedFeeEvidence: appliedNow ? [...(meta.appliedFeeEvidence ?? []), ...(params.feeEvidence ?? []).filter(e => !priorFillIds.has(e.id))] : meta.appliedFeeEvidence ?? [],
++      accountingValidationIssues: params.validationIssues ?? [],
+       ...(params.dustRemainderQty != null && params.dustRemainderQty > 0 ? { dustRemainderQty: params.dustRemainderQty } : {}),
+-      ...(params.terminal ? { applied: true } : {}),
++      applied: params.terminal && !(params.validationIssues?.length)
++        && ((["rejected", "expired"].includes(params.newStatus) && !(Number(params.fillVolume) > 0))
++          || (Number(params.fillVolume) > 0 && newAppliedQty >= Number(params.fillVolume) - 1e-12)),
+     };
+     await tx.execute(sql`UPDATE order_intents SET status=${params.newStatus}, exchange_order_id=COALESCE(${params.exchangeOrderId}, exchange_order_id), reason=${encodeIntentMeta(newMeta)}, fill_price=${params.fillPrice}, fill_volume=${params.fillVolume}, fee_usd=${params.feeUsd}, updated_at=NOW() WHERE client_order_id=${params.clientOrderId} AND engine_owner='IDCA'`);
+ 
+--- a/server/services/institutionalDca/IdcaLiveOrderReconciler.ts
++++ b/server/services/institutionalDca/IdcaLiveOrderReconciler.ts
+@@ -221,25 +221,34 @@
+   return issues;
+ }
+ 
+-function aggregateFills(fills: any[], requestedQty: number) {
++function aggregateFills(fills: any[], requestedQty: number, pair = "") {
+   const seen = new Set<string>();
+-  let qty = 0, quote = 0, fees = 0, feeSeen = false;
+-  const ids: string[] = [];
+-  const entries: Array<{ id: string; qty: number; price: number; fee: number }> = [];
++  let qty = 0, quote = 0, fees = 0, quoteFeesUsd = 0, baseFeesQty = 0;
++  const ids: string[] = [], entries: any[] = [], feeIssues: string[] = [];
++  const [base, quoteAsset] = pair.replace("-", "/").toUpperCase().split("/");
+   for (const f of fills ?? []) {
+-    const id = String(f.fill_id ?? f.id ?? `${f.order_id}-${f.created_at}-${f.price}-${f.quantity}`);
++    const id = String(f.fill_id ?? f.id ?? "");
+     if (seen.has(id)) continue;
+     seen.add(id); ids.push(id);
+-    const q = parseFloat(String(f.quantity ?? f.qty ?? f.size ?? 0));
+-    const p = parseFloat(String(f.price ?? 0));
++    const q = Number(f.quantity ?? f.qty ?? f.size), price = Number(f.price);
+     if (!(q > 0)) continue;
+-    const feeRaw = parseFloat(String(f.fee ?? f.commission ?? NaN));
+-    const fee = Number.isFinite(feeRaw) ? feeRaw : 0;
+-    qty += q; quote += q * p;
+-    if (Number.isFinite(feeRaw) && feeRaw !== 0) { fees += fee; feeSeen = true; }
+-    entries.push({ id, qty, price: p, fee });
+-  }
+-  return { qty, avgPrice: qty > 0 ? quote / qty : 0, grossValueUsd: quote, fees, feeSeen, ids, entries };
++    qty += q; quote += q * price;
++    const value = f.fee ?? f.commission;
++    const fee = ["number", "string"].includes(typeof value) && String(value).trim() ? Number(value) : NaN;
++    const asset = typeof f.fee_asset === "string" ? f.fee_asset.toUpperCase() : null;
++    if (quoteAsset !== "USD") feeIssues.push("quote_conversion_evidence_required");
++    if (f.fee_evidence !== "venue_amount" || !Number.isFinite(fee)) feeIssues.push("fee_amount_evidence_missing");
++    else if (fee < 0) feeIssues.push("fee_rebate_requires_durable_adjustment");
++    else if (fee === 0) { }
++    else if (asset === "USD") { quoteFeesUsd += fee; fees += fee; }
++    else if (asset === base && quoteAsset === "USD") { baseFeesQty += fee; fees += fee * price; }
++    else feeIssues.push("fee_currency_conversion_evidence_required");
++    entries.push({ id, qty: q, price, fee: Number.isFinite(fee) ? fee : null, feeAsset: asset,
++      feeEvidence: f.fee_evidence ?? "missing", valuation: asset === base ? "same_fill_price_usd" : asset === "USD" || fee === 0 ? "quote_usd_or_zero" : "unknown" });
++  }
++  if (baseFeesQty > qty) feeIssues.push("base_fee_exceeds_executed_quantity");
++  return { qty, avgPrice: qty > 0 ? quote / qty : 0, grossValueUsd: quote, fees, quoteFeesUsd, baseFeesQty,
++    feeSeen: entries.length > 0 && feeIssues.length === 0, feeIssues: [...new Set(feeIssues)], ids, entries };
+ }
+ 
+ function terminalStateFor(status: string, qty: number, requested: number): IdcaIntentState {
+@@ -265,6 +274,7 @@
+   let fills: any[] = [];
+   let fillsFetchFailed = false;
+   try { fills = await venue.getFills({ orderId: intent.exchangeOrderId || order?.id, symbol: intent.pair, limit: 100, strict: true } as any); } catch { fills = []; fillsFetchFailed = true; }
++  const rawVenueFillCount = (fills ?? []).length;
+   const meta = decodeReason(intent.reason);
+   const orderRef = String(intent.exchangeOrderId || order?.id || "");
+   const venueClientOrderId = meta.venueClientOrderId ?? "";
+@@ -285,8 +295,8 @@
+   }
+ 
+   const FILLS_PAGE_LIMIT = 100;
+-  const rawFillCount = (fills ?? []).length;
+-  const agg = aggregateFills(fills, requestedQty);
++  const rawFillCount = rawVenueFillCount;
++  const agg = aggregateFills(fills, requestedQty, intent.pair);
+   let qty = agg.qty, avg = agg.avgPrice, fees = agg.fees, feeSource: ReconciledOutcome["feeSource"] = agg.feeSeen ? "venue" : "none";
+   const status0 = String(order?.status ?? "UNKNOWN");
+   const validationIssues = validateFillAggregation(fills, intent.pair, requestedQty, agg.qty, FILLS_PAGE_LIMIT, rawFillCount);
+@@ -301,13 +311,26 @@
+   if (fillsFetchFailed && (orderClaimsQty > 0 || TERMINAL_ANY.has(status0))) {
+     validationIssues.push({ code: "fills_evidence_unavailable", detail: "consulta de fills fallo; no se puede corroborar la ejecucion" });
+   }
+-  if (!feeSource || feeSource === "none") {
+-    if (qty > 0) { fees = qty * avg * 0.0009; feeSource = "estimated_preset"; } else feeSource = "none";
++  for (const code of agg.feeIssues) validationIssues.push({ code, detail: "Fee evidence is incomplete; accounting remains pending" });
++  const previousMeta = meta as any;
++  if (intent.side === "sell" && agg.baseFeesQty > 0) validationIssues.push({ code: "sell_base_fee_inventory_adjustment_required", detail: "No quote-fee substitution" });
++  if (qty > 0 && !(store instanceof DrizzleIdcaIntentStore)) validationIssues.push({ code: "durable_accounting_store_required", detail: "No financial memory fallback" });
++  const appliedEvidence = previousMeta.appliedFeeEvidence ?? [];
++  for (const old of appliedEvidence) {
++    const observed = agg.entries.find(e => e.id === old.id);
++    if (observed && ["qty", "price", "fee", "feeAsset"].some(key => observed[key] !== old[key])) {
++      validationIssues.push({ code: "applied_fill_revision_requires_durable_adjustment", detail: String(old.id) });
++    }
++  }
++  if ((meta.appliedQty ?? 0) > 0 && (!Number.isFinite(previousMeta.appliedCostBasisFeeUsd) || !Number.isFinite(previousMeta.appliedNetQty))) {
++    validationIssues.push({ code: "legacy_fee_evidence_required", detail: "No reconstruction of historical fee basis" });
++  }
++  if (qty > 0 && qty <= (meta.appliedQty ?? 0) + 1e-12 && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10) {
++    validationIssues.push({ code: "late_fee_adjustment_ledger_required", detail: "Quantity unchanged; applied fee markers remain unchanged" });
+   }
+   const status = status0;
+   const grossFilledQty = qty;
+-  const baseFeeEstimated = intent.side === "buy" && feeSource === "estimated_preset";
+-  const netFilledQty = baseFeeEstimated ? qty * (1 - 0.0009) : qty;
++  const netFilledQty = intent.side === "buy" ? Math.max(0, qty - agg.baseFeesQty) : qty;
+   let state: IdcaIntentState;
+   if (qty > 0 && !(avg > 0)) state = "uncertain";
+   else if (TERMINAL_ANY.has(status.toUpperCase())) state = terminalStateFor(status, qty, requestedQty);
+@@ -335,8 +358,6 @@
+     deltaFilledQty = 0;
+     deltaGrossValueUsd = 0;
+     deltaFeesUsd = 0;
+-  } else if (feeSource === "estimated_preset" && deltaFeesUsd <= 0) {
+-    deltaFeesUsd = deltaGrossValueUsd * 0.0009;
+   }
+   const remainingQty = Math.max(0, requestedQty - qty);
+   const alreadyApplied = meta.applied === true;
+@@ -352,6 +373,7 @@
+ 
+   const atomicStore = store instanceof DrizzleIdcaIntentStore;
+   let atomicResidualQty: number | undefined;
++  let appliedThisPass = false;
+   let sellSettlement: DurableSellSettlement = { kind: "indeterminate", reason: "no_atomic_evidence" };
+   if (intent.side === "buy" && ["partial", "filled"].includes(state) && deltaFilledQty > 1e-12 && !alreadyApplied && !options.deferBuyAccounting && !atomicStore) {
+     await applyReconciledBuyEffect({
+@@ -400,7 +422,7 @@
+     fillPrice: qty > 0 ? avg : null,
+     fillVolume: Math.max(intent.fillVolume ?? 0, qty),
+     feeUsd: Math.max(intent.feeUsd ?? 0, qty > 0 ? fees : 0),
+-    reason: encodeReason({ ...meta, fillIds: mergedIds, appliedQty: Math.max(appliedQty, qty), appliedGrossUsd: Math.max(appliedGross, cumulativeGrossValueUsd), appliedFeesUsd: Math.max(appliedFees, fees), ...(terminalDustRemainder > 0 ? { dustRemainderQty: terminalDustRemainder } : {}), ...(terminal ? { applied: true } : {}) }),
++    reason: encodeReason({ ...meta, accountingValidationIssues: validationIssues.map(i => i.code) } as any),
+   };
+   if (atomicStore) {
+     // Atomic path: accounting order + cycle update + intent meta in ONE tx.
+@@ -419,7 +441,7 @@
+     const cumFees = accountingWarranted ? fees : 0;
+     const effect = intent.side === "sell"
+       ? { side: "sell", cumulativeFilledQty: cumQty, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, closePosition: state === "filled" && meta.closePosition === true, closeReason: meta.closeReason ?? meta.reason ?? "reconciled_sell", ...effectBase }
+-      : { side: "buy", cumulativeFilledQty: cumQty, cumulativeNetFilledQty: accountingWarranted ? netFilledQty : 0, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, terminal, entrySource: meta.entrySource ?? null, ...effectBase };
++      : { side: "buy", cumulativeCostBasisFeeUsd: accountingWarranted ? agg.quoteFeesUsd : 0, cumulativeFilledQty: cumQty, cumulativeNetFilledQty: accountingWarranted ? netFilledQty : 0, cumulativeGrossValueUsd: cumGross, cumulativeFeesUsd: cumFees, deltaQty: deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd, terminal, entrySource: meta.entrySource ?? null, ...effectBase };
+     let atomicResult: AtomicApplyResult | null = null;
+     try {
+       atomicResult = await applyReconciledOutcomeAtomic({
+@@ -437,7 +459,10 @@
+         feeUsd: Math.max(intent.feeUsd ?? 0, qty > 0 ? fees : 0),
+         dustRemainderQty: terminalDustRemainder > 0 ? terminalDustRemainder : undefined,
+         effect: effect as any,
++        feeEvidence: agg.entries,
++        validationIssues: validationIssues.map(i => i.code),
+       });
++      appliedThisPass = atomicResult.applied;
+       sellSettlement = atomicResult.sellSettlement ?? sellSettlement;
+       atomicResidualQty = sellSettlement.kind !== "indeterminate" ? sellSettlement.residualQty : undefined;
+       if (atomicResult.applied && atomicResult.residualQty != null && atomicResult.residualQty > 1e-8) {
+@@ -474,7 +499,7 @@
+   }
+   return {
+     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
+-    intent: updated, newlyAppliedFillIds: newIds, alreadyApplied,
++    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated, newlyAppliedFillIds: appliedThisPass ? newIds : [], alreadyApplied,
+     deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd,
+     residualQty: atomicResidualQty,
+     residualUnknown,
+--- a/server/services/exchanges/RevolutXService.ts
++++ b/server/services/exchanges/RevolutXService.ts
+@@ -172,6 +172,17 @@
+     quantityPrecision: decimalPrecisionPure(raw.base_step),
+     status: raw.status, region, source, fetchedAt, expiresAt, verified: true, reasonCode: null,
+   };
++}
++
++
++export function readStrictFillFee(raw: any): { fee?: number; fee_asset?: string; fee_evidence: string } {
++  const value = raw.fee ?? raw.commission;
++  const missing = value == null || (typeof value === "string" && !value.trim());
++  const validType = ["number", "string"].includes(typeof value);
++  const amount = missing ? undefined : validType ? Number(value) : NaN;
++  const asset = raw.fee_currency ?? raw.fee_asset ?? raw.feeCurrency;
++  return { fee: amount, fee_asset: typeof asset === "string" ? asset.trim().toUpperCase() || undefined : undefined,
++    fee_evidence: missing ? "missing" : Number.isFinite(amount) ? "venue_amount" : "invalid" };
+ }
+ 
+ export class RevolutXService implements IExchangeService {
+@@ -1315,6 +1326,8 @@
+     price: number;
+     quantity: number;
+     fee?: number;
++    fee_asset?: string;
++    fee_evidence?: string;
+     created_at: string;
+   }>> {
+     if (!this.initialized) throw new Error('Revolut X client not initialized');
+@@ -1333,6 +1346,8 @@
+       price: number;
+       quantity: number;
+       fee?: number;
++      fee_asset?: string;
++      fee_evidence?: string;
+       created_at: string;
+     }>> => {
+       const path = '/api/1.0/fills';
+@@ -1373,7 +1388,7 @@
+           side: f.side || '',
+           price: parseFloat(f.price || '0'),
+           quantity: parseFloat(f.quantity || f.amount || f.size || '0'),
+-          fee: parseFloat(f.fee || f.commission || '0'),
++          ...(params?.strict ? readStrictFillFee(f) : { fee: parseFloat(f.fee || f.commission || '0') }),
+           created_at: f.created_at || f.timestamp || new Date().toISOString(),
+         }));
+       } catch (error: any) {
+@@ -1423,7 +1438,7 @@
+             side: t?.side || t?.type || '',
+             price: parseFloat(t?.p ?? t?.price ?? '0'),
+             quantity: parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),
+-            fee: parseFloat(t?.fee ?? t?.commission ?? '0'),
++            ...(params?.strict ? readStrictFillFee(t) : { fee: parseFloat(t?.fee ?? t?.commission ?? '0') }),
+             created_at: createdAtIso,
+           };
+         });
+@@ -1438,6 +1453,7 @@
+     if (params?.orderId) {
+       const order = await this.getOrder(params.orderId);
+       if (order && order.filledSize && order.filledSize > 0) {
++        if (params?.strict) throw new Error("REVOLUTX_STRICT_SYNTHETIC_FILL_FORBIDDEN");
+         // Order has fills - construct a synthetic fill from order data
+         return [{
+           fill_id: `${params.orderId}-fill`,

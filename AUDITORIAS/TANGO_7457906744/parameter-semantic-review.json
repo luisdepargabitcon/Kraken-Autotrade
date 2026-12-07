@@ -1,0 +1,794 @@
+{
+  "schemaOnly": true,
+  "schemaGitHead": "4392aab607b820205da0e42eff45b1806077a290",
+  "cacheSha256": "24d1b1f68dba5d29affdc6d1585410fd766d702611649d43f9d9370ec7e799ad",
+  "fields": [
+    {
+      "field": "id",
+      "schemaType": "serial",
+      "schemaDefault": null,
+      "staticReferences": 511,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "enabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 40,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "mode",
+      "schemaType": "text",
+      "schemaDefault": "\"disabled\"",
+      "staticReferences": 188,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "allocatedCapitalUsd",
+      "schemaType": "decimal",
+      "schemaDefault": "\"1000.00\"",
+      "staticReferences": 13,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "protectPrincipal",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "reinvestMode",
+      "schemaType": "text",
+      "schemaDefault": "\"none\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxModuleExposurePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"80.00\"",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxAssetExposurePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"50.00\"",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxModuleDrawdownPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"15.00\"",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxCombinedBtcExposurePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"40.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxCombinedEthExposurePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"30.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "blockOnBreakdown",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "blockOnHighSpread",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "blockOnSellPressure",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "schedulerIntervalSeconds",
+      "schemaType": "integer",
+      "schemaDefault": "60",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "schedulerIdleSeconds",
+      "schemaType": "integer",
+      "schemaDefault": "900",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "schedulerActiveSeconds",
+      "schemaType": "integer",
+      "schemaDefault": "300",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "schedulerProtectedSeconds",
+      "schemaType": "integer",
+      "schemaDefault": "120",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "localHighLookbackMinutes",
+      "schemaType": "integer",
+      "schemaDefault": "1440",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "smartModeEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "volatilityTrailingEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 6,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "adaptiveTpEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "adaptivePositionSizingEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "btcMarketGateForEthEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "learningWindowCycles",
+      "schemaType": "integer",
+      "schemaDefault": "20",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "learningAutoApply",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "minTrailingPctBtc",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.50\"",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxTrailingPctBtc",
+      "schemaType": "decimal",
+      "schemaDefault": "\"2.50\"",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "minTrailingPctEth",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.80\"",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxTrailingPctEth",
+      "schemaType": "decimal",
+      "schemaDefault": "\"3.50\"",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "minTpPctBtc",
+      "schemaType": "decimal",
+      "schemaDefault": "\"2.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxTpPctBtc",
+      "schemaType": "decimal",
+      "schemaDefault": "\"6.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "minTpPctEth",
+      "schemaType": "decimal",
+      "schemaDefault": "\"2.50\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxTpPctEth",
+      "schemaType": "decimal",
+      "schemaDefault": "\"8.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "marketScoreWeightsJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "{\n    ema20_distance: 15, ema50_distance: 10, ema20_slope: 10, ema50_slope: 10,\n    rsi: 15, relative_volume: 10, drawdown_from_high: 15, btc_condition: 15,\n  }",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "partialTpMinPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"20.00\"",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "partialTpMaxPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"50.00\"",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "simulationInitialBalanceUsd",
+      "schemaType": "decimal",
+      "schemaDefault": "\"10000.00\"",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "simulationFeePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.400\"",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "simulationSlippagePct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.100\"",
+      "staticReferences": 13,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "simulationTelegramEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "eventRetentionDays",
+      "schemaType": "integer",
+      "schemaDefault": "90",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "orderArchiveDays",
+      "schemaType": "integer",
+      "schemaDefault": "180",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 6,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramChatId",
+      "schemaType": "text",
+      "schemaDefault": null,
+      "staticReferences": 17,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramThreadId",
+      "schemaType": "text",
+      "schemaDefault": null,
+      "staticReferences": 43,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramSummaryMode",
+      "schemaType": "text",
+      "schemaDefault": "\"compact\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramCooldownSeconds",
+      "schemaType": "integer",
+      "schemaDefault": "30",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramAlertTogglesJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "{\n    cycle_started: true, base_buy_executed: true, safety_buy_executed: true,\n    buy_blocked: true, tp_armed: true, partial_sell_executed: true,\n    trailing_updated: false, trailing_exit: true, breakeven_exit: true,\n    cycle_closed: true, daily_summary: true, critical_error: true,\n    smart_adjustment_applied: true, simulation_alerts_enabled: true,\n  }",
+      "staticReferences": 5,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "dynamicTpConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "{\n    baseTpPctBtc: 4.0, baseTpPctEth: 5.0,\n    reductionPerExtraBuyMain: 0.3, reductionPerExtraBuyPlus: 0.2,\n    weakReboundReductionMain: 0.5, weakReboundReductionPlus: 0.3,\n    strongReboundBonusMain: 0.3, strongReboundBonusPlus: 0.2,\n    highVolatilityAdjustMain: 0.3, highVolatilityAdjustPlus: 0.2,\n    lowVolatilityAdjustMain: -0.2, lowVolatilityAdjustPlus: -0.1,\n    mainMinTpPctBtc: 2.0, mainMaxTpPctBtc: 6.0,\n    mainMinTpPctEth: 2.5, mainMaxTpPctEth: 8.0,\n    plusMinTpPctBtc: 2.5, plusMaxTpPctBtc: 5.0,\n    plusMinTpPctEth: 3.0, plusMaxTpPctEth: 6.0,\n  }",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "plusConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "{\n    enabled: false, maxPlusCyclesPerMain: 2, maxPlusEntries: 3,\n    capitalAllocationPct: 15, activationExtraDipPct: 4.0,\n    requireMainExhausted: true, requireReboundConfirmation: true,\n    cooldownMinutesBetweenBuys: 60, autoCloseIfMainClosed: true,\n    maxExposurePctPerAsset: 20, entryDipSteps: [2.0, 3.5, 5.0],\n    entrySizingMode: \"fixed\", baseTpPctBtc: 4.0, baseTpPctEth: 4.5,\n    trailingPctBtc: 1.0, trailingPctEth: 1.2,\n  }",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "recoveryConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "{\n    enabled: false, activationDrawdownPct: 25, maxRecoveryCyclesPerMain: 1,\n    maxTotalCyclesPerPair: 3, maxPairExposurePct: 40, capitalAllocationPct: 10,\n    maxRecoveryCapitalUsd: 500, cooldownMinutesAfterMainBuy: 120,\n    cooldownMinutesBetweenRecovery: 360, minMarketScoreForRecovery: 40,\n    requireReboundConfirmation: true, recoveryTpPctBtc: 2.5, recoveryTpPctEth: 3.0,\n    maxRecoveryEntries: 2, recoveryEntryDipSteps: [2.0, 4.0],\n    recoveryTrailingPctBtc: 0.8, recoveryTrailingPctEth: 1.0,\n    autoCloseIfMainClosed: true, autoCloseIfMainRecovers: false,\n    maxRecoveryDurationHours: 168,\n  }",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "entryUiJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "telegramUiJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "executionFeesJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "idcaDynamicAnchorEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "idcaDynamicAnchorFallbackToLegacy",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "idcaDynamicAnchorEmergencyDisable",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "createdAt",
+      "schemaType": "timestamp",
+      "schemaDefault": "CURRENT_TIMESTAMP",
+      "staticReferences": 22,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "updatedAt",
+      "schemaType": "timestamp",
+      "schemaDefault": "CURRENT_TIMESTAMP",
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "id",
+      "schemaType": "serial",
+      "schemaDefault": null,
+      "staticReferences": 511,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "pair",
+      "schemaType": "text",
+      "schemaDefault": null,
+      "staticReferences": 412,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "enabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 40,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "minDipPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"2.00\"",
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "dipReference",
+      "schemaType": "text",
+      "schemaDefault": "\"hybrid\"",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "requireReboundConfirmation",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 13,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "reboundMinPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.30\"",
+      "staticReferences": 12,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "trailingBuyEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "vwapEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 18,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "vwapDynamicSafetyEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "safetyOrdersJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "[\n    { dipPct: 2.0, sizePctOfAssetBudget: 25 },\n    { dipPct: 4.0, sizePctOfAssetBudget: 25 },\n    { dipPct: 6.0, sizePctOfAssetBudget: 25 },\n    { dipPct: 8.0, sizePctOfAssetBudget: 25 },\n  ]",
+      "staticReferences": 26,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxSafetyOrders",
+      "schemaType": "integer",
+      "schemaDefault": "4",
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "ladderAtrpConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 16,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "ladderAtrpEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "false",
+      "staticReferences": 17,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "trailingBuyLevel1ConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "dynamicDistanceConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": null,
+      "staticReferences": 12,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "dynamicReboundConfigJson",
+      "schemaType": "jsonb",
+      "schemaDefault": "\"{}\"",
+      "staticReferences": 3,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "entryMode",
+      "schemaType": "text",
+      "schemaDefault": "\"assisted_entry\"",
+      "staticReferences": 15,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "takeProfitPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"4.00\"",
+      "staticReferences": 18,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "dynamicTakeProfit",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "trailingPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"1.20\"",
+      "staticReferences": 25,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "partialTakeProfitPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"30.00\"",
+      "staticReferences": 0,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "breakevenEnabled",
+      "schemaType": "boolean",
+      "schemaDefault": "true",
+      "staticReferences": 2,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "protectionActivationPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"1.00\"",
+      "staticReferences": 17,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "beNetBufferPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"0.30\"",
+      "staticReferences": 8,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "trailingActivationPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"3.50\"",
+      "staticReferences": 23,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "trailingMarginPct",
+      "schemaType": "decimal",
+      "schemaDefault": "\"1.50\"",
+      "staticReferences": 25,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "cooldownMinutesBetweenBuys",
+      "schemaType": "integer",
+      "schemaDefault": "180",
+      "staticReferences": 4,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "maxCycleDurationHours",
+      "schemaType": "integer",
+      "schemaDefault": "720",
+      "staticReferences": 1,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "createdAt",
+      "schemaType": "timestamp",
+      "schemaDefault": "CURRENT_TIMESTAMP",
+      "staticReferences": 22,
+      "classification": "Not yet effective; static discovery only"
+    },
+    {
+      "field": "updatedAt",
+      "schemaType": "timestamp",
+      "schemaDefault": "CURRENT_TIMESTAMP",
+      "staticReferences": 7,
+      "classification": "Not yet effective; static discovery only"
+    }
+  ],
+  "defaultObjects": [
+    {
+      "name": "DEFAULT_DYNAMIC_TP_CONFIG",
+      "source": "server/services/institutionalDca/IdcaEngine.ts:691",
+      "keys": [
+        "baseTpPctBtc",
+        "baseTpPctEth",
+        "reductionPerExtraBuyMain",
+        "reductionPerExtraBuyPlus",
+        "weakReboundReductionMain",
+        "weakReboundReductionPlus",
+        "strongReboundBonusMain",
+        "strongReboundBonusPlus",
+        "highVolatilityAdjustMain",
+        "highVolatilityAdjustPlus",
+        "lowVolatilityAdjustMain",
+        "lowVolatilityAdjustPlus",
+        "mainMinTpPctBtc",
+        "mainMaxTpPctBtc",
+        "mainMinTpPctEth",
+        "mainMaxTpPctEth",
+        "plusMinTpPctBtc",
+        "plusMaxTpPctBtc",
+        "plusMinTpPctEth",
+        "plusMaxTpPctEth"
+      ]
+    },
+    {
+      "name": "DEFAULT_PLUS_CONFIG",
+      "source": "server/services/institutionalDca/IdcaEngine.ts:6427",
+      "keys": [
+        "enabled",
+        "maxPlusCyclesPerMain",
+        "maxPlusEntries",
+        "capitalAllocationPct",
+        "activationExtraDipPct",
+        "requireMainExhausted",
+        "requireReboundConfirmation",
+        "cooldownMinutesBetweenBuys",
+        "autoCloseIfMainClosed",
+        "maxExposurePctPerAsset",
+        "entryDipSteps",
+        "entrySizingMode",
+        "baseTpPctBtc",
+        "baseTpPctEth",
+        "trailingPctBtc",
+        "trailingPctEth"
+      ]
+    },
+    {
+      "name": "DEFAULT_RECOVERY_CONFIG",
+      "source": "server/services/institutionalDca/IdcaEngine.ts:7719",
+      "keys": [
+        "enabled",
+        "activationDrawdownPct",
+        "maxRecoveryCyclesPerMain",
+        "maxTotalCyclesPerPair",
+        "maxPairExposurePct",
+        "capitalAllocationPct",
+        "maxRecoveryCapitalUsd",
+        "cooldownMinutesAfterMainBuy",
+        "cooldownMinutesBetweenRecovery",
+        "minMarketScoreForRecovery",
+        "requireReboundConfirmation",
+        "recoveryTpPctBtc",
+        "recoveryTpPctEth",
+        "maxRecoveryEntries",
+        "recoveryEntryDipSteps",
+        "recoveryTrailingPctBtc",
+        "recoveryTrailingPctEth",
+        "autoCloseIfMainClosed",
+        "autoCloseIfMainRecovers",
+        "maxRecoveryDurationHours"
+      ]
+    },
+    {
+      "name": "DEFAULT_HYBRID_CONFIG",
+      "source": "server/services/institutionalDca/IdcaHybridDecisionService.ts:100",
+      "keys": [
+        "profile",
+        "meanReversionEnabled",
+        "gridEnabled",
+        "dynamicVolatilityEnabled",
+        "bearTrendBlockEnabled",
+        "dataQualityBlockEnabled",
+        "executionScope",
+        "maxGridCapitalPctOfCycle",
+        "maxGridLevels",
+        "allowGridWithoutActiveCycle",
+        "doNotRewriteAnchor",
+        "gridCapitalPolicy",
+        "gridLevelPolicy",
+        "gridProfitPolicy"
+      ]
+    },
+    {
+      "name": "DEFAULT_ALERT_CONFIG",
+      "source": "server/services/institutionalDca/IdcaHybridDecisionService.ts:117",
+      "keys": [
+        "enabled",
+        "regimeChange",
+        "meanReversionAllowed",
+        "meanReversionBlocked",
+        "gridArmed",
+        "gridPaused",
+        "gridExecuted",
+        "dataQuality",
+        "dedupeMinutes",
+        "verbosity"
+      ]
+    },
+    {
+      "name": "DEFAULT_EXECUTION_FEES",
+      "source": "server/services/institutionalDca/IdcaRepository.ts:72",
+      "keys": [
+        "exchange",
+        "makerFeePct",
+        "takerFeePct",
+        "defaultFeeMode",
+        "includeEntryFeeInCostBasis",
+        "includeExitFeeInNetPnlEstimate",
+        "useRealFeesWhenAvailable"
+      ]
+    },
+    {
+      "name": "DEFAULT_OPTIONS",
+      "source": "server/services/institutionalDca/IdcaSellReconciliationMatcher.ts:62",
+      "keys": [
+        "quantityRelTolerancePct",
+        "quantityAbsStep",
+        "priceRelTolerancePct",
+        "timeWindowMs"
+      ]
+    },
+    {
+      "name": "DEFAULT_VISUAL",
+      "source": "client/src/components/idca/IdcaEventCards.tsx:769",
+      "keys": [
+        "icon",
+        "title",
+        "category",
+        "getHumanSummary",
+        "getActionText"
+      ]
+    }
+  ],
+  "semanticColumnsComplete": false,
+  "pendingSemanticColumns": [
+    "All 91 fields individually; names, static references, units, effective consumers, BTC/ETH and REAL/SHADOW applicability remain unresolved."
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "numTotalTestSuites": 2,
+  "numPassedTestSuites": 0,
+  "numFailedTestSuites": 2,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 18,
+  "numPassedTests": 0,
+  "numFailedTests": 4,
+  "numPendingTests": 14,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1796602421783,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Salidas: mounted real component saves one contractual PATCH without callback mutation",
+          "status": "skipped",
+          "title": "Salidas: mounted real component saves one contractual PATCH without callback mutation",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only P1-03 Salidas real: BTC 4.0 -> ETH 5.5 must reset draft",
+          "status": "failed",
+          "title": "P1-03 Salidas real: BTC 4.0 -> ETH 5.5 must reset draft",
+          "duration": 89.83320000000003,
+          "failureMessages": [
+            "TestingLibraryElementError: Unable to find an element with the text: 5.5%. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.\n\nIgnored nodes: comments, script, style\n\u001b[36m<body>\u001b[39m\n  \u001b[36m<div>\u001b[39m\n    \u001b[36m<div\u001b[39m\n      \u001b[33mclass\u001b[39m=\u001b[32m\"space-y-6\"\u001b[39m\n    \u001b[36m>\u001b[39m\n      \u001b[36m<div\u001b[39m\n        \u001b[33mclass\u001b[39m=\u001b[32m\"relative w-full rounded-lg border px-4 py-3 text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7 bg-background text-foreground\"\u001b[39m\n        \u001b[33mrole\u001b[39m=\u001b[32m\"alert\"\u001b[39m\n      \u001b[36m>\u001b[39m\n        \u001b[36m<svg\u001b[39m\n          \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n          \u001b[33mclass\u001b[39m=\u001b[32m\"lucide lucide-info h-4 w-4\"\u001b[39m\n          \u001b[33mfill\u001b[39m=\u001b[32m\"none\"\u001b[39m\n          \u001b[33mheight\u001b[39m=\u001b[32m\"24\"\u001b[39m\n          \u001b[33mstroke\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n          \u001b[33mstroke-linecap\u001b[39m=\u001b[32m\"round\"\u001b[39m\n          \u001b[33mstroke-linejoin\u001b[39m=\u001b[32m\"round\"\u001b[39m\n          \u001b[33mstroke-width\u001b[39m=\u001b[32m\"2\"\u001b[39m\n          \u001b[33mviewBox\u001b[39m=\u001b[32m\"0 0 24 24\"\u001b[39m\n          \u001b[33mwidth\u001b[39m=\u001b[32m\"24\"\u001b[39m\n          \u001b[33mxmlns\u001b[39m=\u001b[32m\"http://www.w3.org/2000/svg\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[36m<circle\u001b[39m\n            \u001b[33mcx\u001b[39m=\u001b[32m\"12\"\u001b[39m\n            \u001b[33mcy\u001b[39m=\u001b[32m\"12\"\u001b[39m\n            \u001b[33mr\u001b[39m=\u001b[32m\"10\"\u001b[39m\n          \u001b[36m/>\u001b[39m\n          \u001b[36m<path\u001b[39m\n            \u001b[33md\u001b[39m=\u001b[32m\"M12 16v-4\"\u001b[39m\n          \u001b[36m/>\u001b[39m\n          \u001b[36m<path\u001b[39m\n            \u001b[33md\u001b[39m=\u001b[32m\"M12 8h.01\"\u001b[39m\n          \u001b[36m/>\u001b[39m\n        \u001b[36m</svg>\u001b[39m\n        \u001b[36m<div\u001b[39m\n          \u001b[33mclass\u001b[39m=\u001b[32m\"text-sm [&_p]:leading-relaxed\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[0mEl estado activo de protecciones (BE armado, trailing activo, precio TP) se muestra en\u001b[0m\n          \u001b[0m \u001b[0m\n          \u001b[36m<strong>\u001b[39m\n            \u001b[0mCiclos abiertos\u001b[0m\n          \u001b[36m</strong>\u001b[39m\n          \u001b[0m para cada ciclo en tiempo real.\u001b[0m\n        \u001b[36m</div>\u001b[39m\n      \u001b[36m</div>\u001b[39m\n      \u001b[36m<div\u001b[39m\n        \u001b[33mclass\u001b[39m=\u001b[32m\"rounded-xl border bg-card text-card-foreground shadow\"\u001b[39m\n      \u001b[36m>\u001b[39m\n        \u001b[36m<div\u001b[39m\n          \u001b[33mclass\u001b[39m=\u001b[32m\"flex flex-col space-y-1.5 p-6\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[36m<div\u001b[39m\n            \u001b[33mclass\u001b[39m=\u001b[32m\"font-semibold leading-none tracking-tight flex items-center gap-2\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<svg\u001b[39m\n              \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"lucide lucide-triangle-alert h-5 w-5 text-red-500\"\u001b[39m\n              \u001b[33mfill\u001b[39m=\u001b[32m\"none\"\u001b[39m\n              \u001b[33mheight\u001b[39m=\u001b[32m\"24\"\u001b[39m\n              \u001b[33mstroke\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n              \u001b[33mstroke-linecap\u001b[39m=\u001b[32m\"round\"\u001b[39m\n              \u001b[33mstroke-linejoin\u001b[39m=\u001b[32m\"round\"\u001b[39m\n              \u001b[33mstroke-width\u001b[39m=\u001b[32m\"2\"\u001b[39m\n              \u001b[33mviewBox\u001b[39m=\u001b[32m\"0 0 24 24\"\u001b[39m\n              \u001b[33mwidth\u001b[39m=\u001b[32m\"24\"\u001b[39m\n              \u001b[33mxmlns\u001b[39m=\u001b[32m\"http://www.w3.org/2000/svg\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"M12 9v4\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"M12 17h.01\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n            \u001b[36m</svg>\u001b[39m\n            \u001b[0mFail-Safe (Protección extrema)\u001b[0m\n          \u001b[36m</div>\u001b[39m\n        \u001b[36m</div>\u001b[39m\n        \u001b[36m<div\u001b[39m\n          \u001b[33mclass\u001b[39m=\u001b[32m\"p-6 pt-0 space-y-3\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[36m<div\u001b[39m\n            \u001b[33mclass\u001b[39m=\u001b[32m\"flex items-center gap-3\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<div\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"w-2.5 h-2.5 rounded-full bg-green-500 flex-shrink-0\"\u001b[39m\n            \u001b[36m/>\u001b[39m\n            \u001b[36m<div>\u001b[39m\n              \u001b[36m<div\u001b[39m\n                \u001b[33mclass\u001b[39m=\u001b[32m\"font-medium text-sm\"\u001b[39m\n              \u001b[36m>\u001b[39m\n                \u001b[0mSiempre activado por seguridad\u001b[0m\n              \u001b[36m</div>\u001b[39m\n              \u001b[36m<div\u001b[39m\n                \u001b[33mclass\u001b[39m=\u001b[32m\"text-xs text-muted-foreground mt-0.5\"\u001b[39m\n              \u001b[36m>\u001b[39m\n                \u001b[0mEl Fail-Safe del motor IDCA está siempre activo. Los umbrales exactos están en backend y requieren migración DB para ser configurables desde UI.\u001b[0m\n              \u001b[36m</div>\u001b[39m\n            \u001b[36m</div>\u001b[39m\n          \u001b[36m</div>\u001b[39m\n          \u001b[36m<div\u001b[39m\n            \u001b[33mclass\u001b[39m=\u001b[32m\"relative w-full rounded-lg border px-4 text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7 text-foreground border-amber-500/30 bg-amber-500/5 py-2\"\u001b[39m\n            \u001b[33mrole\u001b[39m=\u001b[32m\"alert\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<svg\u001b[39m\n              \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"lucide lucide-triangle-alert h-3.5 w-3.5 text-amber-400\"\u001b[39m\n              \u001b[33mfill\u001b[39m=\u001b[32m\"none\"\u001b[39m\n              \u001b[33mheight\u001b[39m=\u001b[32m\"24\"\u001b[39m\n              \u001b[33mstroke\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n              \u001b[33mstroke-linecap\u001b[39m=\u001b[32m\"round\"\u001b[39m\n              \u001b[33mstroke-linejoin\u001b[39m=\u001b[32m\"round\"\u001b[39m\n              \u001b[33mstroke-width\u001b[39m=\u001b[32m\"2\"\u001b[39m\n              \u001b[33mviewBox\u001b[39m=\u001b[32m\"0 0 24 24\"\u001b[39m\n              \u001b[33mwidth\u001b[39m=\u001b[32m\"24\"\u001b[39m\n              \u001b[33mxmlns\u001b[39m=\u001b[32m\"http://www.w3.org/2000/svg\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"M12 9v4\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n              \u001b[36m<path\u001b[39m\n                \u001b[33md\u001b[39m=\u001b[32m\"M12 17h.01\"\u001b[39m\n              \u001b[36m/>\u001b[39m\n            \u001b[36m</svg>\u001b[39m\n            \u001b[36m<div\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"[&_p]:leading-relaxed text-xs text-amber-300\"\u001b[39m\n            \u001b[36m>\u001b[39m\n              \u001b[0mPendiente de implementación backend. No configurable actualmente desde esta pantalla.\u001b[0m\n            \u001b[36m</div>\u001b[39m\n          \u001b[36m</div>\u001b[39m\n        \u001b[36m</div>\u001b[39m\n      \u001b[36m</div>\u001b[39m\n      \u001b[36m<div\u001b[39m\n        \u001b[33mclass\u001b[39m=\u001b[32m\"rounded-xl border bg-card text-card-foreground shadow\"\u001b[39m\n        \u001b[33mid\u001b[39m=\u001b[32m\"idca-config-break-even\"\u001b[39m\n      \u001b[36m>\u001b[39m\n        \u001b[36m<div\u001b[39m\n          \u001b[33mclass\u001b[39m=\u001b[32m\"flex flex-col space-y-1.5 p-6\"\u001b[39m\n        \u001b[36m>\u001b[39m\n          \u001b[36m<div\u001b[39m\n            \u001b[33mclass\u001b[39m=\u001b[32m\"font-semibold leading-none tracking-tight flex items-center gap-2\"\u001b[39m\n          \u001b[36m>\u001b[39m\n            \u001b[36m<svg\u001b[39m\n              \u001b[33maria-hidden\u001b[39m=\u001b[32m\"true\"\u001b[39m\n              \u001b[33mclass\u001b[39m=\u001b[32m\"lucide lucide-shield h-5 w-5 text-blue-500\"\u001b[39m\n              \u001b[33mfill\u001b[39m=\u001b[32m\"none\"\u001b[39m\n              \u001b[33mheight\u001b[39m=\u001b[32m\"24\"\u001b[39m\n              \u001b[33mstroke\u001b[39m=\u001b[32m\"currentColor\"\u001b[39m\n              \u001b[33mstroke-l...\n    at Object.getElementError (C:\\Users\\JSLUI\\nexa-integral\\AUDITORIAS\\TANGO_7457906744\\test-env\\node_modules\\@testing-library\\dom\\dist\\config.js:37:19)\n    at C:\\Users\\JSLUI\\nexa-integral\\AUDITORIAS\\TANGO_7457906744\\test-env\\node_modules\\@testing-library\\dom\\dist\\query-helpers.js:76:38\n    at C:\\Users\\JSLUI\\nexa-integral\\AUDITORIAS\\TANGO_7457906744\\test-env\\node_modules\\@testing-library\\dom\\dist\\query-helpers.js:52:17\n    at C:\\Users\\JSLUI\\nexa-integral\\AUDITORIAS\\TANGO_7457906744\\test-env\\node_modules\\@testing-library\\dom\\dist\\query-helpers.js:95:19\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:105:19\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only P1-03 Avanzado real: BTC -> ETH -> BTC with dirty draft",
+          "status": "failed",
+          "title": "P1-03 Avanzado real: BTC -> ETH -> BTC with dirty draft",
+          "duration": 51.2833999999998,
+          "failureMessages": [
+            "AssertionError: expected '47' to be '90' // Object.is equality\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:112:72\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Entradas real: persisted profile/intensity must hydrate preview",
+          "status": "failed",
+          "title": "Entradas real: persisted profile/intensity must hydrate preview",
+          "duration": 123.28089999999975,
+          "failureMessages": [
+            "AssertionError: expected '/api/institutional-dca/ladder/preview…' to contain 'profile=conservative'\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:121:25\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Ejecucion real: zero taker fee must stay zero",
+          "status": "failed",
+          "title": "Ejecucion real: zero taker fee must stay zero",
+          "duration": 162.13189999999986,
+          "failureMessages": [
+            "AssertionError: expected 0.09 to be +0 // Object.is equality\n    at <repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx:131:63\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/test-env/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          ],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Exit modal real: single dialog and no mutation from inspection",
+          "status": "skipped",
+          "title": "Exit modal real: single dialog and no mutation from inspection",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Hybrid real: pair-specific query and no preset/mode write on mount",
+          "status": "skipped",
+          "title": "Hybrid real: pair-specific query and no preset/mode write on mount",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real: all seven top-level tabs mount read-only with real hooks",
+          "status": "skipped",
+          "title": "InstitutionalDca real: all seven top-level tabs mount read-only with real hooks",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Avanzado: dirty revision conflict prevents PATCH until explicit reload",
+          "status": "skipped",
+          "title": "Avanzado: dirty revision conflict prevents PATCH until explicit reload",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Salidas: deferred save cannot duplicate or change its captured pair",
+          "status": "skipped",
+          "title": "Salidas: deferred save cannot duplicate or change its captured pair",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Entradas: keyboard preview and pair round trip preserve isolated dirty drafts without PATCH",
+          "status": "skipped",
+          "title": "Entradas: keyboard preview and pair round trip preserve isolated dirty drafts without PATCH",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Avanzado: invalid value and unavailable source never send defaults",
+          "status": "skipped",
+          "title": "Avanzado: invalid value and unavailable source never send defaults",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real: five configuration sections and seven purchase subsections navigate without writes",
+          "status": "skipped",
+          "title": "InstitutionalDca real: five configuration sections and seven purchase subsections navigate without writes",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca real cycle: exit dialog is unique and closes without an instruction",
+          "status": "skipped",
+          "title": "InstitutionalDca real cycle: exit dialog is unique and closes without an instruction",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only InstitutionalDca legacy: cycle jump reaches all four actual adaptive tabs without writes",
+          "status": "skipped",
+          "title": "InstitutionalDca legacy: cycle jump reaches all four actual adaptive tabs without writes",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only CycleDetailRow Cerrar posición: confirmation must be unique and cancellation must not write",
+          "status": "skipped",
+          "title": "CycleDetailRow Cerrar posición: confirmation must be unique and cancellation must not write",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only CycleDetailRow Desactivar duración: confirmation must be unique and cancellation must not write",
+          "status": "skipped",
+          "title": "CycleDetailRow Desactivar duración: confirmation must be unique and cancellation must not write",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        },
+        {
+          "ancestorTitles": [
+            "TANGO real components and real hooks, fixture transport only"
+          ],
+          "fullName": "TANGO real components and real hooks, fixture transport only Transport refuses every non-fixture origin",
+          "status": "skipped",
+          "title": "Transport refuses every non-fixture origin",
+          "failureMessages": [],
+          "meta": {},
+          "tags": []
+        }
+      ],
+      "startTime": 1796602424807,
+      "endTime": 1796602425234.1318,
+      "status": "failed",
+      "message": "",
+      "name": "<repo>/AUDITORIAS/TANGO_7457906744/harness/components.test.tsx"
+    }
+  ]
+}

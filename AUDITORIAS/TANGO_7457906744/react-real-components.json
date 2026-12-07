@@ -17,5 +17,5 @@
   "expectedStatus": 0,
   "error": null,
   "stdout": "JSON report written to <repo>/AUDITORIAS/TANGO_7457906744/harness-results.json\n",
-  "stderr": ""
+  "stderr": "[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`\n"
 }

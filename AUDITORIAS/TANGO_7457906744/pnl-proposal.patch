@@ -1,0 +1,137 @@
+--- a/shared/idcaCyclePnl.ts
++++ b/shared/idcaCyclePnl.ts
+@@ -39,6 +39,16 @@
+ export interface IdcaCyclePnlOrder {
+   side?: string;
+   status?: string;
++  executionStatus?: string;
++  execution_status?: string;
++  executionEvidence?: string;
++  costBasisFeeUsd?: number | string | null;
++  grossValueUsd?: number | string | null;
++  netValueUsd?: number | string | null;
++  grossBaseQty?: number | string | null;
++  netBaseQty?: number | string | null;
++  gross_base_qty?: number | string | null;
++  net_base_qty?: number | string | null;
+   type?: string;
+   order_type?: string;
+   reason?: string;
+@@ -82,6 +92,7 @@
+   avgEntryPrice?: number | string | null;
+   realizedPnlUsd?: number | string | null;
+   pair?: string | null;
++  mode?: string;
+   status?: string;
+   isImported?: boolean;
+   is_imported?: boolean;
+@@ -115,6 +126,10 @@
+  * Get order value USD from multiple field variants.
+  */
+ function getOrderValueUsd(order: IdcaCyclePnlOrder): number {
++  const gross = readNumber(order.grossValueUsd, order.gross_value_usd);
++  if (gross > 0) return gross;
++  const net = readNumber(order.netValueUsd, order.net_value_usd);
++  if (net > 0) return normalizeOrderSide(order) === 'buy' ? net - readNumber(order.costBasisFeeUsd) : net + getOrderFeeUsd(order);
+   return readNumber(
+     order.valueUsd,
+     order.value_usd,
+@@ -135,6 +150,10 @@
+  * Get order quantity from multiple field variants.
+  */
+ function getOrderQuantity(order: IdcaCyclePnlOrder): number {
++  const base = normalizeOrderSide(order) === 'buy'
++    ? readNumber(order.netBaseQty, order.net_base_qty)
++    : readNumber(order.grossBaseQty, order.gross_base_qty);
++  if (base > 0) return base;
+   return readNumber(
+     order.quantity,
+     order.qty,
+@@ -159,6 +178,16 @@
+     order.fees,
+     order.fee_amount_usd
+   );
++}
++
++function getOrderCostBasisFeeUsd(order: IdcaCyclePnlOrder): number {
++  const fee = getOrderFeeUsd(order);
++  if (normalizeOrderSide(order) !== 'buy' || fee === 0) return fee;
++  if (order.costBasisFeeUsd === null || order.costBasisFeeUsd === undefined
++      || !Number.isFinite(Number(order.costBasisFeeUsd)) || Number(order.costBasisFeeUsd) < 0) {
++    throw new Error('IDCA_PNL_FEE_DENOMINATION_EVIDENCE_REQUIRED');
++  }
++  return Number(order.costBasisFeeUsd);
+ }
+ 
+ /**
+@@ -392,8 +421,10 @@
+  */
+ export function calculateIdcaCycleRealizedPnl(
+   cycle: IdcaCyclePnlInput,
+-  orders: IdcaCyclePnlOrder[] = []
++  orders: IdcaCyclePnlOrder[] = [],
++  evidence?: { ordersComplete: boolean; importedOpeningLotVerified?: boolean }
+ ): IdcaCyclePnlResult {
++  if (!evidence?.ordersComplete) throw new Error('IDCA_PNL_ORDERS_COMPLETENESS_REQUIRED');
+   const warnings: string[] = [];
+   let pnlSource: IdcaCyclePnlResult["pnlSource"] = "insufficient";
+ 
+@@ -418,24 +449,33 @@
+       warnings.push(`Reconstructed value from price*quantity: ${finalValueUsd}`);
+     }
+ 
++    const executionStatus = String(o.executionStatus ?? o.execution_status ?? o.status ?? '').toLowerCase();
++    const eligible = ['filled', 'reconciled', 'filled_reconciled', 'partial', 'partially_filled'].includes(executionStatus)
++      || (executionStatus === 'simulated' && cycle.mode === 'simulation')
++      || ((!executionStatus || executionStatus === 'legacy') && o.executionEvidence === 'verified_legacy_fill');
++    const partial = ['partial', 'partially_filled'].includes(executionStatus);
++    const hasDelta = readNumber(o.grossBaseQty, o.gross_base_qty, o.netBaseQty, o.net_base_qty) > 0;
++    if (eligible && partial && !hasDelta) throw new Error('IDCA_PNL_PARTIAL_DELTA_EVIDENCE_REQUIRED');
+     return {
++      status: executionStatus,
++      eligible,
+       side: normalizeOrderSide(o),
+       quantity,
+       price,
+       valueUsd: finalValueUsd,
+-      feeUsd: getOrderFeeUsd(o),
++      feeUsd: eligible ? getOrderCostBasisFeeUsd(o) : 0,
+     };
+   });
+ 
+   // Separate BUY and SELL orders (normalized)
+   const buyOrders = normalizedOrders.filter((o: any) => {
+     const normalizedSide = normalizeOrderSide(o);
+-    const isFilled = !o.status || o.status.toLowerCase() === "filled";
++    const isFilled = o.eligible;
+     return normalizedSide === "buy" && isFilled;
+   });
+   const sellOrders = normalizedOrders.filter((o: any) => {
+     const normalizedSide = normalizeOrderSide(o);
+-    const isFilled = !o.status || o.status.toLowerCase() === "filled";
++    const isFilled = o.eligible;
+     return normalizedSide === "sell" && isFilled;
+   });
+ 
+@@ -475,6 +515,11 @@
+ 
+     // For imported/manual cycles, use FIFO calculation with imported opening lot
+     if (isImported) {
++      const snapshot = cycle.importSnapshotJson ?? cycle.import_snapshot_json;
++      const hasSnapshot = snapshot && readNumber(snapshot.originalQty, snapshot.original_qty) > 0
++        && (readNumber(snapshot.originalCapital, snapshot.original_capital) > 0
++          || readNumber(snapshot.originalAvgPrice, snapshot.original_avg_price) > 0);
++      if (!evidence?.importedOpeningLotVerified || !hasSnapshot) throw new Error('IDCA_PNL_OPENING_LOT_EVIDENCE_REQUIRED');
+       const importedLot = buildImportedOpeningLot(cycle, totalSellQty, totalBuyQty);
+       if (importedLot.warning) {
+         warnings.push(`Imported lot: ${importedLot.warning}`);
+@@ -694,6 +739,9 @@
+     }
+ 
+     // Normal cycles (non-imported): use existing logic
++    if (!hasBuyOrders || totalSellQty - totalBuyQty > Math.max(totalSellQty, totalBuyQty) * Number.EPSILON * 16) {
++      throw new Error('IDCA_PNL_COST_BASIS_INCOMPLETE');
++    }
+     if (hasBuyOrders) {
+       // Use BUY orders for cost basis
+       soldCostBasisUsd = avgCostUsd * totalSellQty;

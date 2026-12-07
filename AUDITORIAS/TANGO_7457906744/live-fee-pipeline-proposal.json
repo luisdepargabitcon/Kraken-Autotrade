@@ -1,0 +1,47 @@
+{
+  "passed": 13,
+  "assertions": [
+    "USD quote fee travels through actual adapter, reconciler, transaction, order and metadata",
+    "base fee reduces net inventory without another quote charge",
+    "explicit zero never uses commission or an estimated preset",
+    "absent fee: durable pending evidence, no accounting or fill marker advancement",
+    "unknown denomination: durable pending evidence, no accounting or fill marker advancement",
+    "third asset without conversion: durable pending evidence, no accounting or fill marker advancement",
+    "rebate: durable pending evidence, no accounting or fill marker advancement",
+    "a missing fee can arrive after restart and the original fill applies exactly once",
+    "partial fills with different prices and base fees catch up from locked cumulative values",
+    "stale concurrent reconciliation recomputes price and quote fee from locked applied metadata",
+    "late fee without quantity delta is preserved as pending, never silently booked or marked applied",
+    "deferred terminal buy remains pending and can be reconciled after restart",
+    "closed cycles never receive a retrospective buy or cost basis rewrite"
+  ],
+  "originalDeferredDefect": {
+    "orders": 0,
+    "appliedQty": 0,
+    "applied": true
+  },
+  "sourceHashes": {
+    "server/services/institutionalDca/IdcaLiveAtomicApply.ts": "3d9d2cb2c626d7f0d815ca4b24677382e66459a670f4787c6b377f94d272ba09",
+    "server/services/institutionalDca/IdcaLiveOrderReconciler.ts": "72cbf3a21972cf45f228a9f51da1c1321c77884f2a22f1df3b228c19d4f76c62",
+    "server/services/exchanges/RevolutXService.ts": "02c4f90ef17e48c8be0c26af50405dfb22a7f8005808c6900870e41a45cb183d"
+  },
+  "proposedHashes": {
+    "server/services/institutionalDca/IdcaLiveAtomicApply.ts": "0faa4e4e72f093affbeafaf6d519d3ba0f68220b5386a1f7a07624f186198bac",
+    "server/services/institutionalDca/IdcaLiveOrderReconciler.ts": "4f506f9f1e4c25b3aa58d12fd44ec4f58109cfac2d6d914055fce0a40a9f124f",
+    "server/services/exchanges/RevolutXService.ts": "6c4218cd4d1b42b824a805e4f23cf4d539efc583dce4995921bb5ab3bee46fab"
+  },
+  "sourceUnchanged": true,
+  "adopted": false,
+  "readyForRuntimeAdoption": false,
+  "callsToPlaceOrder": 0,
+  "backendPids": [],
+  "database": "in-memory PGlite",
+  "fixture": "Actual adapter method -> actual reconciler -> actual atomic apply -> disposable SQL; imports removed and bindings injected. Event sink is a fixture.",
+  "limits": [
+    "PGlite is not a multiconnection concurrency test.",
+    "Live Engine buy writers still use deferred/manual accounting and are NOT validated by this harness.",
+    "Late fees, rebates and sell base-fee movements stay pending for an explicit durable-adjustment ledger, never booked as zero.",
+    "Public venue schema and actual availability of fee evidence require review before any adoption.",
+    "Historical records are never rewritten."
+  ]
+}

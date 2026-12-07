@@ -1,0 +1,25 @@
+{
+  "id": "react-baseline",
+  "executable": "node",
+  "args": [
+    "--import",
+    "./AUDITORIAS/TANGO_7457906744/network-guard.ts",
+    "node_modules/vitest/vitest.mjs",
+    "run",
+    "--config",
+    "AUDITORIAS/TANGO_7457906744/harness/vitest.config.ts",
+    "-t",
+    "(must reset draft|BTC -> ETH -> BTC with dirty draft|persisted profile/intensity must hydrate preview|zero taker fee must stay zero)$",
+    "--reporter=json",
+    "--outputFile=AUDITORIAS/TANGO_7457906744/harness-baseline-corrected-assertions.json"
+  ],
+  "controls": {
+    "TANGO_WEB_BASELINE_REF": "1c8561f2b86f2157f0cf89813b8feaaba0a06a05"
+  },
+  "status": 1,
+  "signal": null,
+  "expectedStatus": 1,
+  "error": null,
+  "stdout": "JSON report written to <repo>/AUDITORIAS/TANGO_7457906744/harness-baseline-corrected-assertions.json\n",
+  "stderr": "[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`\n"
+}

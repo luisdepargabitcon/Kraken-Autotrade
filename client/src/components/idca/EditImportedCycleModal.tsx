@@ -176,6 +176,13 @@ export function EditImportedCycleModal({
 
   const impact = calculateImpact();
 
+  const validationErrors: string[] = [];
+  if (avgEntryPrice && !(parseFloat(avgEntryPrice) > 0)) validationErrors.push("El precio medio debe ser mayor que 0.");
+  if (quantity && !(parseFloat(quantity) > 0)) validationErrors.push("La cantidad debe ser mayor que 0.");
+  if (capitalUsedUsd && !(parseFloat(capitalUsedUsd) >= 0)) validationErrors.push("El capital usado no puede ser negativo.");
+  if (estimatedFeePct && !(parseFloat(estimatedFeePct) >= 0)) validationErrors.push("El fee estimado no puede ser negativo.");
+  if (feesPaidUsd && !(parseFloat(feesPaidUsd) >= 0)) validationErrors.push("Los fees pagados no pueden ser negativos.");
+
   // Check if any values changed
   const hasChanges = () => {
     if (!cycle) return false;
@@ -191,11 +198,11 @@ export function EditImportedCycleModal({
   };
 
   const handleSave = () => {
-    if (!cycle) return;
+    if (!cycle || validationErrors.length > 0) return;
 
     const payload: EditPayload = {
       editReason: EDIT_REASONS.find(r => r.value === editReason)?.label || editReason,
-      editAcknowledged: true,
+      editAcknowledged,
     };
 
     // Only include changed values
@@ -253,6 +260,11 @@ export function EditImportedCycleModal({
             <Badge variant="outline" className="ml-2">
               #{cycle.id}
             </Badge>
+            {cycle.mode && (
+              <Badge variant="secondary" className="ml-1">
+                {cycle.mode}
+              </Badge>
+            )}
           </DialogTitle>
           <DialogDescription>
             Modifica los datos del ciclo importado. Los campos derivados (TP, próxima compra, PnL) se recalcularán automáticamente.
@@ -515,6 +527,17 @@ export function EditImportedCycleModal({
               </div>
             )}
 
+            {validationErrors.length > 0 && (
+              <Alert variant="destructive" className="border-red-500/30 bg-red-500/5">
+                <AlertTriangle className="h-4 w-4 text-red-400" />
+                <AlertDescription className="text-xs text-red-300">
+                  <ul className="list-disc list-inside space-y-0.5">
+                    {validationErrors.map((err, i) => <li key={i}>{err}</li>)}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Acknowledgment */}
             <div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-950/20 p-3">
               <Checkbox
@@ -702,6 +725,7 @@ export function EditImportedCycleModal({
               isPending ||
               !editReason ||
               !editAcknowledged ||
+              validationErrors.length > 0 ||
               (!hasChanges() && activeTab === "edit")
             }
             className="bg-primary"

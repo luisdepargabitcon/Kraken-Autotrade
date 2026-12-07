@@ -1,0 +1,16 @@
+{
+  "id": "live-accounting-proposal",
+  "executable": "node",
+  "args": [
+    "--import",
+    "./AUDITORIAS/TANGO_7457906744/network-guard.ts",
+    "AUDITORIAS/TANGO_7457906744/live-accounting-proposal.mts"
+  ],
+  "controls": {},
+  "status": 0,
+  "signal": null,
+  "expectedStatus": 0,
+  "error": null,
+  "stdout": "PASS diagnostic original quote fee excluded\nPASS proposal quote USD fee increases cost to 101\nPASS base fee reduces quantity without double charging quote cost\nPASS zero quote fee stays zero\nPASS unknown fee denomination is not guessed from net quantity\nPASS only unapplied partial delta and its fee are added\nPASS same quantity replay does not apply again\nPASS diagnostic original loses explicit zero fee evidence\nPASS explicit zero fee evidence is retained\nPASS absent fee does not become known zero\n{\"passed\":10,\"failed\":0,\"sourceUnchanged\":true,\"appliedInMemoryOnly\":true,\"adopted\":false,\"sourceHashes\":{\"server/services/institutionalDca/IdcaLiveAtomicApply.ts\":\"3d9d2cb2c626d7f0d815ca4b24677382e66459a670f4787c6b377f94d272ba09\",\"server/services/institutionalDca/IdcaLiveOrderReconciler.ts\":\"72cbf3a21972cf45f228a9f51da1c1321c77884f2a22f1df3b228c19d4f76c62\"},\"integrationGates\":[\"fee currency and conversion evidence must flow from venue adapter through cumulative aggregation, locked intent metadata and every caller\",\"base-asset fee is represented by net quantity, never charged again as quote fee\",\"late fees without quantity delta, rebates, closed cycles and restart need separate durable-adjustment tests\",\"full caller typecheck and strategy/TP/capital impact review required before adoption\",\"historical records unchanged; never rewrite or backfill actual accounting\"]}\n",
+  "stderr": ""
+}
