@@ -219,10 +219,15 @@ describe("guards priorizados de rutas de compra IDCA", () => {
     await checkSafetyBuyForTest(cycle, 94, config(), assetConfig(), "live");
     expect(liveGuardMock.validateLiveBuyIntention).toHaveBeenCalled();
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
-    expect(repoMock.createOrder).toHaveBeenCalledWith(expect.objectContaining({
-      executionStatus: "filled",
-      exchangeOrderId: "venue-order-1",
-    }));
+    // Counter-audit S1: in live the order row is inserted atomically INSIDE the
+    // unified fill write — never as a separate non-transactional createOrder.
+    expect(repoMock.createOrder).not.toHaveBeenCalled();
+    expect(repoMock.applyBuyFillAccounting).toHaveBeenCalledWith(cycle.id, expect.anything(),
+      expect.objectContaining({ buyCountDelta: 1 }),
+      expect.objectContaining({
+        accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "venue-order-1",
+        orderData: expect.objectContaining({ executionStatus: "filled", exchangeOrderId: "venue-order-1" }),
+      }));
   });
 
   it("PLUS activation: pending-exit del main bloquea activación", async () => {
