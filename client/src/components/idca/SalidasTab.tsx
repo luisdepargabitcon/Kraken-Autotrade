@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useIdcaPairDraft } from '@/hooks/useIdcaPairDraft';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
@@ -14,16 +15,23 @@ interface SalidasTabProps {
 }
 
 export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onConfigUpdate }) => {
-  const [localConfig, setLocalConfig] = useState({
+  const source = {
     breakEvenEnabled: assetConfig?.breakevenEnabled ?? true,
-    takeProfitPct: parseFloat(assetConfig?.takeProfitPct || "4.0"),
+    takeProfitPct: parseFloat(assetConfig?.takeProfitPct ?? ""),
     dynamicTpEnabled: assetConfig?.dynamicTakeProfit ?? true,
-  });
-
+  };
+  const { value: localConfig, setValue: setLocalConfig, reset, conflict } = useIdcaPairDraft(
+    pair, source, JSON.stringify([assetConfig?.updatedAt ?? null, source])
+  );
   const [isLoading, setIsLoading] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const saving = useRef(false);
   const updateConfig = useUpdateAssetConfig();
 
   const handleSave = async () => {
+    if (saving.current || conflict || !assetConfig || !Number.isFinite(localConfig.takeProfitPct)) return;
+    saving.current = true;
+    setSaveError(null);
     setIsLoading(true);
     try {
       await updateConfig.mutateAsync({
@@ -32,16 +40,23 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
         takeProfitPct: String(localConfig.takeProfitPct),
         dynamicTakeProfit: localConfig.dynamicTpEnabled,
       });
-      onConfigUpdate(localConfig);
+      reset(pair);
+      onConfigUpdate({ pair, breakevenEnabled: localConfig.breakEvenEnabled, takeProfitPct: String(localConfig.takeProfitPct), dynamicTakeProfit: localConfig.dynamicTpEnabled });
     } catch (error) {
       console.error('Error saving exit config:', error);
+      setSaveError('No se pudo guardar. El borrador se conserva para revisar o reintentar.');
     } finally {
+      saving.current = false;
       setIsLoading(false);
     }
   };
 
+  if (!assetConfig || !Number.isFinite(source.takeProfitPct)) return <Alert><AlertDescription>Configuración de salidas no disponible. No se enviarán valores por defecto.</AlertDescription></Alert>;
+
   return (
     <div className="space-y-6">
+      {conflict && <Alert variant="destructive"><AlertDescription>La configuración del servidor cambió. Revisa los valores antes de guardar.<Button variant="outline" onClick={() => reset()}>Descartar borrador y recargar</Button></AlertDescription></Alert>}
+      {saveError && <Alert variant="destructive"><AlertDescription>{saveError}</AlertDescription></Alert>}
       {/* Estado real: redirigir a Ciclos abiertos */}
       <Alert>
         <Info className="h-4 w-4" />
@@ -94,6 +109,7 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
               <div className="text-sm text-gray-500">Protege el capital invertido</div>
             </div>
             <Switch
+              disabled={isLoading}
               checked={localConfig.breakEvenEnabled}
               onCheckedChange={(checked) => setLocalConfig(prev => ({ ...prev, breakEvenEnabled: checked }))}
             />
@@ -143,6 +159,7 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
               <span className="text-sm font-mono">{localConfig.takeProfitPct}%</span>
             </div>
             <Slider
+              disabled={isLoading}
               value={[localConfig.takeProfitPct]}
               onValueChange={([value]) => setLocalConfig(prev => ({ ...prev, takeProfitPct: value }))}
               min={1}
@@ -158,6 +175,7 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
               <div className="text-sm text-gray-500">Ajusta TP según volatilidad y compras realizadas</div>
             </div>
             <Switch
+              disabled={isLoading}
               checked={localConfig.dynamicTpEnabled}
               onCheckedChange={(checked) => setLocalConfig(prev => ({ ...prev, dynamicTpEnabled: checked }))}
             />
@@ -192,7 +210,7 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
 
       {/* Botones de acción */}
       <div className="flex gap-4">
-        <Button onClick={handleSave} disabled={isLoading} className="flex-1">
+        <Button onClick={handleSave} disabled={isLoading || conflict} className="flex-1">
           {isLoading ? 'Guardando...' : 'Guardar Configuración de Salidas'}
         </Button>
       </div>

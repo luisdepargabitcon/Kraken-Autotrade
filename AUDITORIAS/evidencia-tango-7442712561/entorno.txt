@@ -1,0 +1,4 @@
+v24.12.0
+9424381350e60e69ca61d35b424a572952363c9ac70503600ce9c4ba89f57621 *src/IdcaConfluenceEngine.ts
+4912eb8806d57dacf2e2932822229a381d5946f8828a34a2b3aa79be577fd5d9 *src/IdcaDynamicDistanceService.ts
+60ac3dd3792ca99fc122b8e930eefa54f7514e20ddc6cf13c3e32378e8f0b2e7 *src/idcaCyclePnl.ts

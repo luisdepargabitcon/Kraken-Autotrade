@@ -1,0 +1,22 @@
+  "sum": -1000.8167301679858,
+  "wins": 40,
+  "losses": 7,
+  "expectancy": -21.2939,
+  "cycle24": -0.4642437446850636
+ },
+ "endpoint": {
+  "sum": -1000.8249069511497,
+  "wins": 40,
+  "losses": 7,
+  "expectancy": -21.2942,
+  "cycle24": -0.4626362160493045
+ },
+ "diagnostic": {
+  "sum": -999.7102835560003,
+  "wins": 41,
+  "losses": 6,
+  "expectancy": -21.2704,
+  "cycle24": 0.6519871791001606
+ }
+}
+ASSERTS-OK exit=0

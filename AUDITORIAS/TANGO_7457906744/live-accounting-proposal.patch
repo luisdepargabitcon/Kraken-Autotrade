@@ -1,0 +1,63 @@
+--- a/server/services/institutionalDca/IdcaLiveAtomicApply.ts
++++ b/server/services/institutionalDca/IdcaLiveAtomicApply.ts
+@@ -32,6 +32,7 @@
+ 
+ export interface AtomicBuyInput {
+   side: "buy";
++  deltaCostBasisFeeUsd: number;
+   cumulativeFilledQty: number;
+   cumulativeNetFilledQty: number;
+   cumulativeGrossValueUsd: number;
+@@ -212,6 +213,10 @@
+   const qtyToApply = Math.max(0, e.cumulativeFilledQty - accountedQty);
+   if (qtyToApply <= 1e-12) return null;
+ 
++  if (!Number.isFinite(e.deltaCostBasisFeeUsd) || e.deltaCostBasisFeeUsd < 0 || !(e.deltaQty > 0)) {
++    throw new Error('IDCA_FEE_COST_BASIS_EVIDENCE_REQUIRED');
++  }
++  const costBasisFeeUsd = e.deltaCostBasisFeeUsd * (qtyToApply / e.deltaQty);
+   const grossValue = e.deltaQty > 0
+     ? e.deltaGrossValueUsd * (qtyToApply / e.deltaQty)
+     : qtyToApply * e.averagePrice;
+@@ -222,7 +227,7 @@
+   const oldCapital = Math.max(0, num(cycle.capital_used_usd ?? cycle.capitalUsedUsd));
+   const oldCostBasis = Math.max(0, num(cycle.total_cost_basis_usd ?? cycle.totalCostBasisUsd ?? cycle.capital_used_usd ?? cycle.capitalUsedUsd));
+   const newQty = oldQty + positionQtyToApply;
+-  const newCapital = oldCapital + grossValue;
++  const newCapital = oldCapital + grossValue + costBasisFeeUsd;
+   const newAvg = newQty > 0 ? newCapital / newQty : 0;
+   const isBaseBuy = isInitialLike;
+   const shouldIncrementBuyCount = e.terminal && !isBaseBuy;
+@@ -231,7 +236,7 @@
+   const cyclePatch: Record<string, unknown> = {
+     total_quantity: newQty.toFixed(8),
+     capital_used_usd: newCapital.toFixed(2),
+-    total_cost_basis_usd: (oldCostBasis + grossValue).toFixed(2),
++    total_cost_basis_usd: (oldCostBasis + grossValue + costBasisFeeUsd).toFixed(2),
+     avg_entry_price: newAvg.toFixed(8),
+     buy_count: newBuyCount,
+     last_buy_at: new Date(),
+@@ -244,10 +249,10 @@
+     side: "buy",
+     price: e.averagePrice.toFixed(8),
+     quantity: qtyToApply.toFixed(8),
+-    gross_value_usd: Math.max(0, grossValue - feesUsd).toFixed(2),
++    gross_value_usd: grossValue.toFixed(2),
+     fees_usd: feesUsd.toFixed(4),
+     slippage_usd: "0",
+-    net_value_usd: grossValue.toFixed(2),
++    net_value_usd: (grossValue + costBasisFeeUsd).toFixed(2),
+     trigger_reason: e.triggerReason,
+     entry_source: isBaseBuy
+       ? e.entrySource ?? (e.triggerReason === "plus_buy" ? "plus" : e.triggerReason === "recovery_buy" ? "recovery" : null)
+--- a/server/services/institutionalDca/IdcaLiveOrderReconciler.ts
++++ b/server/services/institutionalDca/IdcaLiveOrderReconciler.ts
+@@ -236,7 +236,7 @@
+     const feeRaw = parseFloat(String(f.fee ?? f.commission ?? NaN));
+     const fee = Number.isFinite(feeRaw) ? feeRaw : 0;
+     qty += q; quote += q * p;
+-    if (Number.isFinite(feeRaw) && feeRaw !== 0) { fees += fee; feeSeen = true; }
++    if (Number.isFinite(feeRaw)) { fees += fee; feeSeen = true; }
+     entries.push({ id, qty, price: p, fee });
+   }
+   return { qty, avgPrice: qty > 0 ? quote / qty : 0, grossValueUsd: quote, fees, feeSeen, ids, entries };

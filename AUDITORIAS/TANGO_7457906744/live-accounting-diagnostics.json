@@ -1,0 +1,23 @@
+{
+  "regressionsPassed": 2,
+  "diagnosticDefects": [
+    {
+      "name": "quote USD fee requires total paid cost 101",
+      "actual": 100,
+      "expected": 101
+    },
+    {
+      "name": "explicit venue fee zero is known evidence",
+      "actual": false,
+      "expected": true
+    }
+  ],
+  "sourceHashes": {
+    "server/services/institutionalDca/IdcaLiveAtomicApply.ts": "3d9d2cb2c626d7f0d815ca4b24677382e66459a670f4787c6b377f94d272ba09",
+    "server/services/institutionalDca/IdcaLiveOrderReconciler.ts": "72cbf3a21972cf45f228a9f51da1c1321c77884f2a22f1df3b228c19d4f76c62"
+  },
+  "sourceUnchanged": true,
+  "noNetworkOrDatabase": true,
+  "adopted": false,
+  "isolation": "Actual source transpiled in memory with imports removed. No database, venue or repository dependency executes. Diagnostic failures are not passing product requirements."
+}

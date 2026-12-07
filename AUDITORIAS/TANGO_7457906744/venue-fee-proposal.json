@@ -1,0 +1,39 @@
+{
+  "originalSha256": "02c4f90ef17e48c8be0c26af50405dfb22a7f8005808c6900870e41a45cb183d",
+  "proposedSha256": "6c4218cd4d1b42b824a805e4f23cf4d539efc583dce4995921bb5ab3bee46fab",
+  "sourceUnchanged": true,
+  "adopted": false,
+  "readyForRuntimeAdoption": false,
+  "assertions": [
+    "fills: absent is unknown",
+    "fills: zero overrides commission",
+    "fills: zero string stays zero",
+    "fills: quote denomination survives",
+    "fills: base denomination survives",
+    "fills: rebate sign survives for separate durable adjustment",
+    "fills: boolean is invalid, never zero",
+    "fills: blank is unknown",
+    "private_trades: absent is unknown",
+    "private_trades: zero overrides commission",
+    "private_trades: zero string stays zero",
+    "private_trades: quote denomination survives",
+    "private_trades: base denomination survives",
+    "private_trades: rebate sign survives for separate durable adjustment",
+    "private_trades: boolean is invalid, never zero",
+    "private_trades: blank is unknown",
+    "strict cannot invent a synthetic fill and zero fee from order state",
+    "non-strict legacy behavior is unchanged"
+  ],
+  "passed": 18,
+  "originalDefects": {
+    "absentBecomesZero": 0,
+    "explicitZeroBecomesCommission": 5,
+    "denominationDropped": true
+  },
+  "limits": [
+    "Only actual getFills method with fixture transport executes, never the service constructor or live venue.",
+    "Fee provenance still needs propagation through aggregation, locked metadata and all accounting consumers.",
+    "No quantity or fee-only adjustment is applied; rebates are preserved as evidence, not booked.",
+    "Non-strict consumers intentionally keep existing behavior. This is not end-to-end accounting validation."
+  ]
+}

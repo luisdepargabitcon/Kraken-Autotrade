@@ -1,0 +1,13 @@
+{
+  "errors": 0,
+  "diagnostics": [],
+  "sourceUnchanged": true,
+  "virtualOverlayFiles": [
+    "server/services/institutionalDca/IdcaLiveAtomicApply.ts",
+    "server/services/institutionalDca/IdcaLiveOrderReconciler.ts",
+    "server/services/exchanges/RevolutXService.ts"
+  ],
+  "typecheckOnly": true,
+  "adopted": false,
+  "note": "No files are emitted or replaced. Passing types is not live-engine integration validation."
+}

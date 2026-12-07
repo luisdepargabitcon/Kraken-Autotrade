@@ -1,0 +1,57 @@
+[
+  {
+    "file": "server/services/institutionalDca/__tests__/IdcaCycleAnchor.test.ts",
+    "command": "node node_modules/tsx/dist/cli.mjs server/services/institutionalDca/__tests__/IdcaCycleAnchor.test.ts",
+    "status": 0,
+    "passedAssertions": 23,
+    "failedAssertions": 0,
+    "sourceSha256": "68122964590e522725bfee2f0b8fedd82b61bb56b4bb20b0fb7cb1f79441f3fe",
+    "error": null,
+    "stderr": "",
+    "stdout": "per-assertion synthetic console omitted; counts parsed from original summary"
+  },
+  {
+    "file": "server/services/institutionalDca/__tests__/IdcaDynamicDistance.test.ts",
+    "command": "node node_modules/tsx/dist/cli.mjs server/services/institutionalDca/__tests__/IdcaDynamicDistance.test.ts",
+    "status": 0,
+    "passedAssertions": 35,
+    "failedAssertions": 0,
+    "sourceSha256": "637c85c505ab4ecc46c600a3397a3bfc08e590be6a73f03c0a672e5f588f4d78",
+    "error": null,
+    "stderr": "",
+    "stdout": "per-assertion synthetic console omitted; counts parsed from original summary"
+  },
+  {
+    "file": "server/services/institutionalDca/__tests__/IdcaFillReconciliation.test.ts",
+    "command": "node node_modules/tsx/dist/cli.mjs server/services/institutionalDca/__tests__/IdcaFillReconciliation.test.ts",
+    "status": 0,
+    "passedAssertions": 41,
+    "failedAssertions": 0,
+    "sourceSha256": "c50c750538480717fb8791982ae5ac066235bb73c2d22e7ba36fb2ccaab0de90",
+    "error": null,
+    "stderr": "",
+    "stdout": "per-assertion synthetic console omitted; counts parsed from original summary"
+  },
+  {
+    "file": "server/services/institutionalDca/__tests__/IdcaLiveExecutionGuard.test.ts",
+    "command": "node node_modules/tsx/dist/cli.mjs server/services/institutionalDca/__tests__/IdcaLiveExecutionGuard.test.ts",
+    "status": 0,
+    "passedAssertions": 36,
+    "failedAssertions": 0,
+    "sourceSha256": "f070f5e3121f4d4cb7f65e7187d8a82ac6a54b2e74f8a8d31cc6580055f05e86",
+    "error": null,
+    "stderr": "",
+    "stdout": "per-assertion synthetic console omitted; counts parsed from original summary"
+  },
+  {
+    "file": "server/services/institutionalDca/__tests__/IdcaPhantomBuyReconciliation.test.ts",
+    "command": "node node_modules/tsx/dist/cli.mjs server/services/institutionalDca/__tests__/IdcaPhantomBuyReconciliation.test.ts",
+    "status": 0,
+    "passedAssertions": 33,
+    "failedAssertions": 0,
+    "sourceSha256": "deb62fbeb4fadc5de735bfaa92370f502b72be3566ed72f30bbc881a85cfdb86",
+    "error": null,
+    "stderr": "",
+    "stdout": "per-assertion synthetic console omitted; counts parsed from original summary"
+  }
+]

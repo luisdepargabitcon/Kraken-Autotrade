@@ -1,0 +1,11 @@
+{
+  "passed": 5,
+  "failed": 0,
+  "checks": [
+    "external host refused before DNS/socket connection",
+    "non-fixture local PostgreSQL port refused",
+    "owned ephemeral TCP fixture works",
+    "closed fixture port is no longer allowed"
+  ],
+  "note": "The isolated Vitest setup additionally permits its own embedded PostgreSQL PID-derived port and inert dummy port 1. No public or private remote service contacted."
+}

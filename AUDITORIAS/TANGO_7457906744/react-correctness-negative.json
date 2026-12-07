@@ -1,0 +1,21 @@
+{
+  "id": "react-correctness-negative",
+  "executable": "node",
+  "args": [
+    "node_modules/vitest/vitest.mjs",
+    "run",
+    "--config",
+    "AUDITORIAS/TANGO_7457906744/harness/vitest.config.ts",
+    "--reporter=json",
+    "--outputFile=AUDITORIAS/TANGO_7457906744/harness-correctness-negative.json"
+  ],
+  "controls": {
+    "TANGO_REQUIRE_CORRECTNESS": "1"
+  },
+  "status": 1,
+  "signal": null,
+  "expectedStatus": 1,
+  "error": null,
+  "stdout": "JSON report written to C:/Users/JSLUI/nexa-integral/AUDITORIAS/TANGO_7457906744/harness-correctness-negative.json\n",
+  "stderr": ""
+}

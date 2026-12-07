@@ -1,0 +1,18 @@
+{
+  "id": "pnl-negative",
+  "executable": "node",
+  "args": [
+    "--import",
+    "./AUDITORIAS/TANGO_7457906744/network-guard.ts",
+    "AUDITORIAS/TANGO_7457906744/pnl-proposal.mts"
+  ],
+  "controls": {
+    "TANGO_NEGATIVE_CONTROL": "1"
+  },
+  "status": 1,
+  "signal": null,
+  "expectedStatus": 1,
+  "error": null,
+  "stdout": "[IDCA][PNL_HISTORY_CALC] source=orders buyQty=2 buyCost=200 sellQty=2 sellValue=240 soldCostBasis=200 realizedNet=40 pnlPct=20\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=100 sellQty=2 sellValue=240 soldCostBasis=100 realizedNet=140 pnlPct=140\nPASS BTC/USD diagnostic original complete 40 / truncated 140\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=2 buyCost=200 sellQty=2 sellValue=240 soldCostBasis=200 realizedNet=40 pnlPct=20\nPASS BTC/USD proposal complete 40 / incomplete error\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=2 buyCost=200 sellQty=2 sellValue=240 soldCostBasis=200 realizedNet=40 pnlPct=20\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=100 sellQty=2 sellValue=240 soldCostBasis=100 realizedNet=140 pnlPct=140\nPASS ETH/USD diagnostic original complete 40 / truncated 140\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=2 buyCost=200 sellQty=2 sellValue=240 soldCostBasis=200 realizedNet=40 pnlPct=20\nPASS ETH/USD proposal complete 40 / incomplete error\nPASS completeness explicit, never inferred from count\nPASS phantom_voided is not an executed purchase\nPASS pending is not an executed purchase\nPASS uncertain is not an executed purchase\nPASS rejected is not an executed purchase\nPASS cancelled is not an executed purchase\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=101 sellQty=1 sellValue=121 soldCostBasis=101 realizedNet=20 pnlPct=19.801980198019802\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=101 sellQty=1 sellValue=121 soldCostBasis=101 realizedNet=20 pnlPct=19.801980198019802\nPASS camelCase gross and snake_case gross agree\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=101 sellQty=1 sellValue=120 soldCostBasis=101 realizedNet=17 pnlPct=16.831683168316832\nPASS net value does not charge fees twice\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=0.99 buyCost=100 sellQty=0.99 sellValue=118.8 soldCostBasis=100 realizedNet=18.799999999999997 pnlPct=18.799999999999997\nPASS base fee lowers position quantity without a second quote charge\nPASS unknown buy fee denomination is insufficient evidence\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=0.5 buyCost=50 sellQty=0.5 sellValue=60 soldCostBasis=50 realizedNet=10 pnlPct=20\nPASS partial needs row delta, not cumulative intention\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=100 sellQty=1 sellValue=120 soldCostBasis=100 realizedNet=20 pnlPct=20\nPASS simulated fills do not silently become live fills\n[IDCA][PNL_HISTORY_CALC] source=orders buyQty=1 buyCost=100 sellQty=1 sellValue=120 soldCostBasis=100 realizedNet=20 pnlPct=20\nPASS legacy needs explicit evidence\n[IDCA][PNL_HISTORY_CALC] cycleId=synthetic pair=BTC/USD isImported=true source=fifo_imported importedQty=2 importedAvg=100 importedCost=200 buyQty=0 buyCost=0 sellQty=2 sellValue=240 soldCostBasis=200 realizedNet=40 pnlPct=20 warnings=\nPASS imported opening lot cannot be inferred from sell-buy difference\n",
+  "stderr": "node:internal/modules/run_main:107\r\n    triggerUncaughtException(\r\n    ^\r\n\r\nAssertionError [ERR_ASSERTION]: TANGO_NEGATIVE_CONTROL\r\n    at file:///<repo>/AUDITORIAS/TANGO_7457906744/pnl-proposal.mts:162:56 {\r\n  generatedMessage: false,\r\n  code: 'ERR_ASSERTION',\r\n  actual: undefined,\r\n  expected: undefined,\r\n  operator: 'fail',\r\n  diff: 'simple'\r\n}\r\n\r\nNode.js v24.12.0\r\n"
+}
