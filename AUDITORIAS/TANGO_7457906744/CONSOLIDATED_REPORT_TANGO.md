@@ -136,6 +136,7 @@ Scope: IDCA web simplification, ORIÓN QA APK, Market Intelligence #26, dependen
 - `AUDITORIAS/TANGO_7457906744/verify-live-fee-pipeline.mts` — imports `embedded-postgres` from isolated env.
 - `client/src/components/idca/AddManualBuyModal.tsx` — reset, mode badge, validation.
 - `client/src/components/idca/EditImportedCycleModal.tsx` — validation, mode badge, acknowledgment fix.
+- `client/src/components/idca/EntradasTab.tsx` — wired trailing buy advanced controls (maxWaitMinutes, cancelOnRecovery) to draft state and save payload.
 - `AUDITORIAS/TANGO_7457906744/generate-vulnerability-report.mjs` — new.
 - `AUDITORIAS/TANGO_7457906744/vulnerability-report.json/.md` — new.
 - `AUDITORIAS/TANGO_7457906744/generate-semantic-inventory.mjs` — new.
