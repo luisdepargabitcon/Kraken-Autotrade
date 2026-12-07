@@ -334,8 +334,11 @@ export async function reconcileIntent(
         validationIssues.push({ code: "applied_fill_revision_requires_durable_adjustment", detail: String(old.id) });
       }
     }
-    if ((meta.appliedQty ?? 0) > 0 && (!Number.isFinite(previousMeta.appliedCostBasisFeeUsd) || !Number.isFinite(previousMeta.appliedNetQty))) {
+    if (intent.side === "buy" && (meta.appliedQty ?? 0) > 0 && (!Number.isFinite(previousMeta.appliedCostBasisFeeUsd) || !Number.isFinite(previousMeta.appliedNetQty))) {
       validationIssues.push({ code: "legacy_fee_evidence_required", detail: "No reconstruction of historical fee basis" });
+    }
+    if (intent.side === "sell" && (meta.appliedQty ?? 0) > 0 && (!Number.isFinite(previousMeta.appliedGrossUsd) || !Number.isFinite(previousMeta.appliedFeesUsd))) {
+      validationIssues.push({ code: "legacy_sell_fee_evidence_required", detail: "No reconstruction of historical sale proceeds or fees" });
     }
     if (qty > 0 && qty <= (meta.appliedQty ?? 0) + 1e-12 && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10) {
       validationIssues.push({ code: "late_fee_adjustment_ledger_required", detail: "Quantity unchanged; applied fee markers remain unchanged" });

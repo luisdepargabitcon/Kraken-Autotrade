@@ -12,12 +12,22 @@ import { sql } from "drizzle-orm";
 import { applyReconciledOutcomeAtomic, decodeIntentMeta } from "../IdcaLiveAtomicApply";
 import { insertIntentWithReservation } from "../IdcaLiveReservations";
 
+const testDatabase = vi.hoisted(() => ({ current: null as any }));
+vi.mock("../../../db", () => ({
+  db: new Proxy({}, { get: (_target, key) => {
+    const value = testDatabase.current[key];
+    return typeof value === "function" ? value.bind(testDatabase.current) : value;
+  } }),
+}));
+
 vi.mock("../../institutionalDca/IdcaRepository", () => ({
   createEvent: vi.fn(async () => ({})),
   idcaRepo: { createEvent: vi.fn(async () => ({})) },
 }));
 import {
   InMemoryIdcaIntentStore,
+  DrizzleIdcaIntentStore,
+  reconcileIntent,
   submitAndReconcile,
   reconcilePendingIntents,
 } from "../IdcaLiveOrderReconciler";
@@ -86,6 +96,70 @@ function sellParams(cycleId: number, clientOrderId: string, over: Record<string,
     ...over,
   } as any;
 }
+
+describe("TANGO 7480725733: reconciliación Drizzle real por lado", () => {
+  it.each(["buy", "sell"])("%s legacy sin evidencia por lado permanece uncertain sin contabilización", async (side) => {
+    const { db } = await sharedDb();
+    testDatabase.current = db;
+    const cycleId = await seedCycle(db);
+    const key = `IDCA_${side}_missing_basis_evidence`;
+    await seedIntent(db, key, cycleId, side);
+    const reason = side === "buy"
+      ? 'IDCA_META:{"reason":"test","appliedQty":0.4,"appliedGrossUsd":40,"appliedFeesUsd":0}'
+      : 'IDCA_META:{"reason":"test","appliedQty":0.4}';
+    await db.execute(sql`UPDATE order_intents SET reason=${reason} WHERE client_order_id=${key}`);
+    const store = new DrizzleIdcaIntentStore();
+    const before = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    const result = await reconcileIntent((await store.get(key))!, {
+      placeOrder: async () => { throw new Error("unexpected submission"); },
+      getOrder: async () => ({ id: "legacy-buy", status: "FILLED" }),
+      getFills: async () => [{ id: "legacy-fill", order_id: "legacy-buy", symbol: "BTC/USD",
+        quantity: 1, price: 100, fee: 0, fee_asset: "USD", fee_evidence: "venue_amount" }],
+    }, store);
+    expect(result.state).toBe("uncertain");
+    expect(result.newlyAppliedFillIds).toEqual([]);
+    expect((await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0]).toEqual(before);
+    expect((await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows).toHaveLength(0);
+    expect(decodeIntentMeta((await store.get(key))!.reason).appliedQty).toBe(0.4);
+  });
+
+  it.each([0, 0.1])("sell parcial → parcial → terminal → replay conserva inventario, fee/ud=%s y realizado", async (feePerUnit) => {
+    const { db } = await sharedDb();
+    testDatabase.current = db;
+    const cycleId = await seedCycle(db);
+    const key = `IDCA_sell_drizzle_sequence_${feePerUnit}`;
+    await seedIntent(db, key, cycleId);
+    const store = new DrizzleIdcaIntentStore();
+    const fills: any[] = [];
+    let status = "PARTIALLY_FILLED";
+    const venue = {
+      placeOrder: vi.fn(async () => { throw new Error("unexpected submission"); }),
+      getOrder: async () => ({ id: "sequence-order", status }),
+      getFills: async () => fills,
+    };
+    for (const [index, qty] of [0.4, 0.3, 0.3].entries()) {
+      fills.push({ id: `sequence-${index}`, order_id: "sequence-order", symbol: "BTC/USD",
+        quantity: qty, price: 110, fee: qty * feePerUnit, fee_asset: "USD", fee_evidence: "venue_amount" });
+      if (index === 2) status = "FILLED";
+      const result = await reconcileIntent((await store.get(key))!, venue, store);
+      expect(result.state).toBe(index === 2 ? "filled" : "partial");
+      expect(result.newlyAppliedFillIds).toEqual([`sequence-${index}`]);
+    }
+    const before = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    expect(Number(before.total_quantity)).toBeCloseTo(0, 8);
+    expect(Number(before.capital_used_usd)).toBeCloseTo(0, 2);
+    expect(Number(before.realized_pnl_usd)).toBeCloseTo(10 - feePerUnit, 2);
+    const replay = await reconcileIntent((await store.get(key))!, venue, store);
+    expect(replay.state).toBe("filled");
+    expect(replay.newlyAppliedFillIds).toEqual([]);
+    const after = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    expect(after).toEqual(before);
+    const orders = (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows;
+    expect(orders).toHaveLength(3);
+    expect(orders.reduce((sum: number, order: any) => sum + Number(order.fees_usd), 0)).toBeCloseTo(feePerUnit, 4);
+    expect(venue.placeOrder).not.toHaveBeenCalled();
+  });
+});
 
 describe("P0-1 incierto nunca se marca aplicado; recuperacion contabiliza una sola vez", () => {
   it("incierto->valido->una sola contabilizacion (DB real)", async () => {
