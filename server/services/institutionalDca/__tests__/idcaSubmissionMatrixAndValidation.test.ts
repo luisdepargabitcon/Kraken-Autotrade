@@ -38,6 +38,29 @@ function makeAccounting(qty = 1, capital = 100) {
       updateCycle: vi.fn(async (_id: number, patch: any) => { Object.assign(cycle, patch); return cycle; }),
       createOrder: vi.fn(async (order: any) => { orders.push(order); return order; }),
       getOrdersByCycle: vi.fn(async () => orders),
+      // Contrato vigente (S1/apartado 3): la contabilidad live exige el escritor
+      // delta — la vía absoluta fue eliminada. Mock fiel a la aritmética del
+      // repo: resta qtyDelta de la posición, saca coste proporcional, acumula
+      // realizado e inserta la orden de la misma transacción (orderData).
+      applySellFillDelta: vi.fn(async (_id: number, patch: any, sell: any, opts: any) => {
+        const qtyBefore = Number(cycle.totalQuantity);
+        const capBefore = Number(cycle.capitalUsedUsd);
+        const sold = Math.min(Number(sell.qtyDelta), qtyBefore);
+        // Fiel al escritor real: el cero lo determina la extinción física
+        // (remanente <= 1e-8), no el flag del patch.
+        const remaining = Math.max(0, qtyBefore - sold);
+        const isClose = remaining <= 1e-8;
+        const frac = qtyBefore > 1e-12 ? Math.min(1, sold / qtyBefore) : 0;
+        const costOut = isClose ? capBefore : capBefore * frac;
+        cycle.totalQuantity = (isClose ? 0 : remaining).toFixed(8);
+        cycle.capitalUsedUsd = (isClose ? 0 : capBefore - costOut).toFixed(2);
+        cycle.realizedCostBasisUsd = (Number(cycle.realizedCostBasisUsd) + costOut).toFixed(2);
+        cycle.realizedPnlUsd = (Number(cycle.realizedPnlUsd) + Number(sell.netProceedsUsd ?? 0) - costOut).toFixed(2);
+        cycle.partialSellCount = Number(cycle.partialSellCount ?? 0) + Number(sell.partialSellCountDelta ?? 0);
+        Object.assign(cycle, patch ?? {});
+        if (opts?.orderData) orders.push(opts.orderData);
+        return { cycle };
+      }),
     },
   };
 }
@@ -164,6 +187,7 @@ describe("validación estricta de fills", () => {
     // No se contabiliza nada cuando hay discordancia.
     expect(acc.port.createOrder).not.toHaveBeenCalled();
     expect(acc.port.updateCycle).not.toHaveBeenCalled();
+    expect(acc.port.applySellFillDelta).not.toHaveBeenCalled();
   });
 
   it("símbolo discordante en reconciliación real → uncertain sin contabilizar", async () => {
@@ -176,6 +200,7 @@ describe("validación estricta de fills", () => {
     const out = await reconcilePendingIntents(v, store, acc.port);
     expect(out[0].state).toBe("uncertain");
     expect(acc.port.createOrder).not.toHaveBeenCalled();
+    expect(acc.port.applySellFillDelta).not.toHaveBeenCalled();
   });
 
   it("fills limpios → contabiliza con normalidad (control)", async () => {
@@ -187,7 +212,13 @@ describe("validación estricta de fills", () => {
     const acc = makeAccounting();
     const out = await reconcilePendingIntents(v, store, acc.port);
     expect(out[0].state).toBe("filled");
-    expect(acc.port.createOrder).toHaveBeenCalledTimes(1);
+    // Contrato vigente: la contabilidad entra por el escritor delta y la orden
+    // viaja en la misma transacción (orderData), no por createOrder absoluto.
+    expect(acc.port.applySellFillDelta).toHaveBeenCalledTimes(1);
+    const call = acc.port.applySellFillDelta.mock.calls[0];
+    expect(Number(call[2].qtyDelta)).toBeCloseTo(1, 8);
+    expect(call[3]?.orderData?.side).toBe("sell");
+    expect(acc.orders.length).toBe(1);
   });
 
   it("remanente dust terminal se registra explícitamente en el intent", async () => {

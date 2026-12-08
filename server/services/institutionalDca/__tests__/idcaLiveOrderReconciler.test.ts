@@ -39,6 +39,29 @@ function makeAccounting(qty = 1, capital = 100) {
       updateCycle: vi.fn(async (_id: number, patch: any) => { Object.assign(cycle, patch); return cycle; }),
       createOrder: vi.fn(async (order: any) => { orders.push(order); return order; }),
       getOrdersByCycle: vi.fn(async () => orders),
+      // Contrato vigente (S1/apartado 3): la contabilidad live de ventas exige
+      // el escritor delta. Mock fiel a la aritmética del repo: resta qtyDelta,
+      // saca coste proporcional de la fila vigente, acumula realizado e inserta
+      // la orden de la misma transacción (orderData).
+      applySellFillDelta: vi.fn(async (_id: number, patch: any, sell: any, opts: any) => {
+        const qtyBefore = Number(cycle.totalQuantity);
+        const capBefore = Number(cycle.capitalUsedUsd);
+        const sold = Math.min(Number(sell.qtyDelta), qtyBefore);
+        // Fiel al escritor real: el cero lo determina la extinción física
+        // (remanente <= 1e-8), no el flag del patch.
+        const remaining = Math.max(0, qtyBefore - sold);
+        const isClose = remaining <= 1e-8;
+        const frac = qtyBefore > 1e-12 ? Math.min(1, sold / qtyBefore) : 0;
+        const costOut = isClose ? capBefore : capBefore * frac;
+        cycle.totalQuantity = (isClose ? 0 : remaining).toFixed(8);
+        cycle.capitalUsedUsd = (isClose ? 0 : capBefore - costOut).toFixed(2);
+        cycle.realizedCostBasisUsd = (Number(cycle.realizedCostBasisUsd) + costOut).toFixed(2);
+        cycle.realizedPnlUsd = (Number(cycle.realizedPnlUsd) + Number(sell.netProceedsUsd ?? 0) - costOut).toFixed(2);
+        cycle.partialSellCount = Number(cycle.partialSellCount ?? 0) + Number(sell.partialSellCountDelta ?? 0);
+        Object.assign(cycle, patch ?? {});
+        if (opts?.orderData) orders.push(opts.orderData);
+        return { cycle };
+      }),
     },
   };
 }

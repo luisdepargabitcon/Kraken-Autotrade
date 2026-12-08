@@ -61,6 +61,7 @@ async function execSchema(dbInstance: any) {
   await dbInstance.execute(sql.raw(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g])));
   await dbInstance.execute(sql.raw(mig("098_idca_cycle_trace.sql")));
+  await dbInstance.execute(sql.raw(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "100_idca_writer_provenance.sql"), "utf8").split(String.fromCharCode(13)).join("")));
 }
 
 beforeAll(async () => {

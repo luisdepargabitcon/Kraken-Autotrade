@@ -65,7 +65,12 @@ export async function applyReconciledSellEffect(
     ? effect.deltaGrossValueUsd
     : quantitySold * effect.averagePrice;
   const netValue = grossValue - effect.deltaFeesUsd;
-  const closed = effect.closePosition;
+  // Coherencia con el escritor atómico (apartado 3): el cierre lo determina la
+  // extinción física verificable de la posición (remanente <= epsilon tras la
+  // venta real), NO el flag de intención. Un fill terminal parcial con
+  // remanente NUNCA cierra; una venta que agota la posición sí, tenga o no
+  // flag — la cantidad eliminada siempre fue realmente vendida.
+  const closed = (oldQty - quantitySold) <= 1e-8;
 
   // Counter-audit S1: the subtraction applies as a DELTA over the fresh locked
   // row when the port supports it — an intervening fill can never be
