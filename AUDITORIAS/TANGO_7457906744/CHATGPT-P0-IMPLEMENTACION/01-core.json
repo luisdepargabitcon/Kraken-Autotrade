@@ -1,0 +1,194 @@
+{
+  "format": 1,
+  "base": "bdc7f651f8b31bf416f6c570b5b507ba7be58d3b",
+  "description": "P0 proposal A: verified deferred BUY, accounting fees, stale ledger replay, certainty, replay, regressions. Requires full integration tests.",
+  "files": [
+    {
+      "path": "server/services/institutionalDca/IdcaLiveOrderReconciler.ts",
+      "blob": "1d8ce6c5f64e4a947c3cd9a3afc52a3e7522bb35",
+      "edits": [
+        {
+          "before": "import { applyReconciledOutcomeAtomic, type AtomicApplyResult, type DurableSellSettlement } from \"./IdcaLiveAtomicApply\";",
+          "after": "import { applyReconciledOutcomeAtomic, type AtomicApplyResult, type DurableSellSettlement } from \"./IdcaLiveAtomicApply\";\nimport { getVerifiedDeferredBuy, type VerifiedBuyDelta } from \"./IdcaP0VerifiedEvidence\";",
+          "count": 1
+        },
+        {
+          "before": "  observedUnaccountedFillIds: string[];",
+          "after": "  observedUnaccountedFillIds: string[];\n  /** Only verified evidence from the first deferred live BUY, never a replay. */\n  deferredBuyDelta?: VerifiedBuyDelta;",
+          "count": 1
+        },
+        {
+          "before": "      && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10;",
+          "after": "      && (Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10\n        || (intent.side === \"buy\" && (\n          Math.abs(agg.quoteFeesUsd - Number(previousMeta.appliedCostBasisFeeUsd ?? 0)) > 1e-10\n          || Math.abs(qty - agg.baseFeesQty - Number(previousMeta.appliedNetQty ?? 0)) > 1e-10)));",
+          "count": 1
+        },
+        {
+          "before": "  return {\n    state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,\n    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated, newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds, observedUnaccountedFillIds: newIds, alreadyApplied,",
+          "after": "  const deferredBuyDelta = getVerifiedDeferredBuy({\n    pair: intent.pair, state, validationIssues,\n    defer: atomicStore && intent.side === \"buy\" && options.deferBuyAccounting === true,\n    appliedThisPass, appliedQty, priorIds: [...prior], evidence: agg.entries, ids: newIds,\n  });\n  return {\n    state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,\n    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated,\n    newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds,\n    observedUnaccountedFillIds: deferredBuyDelta?.fillIds ?? [], deferredBuyDelta, alreadyApplied,",
+          "count": 1
+        },
+        {
+          "before": "if (intent) return reconcileIntent(intent, venue, store, params.requestedQty, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: params.side === \"buy\" });",
+          "after": "if (intent) return reconcileIntent(intent, venue, store, intent.volume, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: !(store instanceof DrizzleIdcaIntentStore) && params.side === \"buy\" });",
+          "count": 1
+        },
+        {
+          "before": "if (existing) return reconcileIntent(existing, venue, store, params.requestedQty, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: params.side === \"buy\" });",
+          "after": "if (existing) return reconcileIntent(existing, venue, store, existing.volume, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: !(store instanceof DrizzleIdcaIntentStore) && params.side === \"buy\" });",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaEngine.ts",
+      "blob": "0780913505dbb2b8678069ab7c52d1bb59cac88a",
+      "edits": [
+        {
+          "before": "  const exchangeOrderId = outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId;\n  if (outcome.filledQty <= 0) {",
+          "after": "  const exchangeOrderId = outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId;\n  const delta = outcome.deferredBuyDelta;\n  if (!delta || ![\"partial\", \"filled\"].includes(outcome.state) || outcome.feeSource !== \"venue\") {",
+          "count": 1
+        },
+        {
+          "before": "      rejectionReason: outcome.state === \"uncertain\" ? `execution_unknown: ${outcome.state}` : `no_fill: ${outcome.state}`,",
+          "after": "      rejectionReason: outcome.filledQty > 0 || outcome.state === \"uncertain\"\n        ? `execution_unknown: ${outcome.state}: no_verified_deferred_delta` : `no_fill: ${outcome.state}`,",
+          "count": 1
+        },
+        {
+          "before": "  const executedUsd = outcome.filledQty * outcome.avgPrice;",
+          "after": "  // Acquisition cost includes quote fees only; base fees reduce net quantity.\n  const executedUsd = delta.costUsd;",
+          "count": 1
+        },
+        {
+          "before": "    executedQty: outcome.filledQty,\n    executedUsd,\n    avgPrice: outcome.avgPrice,\n    feeUsd: outcome.feesUsd,",
+          "after": "    executedQty: delta.grossQty,\n    executedUsd,\n    avgPrice: delta.avgPrice,\n    feeUsd: delta.feesUsd,",
+          "count": 1
+        },
+        {
+          "before": "    grossBaseQty: outcome.filledQty,\n    netBaseQty: outcome.netFilledQty ?? outcome.filledQty,\n    feeAsset: outcome.feeSource === \"estimated_preset\" && (outcome.netFilledQty ?? outcome.filledQty) < outcome.filledQty ? pair.split(\"/\")[0] : undefined,\n    feeAmount: Math.max(0, outcome.filledQty - (outcome.netFilledQty ?? outcome.filledQty)) || undefined,\n    feeSource: outcome.feeSource === \"venue\" ? \"exchange_api\" : outcome.feeSource === \"estimated_preset\" ? \"inferred_from_default_pct\" : null,",
+          "after": "    grossBaseQty: delta.grossQty,\n    netBaseQty: delta.netQty,\n    feeAsset: delta.grossQty > delta.netQty && delta.costBasisFeeUsd === 0 ? pair.split(\"/\")[0]\n      : delta.grossQty === delta.netQty ? \"USD\" : undefined,\n    feeAmount: delta.grossQty > delta.netQty && delta.costBasisFeeUsd === 0 ? delta.grossQty - delta.netQty\n      : delta.grossQty === delta.netQty ? delta.costBasisFeeUsd : undefined,\n    feeSource: \"exchange_api\",",
+          "count": 1
+        },
+        {
+          "before": "    fillIds: outcome.observedUnaccountedFillIds ?? outcome.newlyAppliedFillIds ?? [],",
+          "after": "    fillIds: delta.fillIds,",
+          "count": 1
+        },
+        {
+          "before": "grossValueUsd: (mode === \"live\" ? executedUsd - feeUsd :",
+          "after": "grossValueUsd: (mode === \"live\" ? grossBaseQty * avgFillPrice :",
+          "count": 6
+        },
+        {
+          "before": "    feesUsd: feeUsd.toFixed(2),\n    slippageUsd: (mode === \"simulation\" ?",
+          "after": "    feesUsd: feeUsd.toFixed(mode === \"live\" ? 4 : 2),\n    slippageUsd: (mode === \"simulation\" ?",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaAccountingAdjustmentLedger.ts",
+      "blob": "82f4b050ad1e0bbc19766d403c08a2a978a6e7a8",
+      "edits": [
+        {
+          "before": "  if (input.exchangeOrderId && input.source === \"reconciler_cumulative_fee_revision\") {\n    await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',\n      pending_reason=COALESCE(pending_reason,'') || ' superseded_by_newer_cumulative_revision'\n      WHERE exchange_order_id=${input.exchangeOrderId} AND fee_asset=${feeAsset}\n        AND source='reconciler_cumulative_fee_revision' AND evidence_status IN ('pending_review','pending_conversion')\n        AND evidence_id != ${input.evidenceId}`);\n  }",
+          "after": "",
+          "count": 1
+        },
+        {
+          "before": "    if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)) {",
+          "after": "    if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)\n        || String(prior.pair) !== input.pair || String(prior.source) !== input.source\n        || String(prior.adjustment_type) !== input.adjustmentType\n        || (input.exchangeOrderId != null && String(prior.exchange_order_id ?? \"\") !== input.exchangeOrderId)\n        || (input.clientOrderId != null && String(prior.client_order_id ?? \"\") !== input.clientOrderId)) {",
+          "count": 1
+        },
+        {
+          "before": "  const orders = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${input.cycleId} ORDER BY executed_at, id`)).rows ?? [];",
+          "after": "  // A replay of an old evidenceId must be returned above BEFORE superseding.\n  // Scope includes the cycle and the durable intent; do not touch another owner.\n  if (input.exchangeOrderId && input.source === \"reconciler_cumulative_fee_revision\") {\n    await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',\n      pending_reason=COALESCE(pending_reason,'') || ' superseded_by_newer_cumulative_revision'\n      WHERE cycle_id=${input.cycleId} AND pair=${input.pair}\n        AND exchange_order_id=${input.exchangeOrderId} AND fee_asset=${feeAsset}\n        AND client_order_id IS NOT DISTINCT FROM ${input.clientOrderId ?? null}\n        AND source='reconciler_cumulative_fee_revision' AND evidence_status IN ('pending_review','pending_conversion')\n        AND applied_at IS NULL AND evidence_id != ${input.evidenceId}`);\n  }\n  const orders = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${input.cycleId} ORDER BY executed_at, id`)).rows ?? [];",
+          "count": 1
+        },
+        {
+          "before": "  evidenceStatus: \"confirmed\" | \"pending_conversion\" | \"pending_review\";",
+          "after": "  evidenceStatus: \"confirmed\" | \"pending_conversion\" | \"pending_review\" | \"superseded\";",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaCanonicalAccounting.ts",
+      "blob": "1d369e2440d9098b1ad5bde5edbd6320bbc3fefd",
+      "edits": [
+        {
+          "before": "    if (a.evidenceStatus !== \"confirmed\") { r.uncertaintyReasons.push(`adjustment_${a.evidenceStatus}:${a.id}`); continue; }",
+          "after": "    // Superseded evidence was never applied and is a terminal audit record.\n    if (a.evidenceStatus === \"superseded\") continue;\n    if (a.evidenceStatus !== \"confirmed\") { r.uncertaintyReasons.push(`adjustment_${a.evidenceStatus}:${a.id}`); continue; }",
+          "count": 1
+        },
+        {
+          "before": "  const reasons = [...structural, ...monetary];\n  const status = String(col(cycle, \"status\") ?? \"\");\n  const recon = String(col(cycle, \"reconciliationStatus\") ?? \"\");\n  if (status === \"needs_reconciliation\") { reasons.push(\"cycle_needs_reconciliation\"); structural.push(\"cycle_needs_reconciliation\"); }\n  if (recon === \"accounting_uncertain\" && !reasons.length) { reasons.push(\"cycle_marked_accounting_uncertain\"); structural.push(\"cycle_marked_accounting_uncertain\"); }",
+          "after": "  const status = String(col(cycle, \"status\") ?? \"\");\n  const recon = String(col(cycle, \"reconciliationStatus\") ?? \"\");\n  if (status === \"needs_reconciliation\") structural.push(\"cycle_needs_reconciliation\");\n  if (!(orders ?? []).length && Number(col(cycle, \"totalQuantity\") ?? 0) > QTY_EPS) structural.push(\"no_order_evidence\");\n  const blocked = String(col(cycle, \"reconciliationBlockedReason\") ?? \"\").trim();\n  if (blocked) {\n    for (const reason of blocked.split(\"; \").filter(Boolean)) {\n      (isMonetaryOnly(reason) ? monetary : structural).push(reason);\n    }\n  }\n  if (recon === \"accounting_uncertain\" && !structural.length && !monetary.length) structural.push(\"cycle_marked_accounting_uncertain\");\n  const reasons = [...structural, ...monetary];",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaRepository.ts",
+      "blob": "dd18ceb0ee239143b11ecf2a73f80b0975de6af2",
+      "edits": [
+        {
+          "before": "const priorQty = Number(priorBuy.quantity ?? 0);",
+          "after": "const priorQty = Number((priorBuy as any).netBaseQty ?? priorBuy.quantity ?? 0);",
+          "count": 1
+        },
+        {
+          "before": "if (deltaFillIds.length > 0 && priorFillIds.length > 0 && JSON.stringify([...deltaFillIds].sort()) !== JSON.stringify([...priorFillIds].sort())) {",
+          "after": "if (persistedMode === \"live\" && (!Number.isFinite(priorNet) || !Array.isArray(priorFillIds) || !priorFillIds.length ||\n              JSON.stringify([...deltaFillIds].sort()) !== JSON.stringify([...priorFillIds].sort()))) {",
+          "count": 1
+        },
+        {
+          "before": "  for (const cycle of activeCycles) {\n    totalCapitalUsed += parseFloat(String(cycle.capitalUsedUsd || \"0\"));\n    totalUnrealizedPnl += parseFloat(String(cycle.unrealizedPnlUsd || \"0\"));\n    totalRealizedPnl += parseFloat(String(cycle.realizedPnlUsd || \"0\"));\n    if (cycle.status === \"trailing_active\") trailingCount++;\n  }",
+          "after": "  const uncertainCycleIds: number[] = [];\n  for (const cycle of activeCycles) {\n    // All recorded exposure remains reserved; never free uncertain capital.\n    totalCapitalUsed += parseFloat(String(cycle.capitalUsedUsd || \"0\"));\n    const certainty = await getCycleAccountingCertainty(cycle);\n    if (certainty.status === \"confirmed\") {\n      totalUnrealizedPnl += parseFloat(String(cycle.unrealizedPnlUsd || \"0\"));\n      totalRealizedPnl += parseFloat(String(cycle.realizedPnlUsd || \"0\"));\n    } else uncertainCycleIds.push(cycle.id);\n    if (cycle.status === \"trailing_active\") trailingCount++;\n  }",
+          "count": 1
+        },
+        {
+          "before": "    activeCyclesCount: activeCycles.length,\n    trailingActiveCount: trailingCount,",
+          "after": "    activeCyclesCount: activeCycles.length,\n    accountingCertainty: uncertainCycleIds.length ? \"partial\" : \"confirmed\",\n    uncertainCycleIds,\n    trailingActiveCount: trailingCount,",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts",
+      "blob": "c675e2182e9899b6a50be6de04400c3793ff4c4c",
+      "edits": [
+        {
+          "before": "    expect(st1).toBe(\"superseded\");\n    // La confirmación tardía",
+          "after": "    expect(st1).toBe(\"superseded\");\n    // A replay of the old revision must not supersede the current pending one.\n    const stale = await recordAccountingAdjustment(rev1, drizzle(pool));\n    expect(stale.duplicate).toBe(true);\n    expect(stale.evidenceStatus).toBe(\"superseded\");\n    const st2 = (await db.execute(sql`SELECT evidence_status FROM institutional_dca_accounting_adjustments WHERE evidence_id=${rev2.evidenceId}`)).rows[0].evidence_status;\n    expect(st2).toBe(\"pending_conversion\");\n    expect((await cyc(id)).capital).toBeCloseTo(capBase, 2);\n    // La confirmación tardía",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/routes/institutionalDca.routes.ts",
+      "blob": "077c76a9781a70d11d93dbc06074531e05e036c9",
+      "edits": [
+        {
+          "before": "      // Durable accounting flag (cycle row only); full detail in GET /cycles/:id.\n      accountingCertainty: repo.cycleAccountingFlag(cycle),",
+          "after": "      // Same evidence-backed certainty as detail, not merely a persisted flag.\n      accountingCertainty: await repo.getCycleAccountingCertainty(cycle),",
+          "count": 1
+        },
+        {
+          "before": "        // Get orders for this cycle to calculate canonical PnL\n        const orders = await repo.getOrdersByCycle(c.id);",
+          "after": "        // A clean persisted flag does not establish evidence-backed certainty.\n        const orders = await repo.getOrdersByCycle(c.id);\n        const certainty = await repo.getCycleAccountingCertainty(c, orders);\n        if (certainty.status !== \"confirmed\") continue;",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "newFiles": [
+    {
+      "path": "server/services/institutionalDca/IdcaP0VerifiedEvidence.ts",
+      "content": "/**\n * Exact evidence boundary for live IDCA. No estimated/synthetic identities,\n * no extrapolation of monetary totals from a cumulative quantity.\n * Pure module: no exchange, database or order side effects.\n */\nexport interface VerifiedBuyDelta {\n  fillIds: string[];\n  grossQty: number;\n  netQty: number;\n  grossUsd: number;\n  feesUsd: number;\n  costBasisFeeUsd: number;\n  costUsd: number;\n  avgPrice: number;\n}\nexport function normalizeVerifiedIds(ids: unknown): string[] {\n  if (!Array.isArray(ids) || !ids.length) throw new Error(\"IDCA_FILL_IDENTITY_REQUIRED\");\n  const values = ids.map(id => {\n    if (typeof id !== \"string\" || !id.trim() || id !== id.trim() || id.startsWith(\"manualreg:\")) {\n      throw new Error(\"IDCA_FILL_IDENTITY_REQUIRED\");\n    }\n    return id;\n  });\n  if (new Set(values).size !== values.length) throw new Error(\"IDCA_FILL_IDENTITY_DUPLICATE\");\n  return values.sort();\n}\nexport function summarizeVerifiedBuyFills(pair: string, evidence: readonly any[], ids: unknown): VerifiedBuyDelta {\n  const fillIds = normalizeVerifiedIds(ids);\n  const [base, quote] = pair.toUpperCase().split(\"/\");\n  if (!base || quote !== \"USD\") throw new Error(\"IDCA_FEE_CONVERSION_EVIDENCE_REQUIRED\");\n  let grossQty = 0, netQty = 0, grossUsd = 0, feesUsd = 0, costBasisFeeUsd = 0;\n  for (const id of fillIds) {\n    const matches = evidence.filter(e => e?.id === id);\n    if (matches.length !== 1) throw new Error(\"IDCA_FILL_EVIDENCE_MISSING_OR_DUPLICATE\");\n    const e = matches[0];\n    const valid = (v: any) => typeof v === \"number\" && Number.isFinite(v);\n    if (!valid(e.qty) || e.qty <= 0 || !valid(e.price) || e.price <= 0 ||\n        !valid(e.fee) || e.fee < 0 || e.feeEvidence !== \"venue_amount\") {\n      throw new Error(\"IDCA_FILL_EVIDENCE_UNVERIFIED\");\n    }\n    const asset = String(e.feeAsset ?? \"\").toUpperCase();\n    if (e.fee !== 0 && asset !== base && asset !== quote) throw new Error(\"IDCA_FEE_CONVERSION_EVIDENCE_REQUIRED\");\n    const baseFee = asset === base ? e.fee : 0;\n    const quoteFee = asset === quote ? e.fee : 0;\n    if (baseFee >= e.qty) throw new Error(\"IDCA_FILL_NET_QUANTITY_INVALID\");\n    grossQty += e.qty; netQty += e.qty - baseFee; grossUsd += e.qty * e.price;\n    feesUsd += quoteFee + baseFee * e.price; costBasisFeeUsd += quoteFee;\n  }\n  const costUsd = grossUsd + costBasisFeeUsd;\n  const avgPrice = grossUsd / grossQty;\n  if (![grossQty, netQty, grossUsd, feesUsd, costBasisFeeUsd, costUsd, avgPrice].every(Number.isFinite) ||\n      !(grossQty > 0) || !(netQty > 0) || !(costUsd > 0)) throw new Error(\"IDCA_FILL_AMOUNTS_INVALID\");\n  return { fillIds, grossQty, netQty, grossUsd, feesUsd, costBasisFeeUsd, costUsd, avgPrice };\n}\nexport function getVerifiedDeferredBuy(input: {\n  pair: string; state: string; validationIssues: readonly unknown[];\n  defer: boolean; appliedThisPass: boolean; appliedQty: number; priorIds: readonly string[];\n  evidence: readonly any[]; ids: readonly string[];\n}): VerifiedBuyDelta | undefined {\n  // Existing intents are reconciled atomically, not sent back to the engine as\n  // new buys. No positive raw quantity can override an uncertain state.\n  if (!input.defer || input.appliedThisPass || ![\"partial\", \"filled\"].includes(input.state) ||\n      input.validationIssues.length || input.appliedQty > 1e-12 || input.priorIds.length) return undefined;\n  try { return summarizeVerifiedBuyFills(input.pair, input.evidence, input.ids); }\n  catch { return undefined; }\n}\n"
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0VerifiedEvidence.test.ts",
+      "content": "import { describe, it, expect } from \"vitest\";\nimport { getVerifiedDeferredBuy, summarizeVerifiedBuyFills } from \"../IdcaP0VerifiedEvidence\";\nimport { resolveCycleAccountingCertainty } from \"../IdcaCanonicalAccounting\";\n\nconst fill = { id: \"f1\", qty: 1, price: 100, fee: 0.25, feeAsset: \"USD\", feeEvidence: \"venue_amount\" };\nconst input = { pair: \"BTC/USD\", state: \"filled\", validationIssues: [], defer: true,\n  appliedThisPass: false, appliedQty: 0, priorIds: [], evidence: [fill], ids: [\"f1\"] };\ndescribe(\"TANGO verified deferred BUY boundary\", () => {\n  it(\"positive verified fill includes quote fee exactly once\", () => {\n    expect(getVerifiedDeferredBuy(input)).toMatchObject({ fillIds: [\"f1\"], grossQty: 1, netQty: 1, grossUsd: 100, costUsd: 100.25 });\n  });\n  it(\"positive but uncertain never crosses into accounting\", () => {\n    expect(getVerifiedDeferredBuy({ ...input, state: \"uncertain\", validationIssues: [\"fee_missing\"] })).toBeUndefined();\n    expect(getVerifiedDeferredBuy({ ...input, validationIssues: [\"fee_missing\"] })).toBeUndefined();\n  });\n  it(\"already applied or existing partial intent is not a new deferred BUY\", () => {\n    expect(getVerifiedDeferredBuy({ ...input, appliedThisPass: true })).toBeUndefined();\n    expect(getVerifiedDeferredBuy({ ...input, appliedQty: 0.5, priorIds: [\"f0\"] })).toBeUndefined();\n  });\n  it(\"base and quote fees have distinct effects\", () => {\n    const d = summarizeVerifiedBuyFills(\"BTC/USD\", [fill, { ...fill, id: \"f2\", qty: 0.5, fee: 0.001, feeAsset: \"BTC\" }], [\"f1\", \"f2\"]);\n    expect(d.grossQty).toBeCloseTo(1.5, 8);\n    expect(d.netQty).toBeCloseTo(1.499, 8);\n    expect(d.costUsd).toBeCloseTo(150.25, 8);\n    expect(d.feesUsd).toBeCloseTo(0.35, 8);\n  });\n  it(\"missing, duplicate, synthetic and unconverted evidence fail closed\", () => {\n    for (const ids of [[], [\"unknown\"], [\"f1\", \"f1\"], [\"manualreg:x\"]]) expect(() => summarizeVerifiedBuyFills(\"BTC/USD\", [fill], ids)).toThrow();\n    expect(() => summarizeVerifiedBuyFills(\"BTC/USD\", [{ ...fill, fee: NaN }], [\"f1\"])).toThrow();\n    expect(() => summarizeVerifiedBuyFills(\"BTC/USD\", [{ ...fill, feeAsset: \"EUR\" }], [\"f1\"])).toThrow();\n  });\n  it(\"superseded terminal adjustment is not an unresolved uncertainty\", () => {\n    const c = { status: \"active\", totalQuantity: \"0\" };\n    const a = { id: 1, orderId: null, side: \"buy\", evidenceStatus: \"superseded\", quoteAmountUsd: null, baseQtyDelta: null };\n    expect(resolveCycleAccountingCertainty(c, [], [a]).status).toBe(\"confirmed\");\n    expect(resolveCycleAccountingCertainty(c, [], [{...a, evidenceStatus:\"pending_review\"}]).status).toBe(\"uncertain\");\n  });\n  it(\"a positive holding with no order evidence is structural, not confirmed\", () => {\n    expect(resolveCycleAccountingCertainty({ status:\"active\", totalQuantity:\"1\" }, []).structuralReasons).toContain(\"no_order_evidence\");\n  });\n});\n"
+    }
+  ]
+}
