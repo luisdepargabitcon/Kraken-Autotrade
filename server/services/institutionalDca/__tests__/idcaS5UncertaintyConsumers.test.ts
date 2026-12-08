@@ -80,6 +80,20 @@ describe("S5 — consumidores de incertidumbre: distinción estructural/monetari
     expect(exposureIncreaseBlockReason({ reconciliationStatus: null, reconciliationBlockedReason: null } as any)).toBeNull();
   });
 
+  it("contrato de ruta detalle: la certeza acompaña al ciclo y jamás presenta agregados inciertos como confirmados", () => {
+    // El consumidor de detalle recibe status/kind/reasons junto al ciclo — un
+    // ciclo incierto NUNCA llega con status confirmed.
+    const uncertain = resolveCycleAccountingCertainty({ id: 7, status: "active" }, [baseOrder({ fee_source: null, fee_amount: null })]);
+    expect(uncertain.status).toBe("uncertain");
+    // Campos exigidos por el contrato de consumidores (API detalle/lista/informes/FISCO/ORION).
+    for (const k of ["status", "reasons", "structuralReasons", "monetaryReasons", "kind"]) expect(uncertain).toHaveProperty(k);
+    // La salida reductora de riesgo se preserva: la cantidad verificable sigue computada.
+    const r = rebuildCycleAccountingFromOrders([baseOrder({ fee_source: null, fee_amount: null })]);
+    expect(r.totalQuantity).toBeCloseTo(1, 8);
+    // Pero el agregado monetario incierto jamás se declara confirmado.
+    expect(uncertain.kind).not.toBe("none");
+  });
+
   it("los beneficios provisionales NO son definitivos: el rebuild con incertidumbre no confirma agregados", () => {
     const r = rebuildCycleAccountingFromOrders([baseOrder({ fee_source: null, fee_amount: null })]);
     expect(r.uncertaintyReasons.length).toBeGreaterThan(0);
