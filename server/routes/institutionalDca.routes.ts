@@ -1212,6 +1212,12 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       const validPnls: number[] = [];
 
       for (const c of sorted) {
+        // Contraauditoría 7531516197 S5: un ciclo con incertidumbre contable
+        // durable (estructural o monetaria) NUNCA se agrega como PnL definitivo
+        // en métricas — su evidencia no está verificada aunque el PnL sea
+        // aritméticamente calculable.
+        const recStatus = String((c as any).reconciliationStatus ?? "").toLowerCase();
+        if (recStatus.includes("uncertain") || recStatus.includes("accounting_uncertain")) continue;
         // Get orders for this cycle to calculate canonical PnL
         const orders = await repo.getOrdersByCycle(c.id);
         // Map cycle to IdcaCyclePnlInput (handle null -> undefined conversion)

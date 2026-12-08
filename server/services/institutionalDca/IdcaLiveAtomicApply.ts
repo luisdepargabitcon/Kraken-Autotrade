@@ -615,7 +615,21 @@ export async function applyReconciledOutcomeAtomic(
           // discrepancia es evidencia contradictoria y falla cerrado.
           const adoptIds = [...new Set(params.mergedFillIds.map(x => String(x ?? "").trim()).filter(Boolean))];
           if (adoptIds.length > 0) {
-            await assertFillIdsUniqueInTx(tx, adoptIds, `adoption_stamping ${params.clientOrderId}`);
+            // Scope-aware: la adopción VERIFICA fills que las covering rows de ESTE
+            // mismo order ya reclaman legítimamente (escritura unificada del motor).
+            // Conflicto real = reclamado por cualquier fila FUERA de este scope
+            // (cross-writer/cross-cycle) — fail-closed. Los locks compartidos se
+            // toman igualmente para excluir carreras con otros writers.
+            for (const fid of [...adoptIds].sort()) {
+              await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'idca_fill:' + fid}))`);
+            }
+            for (const fid of adoptIds) {
+              const rows = await tx.execute(sql`SELECT id, cycle_id, exchange_order_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid})`);
+              for (const hit of rows.rows ?? []) {
+                const sameScope = Number(hit.cycle_id) === params.cycleId && String(hit.exchange_order_id ?? '') === String(params.exchangeOrderId ?? '');
+                if (!sameScope) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (adoption_stamping ${params.clientOrderId})`);
+              }
+            }
           }
           const covered = (await tx.execute(sql`SELECT id, fill_ids_json FROM institutional_dca_orders WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NOT NULL`)).rows ?? [];
           for (const row of covered) {

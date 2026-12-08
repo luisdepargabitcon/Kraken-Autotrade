@@ -304,3 +304,31 @@ Primero aplicar y validar fixture/B1 en checkout autorizado con dependencias y P
 - tsc exit 0. Build exit 0. git diff --check limpio en código (solo whitespace en logs de evidencia histórica).
 - Fixture test A actualizado al contrato B2 corregido (duplicados confirmados reportan applied) — invariante contable real reforzado (una fila, un efecto).
 - Fixture idcaBuyRouteGuards actualizado al writer atómico de creación inicial — verificación reforzada con accountingWriter.
+
+---
+
+## RONDA SUBSANACIÓN FINAL TANGO (contraauditoría 7531516197) — EN CURSO
+
+HEAD publicado: `fe367601` (+ commits previos `51a39f2a`, `f1880c66`). Rama: candidate/idca-accounting-p0-20261207.
+
+### COMPLETADO Y VERIFICADO EN ESTA RONDA
+
+1. **B3 PRIORIDAD (defecto determinista) — CORREGIDO** (`51a39f2a`): `submitAndReconcile` BUY usaba `deferBuyAccounting` → atomic no aplicaba → `newlyAppliedFillIds` devolvía `[]` → el motor entregaba lista vacía al writer unificado y el guard `IDCA_FILL_IDENTITY_REQUIRED` podía rechazar una compra venue válida. Corrección SIN quitar el guard: el outcome separa explícitamente `observedUnaccountedFillIds` (delta auténtico pendiente de contabilizar, calculado contra fills ya aplicados en meta) de `newlyAppliedFillIds` (solo lo que el atomic aplicó este paso). El motor reclama `observedUnaccountedFillIds`. tsc exit 0; reconciler+engine E2E 34/34 verdes.
+2. **Stamping de adopción endurecido** (`51a39f2a`): ya no estampa mergedFillIds indiscriminadamente en filas NULL — reclama bajo locks compartidos con verificación de scope (`assertFillIdsUniqueInTx`), exige conjunto exacto en filas con ids preexistentes, discrepancia = evidencia contradictoria fail-closed.
+3. **Replay BUY verificación exacta** (`f1880c66`): ya no compara solo cantidad — exige coste y conjunto exacto de fill ids; mismos importes con identidad distinta = `IDCA_FILL_CONFLICT` explícito.
+4. **B2 supersede de revisiones acumulativas pendientes** (`f1880c66` + `fe367601`): reproducción negativa primero (test L fallaba: la pendiente NO quedaba superseded — el defecto existía), corrección en `recordAccountingAdjustmentInTx` (nueva revisión acumulativa del mismo order+asset supersede pendientes nunca aplicadas, con auto-exclusión de la propia evidencia), migración candidata 101 (`evidence_status 'superseded'`), y prueba positiva en PostgreSQL real multiconexión: 0.25→0.90 pendiente + llegada de 1.00 → incremento total exactamente 0.75, nunca 1.40; la superseded no puede confirmarse tardíamente; replay dedupe exacto. VERDE.
+5. **ManualBuy evidencia separada** (`fe367601`): identidad sintética de registro con prefijo `manualreg:` (nunca colisiona con fills venue) y `evidenceKind` durable (`venue_verifiable_registration` vs `manual_registration_unverified`).
+
+### COMPLETADO — PENDIENTE DE VALIDACIÓN FINAL
+
+6. **S5 métricas**: el endpoint de métricas agregadas ya no incluye PnL de ciclos con `reconciliation_status` incierto aunque sea aritméticamente calculable.
+
+### PENDIENTE EXACTO (NO COMPLETADO — NO DECLARAR APROBADO)
+
+- Validación integral de la ronda: suite IDCA completa + suite general + build sobre el HEAD definitivo.
+- Tests de consumidores GET lista/detalle/informes/score con evidencia incierta sembrada (el gate de métricas está implementado; los tests endpoint-a-endpoint completos quedan por añadir).
+- Test de colisión cross-cycle explícito y mixed f1/f2 exacto con exclusión negativa en PG real (el stamping endurecido cubre scope; las reproducciones dedicadas quedan por completar).
+- E2E completo submitAndReconcile→engine→repo→reconciliación posterior como test dedicado de recorrido (las piezas están verificadas por separado: reconciler+engine 34/34, writers PG real).
+- Informe consolidado final de la ronda y matriz de aceptación.
+
+### Prohibiciones cumplidas: sin VPS/NAS/staging/producción/DB operativa/órdenes reales/main/merge/deploy/cambios de PR/estrategia/UX/APK.
