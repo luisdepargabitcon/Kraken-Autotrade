@@ -692,3 +692,81 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
   });
 });
 
+describe("fills parciales mixtos motor+reconciliador — resolución exacta (apartado 4)", () => {
+  // Escenario: el motor contabiliza fill1 (0.3 @ 100, fee 0.15) por escritura
+  // unificada. El reconciliador observa después fill1+fill2 (acumulado 0.5,
+  // gross 50, fees 0.25, neto 0.49875). El residual exacto (0.2, gross 20,
+  // fees 0.10) debe aplicarse UNA vez — sin throw, sin doble contabilización.
+  const seedMixed = async (db: any, writer: string | null) => {
+    const cycleId = await seedCycle(db, { total_quantity: "1.29925", capital_used_usd: "130.15", total_cost_basis_usd: "130.15", avg_entry_price: "100", buy_count: "2" });
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
+      VALUES ('IDCA_buy_mixed','revolutx','BTC/USD','buy','0.5','accepted_pending','IDCA_buy_mixed','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"safety_buy"}')`);
+    // Fila del motor: cubre fill1 exactamente (0.3 bruto, 0.29925 neto, gross 30, fee 0.15).
+    if (writer) {
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source, accounting_writer)
+        VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.3','30','0.15','30.15','safety','filled','0.3','100','0.3','0.29925','oxm','exchange_api',${writer})`);
+    } else {
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source)
+        VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.3','30','0.15','30.15','safety','filled','0.3','100','0.3','0.29925','oxm','exchange_api')`);
+    }
+    return cycleId;
+  };
+  const reapplyMixed = (cycleId: number, db: any) => applyReconciledOutcomeAtomic({
+    clientOrderId: "IDCA_buy_mixed", cycleId, pair: "BTC/USD", exchangeOrderId: "oxm", feeSource: "venue",
+    newStatus: "filled", mergedFillIds: ["f1", "f2"], newFillIds: ["f1", "f2"], terminal: true,
+    fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
+    effect: {
+      side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.49875,
+      cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.25, cumulativeCostBasisFeeUsd: 0.25,
+      deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.25, averagePrice: 100,
+      terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+    },
+  } as any, db);
+
+  it("fill1 del motor + fill2 del reconciliador: residual exacto aplicado una sola vez, sin reconciliación manual", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedMixed(db, "IdcaEngine.checkSafetyBuy");
+      const r = await reapplyMixed(cycleId, db);
+      expect(r.quantityApplied).toBeCloseTo(0.2, 8);
+      // Posición final: 1.29925 + residual neto (0.49875-0.29925=0.1995) = 1.49875
+      const after = (await db.execute(sql`SELECT total_quantity, capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(after.total_quantity)).toBeCloseTo(1.49875, 6);
+      // Capital: 130.15 + residual gross 20 + residual fee 0.10 = 150.25
+      expect(Number(after.capital_used_usd)).toBeCloseTo(150.25, 2);
+      // La fila del reconciliador queda con procedencia y fills vinculados.
+      const rows = (await db.execute(sql`SELECT accounting_writer, fill_ids_json, quantity FROM institutional_dca_orders WHERE cycle_id=${cycleId} AND exchange_order_id='oxm' ORDER BY id`)).rows;
+      expect(rows.length).toBe(2);
+      expect(String(rows[1].accounting_writer)).toBe("IdcaLiveAtomicApply");
+      expect(String(rows[1].fill_ids_json)).toContain("f2");
+      // Replay: no-op exacto, nada se duplica.
+      const r2 = await reapplyMixed(cycleId, db);
+      expect(r2.quantityApplied).toBe(0);
+      const final = (await db.execute(sql`SELECT total_quantity FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(final.total_quantity)).toBeCloseTo(1.49875, 6);
+    } finally { await pg.close(); }
+  });
+
+  it("fila externa SIN procedencia durable: fallo cerrado, nada se aplica", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedMixed(db, null);
+      await expect(reapplyMixed(cycleId, db)).rejects.toThrow(/IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED/);
+      const after = (await db.execute(sql`SELECT total_quantity FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(after.total_quantity)).toBeCloseTo(1.29925, 6);
+    } finally { await pg.close(); }
+  });
+
+  it("cobertura externa contradictoria (excede el acumulado venue): fallo cerrado", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedMixed(db, "IdcaEngine.checkSafetyBuy");
+      // La fila del motor inflada: cubre 0.6 cuando el venue solo reporta 0.5.
+      await db.execute(sql`UPDATE institutional_dca_orders SET executed_quantity='0.6', gross_base_qty='0.6', quantity='0.6' WHERE cycle_id=${cycleId} AND exchange_order_id='oxm'`);
+      await expect(reapplyMixed(cycleId, db)).rejects.toThrow();
+      const after = (await db.execute(sql`SELECT total_quantity FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(after.total_quantity)).toBeCloseTo(1.29925, 6);
+    } finally { await pg.close(); }
+  });
+});
+

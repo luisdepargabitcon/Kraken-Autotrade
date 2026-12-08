@@ -196,7 +196,14 @@ export interface BuyComputation {
   qtyToApply: number;
 }
 
-export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicBuyInput, previouslyAppliedQty: number, orderKey: string): BuyComputation | null {
+export interface BuyMetaAmounts {
+  appliedGrossUsd: number;
+  appliedFeesUsd: number;
+  appliedCostBasisFeeUsd: number;
+  appliedNetQty: number;
+}
+
+export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicBuyInput, previouslyAppliedQty: number, orderKey: string, metaAmounts?: BuyMetaAmounts): BuyComputation | null {
   if (!(e.cumulativeFilledQty > 0) || !(e.averagePrice > 0)) return null;
   if (!cycle || cycle.status === "closed") throw new Error(`IDCA_BUY_CYCLE_UNAVAILABLE`);
 
@@ -291,7 +298,63 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
       return { externallyConsumed: true } as any;
     }
   }
-  if (accountedQty > previouslyAppliedQty + 1e-12) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+  if (accountedQty > previouslyAppliedQty + 1e-12) {
+    // TANGO orden integral apartado 4: mixed partial fills (engine unified write
+    // covering fill1, reconciler observing fill1+fill2) must be resolved EXACTLY,
+    // never delegated to manual reconciliation when the evidence is verifiable.
+    // Safety contract — resolution is only possible when:
+    //   · exactly ONE external-writer row covers this order (writer provenance
+    //     durable, not 'IdcaLiveAtomicApply' whose rows overlap the intent meta);
+    //   · the row is coherent (buy side, valid execution state, gross≈executed,
+    //     positive net, finite amounts);
+    //   · every residual (qty, gross, fees, cost-basis fee, net) is exactly the
+    //     venue cumulative minus what the intent meta applied minus what the
+    //     external row accounts — subtraction arithmetic, never proportional
+    //     estimation — and no residual is negative.
+    // Rows without writer provenance (legacy/pre-provenance) or contradictory
+    // amounts fail closed exactly as before: nothing is applied, nothing adopted.
+    if (!metaAmounts) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const tolM = Math.max(1e-8, e.cumulativeFilledQty * 1e-6);
+    const rows = matching.filter((o) => num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity) > 0);
+    const externalRows = rows.filter((o) => {
+      const w = String(o?.accounting_writer ?? o?.accountingWriter ?? "");
+      return w.length > 0 && w !== "IdcaLiveAtomicApply";
+    });
+    const unprovenanced = rows.filter((o) => !String(o?.accounting_writer ?? o?.accountingWriter ?? ""));
+    if (unprovenanced.length > 0 || externalRows.length !== 1) {
+      throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    }
+    const x = externalRows[0];
+    if (String(x?.side ?? "").toLowerCase() !== "buy") throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const xst = String(x?.execution_status ?? x?.executionStatus ?? "").toLowerCase();
+    if (xst && !["filled", "partial"].includes(xst)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const xGrossQty = num(x?.gross_base_qty ?? x?.grossBaseQty) || num(x?.executed_quantity ?? x?.executedQuantity ?? x?.quantity);
+    const xExecQty = num(x?.executed_quantity ?? x?.executedQuantity ?? x?.quantity);
+    if (Math.abs(xGrossQty - xExecQty) > tolM) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const xNetQty = num(x?.net_base_qty ?? x?.netBaseQty);
+    const xGrossUsd = num(x?.gross_value_usd ?? x?.grossValueUsd);
+    const xFeesUsd = num(x?.fees_usd ?? x?.feesUsd);
+    if (!(xNetQty > 0) || !(xGrossUsd >= 0) || !(xFeesUsd >= 0)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    // Exact residuals by subtraction — the residual IS the aggregate of the
+    // fills not yet accounted by anyone, so applying it once is exact.
+    const residQty = e.cumulativeFilledQty - previouslyAppliedQty - xGrossQty;
+    const residGross = e.cumulativeGrossValueUsd - metaAmounts.appliedGrossUsd - xGrossUsd;
+    const residFees = e.cumulativeFeesUsd - metaAmounts.appliedFeesUsd - xFeesUsd;
+    const residCostFee = e.cumulativeCostBasisFeeUsd - metaAmounts.appliedCostBasisFeeUsd - xFeesUsd;
+    const residNet = e.cumulativeNetFilledQty - metaAmounts.appliedNetQty - xNetQty;
+    const resids = [residQty, residGross, residFees, residCostFee, residNet];
+    if (resids.some((v) => !Number.isFinite(v) || v < -tolM)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    if (!(residQty > 1e-12) || !(residGross >= 0) || !(residNet >= 0)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const residPrice = residGross / residQty;
+    if (!Number.isFinite(residPrice) || residPrice <= 0) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    // The residual must be consistent with the coverage gap implied by the rows.
+    if (Math.abs(residQty - qtyToApply) > tolM) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    // Verified: apply the exact residual. deltaQty is set to the residual itself
+    // so the downstream scaling factor (qtyToApply / deltaQty) is exactly 1.
+    e = { ...e, deltaQty: residQty, deltaGrossValueUsd: Math.max(0, residGross), deltaFeesUsd: Math.max(0, residFees),
+      deltaCostBasisFeeUsd: Math.max(0, residCostFee), deltaNetQty: Math.max(0, residNet),
+      averagePrice: residPrice };
+  }
   if (qtyToApply <= 1e-12) return null;
 
   const grossValue = e.deltaQty > 0
@@ -471,7 +534,9 @@ export async function applyReconciledOutcomeAtomic(
         computation = computeSellApplication(cycle, effect as AtomicSellInput);
       } else {
         const ordersRes = await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${params.cycleId}`);
-        computation = computeBuyApplication(cycle, ordersRes.rows ?? [], effect as AtomicBuyInput, appliedQtyPrev, orderKey);
+        computation = computeBuyApplication(cycle, ordersRes.rows ?? [], effect as AtomicBuyInput, appliedQtyPrev, orderKey,
+          { appliedGrossUsd: num(meta.appliedGrossUsd), appliedFeesUsd: num(meta.appliedFeesUsd),
+            appliedCostBasisFeeUsd: num(meta.appliedCostBasisFeeUsd), appliedNetQty: num(meta.appliedNetQty) });
       }
 
       let externallyConsumed = false;
@@ -479,13 +544,19 @@ export async function applyReconciledOutcomeAtomic(
         externallyConsumed = true;
         computation = null;
         skipped = "externally_consumed_adopted";
+        // Adoption is verification: the covering rows verifiably account exactly
+        // these venue fills. Stamp the linkage durably so later reconciliations
+        // (including mixed partial fills) resolve per-fill instead of failing.
+        if (params.exchangeOrderId) {
+          await tx.execute(sql`UPDATE institutional_dca_orders SET fill_ids_json=${JSON.stringify(params.mergedFillIds)} WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NULL`);
+        }
       }
       if (computation) {
         // 3. Insert the accounting order row.
         const o = computation.orderRow;
         await tx.execute(sql`INSERT INTO institutional_dca_orders
-          (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, entry_source, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source)
-          VALUES (${params.cycleId}, ${params.pair}, 'live', ${o.order_type ?? effect.orderType}, ${o.buy_index ?? null}, ${o.side}, ${o.price}, ${o.quantity}, ${o.gross_value_usd}, ${o.fees_usd}, ${o.slippage_usd ?? "0"}, ${o.net_value_usd}, ${o.trigger_reason}, ${o.entry_source ?? null}, ${params.exchangeOrderId}, ${o.human_reason ?? null}, ${o.execution_status ?? "filled"}, ${o.executed_quantity ?? null}, ${o.gross_base_qty ?? null}, ${o.net_base_qty ?? null}, ${o.avg_fill_price ?? null}, ${params.feeSource === "venue" ? "exchange_api" : params.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null})`);
+          (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, entry_source, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source, fill_ids_json, accounting_writer)
+          VALUES (${params.cycleId}, ${params.pair}, 'live', ${o.order_type ?? effect.orderType}, ${o.buy_index ?? null}, ${o.side}, ${o.price}, ${o.quantity}, ${o.gross_value_usd}, ${o.fees_usd}, ${o.slippage_usd ?? "0"}, ${o.net_value_usd}, ${o.trigger_reason}, ${o.entry_source ?? null}, ${params.exchangeOrderId}, ${o.human_reason ?? null}, ${o.execution_status ?? "filled"}, ${o.executed_quantity ?? null}, ${o.gross_base_qty ?? null}, ${o.net_base_qty ?? null}, ${o.avg_fill_price ?? null}, ${params.feeSource === "venue" ? "exchange_api" : params.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null}, ${JSON.stringify(unappliedFillIds)}, 'IdcaLiveAtomicApply')`);
 
         // 4. Update the cycle with the computed patch.
         const p = computation.cyclePatch;

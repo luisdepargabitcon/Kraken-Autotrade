@@ -659,7 +659,9 @@ export async function applyBuyFillAccounting(
     // accounting. On replay neither write repeats.
     let insertedOrder: InstitutionalDcaOrder | null = null;
     if (opts.orderData) {
-      const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();
+      // Writer provenance is stamped by the repository itself — no caller can
+      // insert a unified accounting row without durable provenance.
+      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter } as any).returning();
       insertedOrder = rows[0] ?? null;
     }
     return { cycle: updated, order: insertedOrder, replayed: false };
@@ -800,7 +802,9 @@ export async function applySellFillAccounting(
       .returning();
     let insertedOrder: InstitutionalDcaOrder | null = null;
     if (opts.orderData) {
-      const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();
+      // Writer provenance is stamped by the repository itself — no caller can
+      // insert a unified accounting row without durable provenance.
+      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter } as any).returning();
       insertedOrder = rows[0] ?? null;
     }
     return { cycle: updated, order: insertedOrder, replayed: false, computed: { quantitySold: soldQty, costBasisSold: costSold, realizedPnlDelta, closed, remainingQty: qty } };

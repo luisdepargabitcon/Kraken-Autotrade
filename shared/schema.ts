@@ -1481,6 +1481,12 @@ export const institutionalDcaOrders = pgTable("institutional_dca_orders", {
   feeAsset: text("fee_asset"),
   feeAmount: decimal("fee_amount", { precision: 18, scale: 8 }),
   feeSource: text("fee_source"), // exchange_api, inferred_from_default_pct, manual, legacy
+  // TANGO P0 apartado 4 (candidate migration 100): durable writer provenance
+  // and fill-level evidence linkage. NULL on pre-provenance rows — such rows
+  // are unverifiable external accounting and fail closed in mixed-fill
+  // resolution, exactly as before.
+  fillIdsJson: text("fill_ids_json"),
+  accountingWriter: text("accounting_writer"),
 });
 
 export type InstitutionalDcaOrder = typeof institutionalDcaOrders.$inferSelect;
