@@ -606,7 +606,28 @@ export async function applyReconciledOutcomeAtomic(
         // these venue fills. Stamp the linkage durably so later reconciliations
         // (including mixed partial fills) resolve per-fill instead of failing.
         if (params.exchangeOrderId) {
-          await tx.execute(sql`UPDATE institutional_dca_orders SET fill_ids_json=${JSON.stringify(params.mergedFillIds)} WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NULL`);
+          // Contraauditoría 7531516197: el stamping NO es indiscriminado. Solo se
+          // estampa el conjunto EXACTO de fills que la adopción verificó en las
+          // covering rows (los aplicados acumulados del venue), reclamándolos
+          // bajo los mismos locks consultivos compartidos y con verificación de
+          // scope — nunca ids que ya pertenezcan a otra fila o ciclo. Si la fila
+          // ya tiene ids, deben ser exactamente los mismos (replay); cualquier
+          // discrepancia es evidencia contradictoria y falla cerrado.
+          const adoptIds = [...new Set(params.mergedFillIds.map(x => String(x ?? "").trim()).filter(Boolean))];
+          if (adoptIds.length > 0) {
+            await assertFillIdsUniqueInTx(tx, adoptIds, `adoption_stamping ${params.clientOrderId}`);
+          }
+          const covered = (await tx.execute(sql`SELECT id, fill_ids_json FROM institutional_dca_orders WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NOT NULL`)).rows ?? [];
+          for (const row of covered) {
+            let existing: string[] = [];
+            try { existing = JSON.parse(String(row.fill_ids_json ?? "[]")); } catch { existing = []; }
+            if (JSON.stringify([...existing].sort()) !== JSON.stringify([...adoptIds].sort())) {
+              throw new Error(`IDCA_FILL_CONFLICT: adoption stamping on order ${row.id} with pre-existing different fill ids — contradictory evidence, manual reconciliation required`);
+            }
+          }
+          if (adoptIds.length > 0) {
+            await tx.execute(sql`UPDATE institutional_dca_orders SET fill_ids_json=${JSON.stringify(adoptIds)} WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NULL`);
+          }
         }
       }
       if (computation) {

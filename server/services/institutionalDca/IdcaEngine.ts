@@ -6186,7 +6186,12 @@ async function executeRealBuyWithGuard(
     feeAmount: Math.max(0, outcome.filledQty - (outcome.netFilledQty ?? outcome.filledQty)) || undefined,
     feeSource: outcome.feeSource === "venue" ? "exchange_api" : outcome.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null,
     // B3: ids exactos de los fills de ESTE delta — los reclaman los writers unificados.
-    fillIds: outcome.newlyAppliedFillIds ?? [],
+    // B3 (contraauditoría 7531516197): el motor escribe la contabilidad de ESTA
+    // ejecución — debe reclamar los fills observados pendientes de contabilizar
+    // (delta auténtico), no solo lo que el atomic aplicara. Con deferBuyAccounting
+    // el atomic no aplica en compras: newlyAppliedFillIds sería [] y el guard
+    // rechazaría una compra venue válida. La separación es explícita.
+    fillIds: outcome.observedUnaccountedFillIds ?? outcome.newlyAppliedFillIds ?? [],
   };
 }
 

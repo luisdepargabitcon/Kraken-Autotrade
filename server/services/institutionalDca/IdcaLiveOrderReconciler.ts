@@ -145,6 +145,12 @@ export interface ReconciledOutcome {
   terminal: boolean;
   intent: IdcaIntentRecord;
   newlyAppliedFillIds: string[];
+  /** Contraauditoría 7531516197: fills observados en la evidencia venue que
+   * AÚN NO están contabilizados por NADIE (ni atomic ni engine). Es el delta
+   * auténtico que un escritor externo (engine) puede reclamar. Distinto de
+   * newlyAppliedFillIds, que solo refleja lo que el atomic aplicó este paso.
+   * La separación es explícita: observados-pendientes ≠ aplicados. */
+  observedUnaccountedFillIds: string[];
   alreadyApplied: boolean;
   deltaFilledQty: number;
   deltaGrossValueUsd: number;
@@ -300,7 +306,7 @@ export async function reconcileIntent(
     return {
       state: "uncertain", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0,
       feesUsd: 0, feeSource: "none", remainingQty: requestedQty, terminal: false,
-      intent: updated, newlyAppliedFillIds: [], alreadyApplied: meta.applied === true,
+      intent: updated, newlyAppliedFillIds: [], observedUnaccountedFillIds: [], alreadyApplied: meta.applied === true,
       deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0,
     };
   }
@@ -540,7 +546,7 @@ export async function reconcileIntent(
   }
   return {
     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
-    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated, newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds, alreadyApplied,
+    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated, newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds, observedUnaccountedFillIds: newIds, alreadyApplied,
     deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd,
     residualQty: atomicResidualQty,
     residualUnknown,
@@ -660,7 +666,7 @@ export async function submitAndReconcile(params: SubmitReconcileParams): Promise
   } catch (e: any) {
     intent.status = "uncertain"; await store.update(intent);
     emitIntentCriticalEvent(intent, "idca_order_uncertain", `Orden IDCA incierta tras error de envío: ${e.message}. No se reenviará hasta reconciliar.`, { error: e.message });
-    return { state: "uncertain", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: false, intent, newlyAppliedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
+    return { state: "uncertain", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: false, intent, newlyAppliedFillIds: [], observedUnaccountedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
   }
   intent.exchangeOrderId = result?.orderId ?? result?.txid ?? null;
   // Classification matrix over the REAL adapter contract (RevolutXService.placeOrder):
@@ -676,14 +682,14 @@ export async function submitAndReconcile(params: SubmitReconcileParams): Promise
   if (!isUnequivocalReject && !isAccepted) {
     intent.status = "uncertain"; await store.update(intent);
     emitIntentCriticalEvent(intent, "idca_order_uncertain", `Orden IDCA en estado incierto (success=${result?.success} submissionState=${submissionState ?? "ausente"}). No se reenviará ni liberará reserva hasta reconciliar.`, { submissionState: submissionState ?? null, success: result?.success ?? null, error: result?.error ?? null });
-    return { state: "uncertain", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: false, intent, newlyAppliedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
+    return { state: "uncertain", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: false, intent, newlyAppliedFillIds: [], observedUnaccountedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
   }
   if (isUnequivocalReject) {
     intent.status = "rejected";
     intent.reason = encodeReason({ ...decodeReason(intent.reason), applied: true });
     await store.update(intent);
     emitIntentCriticalEvent(intent, "idca_order_rejected", `Orden IDCA rechazada inequívocamente: ${result?.error || "sin detalle"}. El ciclo no fue modificado.`, { error: result?.error ?? null });
-    return { state: "rejected", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: true, intent, newlyAppliedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
+    return { state: "rejected", filledQty: 0, grossFilledQty: 0, netFilledQty: 0, avgPrice: 0, feesUsd: 0, feeSource: "none", remainingQty: params.requestedQty, terminal: true, intent, newlyAppliedFillIds: [], observedUnaccountedFillIds: [], alreadyApplied: false, deltaFilledQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0 };
   }
   intent.status = "accepted_pending"; await store.update(intent);
   return reconcileIntent(intent, venue, store, params.requestedQty, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: params.side === "buy" });
