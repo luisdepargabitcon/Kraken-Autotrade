@@ -29,3 +29,30 @@
 - rg NOT installed; use grep. gh CLI unauthenticated — evidence in branch only.
 - tsc: `npx tsc --noEmit -p tsconfig.json` (~3-4 min)
 - The counter-audit text is saved at `counteraudit-7496816170-raw.md` in this folder.
+
+## Estado integral final (intervención única)
+
+### Completado en esta intervención
+- S1 COMPLETO: applySellFillAccounting delta-writer, reconciler sell effect convertido,
+  prohibición de absolutos LIVE en updateCycle genérico, invariantes. Tests 42/42.
+- S3 COMPLETO: defecto raíz encontrado — el guard `late_fee_adjustment_ledger_required`
+  bloqueaba el propio ledger (código muerto end-to-end). Desbloqueado: fee-only revisions
+  pasan por el ledger durable dentro de la transacción atómica, marcadores aplicados
+  avanzan en el mismo commit. E2E PGlite: fee tardía + rebate + replay no-op + rebuild.
+  Migración 099 candidata auditada e integrada en harness.
+- S4 COMPLETO: unicidad phantom cross-cycle — lock consultivo transaccional por evidencia
+  + rechazo de duplicado global. Test: misma evidencia en dos ciclos → CROSS_CYCLE_CONFLICT.
+- S5 IMPLEMENTADO: exposureIncreaseBlockReason en gates de compra (safety/plus/recovery)
+  y compra manual; salidas jamás bloqueadas; incertidumbre monetaria no altera status.
+- S2: verificado por suite completa (canonical journey + counteraudit fixes).
+- S7: INTEGRATION-PLAN-S7.md — divergencia 225/43, orden de integración, riesgos.
+
+### Commits de esta intervención
+- 1dc1703 S1 completo (sell delta + prohibición absolutos)
+- e0e607f S3+S5 (ledger end-to-end + gates incertidumbre)
+- f9f43a9 S4 (phantom cross-cycle)
+
+### Validación
+- Suite IDCA r1: 505/508 — 3 fallos NO reproducibles en aislamiento (37/37 y 13/13 verdes
+  por separado) — contención de recursos PGlite en paralelo; r2 en curso sobre código definitivo.
+- tsc exit 0. Pendiente: build, suite general, diff-check.
