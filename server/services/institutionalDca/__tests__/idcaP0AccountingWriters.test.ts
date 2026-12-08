@@ -629,5 +629,66 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
       expect(reapply.alreadyApplied).toBe(true);
     } finally { await pg.close(); }
   });
+
+  const seedAdoptionScenario = async (db: any, rowOverrides: Record<string, string>) => {
+    const cycleId = await seedCycle(db, { total_quantity: "1.5", capital_used_usd: "150.25", total_cost_basis_usd: "150.25", avg_entry_price: "100", buy_count: "2" });
+    await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
+      VALUES ('IDCA_buy_adopt','revolutx','BTC/USD','buy','0.5','accepted_pending','IDCA_buy_adopt','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"safety_buy"}')`);
+    const price = rowOverrides.price ?? "100";
+    const net = rowOverrides.net ?? "0.5";
+    const side = rowOverrides.side ?? "buy";
+    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source)
+      VALUES (${cycleId},'BTC/USD','live','safety_buy',${side},${price},'0.5','50','0.25','50.25','safety','filled','0.5',${price},'0.5',${net},'ox1','exchange_api')`);
+    return cycleId;
+  };
+  const reapplyAdopt = (cycleId: number, db: any) => applyReconciledOutcomeAtomic({
+    clientOrderId: "IDCA_buy_adopt", cycleId, pair: "BTC/USD", exchangeOrderId: "ox1", feeSource: "venue",
+    newStatus: "filled", mergedFillIds: ["fb1"], newFillIds: ["fb1"], terminal: true,
+    fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
+    effect: {
+      side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+      cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.25, cumulativeCostBasisFeeUsd: 0.25,
+      deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.25, averagePrice: 100,
+      terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+    },
+  } as any, db);
+
+  it("adopción verificada: misma cantidad con PRECIO diferente NO se adopta — evidencia contradictoria falla cerrado", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedAdoptionScenario(db, { price: "95" });
+      await expect(reapplyAdopt(cycleId, db)).rejects.toThrow(/IDCA_ADOPTION_EVIDENCE_MISMATCH/);
+      // Nada quedó adoptado ni duplicado.
+      const intentRow = (await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='IDCA_buy_adopt'`)).rows[0];
+      expect(String(intentRow.reason)).not.toContain("appliedQty");
+    } finally { await pg.close(); }
+  });
+
+  it("adopción verificada: misma cantidad bruta con NETO/comisiones diferentes NO se adopta", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedAdoptionScenario(db, { net: "0.4" });
+      await expect(reapplyAdopt(cycleId, db)).rejects.toThrow(/IDCA_ADOPTION_EVIDENCE_MISMATCH/);
+    } finally { await pg.close(); }
+  });
+
+  it("adopción verificada: fila de cobertura con lado incorrecto NO se adopta", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedAdoptionScenario(db, { side: "sell" });
+      await expect(reapplyAdopt(cycleId, db)).rejects.toThrow(/IDCA_ADOPTION_EVIDENCE_MISMATCH/);
+    } finally { await pg.close(); }
+  });
+
+  it("adopción verificada: cobertura coherente en cantidad, precio, neto y lado SÍ se adopta (control)", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedAdoptionScenario(db, {});
+      const r = await reapplyAdopt(cycleId, db);
+      expect(r.alreadyApplied).toBe(true);
+      const after = (await db.execute(sql`SELECT total_quantity FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(after.total_quantity)).toBeCloseTo(1.5, 8);
+    } finally { await pg.close(); }
+  });
 });
 

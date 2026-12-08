@@ -230,7 +230,66 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     const extSum = matching.reduce((acc, o) => acc + num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity), 0);
     const coverByMax = Math.abs(externallyAccountedQty - e.cumulativeFilledQty) <= tolQ;
     const coverBySum = Math.abs(extSum - e.cumulativeFilledQty) <= tolQ;
-    if (coverByMax || coverBySum) return { externallyConsumed: true } as any;
+    if (coverByMax || coverBySum) {
+      // Counter-audit (orden integral S4): quantity coverage alone NEVER proves
+      // faithful accounting. The covering rows must also cohere with the venue
+      // evidence on side, execution state, weighted average price, gross/net
+      // quantities and cost — the same cumulative quantity at a different
+      // price, cost or fee basis is contradictory evidence and must fail
+      // closed, never be silently adopted.
+      const rows = matching.filter((o) => num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity) > 0);
+      const bad = (why: string): never => {
+        throw new Error(`IDCA_ADOPTION_EVIDENCE_MISMATCH: ${why} (orderKey=${orderKey}, cycle inconsistent with venue evidence — manual reconciliation required)`);
+      };
+      for (const o of rows) {
+        const side = String(o?.side ?? "").toLowerCase();
+        if (side !== "buy") bad(`covering row side='${side}'`);
+        const st = String(o?.execution_status ?? o?.executionStatus ?? "").toLowerCase();
+        if (st && !["filled", "partial"].includes(st)) bad(`covering row execution_status='${st}'`);
+      }
+      // Quantity-weighted price reconstruction under the interpretation that
+      // achieved coverage: per-fill delta rows contribute each row; a single
+      // cumulative row aggregates already. Faithful rows must reconstruct the
+      // cumulative venue average within rounding tolerance.
+      const priceTol = Math.max(1e-8, e.averagePrice * 1e-4);
+      let wQty = 0; let wCost = 0;
+      if (coverBySum && rows.length > 0) {
+        for (const o of rows) {
+          const q = num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
+          const pr = num(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
+          wQty += q; wCost += q * pr;
+        }
+      } else {
+        const o = rows.reduce((m, r) => (num(r?.executed_quantity ?? r?.executedQuantity ?? r?.quantity) > num(m?.executed_quantity ?? m?.executedQuantity ?? m?.quantity) ? r : m), rows[0]);
+        const q = num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
+        const pr = num(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
+        wQty = q; wCost = q * pr;
+      }
+      if (wQty > 1e-12) {
+        const impliedAvg = wCost / wQty;
+        if (Math.abs(impliedAvg - e.averagePrice) > priceTol) {
+          bad(`same quantity but different price (rows avg ${impliedAvg.toFixed(8)} vs venue ${e.averagePrice.toFixed(8)})`);
+        }
+      }
+      // Net-quantity coherence: the rows must account the same net position as
+      // the venue evidence — identical gross quantity with different fees
+      // (hence different net) is NOT the same accounting.
+      if (e.cumulativeNetFilledQty > 0) {
+        const netOf = (o: any) => {
+          const n = num(o?.net_base_qty ?? o?.netBaseQty);
+          return n > 0 ? n : num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
+        };
+        const netSum = rows.reduce((acc, o) => acc + netOf(o), 0);
+        const netMax = rows.reduce((acc, o) => Math.max(acc, netOf(o)), 0);
+        const tolN = Math.max(1e-8, e.cumulativeNetFilledQty * 1e-6);
+        const netCovered = (coverBySum && Math.abs(netSum - e.cumulativeNetFilledQty) <= tolN)
+          || (coverByMax && Math.abs(netMax - e.cumulativeNetFilledQty) <= tolN);
+        if (!netCovered) {
+          bad(`same gross quantity but different net/fees (rows net ${(coverBySum ? netSum : netMax).toFixed(8)} vs venue ${e.cumulativeNetFilledQty.toFixed(8)})`);
+        }
+      }
+      return { externallyConsumed: true } as any;
+    }
   }
   if (accountedQty > previouslyAppliedQty + 1e-12) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
   if (qtyToApply <= 1e-12) return null;
