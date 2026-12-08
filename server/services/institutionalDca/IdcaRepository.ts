@@ -661,13 +661,25 @@ export async function applyBuyFillAccounting(
       if (priorBuy) {
         const priorQty = Number(priorBuy.quantity ?? 0);
         const tol = Math.max(1e-8, Math.abs(fill.qtyDelta) * 1e-6);
-        if (Math.abs(priorQty - fill.qtyDelta) <= tol) {
+        // Contraauditoría 7531516197: el replay BUY NO se verifica solo por
+        // cantidad — coste e identidad de fills deben coincidir exactamente o
+        // la evidencia es contradictoria y falla cerrado.
+        const priorCost = Number((priorBuy as any).netValueUsd ?? (priorBuy as any).grossValueUsd ?? 0);
+        const tolCost = Math.max(1e-6, Math.abs(fill.costUsdDelta) * 1e-6);
+        let priorIds: string[] = [];
+        try { priorIds = JSON.parse(String((priorBuy as any).fillIdsJson ?? (priorBuy as any).fill_ids_json ?? "[]")); } catch { priorIds = []; }
+        const replayIds = [...deltaFillIds].sort();
+        const exactIds = JSON.stringify([...priorIds].sort()) === JSON.stringify(replayIds);
+        if (Math.abs(priorQty - fill.qtyDelta) <= tol && Math.abs(priorCost - fill.costUsdDelta) <= tolCost && exactIds) {
           // Idempotent replay: the fill was fully consumed by the original
           // transaction (delta + order row + strategy patch). Return the row
           // unchanged — nothing is summed twice and nothing is lost.
           return { cycle: current, order: priorBuy, replayed: true };
         }
-        throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity (recorded ${priorQty}, replay ${fill.qtyDelta}) — manual reconciliation required`);
+        if (Math.abs(priorQty - fill.qtyDelta) <= tol && Math.abs(priorCost - fill.costUsdDelta) <= tolCost && !exactIds) {
+          throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with same amounts but different fill identity (recorded [${priorIds}], replay [${replayIds}]) — manual reconciliation required`);
+        }
+        throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity/cost (recorded qty ${priorQty} cost ${priorCost}, replay qty ${fill.qtyDelta} cost ${fill.costUsdDelta}) — manual reconciliation required`);
       }
     }
     const qty = Number(current.totalQuantity ?? 0) + fill.qtyDelta;

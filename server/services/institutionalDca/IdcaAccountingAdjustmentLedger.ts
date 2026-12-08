@@ -74,6 +74,20 @@ export async function recordAccountingAdjustmentInTx(tx: any, input: AccountingA
   if (String(cycle.mode) !== "live") throw new Error("IDCA_ADJUSTMENT_MODE_MISMATCH");
 
   // Idempotency: the same venue evidence is recorded exactly once.
+  // Contraauditoría 7531516197 B2: una revisión ACUMULATIVA nueva reemplaza la
+  // verdad de fee de revisiones anteriores del mismo order+asset+source. Si una
+  // revisión previa quedó PENDIENTE (nunca aplicada) y llega evidencia acumulativa
+  // más reciente, la pendiente queda SUPERSEDED: jamás se aplicará, porque el
+  // delta nuevo se calcula contra los marcadores aplicados y ya incluye el
+  // incremento total correcto. Sin esto, 0.25→0.90 pendiente + llegada de 1.00
+  // aplicaría 0.65+0.75=1.40 cuando el incremento auténtico es 0.75.
+  if (input.exchangeOrderId && input.source === "reconciler_cumulative_fee_revision") {
+    await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',
+      pending_reason=COALESCE(pending_reason,'') || ' superseded_by_newer_cumulative_revision'
+      WHERE exchange_order_id=${input.exchangeOrderId} AND fee_asset=${feeAsset}
+        AND source='reconciler_cumulative_fee_revision' AND evidence_status IN ('pending_review','pending_conversion')
+        AND evidence_id != ${input.evidenceId}`);
+  }
   const prior = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE evidence_id=${input.evidenceId}`)).rows?.[0];
   if (prior) {
     if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)) {
