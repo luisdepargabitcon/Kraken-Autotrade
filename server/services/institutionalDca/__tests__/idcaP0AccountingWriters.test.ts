@@ -598,10 +598,11 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
       //    unificada (como hace checkSafetyBuy tras submitAndReconcile con defer).
       await repo.applyBuyFillAccounting(cycleId, { lastBuyAt: new Date() } as any,
         { qtyDelta: 0.5, costUsdDelta: 50.25, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ox1", fillIds: ["fill-ox1"],
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ox1", fillIds: ["fb1"],
           orderData: { cycleId, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy",
             price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0.25", netValueUsd: "50.25",
             triggerReason: "safety", executionStatus: "filled", executedQuantity: "0.5", avgFillPrice: "100",
+            grossBaseQty: "0.5", netBaseQty: "0.5",
             exchangeOrderId: "ox1", feeSource: "exchange_api" } as any,
           dbInstance: db });
       const mid = (await db.execute(sql`SELECT total_quantity, capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];

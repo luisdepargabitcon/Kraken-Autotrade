@@ -254,76 +254,53 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
         const st = String(o?.execution_status ?? o?.executionStatus ?? "").toLowerCase();
         if (st && !["filled", "partial"].includes(st)) bad(`covering row execution_status='${st}'`);
       }
-      // Quantity-weighted price reconstruction under the interpretation that
-      // achieved coverage: per-fill delta rows contribute each row; a single
-      // cumulative row aggregates already. Faithful rows must reconstruct the
-      // cumulative venue average within rounding tolerance.
-      const priceTol = Math.max(1e-8, e.averagePrice * 1e-4);
-      let wQty = 0; let wCost = 0;
-      if (coverBySum && rows.length > 0) {
-        for (const o of rows) {
-          const q = num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
-          const pr = num(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
-          wQty += q; wCost += q * pr;
-        }
-      } else {
-        const o = rows.reduce((m, r) => (num(r?.executed_quantity ?? r?.executedQuantity ?? r?.quantity) > num(m?.executed_quantity ?? m?.executedQuantity ?? m?.quantity) ? r : m), rows[0]);
-        const q = num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
-        const pr = num(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
-        wQty = q; wCost = q * pr;
-      }
-      if (wQty > 1e-12) {
-        const impliedAvg = wCost / wQty;
-        if (Math.abs(impliedAvg - e.averagePrice) > priceTol) {
-          bad(`same quantity but different price (rows avg ${impliedAvg.toFixed(8)} vs venue ${e.averagePrice.toFixed(8)})`);
-        }
-      }
-      // Net-quantity coherence: the rows must account the same net position as
-      // the venue evidence — identical gross quantity with different fees
-      // (hence different net) is NOT the same accounting.
-      if (e.cumulativeNetFilledQty > 0) {
-        const netOf = (o: any) => {
-          const n = num(o?.net_base_qty ?? o?.netBaseQty);
-          return n > 0 ? n : num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
-        };
-        const netSum = rows.reduce((acc, o) => acc + netOf(o), 0);
-        const netMax = rows.reduce((acc, o) => Math.max(acc, netOf(o)), 0);
-        const tolN = Math.max(1e-8, e.cumulativeNetFilledQty * 1e-6);
-        const netCovered = (coverBySum && Math.abs(netSum - e.cumulativeNetFilledQty) <= tolN)
-          || (coverByMax && Math.abs(netMax - e.cumulativeNetFilledQty) <= tolN);
-        if (!netCovered) {
-          bad(`same gross quantity but different net/fees (rows net ${(coverBySum ? netSum : netMax).toFixed(8)} vs venue ${e.cumulativeNetFilledQty.toFixed(8)})`);
-        }
-      }
-      // Contraauditoría 7521061075 B1 — verificación monetaria completa. Misma
-      // qty/precio/neto con comisión quote distinta NO es la misma contabilidad:
-      // las filas deben reconstruir el gross y las fees acumuladas del venue bajo
-      // la MISMA interpretación de cobertura que las cantidades. Sin evidencia
-      // monetaria durable en las filas la cobertura es inverificable → fallo
-      // cerrado. Cobertura ambigua (max y sum coinciden a la vez con varias
-      // filas) es indistinguible → fallo cerrado.
+      // Contraauditoría 7527495272/evidencia ChatGPT — adopción ESTRICTA: se
+      // selecciona UNA fila acumulativa coherente o las filas delta exactas, y
+      // cada dimensión (qty/precio/neto/gross/fees/coste) se verifica con
+      // evidencia numérica finita. num() jamás convierte ausencia o NaN en
+      // cero aceptable. El coste se contrasta contra gross+fee-de-coste del
+      // venue vía net_value_usd — mismas qty/precio/neto con distinta comisión
+      // quote o coste NO son la misma contabilidad. Cobertura ambigua o
+      // máximos independientes de filas distintas → fallo cerrado.
       if (coverByMax && coverBySum && rows.length > 1) {
         bad(`ambiguous coverage: max and sum interpretations both match with ${rows.length} rows`);
       }
-      {
-        const gmOf = (o: any) => (o?.gross_value_usd ?? o?.grossValueUsd);
-        const fmOf = (o: any) => (o?.fees_usd ?? o?.feesUsd);
-        if (!rows.every((o) => gmOf(o) != null && fmOf(o) != null)) {
-          bad("covering rows missing durable monetary evidence (gross_value_usd/fees_usd)");
-        }
-        const sumOf = (pick: (o: any) => any) => rows.reduce((acc, o) => acc + num(pick(o)), 0);
-        const maxOf = (pick: (o: any) => any) => rows.reduce((acc, o) => Math.max(acc, num(pick(o))), 0);
-        const pickG = (o: any) => gmOf(o); const pickF = (o: any) => fmOf(o);
-        const rowsGross = coverBySum ? sumOf(pickG) : maxOf(pickG);
-        const rowsFees = coverBySum ? sumOf(pickF) : maxOf(pickF);
-        const tolG = Math.max(0.011, e.cumulativeGrossValueUsd * 1e-6);
-        const tolF = Math.max(0.011, Math.abs(e.cumulativeFeesUsd) * 1e-6);
-        if (Math.abs(rowsGross - e.cumulativeGrossValueUsd) > tolG) {
-          bad(`same quantity but different gross value (rows ${rowsGross.toFixed(2)} vs venue ${e.cumulativeGrossValueUsd.toFixed(2)})`);
-        }
-        if (Math.abs(rowsFees - e.cumulativeFeesUsd) > tolF) {
-          bad(`same quantity/price/net but different quote fees (rows ${rowsFees.toFixed(4)} vs venue ${e.cumulativeFeesUsd.toFixed(4)})`);
-        }
+      const strict = (v: unknown): number => {
+        if ((typeof v !== "number" && typeof v !== "string") ||
+            (typeof v === "string" && !v.trim())) bad("missing numeric evidence");
+        const n = Number(v);
+        if (!Number.isFinite(n)) bad("non-finite numeric evidence");
+        return n;
+      };
+      const qOf = (o: any) => strict(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
+      const selected = coverBySum ? rows : rows.filter((o) => Math.abs(qOf(o) - e.cumulativeFilledQty) <= tolQ);
+      if (selected.length === 0 || (!coverBySum && selected.length !== 1)) bad("ambiguous covering snapshot");
+      let q = 0, weighted = 0, net = 0, gross = 0, fees = 0, cost = 0;
+      for (const o of selected) {
+        const oq = qOf(o);
+        const price = strict(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
+        const onet = strict(o?.net_base_qty ?? o?.netBaseQty);
+        const ogross = strict(o?.gross_value_usd ?? o?.grossValueUsd);
+        const ofees = strict(o?.fees_usd ?? o?.feesUsd);
+        const ocost = strict(o?.net_value_usd ?? o?.netValueUsd);
+        if (oq <= 0 || price <= 0 || onet < 0 || onet > oq + tolQ || ogross < 0 || ocost < 0) bad("invalid covering row");
+        q += oq; weighted += oq * price; net += onet; gross += ogross; fees += ofees; cost += ocost;
+      }
+      const targetQty = strict(e.cumulativeFilledQty);
+      const targetNet = strict(e.cumulativeNetFilledQty);
+      const targetPrice = strict(e.averagePrice);
+      const targetGross = strict(e.cumulativeGrossValueUsd);
+      const targetFees = strict(e.cumulativeFeesUsd);
+      const targetCostFee = strict(e.cumulativeCostBasisFeeUsd);
+      const targetCost = targetGross + targetCostFee;
+      if (targetCostFee < 0 || targetNet < 0 || targetNet > targetQty + tolQ || !Number.isFinite(targetCost)) bad("invalid cumulative evidence");
+      if (Math.abs(q - targetQty) > tolQ ||
+          Math.abs(weighted / q - targetPrice) > Math.max(1e-8, targetPrice * 1e-4) ||
+          Math.abs(net - targetNet) > Math.max(1e-8, targetNet * 1e-6) ||
+          Math.abs(gross - targetGross) > Math.max(0.011, targetGross * 1e-6) ||
+          Math.abs(fees - targetFees) > Math.max(0.011, Math.abs(targetFees) * 1e-6) ||
+          Math.abs(cost - targetCost) > Math.max(0.011, targetCost * 1e-6)) {
+        bad(`covering snapshot does not match venue quantity/price/net/gross/fees/cost (rows qty=${q.toFixed(8)} net=${net.toFixed(8)} gross=${gross.toFixed(2)} fees=${fees.toFixed(4)} cost=${cost.toFixed(2)} vs venue qty=${targetQty.toFixed(8)} net=${targetNet.toFixed(8)} gross=${targetGross.toFixed(2)} fees=${targetFees.toFixed(4)} cost=${targetCost.toFixed(2)})`);
       }
       return { externallyConsumed: true } as any;
     }
@@ -370,7 +347,15 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     const residQty = e.cumulativeFilledQty - previouslyAppliedQty - xGrossQty;
     const residGross = e.cumulativeGrossValueUsd - metaAmounts.appliedGrossUsd - xGrossUsd;
     const residFees = e.cumulativeFeesUsd - metaAmounts.appliedFeesUsd - xFeesUsd;
-    const residCostFee = num(e.cumulativeCostBasisFeeUsd) - metaAmounts.appliedCostBasisFeeUsd - xFeesUsd;
+    // Coste de adquisición de la fila externa: canónicamente net_value_usd =
+    // gross + fee-de-coste (la fee en base reduce neto, no coste). Restar
+    // xFeesUsd total asumiría que TODAS las fees son de coste — incorrecto con
+    // fee en base o mixta. Sin net_value finito la cobertura es inverificable.
+    const xNetValueUsd = num(x?.net_value_usd ?? x?.netValueUsd);
+    if (!Number.isFinite(xNetValueUsd) || xNetValueUsd < 0) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const xCostFeeUsd = xNetValueUsd - xGrossUsd;
+    if (xCostFeeUsd < -tolM) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+    const residCostFee = num(e.cumulativeCostBasisFeeUsd) - metaAmounts.appliedCostBasisFeeUsd - Math.max(0, xCostFeeUsd);
     const residNet = e.cumulativeNetFilledQty - metaAmounts.appliedNetQty - xNetQty;
     const resids = [residQty, residGross, residFees, residCostFee, residNet];
     if (resids.some((v) => !Number.isFinite(v) || v < -tolM)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
