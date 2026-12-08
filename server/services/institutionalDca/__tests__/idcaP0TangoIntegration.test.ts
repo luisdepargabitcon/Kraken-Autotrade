@@ -65,6 +65,8 @@ async function makeDb() {
   await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS entry_source text;");
   await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS fill_ids_json text;");
   await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS accounting_writer text;");
+  await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "099_idca_accounting_adjustments.sql"), "utf8").split(String.fromCharCode(13)).join(""));
+  await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "100_idca_writer_provenance.sql"), "utf8").split(String.fromCharCode(13)).join(""));
   return { pg, db: drizzle(pg) };
 }
 // Una unica instancia PGlite compartida por fichero: cada PGlite es un postgres
@@ -199,6 +201,56 @@ describe("P0-1 incierto nunca se marca aplicado; recuperacion contabiliza una so
     expect(replay.applied).toBe(false);
     const ordersAfter = (await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId}`)).rows;
     expect(ordersAfter).toHaveLength(1);
+  });
+});
+
+describe("apartado 5: recorrido completo reconcileIntent → ledger — fee tardía modifica agregados", () => {
+  it("venue reporta fee tardía sobre fill ya aplicado: ledger durable + marcadores + agregados corregidos, replay no-op", async () => {
+    const { db } = await sharedDb();
+    testDatabase.current = db;
+    const cycleId = await seedCycle(db);
+    // Evidencia de la compra original para que el rebuild canónico sea fiel.
+    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, fee_source)
+      VALUES (${cycleId},'BTC/USD','live','entry','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);
+    const key = "IDCA_sell_late_fee_e2e";
+    await seedIntent(db, key, cycleId, "sell");
+    const store = new DrizzleIdcaIntentStore();
+    let fee = 0.05;
+    const venue = {
+      placeOrder: async () => { throw new Error("unexpected submission"); },
+      getOrder: async () => ({ id: "order-late-fee", status: "FILLED" }),
+      getFills: async () => [{ id: "f-latefee-1", order_id: "order-late-fee", symbol: "BTC/USD",
+        quantity: 1, price: 110, fee, fee_asset: "USD", fee_evidence: "venue_amount" }],
+    };
+    // 1. Primera reconciliación real: la venta se aplica (cierre por extinción).
+    const first = await reconcileIntent((await store.get(key))!, venue, store);
+    expect(first.state).toBe("filled");
+    let cyc = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    const pnlBefore = parseFloat(cyc.realized_pnl_usd);
+    expect(cyc.status).toBe("closed");
+
+    // 2. El venue corrige la fee al alza (0.05 → 0.35): misma cantidad, mismo fill.
+    fee = 0.35;
+    const revised = await reconcileIntent((await store.get(key))!, venue, store);
+    expect(revised.state).toBe("filled");
+
+    // 3. El ledger durable registra exactamente un ajuste de fee tardía por +0.30.
+    const adjs = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id=${key}`)).rows;
+    expect(adjs.length).toBe(1);
+    expect(adjs[0].adjustment_type).toBe("late_fee");
+    expect(Number(adjs[0].amount)).toBeCloseTo(0.30, 6);
+
+    // 4. Los agregados reflejan la corrección: el PnL realizado disminuye 0.30.
+    cyc = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    expect(parseFloat(cyc.realized_pnl_usd)).toBeCloseTo(pnlBefore - 0.30, 2);
+
+    // 5. Replay idéntico: ni segundo ajuste ni nuevo movimiento de agregados.
+    const replay = await reconcileIntent((await store.get(key))!, venue, store);
+    expect(replay.newlyAppliedFillIds ?? []).toEqual([]);
+    const adjsAfter = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id=${key}`)).rows;
+    expect(adjsAfter.length).toBe(1);
+    const cycAfter = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+    expect(parseFloat(cycAfter.realized_pnl_usd)).toBeCloseTo(pnlBefore - 0.30, 2);
   });
 });
 

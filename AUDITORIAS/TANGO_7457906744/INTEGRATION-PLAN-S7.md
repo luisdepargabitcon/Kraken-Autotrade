@@ -5,9 +5,16 @@
 - Los 43 de main son exclusivamente documentación de auditorías (verificado en iteraciones previas: cero conflicto de código).
 - Diff IDCA: 64 archivos, +13.616/−754 — todo confinado a `server/services/institutionalDca/**` salvo `EntradasTab.tsx` y migraciones candidatas.
 
+## Divergencia actualizada (8348fe25)
+- Candidata vs origin/main: **237 commits adelante / 43 detrás** (los 43 siguen siendo documentación de auditorías).
+- Nuevo desde f9f43a9: apartados 3/4/6 de la orden integral — coste proporcional de ventas sobre fila bloqueada,
+  adopción verificada de compras, procedencia durable de escritores, resolución exacta de fills mixtos,
+  unicidad durable por fill individual, coherencia de cierre por extinción física.
+
 ## Migraciones candidatas (NO aplicadas a ninguna DB operativa)
 - `db/candidate-migrations/099_idca_accounting_adjustments.sql` — ledger durable de fees tardías/rebates. Idempotente (`evidence_id` UNIQUE), con índices por ciclo/orden. Auditada: signos por tipo enforced a nivel CHECK de aplicación, nunca inventa conversión (pending_conversion), requiere evidencia.
-- Requisito previo de integración: aplicar 099 ANTES de activar el reconciliador atómico en producción; sin la tabla el sistema falla cerrado (seguro) pero no opera.
+- `db/candidate-migrations/100_idca_writer_provenance.sql` — procedencia durable de escritores (`accounting_writer`) y vinculación de fills (`fill_ids_json`) en órdenes IDCA. Validada en PGlite y PostgreSQL embebido desechables (idcaAtomicApplyPglite 36/36, idcaRealPgConcurrency verde). Idempotente (`IF NOT EXISTS`).
+- Requisito previo de integración: aplicar 099 y 100 ANTES de activar el reconciliador atómico en producción; sin ellas el sistema falla cerrado (seguro) pero no opera. La resolución de fills mixtos y la unicidad por fill dependen de 100.
 
 ## Orden de integración propuesto
 1. Merge de main en candidata (o rebase interactivo en rama de integración desechable) — los 43 commits docs no deberían conflictuar.
