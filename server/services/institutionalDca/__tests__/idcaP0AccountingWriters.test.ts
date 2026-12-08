@@ -491,7 +491,7 @@ describe("incertidumbre, evidencia histórica insuficiente y aislamiento", () =>
   it("fee desconocido, fee estimado y ejecución desconocida nunca se presentan como confirmados", () => {
     const o = (id: number, over: Record<string, unknown>) => ({ id, side: "buy", quantity: "1", net_value_usd: "100", fees_usd: "0", execution_status: "filled", executed_at: `2026-01-0${id}`, ...over });
     const unknownFee = resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "legacy_unknown", needs_verification_reason: "fee_unknown_reconciled_fill" })]);
-    expect(unknownFee).toEqual({ status: "uncertain", reasons: ["fee_unknown:1"] });
+    expect(unknownFee).toEqual({ status: "uncertain", reasons: ["fee_unknown:1"], structuralReasons: [], monetaryReasons: ["fee_unknown:1"], kind: "monetary" });
     // Counter-audit: una fee estimada en live ya no es evidencia confirmada.
     expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "inferred_from_default_pct" })]).reasons).toEqual(["fee_evidence_unknown:1:inferred_from_default_pct"]);
     // En simulation la estimación es el modelo mismo: no es incertidumbre.
@@ -500,7 +500,7 @@ describe("incertidumbre, evidencia histórica insuficiente y aislamiento", () =>
     expect(pendingExec.totalQuantity).toBe(1); // lo incierto no se contabiliza por anticipado
     expect(pendingExec.structuralReasons).toEqual(["execution_pending_evidence:2:execution_unknown_pending_reconciliation"]);
     expect(resolveCycleAccountingCertainty({ status: "needs_reconciliation" }, [o(1, {})]).status).toBe("uncertain");
-    expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "exchange_api" })])).toEqual({ status: "confirmed", reasons: [] });
+    expect(resolveCycleAccountingCertainty({ status: "active" }, [o(1, { fee_source: "exchange_api" })])).toEqual({ status: "confirmed", reasons: [], structuralReasons: [], monetaryReasons: [], kind: "none" });
     // Cero confirmado por el venue es certeza; ausencia de datos no.
     expect(rebuildCycleAccountingFromOrders([o(1, { quantity: "0" })]).uncertaintyReasons).toEqual(["fee_evidence_unknown:1:empty", "buy_without_positive_data:1"]);
   });
