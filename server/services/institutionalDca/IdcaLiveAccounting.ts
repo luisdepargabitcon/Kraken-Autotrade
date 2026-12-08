@@ -4,7 +4,7 @@ export interface IdcaAccountingPort {
   getCycleById(cycleId: number): Promise<any>;
   updateCycle(cycleId: number, patch: Record<string, unknown>, opts?: { mode?: string; evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
   applyBuyFillDelta?(cycleId: number, patch: Record<string, unknown>, fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
-  applySellFillDelta?(cycleId: number, patch: Record<string, unknown>, sell: { qtyDelta: number; costBasisDelta: number; realizedPnlDelta: number; realizedCostBasisDelta: number; partialSellCountDelta: number; close?: boolean }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
+  applySellFillDelta?(cycleId: number, patch: Record<string, unknown>, sell: { qtyDelta: number; netProceedsUsd: number; partialSellCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null; orderData?: Record<string, unknown> }): Promise<unknown>;
   createOrder(order: Record<string, unknown>): Promise<unknown>;
   getOrdersByCycle?(cycleId: number): Promise<any[]>;
 }
@@ -13,7 +13,7 @@ export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
   updateCycle: (cycleId, patch, opts) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: opts?.mode ?? "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt }),
   applyBuyFillDelta: (cycleId, patch, fill, opts) => repo.applyBuyFillAccounting(cycleId, patch as any, fill, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
-  applySellFillDelta: (cycleId, patch, sell, opts) => repo.applySellFillAccounting(cycleId, patch as any, sell, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
+  applySellFillDelta: (cycleId, patch, sell, opts) => repo.applySellFillAccounting(cycleId, patch as any, sell, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, orderData: opts?.orderData, consumedFillCheck: "external" } as any),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };
@@ -52,72 +52,35 @@ export async function applyReconciledSellEffect(
   if (!cycle || cycle.status === "closed") return null;
 
   const oldQty = parseFloat(String(cycle.totalQuantity || "0"));
-  const oldCapitalUsed = parseFloat(String(cycle.capitalUsedUsd || "0"));
   if (!(oldQty > 0)) return null;
 
-  const quantitySold = Math.min(effect.deltaQty, oldQty);
-  const sellRatio = effect.closePosition ? 1 : Math.min(1, quantitySold / oldQty);
-  const costBasisSold = oldCapitalUsed * sellRatio;
-  const remainingCost = Math.max(0, oldCapitalUsed - costBasisSold);
+  // Counter-audit (orden integral S3): the proportional cost is NOT computed
+  // here from this possibly-stale read — the delta writer derives it over the
+  // fresh locked row inside the transaction. This caller contributes only
+  // venue evidence: quantity actually sold and net proceeds actually
+  // received. `closePosition` only drives strategy fields (status/closeReason)
+  // — it can never delete quantities not actually sold.
+  const quantitySold = effect.deltaQty;
   const grossValue = effect.deltaGrossValueUsd > 0
     ? effect.deltaGrossValueUsd
     : quantitySold * effect.averagePrice;
   const netValue = grossValue - effect.deltaFeesUsd;
-  const realizedPnlIncrement = netValue - costBasisSold;
-  const remainingQty = effect.closePosition ? 0 : Math.max(0, oldQty - quantitySold);
-  const closed = effect.closePosition || remainingQty <= 0;
-
-  const prevRealizedPnl = parseFloat(String(cycle.realizedPnlUsd || "0"));
-  const prevRealizedCostBasis = parseFloat(String(cycle.realizedCostBasisUsd || "0"));
-  const partialSellCount = Number(cycle.partialSellCount ?? 0);
+  const closed = effect.closePosition;
 
   // Counter-audit S1: the subtraction applies as a DELTA over the fresh locked
   // row when the port supports it — an intervening fill can never be
   // overwritten or double-subtracted by this read-modify-write cycle. Terminal
   // closes zero the position atomically with the realized-PnL accumulation.
-  if (port.applySellFillDelta) {
-    await port.applySellFillDelta(effect.cycleId, closed ? {
-      status: "closed",
-      closeReason: effect.closeReason ?? effect.triggerReason,
-      unrealizedPnlUsd: "0",
-      unrealizedPnlPct: "0",
-      currentPrice: effect.averagePrice.toFixed(8),
-      closedAt: new Date(),
-    } : {
-      lastPartialSellAt: new Date(),
-      currentPrice: effect.averagePrice.toFixed(8),
-    }, {
-      qtyDelta: quantitySold,
-      costBasisDelta: costBasisSold,
-      realizedPnlDelta: realizedPnlIncrement,
-      realizedCostBasisDelta: costBasisSold,
-      partialSellCountDelta: closed ? 0 : 1,
-      close: closed,
-    }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null });
-  } else {
-    await port.updateCycle(effect.cycleId, closed ? {
-      status: "closed",
-      closeReason: effect.closeReason ?? effect.triggerReason,
-      totalQuantity: "0",
-      capitalUsedUsd: "0",
-      realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
-      realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
-      unrealizedPnlUsd: "0",
-      unrealizedPnlPct: "0",
-      currentPrice: effect.averagePrice.toFixed(8),
-      closedAt: new Date(),
-    } : {
-      totalQuantity: remainingQty.toFixed(8),
-      capitalUsedUsd: remainingCost.toFixed(2),
-      realizedCostBasisUsd: (prevRealizedCostBasis + costBasisSold).toFixed(2),
-      realizedPnlUsd: (prevRealizedPnl + realizedPnlIncrement).toFixed(2),
-      partialSellCount: partialSellCount + 1,
-      lastPartialSellAt: new Date(),
-      currentPrice: effect.averagePrice.toFixed(8),
-    }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  if (!port.applySellFillDelta) {
+    // The legacy absolute-write fallback was removed: in LIVE it is forbidden
+    // by contract (absolute position writes can overwrite fill-accounted
+    // quantities) and in every mode it computed cost basis from a stale read.
+    throw new Error("IDCA_ACCOUNTING_PORT_MISSING_DELTA_WRITER: live sell accounting requires the delta fill writer");
   }
-
-  await port.createOrder({
+  // The order row records venue facts known up front; it is inserted in the
+  // SAME transaction as the fill+cycle write (atomic fill+order+cycle), so a
+  // crash can never leave an accounted fill without its idempotency evidence.
+  const orderData = {
     cycleId: effect.cycleId,
     pair: effect.pair,
     mode: "live",
@@ -132,9 +95,29 @@ export async function applyReconciledSellEffect(
     exchangeOrderId: effect.exchangeOrderId ?? undefined,
     triggerReason: effect.triggerReason,
     humanReason: `Venta live reconciliada (${effect.feeSource})`,
-  });
+  };
+  const written = await port.applySellFillDelta(effect.cycleId, closed ? {
+    status: "closed",
+    closeReason: effect.closeReason ?? effect.triggerReason,
+    unrealizedPnlUsd: "0",
+    unrealizedPnlPct: "0",
+    currentPrice: effect.averagePrice.toFixed(8),
+    closedAt: new Date(),
+  } : {
+    lastPartialSellAt: new Date(),
+    currentPrice: effect.averagePrice.toFixed(8),
+  }, {
+    qtyDelta: quantitySold,
+    netProceedsUsd: netValue,
+    partialSellCountDelta: closed ? 0 : 1,
+  }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null, orderData });
+  const computed = (written as any)?.computed;
+  const costBasisSold = computed?.costBasisSold ?? 0;
+  const realizedPnlIncrement = computed?.realizedPnlDelta ?? 0;
+  const appliedQty = computed?.quantitySold ?? quantitySold;
+  const remainingQty = computed?.remainingQty ?? 0;
 
-  return { quantitySold, costBasisSold, netValueUsd: netValue, realizedPnlIncrement, closed, remainingQty };
+  return { quantitySold: appliedQty, costBasisSold, netValueUsd: netValue, realizedPnlIncrement, closed, remainingQty };
 }
 
 

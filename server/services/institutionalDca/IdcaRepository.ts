@@ -684,20 +684,20 @@ export async function applySellFillAccounting(
   id: number,
   patch: Partial<Omit<InsertInstitutionalDcaCycle, "id" | "startedAt">>,
   sell: {
-    qtyDelta: number;                 // positive: quantity sold
-    costBasisDelta: number;           // positive: cost basis removed proportionally
-    realizedPnlDelta: number;         // signed: realized P&L increment
-    realizedCostBasisDelta: number;   // positive: cost basis derecognized (realized)
+    qtyDelta: number;                 // positive: quantity actually sold (venue evidence)
+    netProceedsUsd: number;           // net quote proceeds actually received (venue evidence)
     partialSellCountDelta: number;    // 1 for non-terminal partial sells, 0 otherwise
-    close?: boolean;                  // terminal close: position zeroed
   },
   opts: AccountingWriteOptions & { dbInstance?: any; orderData?: Record<string, any>; consumedFillCheck?: "strict" | "external" } = {}
-): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder | null; replayed: boolean }> {
+): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder | null; replayed: boolean; computed?: { quantitySold: number; costBasisSold: number; realizedPnlDelta: number; closed: boolean; remainingQty: number } }> {
   const dbi = opts.dbInstance ?? db;
   const writeSet = { totalQuantity: "0", capitalUsedUsd: "0", realizedPnlUsd: "0", realizedCostBasisUsd: "0", ...(patch as Record<string, any>) };
   assertWriterContract(writeSet, opts);
-  if (!(sell.qtyDelta > 0) || !(sell.costBasisDelta >= 0) || !Number.isFinite(sell.qtyDelta) || !Number.isFinite(sell.costBasisDelta) || !Number.isFinite(sell.realizedPnlDelta)) {
-    throw new Error(`IDCA_ACCOUNTING_INVALID_SELL_DELTA: qty=${sell.qtyDelta} cost=${sell.costBasisDelta} pnl=${sell.realizedPnlDelta}`);
+  if ("totalCostBasisUsd" in (patch as Record<string, any>)) {
+    throw new Error("IDCA_ACCOUNTING_COST_BASIS_WRITE_FORBIDDEN: totalCostBasisUsd is cumulative acquisition cost — sells never write it");
+  }
+  if (!(sell.qtyDelta > 0) || !Number.isFinite(sell.qtyDelta) || !Number.isFinite(sell.netProceedsUsd)) {
+    throw new Error(`IDCA_ACCOUNTING_INVALID_SELL_DELTA: qty=${sell.qtyDelta} netProceeds=${sell.netProceedsUsd}`);
   }
   const evidenceKey = opts.evidence != null ? String(opts.evidence).trim() : "";
   const isLiveWriter = String(opts.mode ?? "").toLowerCase() === "live";
@@ -748,26 +748,48 @@ export async function applySellFillAccounting(
         throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity (recorded ${priorQty}, replay ${sell.qtyDelta}) — manual reconciliation required`);
       }
     }
+    // Counter-audit S3 (orden integral): the proportional cost of a sell is
+    // computed HERE over the fresh locked row — never trusted from the
+    // caller's possibly-stale read. Matches the canonical engine exactly:
+    //   costSold = capital * ratio, ratio = min(1, soldQty/oldQty) (1 when the
+    //   remainder is dust). totalCostBasisUsd is cumulative acquisition cost:
+    //   it NEVER decreases on a sell and is NEVER zeroed on close. A close
+    //   order deletes only quantities actually sold — the row zeroes only when
+    //   the remainder is dust (<= eps), never because a flag says so.
+    const SELL_CLOSE_EPSILON = 1e-8;
     const oldQty = Number(current.totalQuantity ?? 0);
     const oldCapital = Number(current.capitalUsedUsd ?? 0);
-    const close = sell.close === true;
-    const qty = close ? 0 : Math.max(0, oldQty - sell.qtyDelta);
-    const capital = close ? 0 : Math.max(0, oldCapital - sell.costBasisDelta);
-    const costBasis = close ? 0 : Math.max(0, Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) - sell.costBasisDelta);
-    const realizedPnl = Number((current as any).realizedPnlUsd ?? 0) + sell.realizedPnlDelta;
-    const realizedCostBasis = Number((current as any).realizedCostBasisUsd ?? 0) + sell.realizedCostBasisDelta;
+    if (!(oldQty > SELL_CLOSE_EPSILON)) {
+      throw new Error(`IDCA_SELL_WITHOUT_INVENTORY: fill evidence sells ${sell.qtyDelta} but cycle #${id} holds ${oldQty} — contradictory evidence, manual reconciliation required`);
+    }
+    const excessTol = Math.max(1e-8, oldQty * 1e-8);
+    if (sell.qtyDelta - oldQty > excessTol) {
+      throw new Error(`IDCA_SELL_EXCEEDS_INVENTORY: fill evidence sells ${sell.qtyDelta} but cycle #${id} holds ${oldQty} — refusing to delete quantities never sold`);
+    }
+    const soldQty = Math.min(sell.qtyDelta, oldQty);
+    const remaining = Math.max(0, oldQty - soldQty);
+    const closed = remaining <= SELL_CLOSE_EPSILON;
+    const ratio = closed ? 1 : soldQty / oldQty;
+    const costSold = oldCapital * ratio;
+    const qty = closed ? 0 : remaining;
+    const capital = closed ? 0 : Math.max(0, oldCapital - costSold);
+    const realizedPnlDelta = sell.netProceedsUsd - costSold;
+    const realizedPnl = Number((current as any).realizedPnlUsd ?? 0) + realizedPnlDelta;
+    const realizedCostBasis = Number((current as any).realizedCostBasisUsd ?? 0) + costSold;
     const partialSellCount = Number((current as any).partialSellCount ?? 0) + sell.partialSellCountDelta;
     const merged: Record<string, any> = {
       ...(patch as Record<string, any>),
       totalQuantity: qty.toFixed(8),
       capitalUsedUsd: capital.toFixed(2),
-      totalCostBasisUsd: costBasis.toFixed(2),
       realizedPnlUsd: realizedPnl.toFixed(2),
       realizedCostBasisUsd: realizedCostBasis.toFixed(2),
       partialSellCount,
     };
     if (qty > 1e-8 && capital > 0.011) {
       merged.avgEntryPrice = (capital / qty).toFixed(8);
+    } else if (closed) {
+      // Fully derecognized position: no residual average price.
+      merged.avgEntryPrice = "0";
     }
     assertAccountingInvariants({ ...current, ...merged }, String(opts.accountingWriter));
     const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(current.updatedAt).getTime() + 1));
@@ -781,7 +803,7 @@ export async function applySellFillAccounting(
       const rows = await tx.insert(institutionalDcaOrders).values(opts.orderData).returning();
       insertedOrder = rows[0] ?? null;
     }
-    return { cycle: updated, order: insertedOrder, replayed: false };
+    return { cycle: updated, order: insertedOrder, replayed: false, computed: { quantitySold: soldQty, costBasisSold: costSold, realizedPnlDelta, closed, remainingQty: qty } };
   });
 }
 
