@@ -21,10 +21,21 @@
 
 ### Validación del código definitivo
 - tsc --noEmit: exit 0. Build: exit 0. git diff --check: limpio.
-- **Suite IDCA definitiva: 508/508 tests, 147/147 archivos, 0 fallos, 0 pendientes** (p0-final-idca-suite-definitive.json, success=true). Los fallos no deterministas con workers ilimitados eran STACK_TRACE_ERROR de agotamiento de memoria PGlite, no aserciones — confirmado por repetición y por aislamiento.
-- **Suite general definitiva: 7058 pasados / 44 fallidos / 35 pendientes, 25 archivos fallidos** (p0-final-general-suite.json). Comparación baseline: 24 de 25 archivos son idénticos al baseline pre-P0 505cbec (mismos fallos en áreas spot/grid/telegram/portfolio no tocadas por el diff). El archivo restante (idcaUnifiedSellPaths) es flake dependiente de tiempo (velas horarias con Date.now real) — verde 32/32 en aislamiento sobre el código definitivo. **Cero regresiones nuevas.**
+- **Suite IDCA definitiva: 509/509 tests, 148/148 archivos, 0 fallos, 0 pendientes** (código final con adopción externa; p0-final2-idca-suite.json) (p0-final-idca-suite-definitive.json, success=true). Los fallos no deterministas con workers ilimitados eran STACK_TRACE_ERROR de agotamiento de memoria PGlite, no aserciones — confirmado por repetición y por aislamiento.
+- **Suite general definitiva sobre código final (b5000816): 7060 pasados / 43 fallidos / 35 pendientes, 24 archivos fallidos — exactamente el baseline pre-P0 505cbec, CERO fallos no-baseline** (p0-final2-general-suite.json). Ejecución anterior sobre código intermedio: 7058/44/35 (p0-final-general-suite.json). Comparación baseline: 24 de 25 archivos son idénticos al baseline pre-P0 505cbec (mismos fallos en áreas spot/grid/telegram/portfolio no tocadas por el diff). El archivo restante (idcaUnifiedSellPaths) es flake dependiente de tiempo (velas horarias con Date.now real) — verde 32/32 en aislamiento sobre el código definitivo. **Cero regresiones nuevas.**
 - Concurrencia PostgreSQL real: idcaP0RealPgWriters (PG embebido) incluido en la suite verde.
 - Cero archivos fuera de institutionalDca/AUDITORIAS modificados desde la validación baseline previa.
+
+### Contrauditoría propia final (sección 4 de la orden) — defecto adicional subsanado
+
+Actuando como auditor independiente de la propia implementación se encontró un defecto operativo real:
+las compras live contabilizadas por la escritura unificada del motor nunca marcaban el meta del intent;
+`reconcilePendingIntents` los reseleccionaba en cada tick y el atomic apply lanzaba
+`IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED` permanentemente. Reproducido con test del recorrido real
+(REPRO en idcaP0AccountingWriters). Corrección: adopción verificada de contabilidad externa — cobertura
+exacta de la evidencia acumulada (max/sum) → adopción de marcadores en la misma transacción; cobertura
+inexacta → sigue fallando cerrado. Suite IDCA revalidada sobre el código definitivo: **509/509 tests,
+148/148 archivos, 0 fallos** (p0-final2-idca-suite.json, success=true). Commit b5000816.
 
 ### Riesgos residuales honestos
 - Campos de estrategia (no contables) en patches del motor siguen absolutos — no son contabilidad de fills.
