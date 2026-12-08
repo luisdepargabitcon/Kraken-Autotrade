@@ -5986,6 +5986,8 @@ export interface BuyExecutionResult {
   feeAsset?: string;
   feeAmount?: number;
   feeSource?: "exchange_api" | "inferred_from_default_pct" | "manual" | "legacy" | null;
+  /** Exact venue fill ids of this execution delta (B3). */
+  fillIds?: string[];
 }
 
 /**
@@ -6179,6 +6181,8 @@ async function executeRealBuyWithGuard(
     feeAsset: outcome.feeSource === "estimated_preset" && (outcome.netFilledQty ?? outcome.filledQty) < outcome.filledQty ? pair.split("/")[0] : undefined,
     feeAmount: Math.max(0, outcome.filledQty - (outcome.netFilledQty ?? outcome.filledQty)) || undefined,
     feeSource: outcome.feeSource === "venue" ? "exchange_api" : outcome.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null,
+    // B3: ids exactos de los fills de ESTE delta — los reclaman los writers unificados.
+    fillIds: outcome.newlyAppliedFillIds ?? [],
   };
 }
 

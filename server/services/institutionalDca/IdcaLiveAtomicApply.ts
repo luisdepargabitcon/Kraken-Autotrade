@@ -295,6 +295,36 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
           bad(`same gross quantity but different net/fees (rows net ${(coverBySum ? netSum : netMax).toFixed(8)} vs venue ${e.cumulativeNetFilledQty.toFixed(8)})`);
         }
       }
+      // Contraauditoría 7521061075 B1 — verificación monetaria completa. Misma
+      // qty/precio/neto con comisión quote distinta NO es la misma contabilidad:
+      // las filas deben reconstruir el gross y las fees acumuladas del venue bajo
+      // la MISMA interpretación de cobertura que las cantidades. Sin evidencia
+      // monetaria durable en las filas la cobertura es inverificable → fallo
+      // cerrado. Cobertura ambigua (max y sum coinciden a la vez con varias
+      // filas) es indistinguible → fallo cerrado.
+      if (coverByMax && coverBySum && rows.length > 1) {
+        bad(`ambiguous coverage: max and sum interpretations both match with ${rows.length} rows`);
+      }
+      {
+        const gmOf = (o: any) => (o?.gross_value_usd ?? o?.grossValueUsd);
+        const fmOf = (o: any) => (o?.fees_usd ?? o?.feesUsd);
+        if (!rows.every((o) => gmOf(o) != null && fmOf(o) != null)) {
+          bad("covering rows missing durable monetary evidence (gross_value_usd/fees_usd)");
+        }
+        const sumOf = (pick: (o: any) => any) => rows.reduce((acc, o) => acc + num(pick(o)), 0);
+        const maxOf = (pick: (o: any) => any) => rows.reduce((acc, o) => Math.max(acc, num(pick(o))), 0);
+        const pickG = (o: any) => gmOf(o); const pickF = (o: any) => fmOf(o);
+        const rowsGross = coverBySum ? sumOf(pickG) : maxOf(pickG);
+        const rowsFees = coverBySum ? sumOf(pickF) : maxOf(pickF);
+        const tolG = Math.max(0.011, e.cumulativeGrossValueUsd * 1e-6);
+        const tolF = Math.max(0.011, Math.abs(e.cumulativeFeesUsd) * 1e-6);
+        if (Math.abs(rowsGross - e.cumulativeGrossValueUsd) > tolG) {
+          bad(`same quantity but different gross value (rows ${rowsGross.toFixed(2)} vs venue ${e.cumulativeGrossValueUsd.toFixed(2)})`);
+        }
+        if (Math.abs(rowsFees - e.cumulativeFeesUsd) > tolF) {
+          bad(`same quantity/price/net but different quote fees (rows ${rowsFees.toFixed(4)} vs venue ${e.cumulativeFeesUsd.toFixed(4)})`);
+        }
+      }
       return { externallyConsumed: true } as any;
     }
   }
@@ -489,6 +519,8 @@ export async function applyReconciledOutcomeAtomic(
     // appliedQty/appliedGross/appliedFees and computes delta=0.
     let effect = params.effect;
     let feeRevision: { quoteDelta: number; baseDelta: number; fees: number; costBasisFee?: number; netQty?: number } | null = null;
+    let feeRevisionFullyApplied = false;
+    let feeRevisionEvidenceIds: number[] = [];
     if (params.effect.side === "sell") {
       const se = params.effect as AtomicSellInput;
       const deltaQty = Math.max(0, se.cumulativeFilledQty - appliedQtyPrev);
@@ -537,18 +569,33 @@ export async function applyReconciledOutcomeAtomic(
       // The intent row is locked and the applied marks advance in this same
       // transaction, so a replay computes a zero delta and never reaches here:
       // the sequence number only has to make each real revision unique.
-      const seq = Number((await tx.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE client_order_id=${params.clientOrderId}`)).rows?.[0]?.n ?? 0);
+      // Contraauditoría 7521061075 B2 — evidence id DETERMINISTA (sin contador):
+      // el replay mientras el ajuste sigue pendiente deduplica sobre la misma
+      // fila en lugar de insertar duplicados. El acumulado en el id distingue
+      // revisiones distintas; mismo id con importe distinto es evidencia
+      // contradictoria y el propio ledger falla cerrado.
       const common = { cycleId: params.cycleId, pair: params.pair, exchangeOrderId: orderKey, clientOrderId: params.clientOrderId,
         source: "reconciler_cumulative_fee_revision", evidence: { feeEvidence: params.feeEvidence ?? [], fillIds: params.mergedFillIds } };
+      let quoteAdj: { applied: boolean; evidenceStatus: string; adjustmentId: number } | null = null;
+      let baseAdj: { applied: boolean; evidenceStatus: string; adjustmentId: number } | null = null;
       if (Math.abs(feeRevision.quoteDelta) > 1e-10) {
-        await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:${seq}:quote:${(feeRevision.costBasisFee ?? feeRevision.fees).toFixed(8)}`,
+        quoteAdj = await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:quote:${(feeRevision.costBasisFee ?? feeRevision.fees).toFixed(8)}:${feeRevision.quoteDelta.toFixed(8)}`,
           adjustmentType: feeRevision.quoteDelta > 0 ? "late_fee" : "rebate", feeAsset: quoteAsset, amount: feeRevision.quoteDelta });
       }
       if (Math.abs(feeRevision.baseDelta) > 1e-10) {
-        await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:${seq}:base:${(feeRevision.netQty ?? 0).toFixed(8)}`,
+        baseAdj = await recordAccountingAdjustmentInTx(tx, { ...common, evidenceId: `feerev:${params.clientOrderId}:base:${(feeRevision.netQty ?? 0).toFixed(8)}:${feeRevision.baseDelta.toFixed(8)}`,
           adjustmentType: "fee_correction", feeAsset: baseAsset, amount: -feeRevision.baseDelta });
       }
-      skipped = "fee_revision_recorded_in_ledger";
+      // Separación efectiva observada/registrada/pendiente/aplicada: los
+      // marcadores de contabilidad aplicada SOLO avanzan cuando TODOS los
+      // ajustes registrados están aplicados contablemente. Un ajuste pendiente
+      // (review/conversion) queda durable en el ledger, la marca no avanza y el
+      // siguiente reconcile lo reintenta: dedup no-op hasta que se confirme, y
+      // entonces (duplicate con applied=true) los marcadores avanzan exactos.
+      const adjResults = [quoteAdj, baseAdj].filter((r): r is NonNullable<typeof r> => r != null);
+      feeRevisionFullyApplied = adjResults.every((r) => r.applied);
+      feeRevisionEvidenceIds = adjResults.map((r) => r.adjustmentId);
+      skipped = feeRevisionFullyApplied ? "fee_revision_recorded_in_ledger" : "fee_revision_pending";
     } else if (!hasNewFills && !(effect.side === "buy" && num((effect as AtomicBuyInput).cumulativeFilledQty) > appliedQtyPrev)) {
       skipped = "no_new_fills";
     } else if (effect.side === "sell" && cycle.status === "closed") {
@@ -659,16 +706,22 @@ export async function applyReconciledOutcomeAtomic(
       }
     }
     // The ledger now durably holds the fee delta: advance the applied marks so
-    // the same revision is never recorded or applied twice.
-    if (feeRevision) newAppliedFees = feeRevision.fees;
+    // the same revision is never recorded or applied twice — pero SOLO cuando
+    // el ajuste está APLICADO contablemente. Pendiente → marcadores quietos.
+    const feeMarksAdvance = feeRevision != null && feeRevisionFullyApplied;
+    if (feeMarksAdvance) newAppliedFees = feeRevision!.fees;
     const newMeta = {
       ...meta,
       fillIds: appliedNow ? params.mergedFillIds : [...priorFillIds],
       appliedQty: newAppliedQty,
       appliedGrossUsd: newAppliedGross,
       appliedFeesUsd: newAppliedFees,
-      appliedCostBasisFeeUsd: feeRevision?.costBasisFee ?? (appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd),
-      appliedNetQty: feeRevision?.netQty ?? (appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty),
+      appliedCostBasisFeeUsd: feeMarksAdvance && feeRevision?.costBasisFee != null ? feeRevision.costBasisFee : (appliedNow && effect.side === "buy" ? effect.cumulativeCostBasisFeeUsd : meta.appliedCostBasisFeeUsd),
+      appliedNetQty: feeMarksAdvance && feeRevision?.netQty != null ? feeRevision.netQty : (appliedNow && effect.side === "buy" ? effect.cumulativeNetFilledQty : meta.appliedNetQty),
+      // Evidencia pendiente durable y explícita: ajustes registrados aún no
+      // aplicados. Se limpia cuando la revisión queda confirmada y aplicada.
+      ...(feeRevision && !feeRevisionFullyApplied ? { pendingFeeAdjustmentIds: feeRevisionEvidenceIds } : {}),
+      ...(feeRevisionFullyApplied ? { pendingFeeAdjustmentIds: [] } : {}),
       observedFeeEvidence: params.feeEvidence ?? [],
       appliedFeeEvidence: appliedNow ? [...(meta.appliedFeeEvidence ?? []), ...(params.feeEvidence ?? []).filter(e => !priorFillIds.has(e.id))] : meta.appliedFeeEvidence ?? [],
       accountingValidationIssues: params.validationIssues ?? [],

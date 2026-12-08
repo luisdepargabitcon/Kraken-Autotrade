@@ -176,13 +176,13 @@ describe("contrauditoría — escritura live por deltas (ramas operativas no sob
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       // Primer delta (compra safety 0.5 @100 → +0.5 qty, +50 coste)
       await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-a" });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-a", fillIds: ["fill-ex-fill-a"], orderData: { cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "ex-fill-a" } as any });
       // Simulación de un fill atómico intermedio aplicado directamente en la fila
       await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity='1.4', capital_used_usd='140.00', total_cost_basis_usd='190.00' WHERE id=${id}`);
       // Segundo delta del motor calculado sobre datos obsoletos — pero se aplica sobre la fila FRESCA:
       // qty final = 1.4 + 0.5 = 1.9, capital = 140 + 50 = 190. Nunca sobrescribe los 1.4 intermedios.
       await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-b" });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-b", fillIds: ["fill-ex-fill-b"], orderData: { cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "ex-fill-b" } as any });
       const c = await cyc(db, id);
       expect(Number(c.total_quantity)).toBeCloseTo(1.9, 8);
       expect(Number(c.capital_used_usd)).toBeCloseTo(190, 2);
@@ -211,10 +211,10 @@ describe("contrauditoría — escritura live por deltas (ramas operativas no sob
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       const before = (await cyc(db, id)).updated_at;
       await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-c" });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-c", fillIds: ["fill-ex-fill-c"], orderData: { ...{ cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled" }, exchangeOrderId: "ex-fill-c" } as any });
       // Un segundo escritor que leyó la revisión ANTES del primer write: conflicto, no corrupción.
       await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-stale", expectedUpdatedAt: before }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-stale", expectedUpdatedAt: before, fillIds: ["fill-ex-fill-stale"], orderData: { ...{ cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled" }, exchangeOrderId: "ex-fill-stale" } as any }))
         .rejects.toThrow(/IDCA_ACCOUNTING_REVISION_CONFLICT/);
       // La cantidad no cambió: el write en conflicto nunca persistió.
       expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
@@ -389,11 +389,11 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
       expect(Number(c.capital_used_usd)).toBeCloseTo(105, 2);
       // Evidencia de venta superior al inventario: fallo cerrado, nunca inventar.
       await expect(repo.applySellFillAccounting(id, {} as any, { qtyDelta: 5, netProceedsUsd: 500, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-excess" })).rejects.toThrow(/IDCA_SELL_EXCEEDS_INVENTORY/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-excess", fillIds: ["fill-ex-sell-excess"], orderData: sellOrderData(id, "ex-sell-excess", "0.5") as any })).rejects.toThrow(/IDCA_SELL_EXCEEDS_INVENTORY/);
       // Venta sin inventario: evidencia contradictoria.
       const empty = await seedCycle(db, { total_quantity: "0", capital_used_usd: "0", total_cost_basis_usd: "100.00", avg_entry_price: "0", buy_count: "1" });
       await expect(repo.applySellFillAccounting(empty, {} as any, { qtyDelta: 0.5, netProceedsUsd: 50, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-empty" })).rejects.toThrow(/IDCA_SELL_WITHOUT_INVENTORY/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-empty", fillIds: ["fill-ex-sell-empty"], orderData: sellOrderData(id, "ex-sell-empty", "0.5") as any })).rejects.toThrow(/IDCA_SELL_WITHOUT_INVENTORY/);
     } finally { await pg.close(); }
   });
 

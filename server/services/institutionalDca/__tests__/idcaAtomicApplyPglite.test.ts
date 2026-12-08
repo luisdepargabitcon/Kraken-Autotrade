@@ -548,6 +548,10 @@ describe("S3: recorrido ledger end-to-end — revisión de fee sobre fill ya apl
     const { pg, db } = await makeDb();
     try {
       const cycleId = await seedCycle(db);
+      // Evidencia de orden durable de la posición preexistente — sin ella el
+      // rebuild canónico no es fiel y el ajuste queda pendiente (correcto).
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, fee_source)
+        VALUES (${cycleId},'BTC/USD','live','entry','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);
       await seedIntent(db, "IDCA_buy_rebate_e2e", cycleId, "buy");
       await applyReconciledOutcomeAtomic(buyParams(cycleId, "IDCA_buy_rebate_e2e"), db);
       const revised = buyParams(cycleId, "IDCA_buy_rebate_e2e", {
@@ -565,6 +569,62 @@ describe("S3: recorrido ledger end-to-end — revisión de fee sobre fill ya apl
       expect(adjs.length).toBe(1);
       expect(adjs[0].adjustment_type).toBe("rebate");
       expect(Number(adjs[0].amount)).toBeLessThan(0);
+    } finally { await pg.close(); }
+  });
+
+  it("contraauditoría B2: ajuste PENDIENTE no avanza marcadores; confirmado + replay los avanza exactos", async () => {
+    const { pg, db } = await makeDb();
+    try {
+      const cycleId = await seedCycle(db);
+      // Sin evidencia de orden de la posición preexistente: el rebuild no es
+      // fiel y el ajuste nace PENDIENTE (comportamiento correcto verificado).
+      await seedIntent(db, "IDCA_buy_pend_e2e", cycleId, "buy");
+      await applyReconciledOutcomeAtomic(buyParams(cycleId, "IDCA_buy_pend_e2e"), db);
+      const revised = buyParams(cycleId, "IDCA_buy_pend_e2e", {
+        newFillIds: [],
+        effect: {
+          side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+          cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.9, cumulativeCostBasisFeeUsd: 0.9,
+          deltaQty: 0, deltaGrossValueUsd: 0, deltaFeesUsd: 0, averagePrice: 100,
+          terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+        },
+      });
+      const metaOf = async () => {
+        const r = (await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='IDCA_buy_pend_e2e'`)).rows[0];
+        return JSON.parse(String(r.reason).includes("{") ? String(r.reason).slice(String(r.reason).indexOf("{")) : "{}");
+      };
+      const out1 = await applyReconciledOutcomeAtomic(revised, db);
+      expect(out1.skippedReason).toBe("fee_revision_pending");
+      let adj = (await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_pend_e2e'`)).rows;
+      expect(adj.length).toBe(1);
+      expect(adj[0].evidence_status).toBe("pending_review");
+      // Marcadores NO avanzan mientras pendiente: separación efectiva.
+      let m = await metaOf();
+      expect(Number(m.appliedFeesUsd ?? 0)).toBeCloseTo(0.5, 8);
+      expect(Number(m.appliedCostBasisFeeUsd ?? 0)).toBeCloseTo(0.5, 8);
+      // Replay mientras pendiente: dedup exacto, ni nueva fila ni avance.
+      const out2 = await applyReconciledOutcomeAtomic(revised, db);
+      expect(out2.skippedReason).toBe("fee_revision_pending");
+      expect((await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_pend_e2e'`)).rows.length).toBe(1);
+      // Se aporta la evidencia de orden que faltaba y se reprocesa: confirmado.
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, fee_source)
+        VALUES (${cycleId},'BTC/USD','live','entry','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);
+      const { reprocessPendingAdjustments } = await import("../IdcaAccountingAdjustmentLedger");
+      const rep = await reprocessPendingAdjustments(cycleId, db);
+      expect(rep.confirmed.length).toBe(1);
+      // Replay tras confirmación: dedup applied → marcadores avanzan exactos, cero filas nuevas.
+      const out3 = await applyReconciledOutcomeAtomic(revised, db);
+      expect(out3.skippedReason).toBe("fee_revision_recorded_in_ledger");
+      expect((await db.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE client_order_id='IDCA_buy_pend_e2e'`)).rows.length).toBe(1);
+      m = await metaOf();
+      expect(Number(m.appliedCostBasisFeeUsd)).toBeCloseTo(0.9, 8);
+      expect((m.pendingFeeAdjustmentIds ?? []).length).toBe(0);
+      // Agregados corregidos exactamente: capital incluye la fee tardía confirmada.
+      const cap = Number((await db.execute(sql`SELECT capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0].capital_used_usd);
+      expect(cap).toBeCloseTo(150.9, 2);
+      // Un replay más: nada cambia (idempotencia total).
+      await applyReconciledOutcomeAtomic(revised, db);
+      expect(Number((await db.execute(sql`SELECT capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0].capital_used_usd)).toBeCloseTo(150.9, 2);
     } finally { await pg.close(); }
   });
 });

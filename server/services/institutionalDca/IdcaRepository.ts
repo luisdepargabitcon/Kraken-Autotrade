@@ -538,6 +538,32 @@ export async function updateCycle(
 }
 
 /**
+ * Contraauditoría 7521061075 B3 — guard por fill COMPARTIDO por todos los
+ * escritores unificados: mismo ámbito (fill_ids_json en institutional_dca_orders)
+ * y mismos locks consultivos en orden ordenado que el escritor atómico y phantom
+ * recovery. Dos writers concurrentes que reclaman el mismo fill se serializan
+ * en el lock; el segundo ve la fila committed y falla cerrado.
+ */
+async function assertFillIdsUniqueInRepoTx(tx: any, fillIds: string[], context: string): Promise<void> {
+  const ids = [...new Set((fillIds ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))];
+  for (const fid of [...ids].sort()) {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_fill:" + fid}))`);
+  }
+  for (const fid of ids) {
+    const hit = (await tx.execute(sql`SELECT id, cycle_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid}) LIMIT 1`)).rows?.[0];
+    if (hit) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (${context})`);
+  }
+  return ids.length as never;
+}
+
+/** Valida la identidad por fill exigida a writers live y devuelve los ids exactos del delta. */
+function requireLiveFillIds(opts: { mode?: string; fillIds?: string[]; accountingWriter?: string }): string[] {
+  const isLive = String(opts.mode ?? "").toLowerCase() === "live";
+  const ids = [...new Set((opts.fillIds ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))];
+  return ids;
+}
+
+/**
  * Buy-fill accounting write as a DELTA inside one locked transaction.
  *
  * Counter-audit subsanación: a live operational branch must never recompute
@@ -575,7 +601,11 @@ export async function applyBuyFillAccounting(
     if (opts.orderData && opts.orderData.exchangeOrderId != null && String(opts.orderData.exchangeOrderId).trim() !== evidenceKey) {
       throw new Error(`IDCA_ACCOUNTING_EVIDENCE_MISMATCH: evidence '${evidenceKey}' does not match order '${opts.orderData.exchangeOrderId}' (${opts.accountingWriter})`);
     }
+    // Contraauditoría 7521061075 B3: la fila de orden es OBLIGATORIA en live —
+    // contabilidad sin evidencia durable de orden jamás queda confirmada.
+    if (!opts.orderData) throw new Error(`IDCA_ORDER_ROW_REQUIRED_LIVE: live writer '${opts.accountingWriter}' must insert its order row atomically`);
   }
+  const deltaFillIds = requireLiveFillIds(opts);
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx
       .select()
@@ -659,9 +689,12 @@ export async function applyBuyFillAccounting(
     // accounting. On replay neither write repeats.
     let insertedOrder: InstitutionalDcaOrder | null = null;
     if (opts.orderData) {
+      // B3: unicidad durable por fill individual — los ids EXACTOS de este delta
+      // se reclaman bajo los mismos locks consultivos que atomic/phantom.
+      if (deltaFillIds.length > 0) await assertFillIdsUniqueInRepoTx(tx, deltaFillIds, `applyBuyFillAccounting ${opts.accountingWriter}`);
       // Writer provenance is stamped by the repository itself — no caller can
       // insert a unified accounting row without durable provenance.
-      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter } as any).returning();
+      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter, ...(deltaFillIds.length > 0 ? { fillIdsJson: JSON.stringify(deltaFillIds) } : {}) } as any).returning();
       insertedOrder = rows[0] ?? null;
     }
     return { cycle: updated, order: insertedOrder, replayed: false };
@@ -708,7 +741,9 @@ export async function applySellFillAccounting(
     if (opts.orderData && opts.orderData.exchangeOrderId != null && String(opts.orderData.exchangeOrderId).trim() !== evidenceKey) {
       throw new Error(`IDCA_ACCOUNTING_EVIDENCE_MISMATCH: evidence '${evidenceKey}' does not match order '${opts.orderData.exchangeOrderId}' (${opts.accountingWriter})`);
     }
+    if (!opts.orderData) throw new Error(`IDCA_ORDER_ROW_REQUIRED_LIVE: live writer '${opts.accountingWriter}' must insert its order row atomically`);
   }
+  const deltaFillIds = requireLiveFillIds(opts);
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx
       .select()
@@ -802,9 +837,10 @@ export async function applySellFillAccounting(
       .returning();
     let insertedOrder: InstitutionalDcaOrder | null = null;
     if (opts.orderData) {
+      if (deltaFillIds.length > 0) await assertFillIdsUniqueInRepoTx(tx, deltaFillIds, `applySellFillAccounting ${opts.accountingWriter}`);
       // Writer provenance is stamped by the repository itself — no caller can
       // insert a unified accounting row without durable provenance.
-      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter } as any).returning();
+      const rows = await tx.insert(institutionalDcaOrders).values({ ...opts.orderData, accountingWriter: opts.accountingWriter, ...(deltaFillIds.length > 0 ? { fillIdsJson: JSON.stringify(deltaFillIds) } : {}) } as any).returning();
       insertedOrder = rows[0] ?? null;
     }
     return { cycle: updated, order: insertedOrder, replayed: false, computed: { quantitySold: soldQty, costBasisSold: costSold, realizedPnlDelta, closed, remainingQty: qty } };

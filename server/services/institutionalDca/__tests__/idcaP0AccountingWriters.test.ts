@@ -166,8 +166,10 @@ describe("ledger de comisiones tardías y rebates", () => {
       expect(r1).toMatchObject({ duplicate: false, evidenceStatus: "confirmed", applied: true });
       let c = await cyc(db, id);
       expect(c.capital).toBeCloseTo(100.15, 2); expect(c.cost).toBeCloseTo(100.15, 2); expect(c.qty).toBeCloseTo(1, 8); expect(c.avg).toBeCloseTo(100.15, 2);
-      // Evento duplicado: no-op.
-      expect(await recordAccountingAdjustment(late, db)).toMatchObject({ duplicate: true, applied: false });
+      // Evento duplicado: no-op. Contrato contraauditoría 7521061075: un duplicado
+      // de ajuste CONFIRMADO reporta applied:true — el ajuste ya está aplicado
+      // contablemente y el caller puede avanzar marcadores con exactitud.
+      expect(await recordAccountingAdjustment(late, db)).toMatchObject({ duplicate: true, applied: true });
       expect((await cyc(db, id)).capital).toBeCloseTo(100.15, 2);
       // Misma evidencia con otro importe: conflicto, nada cambia.
       await expect(recordAccountingAdjustment({ ...late, amount: 0.09 }, db)).rejects.toThrow(/IDCA_ADJUSTMENT_EVIDENCE_CONFLICT/);
@@ -472,11 +474,11 @@ describe("edición manual segura y guard de escritura genérica", () => {
       // Counter-audit S1: en LIVE ya NO se permite ninguna escritura absoluta de posición por el
       // canal genérico aunque el escritor esté registrado y lleve evidencia — los fills live se
       // escriben exclusivamente como deltas sobre la fila fresca o por la transacción atómica.
-      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", avgEntryPrice: "66.66666667", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN/);
+      await expect(repo.updateCycle(id, { totalQuantity: "1.50000000", capitalUsedUsd: "100.00", totalCostBasisUsd: "100.00", avgEntryPrice: "66.66666667", buyCount: 1 } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1", fillIds: ["fill-ex-test-fill-1"] })).rejects.toThrow(/IDCA_ACCOUNTING_LIVE_ABSOLUTE_FORBIDDEN/);
       expect((await cyc(db, id)).qty).toBe(1);
       // La escritura live correcta es el delta unificado: se aplica sobre la fila fresca y queda permitida.
       await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1" });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-test-fill-1", fillIds: ["fill-ex-test-fill-1"], orderData: { cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "ex-test-fill-1" } as any });
       expect((await cyc(db, id)).qty).toBe(1.5);
       // Invariantes contables: cantidad negativa se rechaza dentro de la transacción sin persistir (simulation).
       await expect(repo.updateCycle(id, { totalQuantity: "-2" } as any, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation", evidence: "ex-test-fill-2" })).rejects.toThrow(/IDCA_ACCOUNTING_(INVARIANT_VIOLATION|MODE_MISMATCH)/);
@@ -596,7 +598,7 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
       //    unificada (como hace checkSafetyBuy tras submitAndReconcile con defer).
       await repo.applyBuyFillAccounting(cycleId, { lastBuyAt: new Date() } as any,
         { qtyDelta: 0.5, costUsdDelta: 50.25, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ox1",
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ox1", fillIds: ["fill-ox1"],
           orderData: { cycleId, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy",
             price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0.25", netValueUsd: "50.25",
             triggerReason: "safety", executionStatus: "filled", executedQuantity: "0.5", avgFillPrice: "100",

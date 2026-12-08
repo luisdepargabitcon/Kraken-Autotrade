@@ -109,6 +109,9 @@ export interface AccountingWriteOptions {
   mode?: string;
   /** Fill evidence reference (exchange order id / fill id) — mandatory for live position writes. */
   evidence?: string;
+  /** Exact per-fill venue ids of THIS delta (not cumulative). Mandatory in live:
+   *  they are claimed durably under advisory locks shared with every writer. */
+  fillIds?: string[];
   /** optimistic concurrency token: updatedAt of the row the caller read. */
   expectedUpdatedAt?: Date | string | null;
 }

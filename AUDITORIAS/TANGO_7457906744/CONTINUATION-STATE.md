@@ -117,3 +117,33 @@ Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefacto
 - Los 24 archivos fallidos son byte-idénticos al baseline documentado (diff vacío) — cero fallos no-baseline.
 - Cobertura 7060→7519 justificada: ejecuciones baseline eran solo-server; la final incluye proyecto client.
 - Entrega consolidada: ENTREGA-FINAL-TANGO.md. Veredicto A emitido. FIN DE ORDEN TANGO.
+
+## 2026-12-08 (sesión 3) — CIERRE TRES BLOQUEANTES contraauditoría 7521061075 (EN CURSO)
+Orden: resolver SOLO (1) verificación monetaria adopción compras, (2) separación registrado/pendiente/aplicado ledger,
+(3) unicidad fills en TODOS los escritores + consumidores incertidumbre S5. Base: e3aae7e7. Contraauditoría guardada en
+counteraudit-7521061075.md. Análisis completado:
+- B1: adopción verifica side/estado/precio/neto pero NO gross/fees USD → añadir verificación monetaria estricta,
+  repro: fee quote 0.25 vs 0.75 mismo qty/precio/neto debe fallar cerrado.
+- B2: feeRevision ignora retorno de recordAccountingAdjustmentInTx y avanza marcadores aunque pending → evidencia
+  determinista sin seq, duplicate applied=true si confirmed, marcadores solo si applied, test pendiente→confirmado→replay.
+  confirmAdjustmentConversion debe rebloquear fila FOR UPDATE.
+- B3: repo writers sin guard por fill ni fill_ids_json; engine usa agregados sin trade ids; RevolutXService sí lee
+  fillsArr pero los descarta → extender OrderResult.fillIds, propagar, guard+stamp en writers, test PG real cross-writer.
+
+## 2026-12-08 (sesión 3, cierre por límite de contexto) — BLOQUEANTES 1-2 COMPLETOS, B3 PARCIAL
+VALIDADO Y VERDE: B1 verificación monetaria adopción (gross/fees USD por interpretación de cobertura + anti-ambigüedad
+max/sum, fallo cerrado sin evidencia monetaria); B2 separación observada/registrada/pendiente/aplicada COMPLETA:
+evidence ids deterministas con delta, duplicado-confirmado reporta applied:true, marcadores SOLO avanzan con ajuste
+aplicado, pendingFeeAdjustmentIds durable en meta, confirmAdjustmentConversion revalida FOR UPDATE. Test real
+pendiente→confirmado→replay exacto VERDE en idcaAtomicApplyPglite (37/37 con el nuevo). Writers 32/32. TangoIntegration verde.
+tsc exit 0. CounterauditFixes 24/25 — QUEDA 1 fixture (test 'replay idéntico de venta'): 3 writes negativos sell sin
+orderData en fixtures → el error esperado (FILL_CONFLICT) queda enmascarado por ORDER_ROW_REQUIRED; corrección: añadir
+orderData sellOrderData a los 3 writes restantes (líneas con 'ex-sell-' sin orderData). NO es defecto de producción.
+B3 PARCIAL — estado exacto: guard compartido por fill implementado en repo writers (mismo ámbito/locks que atomic/phantom)
++ stamping fill_ids_json + orderData OBLIGATORIO en live (todos los callers de producción ya lo pasan — verificado).
+PENDIENTE para cerrar B3: (1) propagación engine de newlyAppliedFillIds — REVERTIDA por inconsistencia de scope, rehacer
+declarando venueFillIds en scope correcto por función (executeRealBuyWithGuard ya devuelve fillIds: outcome.newlyAppliedFillIds
+en interface BuyExecutionResult — eso sí queda); (2) propagar fillIds en sell port IdcaLiveAccounting; (3) hacer
+fillIds OBLIGATORIO en live una vez propagado todo (requireLiveFillIds ya tiene el throw comentado en git diff);
+(4) test PG real motor vs phantom mismo fill distinto orderId; (5) reejecutar suite IDCA completa + general.
+S5 consumidores incertidumbre: pendiente de verificación final. Entrega anterior e3aae7e7 sigue siendo la última completa validada.

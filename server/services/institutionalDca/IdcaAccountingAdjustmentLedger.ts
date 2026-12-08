@@ -79,7 +79,9 @@ export async function recordAccountingAdjustmentInTx(tx: any, input: AccountingA
     if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)) {
       throw new Error(`IDCA_ADJUSTMENT_EVIDENCE_CONFLICT: ${input.evidenceId}`);
     }
-    return { adjustmentId: Number(prior.id), duplicate: true, evidenceStatus: prior.evidence_status, pendingReason: prior.pending_reason ?? undefined, applied: false };
+    // Contraauditoría 7521061075 B2: un duplicado ya CONFIRMADO sí está aplicado
+    // contablemente — el caller puede avanzar sus marcadores de forma exacta.
+    return { adjustmentId: Number(prior.id), duplicate: true, evidenceStatus: prior.evidence_status, pendingReason: prior.pending_reason ?? undefined, applied: prior.evidence_status === "confirmed" };
   }
 
   const orders = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${input.cycleId} ORDER BY executed_at, id`)).rows ?? [];
@@ -189,9 +191,14 @@ export async function confirmAdjustmentConversion(params: { adjustmentId: number
   if (!Number.isFinite(params.quoteAmountUsd) || params.quoteAmountUsd === 0) throw new Error("IDCA_ADJUSTMENT_AMOUNT_INVALID");
   if (params.conversionEvidence == null || !params.source?.trim()) throw new Error("IDCA_ADJUSTMENT_CONVERSION_EVIDENCE_REQUIRED");
   return dbInstance.transaction(async (tx: any) => {
-    const adj = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE id=${params.adjustmentId}`)).rows?.[0];
+    const adj0 = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE id=${params.adjustmentId}`)).rows?.[0];
+    if (!adj0) throw new Error("IDCA_ADJUSTMENT_NOT_FOUND");
+    const cycle = (await tx.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${adj0.cycle_id} FOR UPDATE`)).rows?.[0];
+    // Contraauditoría 7521061075 B2: revalidar el ajuste BAJO LOCK — dos
+    // confirmaciones concurrentes no pueden pasar ambas la comprobación de
+    // estado leída fuera del bloqueo.
+    const adj = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE id=${params.adjustmentId} FOR UPDATE`)).rows?.[0];
     if (!adj) throw new Error("IDCA_ADJUSTMENT_NOT_FOUND");
-    const cycle = (await tx.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${adj.cycle_id} FOR UPDATE`)).rows?.[0];
     if (adj.evidence_status === "confirmed") return { adjustmentId: Number(adj.id), duplicate: true, evidenceStatus: "confirmed", applied: false };
     if (adj.evidence_status !== "pending_conversion" || adj.order_id == null) throw new Error("IDCA_ADJUSTMENT_NOT_PENDING_CONVERSION");
     if (Math.sign(params.quoteAmountUsd) !== Math.sign(Number(adj.amount))) throw new Error("IDCA_ADJUSTMENT_SIGN_INVALID");
