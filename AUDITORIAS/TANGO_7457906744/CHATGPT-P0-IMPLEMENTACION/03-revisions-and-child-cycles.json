@@ -1,0 +1,211 @@
+{
+  "format": 1,
+  "base": "bdc7f651f8b31bf416f6c570b5b507ba7be58d3b",
+  "description": "P0 proposal C: fee component markers and stale snapshot safety, durable child cycles, non-definitive performance metrics, real PG regressions",
+  "files": [
+    {
+      "path": "server/services/institutionalDca/IdcaLiveAtomicApply.ts",
+      "blob": "ac9f439c3e464863323023334f4ecb1d2fee2f0d",
+      "edits": [
+        {
+          "before": "    let feeRevisionEvidenceIds: number[] = [];\n    if (params.effect.side === \"sell\") {",
+          "after": "    let feeRevisionEvidenceIds: number[] = [];\n    type FeeTarget = {fees:number; costBasisFee?:number; netQty?:number};\n    type PendingComponent = {id:number; kind:\"quote\"|\"base\"};\n    type PendingRevision = {target:FeeTarget; refs:PendingComponent[]};\n    const keyOf = (t: FeeTarget) => JSON.stringify([t.fees.toFixed(8),t.costBasisFee?.toFixed(8) ?? null,t.netQty?.toFixed(8) ?? null]);\n    let pendingRevision: PendingRevision | null = meta.pendingFeeRevision ?? null;\n    let settledPriorRevision = false;\n    const history: string[] = Array.isArray(meta.feeRevisionHistory) ? [...meta.feeRevisionHistory] : [];\n    // Import each externally confirmed component exactly once from durable rows.\n    // The intent and cycle locks are already held. Missing/foreign metadata is\n    // uncertainty, never grounds for guessing a new fee delta.\n    if (!pendingRevision && Array.isArray(meta.pendingFeeAdjustmentIds) && meta.pendingFeeAdjustmentIds.length) {\n      throw new Error(\"IDCA_LEGACY_PENDING_FEE_REVISION_REQUIRES_RECONCILIATION\");\n    }\n    const advanceComponent = (kind:\"quote\"|\"base\", target:FeeTarget) => {\n      if (kind === \"quote\") {\n        if (effect.side === \"buy\") meta.appliedCostBasisFeeUsd = target.costBasisFee;\n        else meta.appliedFeesUsd = target.fees;\n      } else meta.appliedNetQty = target.netQty;\n    };\n    if (pendingRevision) {\n      const remaining: PendingComponent[] = [];\n      for (const ref of pendingRevision.refs) {\n        const row = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments\n          WHERE id=${ref.id} AND cycle_id=${params.cycleId} AND client_order_id=${params.clientOrderId} FOR UPDATE`)).rows?.[0];\n        if (!row || String(row.exchange_order_id) !== String(params.exchangeOrderId ?? params.clientOrderId)) throw new Error(\"IDCA_PENDING_FEE_SCOPE_CONFLICT\");\n        if (row.evidence_status === \"confirmed\") advanceComponent(ref.kind,pendingRevision.target);\n        else if ([\"pending_review\",\"pending_conversion\"].includes(row.evidence_status)) remaining.push(ref);\n        else throw new Error(\"IDCA_PENDING_FEE_REVISION_STATE_CONFLICT\");\n      }\n      if (!remaining.length) {\n        meta.appliedFeesUsd = pendingRevision.target.fees;\n        pendingRevision = null; settledPriorRevision = true;\n      } else pendingRevision = {...pendingRevision,refs:remaining};\n      meta.pendingFeeRevision = pendingRevision;\n      meta.pendingFeeAdjustmentIds = pendingRevision?.refs.map(x=>x.id) ?? [];\n    }\n    // Never mix a new position delta with an unresolved fee adjustment.\n    // The durable intent remains recoverable and is not resubmitted.\n    if (pendingRevision && params.effect.cumulativeFilledQty > appliedQtyPrev + 1e-12) {\n      throw new Error(\"IDCA_FEE_REVISION_PENDING_BEFORE_NEW_FILL\");\n    }\n    if (params.effect.side === \"sell\") {",
+          "count": 1
+        },
+        {
+          "before": "&& Math.abs(se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd)) <= 1e-10 && Math.abs(rawFeeDelta) > 1e-10) {",
+          "after": "&& Math.abs(se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd)) <= 1e-10 && (Math.abs(rawFeeDelta) > 1e-10 || pendingRevision != null)) {",
+          "count": 1
+        },
+        {
+          "before": "&& [deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10);",
+          "after": "&& ([deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10) || pendingRevision != null);",
+          "count": 1
+        },
+        {
+          "before": "      const common = { cycleId: params.cycleId, pair: params.pair, exchangeOrderId: orderKey, clientOrderId: params.clientOrderId,",
+          "after": "      const target: FeeTarget = {fees:feeRevision.fees,costBasisFee:feeRevision.costBasisFee,netQty:feeRevision.netQty};\n      const snapshotKey = keyOf(target);\n      // A repeated historical snapshot is not a newer venue revision.\n      // Without a verified venue sequence we cannot distinguish it from a\n      // genuine return to that amount (rebate): fail closed on ambiguity.\n      if (meta.lastFeeRevisionKey && snapshotKey !== meta.lastFeeRevisionKey && history.includes(snapshotKey)) {\n        throw new Error(\"IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS\");\n      }\n      if (!history.includes(snapshotKey)) history.push(snapshotKey);\n      meta.lastFeeRevisionKey = snapshotKey;\n      const common = { cycleId: params.cycleId, pair: params.pair, exchangeOrderId: orderKey, clientOrderId: params.clientOrderId,",
+          "count": 1
+        },
+        {
+          "before": "      const adjResults = [quoteAdj, baseAdj].filter((r): r is NonNullable<typeof r> => r != null);\n      feeRevisionFullyApplied = adjResults.every((r) => r.applied);\n      feeRevisionEvidenceIds = adjResults.map((r) => r.adjustmentId);\n      skipped = feeRevisionFullyApplied ? \"fee_revision_recorded_in_ledger\" : \"fee_revision_pending\";",
+          "after": "      const refs: PendingComponent[] = [];\n      for (const [kind, result] of [[\"quote\",quoteAdj],[\"base\",baseAdj]] as const) {\n        if (result?.evidenceStatus === \"superseded\") throw new Error(\"IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS\");\n        if (result?.applied) advanceComponent(kind,target);\n        else if (result) refs.push({id:result.adjustmentId,kind});\n        else {\n          // A newer verified cumulative snapshot can cancel a pending\n          // component by returning it to its currently applied value.\n          // There is no nonzero adjustment to insert in this case.\n          for (const old of pendingRevision?.refs.filter(x=>x.kind===kind) ?? []) {\n            await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',\n              pending_reason='superseded_by_zero_delta_revision'\n              WHERE id=${old.id} AND cycle_id=${params.cycleId} AND client_order_id=${params.clientOrderId}\n              AND evidence_status IN ('pending_review','pending_conversion') AND applied_at IS NULL`);\n          }\n        }\n      }\n      feeRevisionFullyApplied = refs.length === 0;\n      feeRevisionEvidenceIds = refs.map(x=>x.id);\n      pendingRevision = refs.length ? {target,refs} : null;\n      meta.pendingFeeRevision = pendingRevision;\n      skipped = feeRevisionFullyApplied ? \"fee_revision_recorded_in_ledger\" : \"fee_revision_pending\";",
+          "count": 1
+        },
+        {
+          "before": "      skipped = \"no_new_fills\";\n    } else if (effect.side === \"sell\"",
+          "after": "      skipped = settledPriorRevision ? \"fee_revision_recorded_in_ledger\" : \"no_new_fills\";\n    } else if (effect.side === \"sell\"",
+          "count": 1
+        },
+        {
+          "before": "    const newMeta = {\n      ...meta,\n      fillIds: appliedNow ? params.mergedFillIds : [...priorFillIds],",
+          "after": "    if (appliedNow) {\n      const initialKey=keyOf(effect.side === \"buy\" ? {\n        fees:effect.cumulativeFeesUsd,costBasisFee:effect.cumulativeCostBasisFeeUsd,netQty:effect.cumulativeNetFilledQty\n      } : {fees:effect.cumulativeFeesUsd});\n      if (!history.includes(initialKey)) history.push(initialKey);\n      meta.lastFeeRevisionKey=initialKey;\n    }\n    const newMeta = {\n      ...meta,\n      feeRevisionHistory:history,\n      pendingFeeRevision:pendingRevision,\n      fillIds: appliedNow ? params.mergedFillIds : [...priorFillIds],",
+          "count": 1
+        },
+        {
+          "before": "      applied: params.terminal && !(params.validationIssues?.length)",
+          "after": "      applied: params.terminal && !pendingRevision && !(params.validationIssues?.length)",
+          "count": 1
+        },
+        {
+          "before": "  const shouldIncrementBuyCount = e.terminal && !isBaseBuy;",
+          "after": "  const shouldIncrementBuyCount = isBaseBuy ? Number(cycle.buy_count ?? cycle.buyCount ?? 0) === 0 : e.terminal;",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveOrderReconciler.ts",
+      "blob": "1d8ce6c5f64e4a947c3cd9a3afc52a3e7522bb35",
+      "edits": [
+        {
+          "before": "      && (Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10",
+          "after": "      && ((Array.isArray(previousMeta.pendingFeeAdjustmentIds) && previousMeta.pendingFeeAdjustmentIds.length > 0) || Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10",
+          "count": 1
+        },
+        {
+          "before": "  const store = await resolveStore(params.store);\n  const venue = params.venue ?? createRevolutXVenuePort();",
+          "after": "  const store = await resolveStore(params.store);\n  if (store instanceof DrizzleIdcaIntentStore && (!Number.isInteger(params.cycleId) || params.cycleId <= 0)) {\n    throw new Error(\"IDCA_DURABLE_CYCLE_REQUIRED_BEFORE_VENUE\");\n  }\n  const venue = params.venue ?? createRevolutXVenuePort();",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaEngine.ts",
+      "blob": "0780913505dbb2b8678069ab7c52d1bb59cac88a",
+      "edits": [
+        {
+          "before": "sql`SELECT client_order_id, status FROM order_intents WHERE engine_owner='IDCA' AND lot_id=${String(cycle.id)} AND status IN ('submitting','accepted_pending','uncertain','partial')`",
+          "after": "sql`SELECT client_order_id, status FROM order_intents WHERE engine_owner='IDCA' AND lot_id=${String(cycle.id)}\n          AND (status IN ('submitting','accepted_pending','uncertain') OR\n            (status IN ('partial','filled','rejected','expired') AND COALESCE(reason,'') NOT LIKE '%\"applied\":true%'))`",
+          "count": 1
+        },
+        {
+          "before": "  if (cycleId > 0) {\n    const scopedCycle = await repo.getCycleById(cycleId);",
+          "after": "  if (cycleId <= 0) {\n    return {success:false,executedQty:0,executedUsd:0,avgPrice:0,feeUsd:0,wasAdjusted:false,originalQty:intendedQty,\n      rejectionReason:\"execution_scope_invalid: durable_cycle_required\"};\n  }\n  if (cycleId > 0) {\n    const scopedCycle = await repo.getCycleById(cycleId);",
+          "count": 1
+        },
+        {
+          "before": "  if (mode === \"live\") {\n    // ─── MODO LIVE: Ejecutar PRIMERO, crear ciclo DESPUÉS ─────────\n    const execResult = await executeRealBuyWithGuard(\n      pair,\n      quantity,\n      currentPrice,\n      0, // cycleId aún no existe\n      \"plus\",",
+          "after": "  let provisionalChildId = 0;\n  if (mode === \"live\") {\n    const plannedDip = entrySteps.length > 1 ? entrySteps[1] : null;\n    const plannedTp = tpPct;\n    const reservation = await repo.reserveProvisionalChildCycle({\n      pair,mode,status:\"provisional\",strategy:\"institutional_dca_v1_plus\",cycleType:\"plus\",parentCycleId:mainCycle.id,\n      capitalReservedUsd:plusCapital.toFixed(2),capitalUsedUsd:\"0\",totalCostBasisUsd:\"0\",totalQuantity:\"0\",\n      avgEntryPrice:currentPrice.toFixed(8),currentPrice:currentPrice.toFixed(8),buyCount:0,\n      tpTargetPct:plannedTp.toFixed(2),tpTargetPrice:(currentPrice*(1+plannedTp/100)).toFixed(8),\n      nextBuyLevelPct:plannedDip?.toFixed(2) ?? null,nextBuyPrice:plannedDip == null ? null : (currentPrice*(1-plannedDip/100)).toFixed(8),\n      marketScore:mainCycle.marketScore,\n      volatilityScore:mainCycle.volatilityScore,adaptiveSizeProfile:mainCycle.adaptiveSizeProfile,trailingPct:trailingPct.toFixed(2),tpBreakdownJson:tpBreakdown,\n    } as any);\n    if (!reservation.created) return; // the existing durable intent owns recovery\n    provisionalChildId=reservation.cycle.id;\n    const execResult = await executeRealBuyWithGuard(\n      pair,\n      quantity,\n      currentPrice,\n      provisionalChildId,\n      \"plus\",",
+          "count": 1
+        },
+        {
+          "before": "      console.error(`${TAG}[LIVE][PLUS] FAILED: ${execResult.rejectionReason}`);\n      await createHumanEvent({\n        cycleId: undefined,",
+          "after": "      const rr=execResult.rejectionReason ?? \"\";\n      const mayHaveSubmitted=/execution_unknown|send_failed|no_fill: (accepted_pending|uncertain|partial|filled)/.test(rr);\n      if(!mayHaveSubmitted) await repo.updateCycle(provisionalChildId,{status:\"closed\",closeReason:\"voided_no_fill_terminal_or_guard\",closedAt:new Date()} as any);\n      console.error(`${TAG}[LIVE][PLUS] FAILED: ${execResult.rejectionReason}`);\n      await createHumanEvent({\n        cycleId: provisionalChildId,",
+          "count": 1
+        },
+        {
+          "before": "const { cycle: plusCycle } = await repo.createCycleWithInitialFill({\n    pair,\n    strategy: \"institutional_dca_v1_plus\",\n    mode,\n    status: \"active\",\n    capitalReservedUsd: plusCapital.toFixed(2),\n    capitalUsedUsd: executedUsd.toFixed(2),\n    totalCostBasisUsd: executedUsd.toFixed(2),\n    // HOTFIX: Usar netBaseQty (cantidad neta post-fee en base asset) para totalQuantity\n    totalQuantity: (mode === \"live\" ? netBaseQty : executedQty).toFixed(8),\n    avgEntryPrice: avgFillPrice.toFixed(8),\n    currentPrice: currentPrice.toFixed(8),\n    buyCount: 1,\n    tpTargetPct: tpPct.toFixed(2),\n    tpTargetPrice: tpPrice.toFixed(8),\n    trailingPct: trailingPct.toFixed(2),\n    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,\n    nextBuyPrice: nextBuyPrice?.toFixed(8) || null,\n    marketScore: mainCycle.marketScore,\n    volatilityScore: mainCycle.volatilityScore,\n    adaptiveSizeProfile: mainCycle.adaptiveSizeProfile,\n    lastBuyAt: new Date(),\n    tpBreakdownJson: tpBreakdown,\n    cycleType: \"plus\",\n    parentCycleId: mainCycle.id,\n  } as any,\n  {\n\n    pair,\n    mode,\n    orderType: \"base_buy\",\n    buyIndex: 1,\n    side: \"buy\",\n    price: avgFillPrice.toFixed(8),\n    quantity: executedQty.toFixed(8),\n    grossValueUsd: (mode === \"live\" ? grossBaseQty * avgFillPrice : baseBuyUsd).toFixed(2),\n    feesUsd: feeUsd.toFixed(mode === \"live\" ? 4 : 2),\n    slippageUsd: (mode === \"simulation\" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),\n    netValueUsd: executedUsd.toFixed(2),\n    triggerReason: `Plus cycle base buy, dip ${dipFromLastBuy.toFixed(1)}% from main avg`,\n    entrySource: \"plus\",\n    humanReason: formatOrderReason(\"base_buy\"),\n    // HOTFIX: Campos de trazabilidad\n    executionStatus: mode === \"live\" ? \"filled\" : \"simulated\",\n    intendedQuantity: quantity.toFixed(8),\n    intendedUsd: baseBuyUsd.toFixed(2),\n    executedQuantity: executedQty.toFixed(8),\n    executedUsd: executedUsd.toFixed(2),\n    avgFillPrice: avgFillPrice.toFixed(8),\n    exchangeOrderId,\n    sizeAdjusted: wasAdjusted,\n    originalIntendedUsd: wasAdjusted ? baseBuyUsd.toFixed(2) : undefined,\n    adjustedUsd: wasAdjusted ? executedUsd.toFixed(2) : undefined,\n    // Fee tracking (solo LIVE)\n    ...(mode === \"live\" ? {\n      grossBaseQty: grossBaseQty.toFixed(8),\n      netBaseQty: netBaseQty.toFixed(8),\n      feeAsset: feeAsset || null,\n      feeAmount: feeAmount?.toFixed(8) || null,\n      feeSource: feeSource || null,\n    } : {}),\n  } as any,\n  { fillIds: mode === \"live\" ? venueFillIds : [], accountingWriter: \"IdcaEngine.checkPlusEntry\" });",
+          "after": "const plusCycleData = {\n    pair,\n    strategy: \"institutional_dca_v1_plus\",\n    mode,\n    status: \"active\",\n    capitalReservedUsd: plusCapital.toFixed(2),\n    capitalUsedUsd: executedUsd.toFixed(2),\n    totalCostBasisUsd: executedUsd.toFixed(2),\n    // HOTFIX: Usar netBaseQty (cantidad neta post-fee en base asset) para totalQuantity\n    totalQuantity: (mode === \"live\" ? netBaseQty : executedQty).toFixed(8),\n    avgEntryPrice: avgFillPrice.toFixed(8),\n    currentPrice: currentPrice.toFixed(8),\n    buyCount: 1,\n    tpTargetPct: tpPct.toFixed(2),\n    tpTargetPrice: tpPrice.toFixed(8),\n    trailingPct: trailingPct.toFixed(2),\n    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,\n    nextBuyPrice: nextBuyPrice?.toFixed(8) || null,\n    marketScore: mainCycle.marketScore,\n    volatilityScore: mainCycle.volatilityScore,\n    adaptiveSizeProfile: mainCycle.adaptiveSizeProfile,\n    lastBuyAt: new Date(),\n    tpBreakdownJson: tpBreakdown,\n    cycleType: \"plus\",\n    parentCycleId: mainCycle.id,\n  } as any;\n  const plusOrderData = {\n\n    pair,\n    mode,\n    orderType: \"base_buy\",\n    buyIndex: 1,\n    side: \"buy\",\n    price: avgFillPrice.toFixed(8),\n    quantity: executedQty.toFixed(8),\n    grossValueUsd: (mode === \"live\" ? grossBaseQty * avgFillPrice : baseBuyUsd).toFixed(2),\n    feesUsd: feeUsd.toFixed(mode === \"live\" ? 4 : 2),\n    slippageUsd: (mode === \"simulation\" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),\n    netValueUsd: executedUsd.toFixed(2),\n    triggerReason: `Plus cycle base buy, dip ${dipFromLastBuy.toFixed(1)}% from main avg`,\n    entrySource: \"plus\",\n    humanReason: formatOrderReason(\"base_buy\"),\n    // HOTFIX: Campos de trazabilidad\n    executionStatus: mode === \"live\" ? \"filled\" : \"simulated\",\n    intendedQuantity: quantity.toFixed(8),\n    intendedUsd: baseBuyUsd.toFixed(2),\n    executedQuantity: executedQty.toFixed(8),\n    executedUsd: executedUsd.toFixed(2),\n    avgFillPrice: avgFillPrice.toFixed(8),\n    exchangeOrderId,\n    sizeAdjusted: wasAdjusted,\n    originalIntendedUsd: wasAdjusted ? baseBuyUsd.toFixed(2) : undefined,\n    adjustedUsd: wasAdjusted ? executedUsd.toFixed(2) : undefined,\n    // Fee tracking (solo LIVE)\n    ...(mode === \"live\" ? {\n      grossBaseQty: grossBaseQty.toFixed(8),\n      netBaseQty: netBaseQty.toFixed(8),\n      feeAsset: feeAsset || null,\n      feeAmount: feeAmount?.toFixed(8) || null,\n      feeSource: feeSource || null,\n    } : {}),\n  } as any;\n  const plusCycle = mode === \"live\"\n    ? (await repo.applyBuyFillAccounting(provisionalChildId,plusCycleData,\n        {qtyDelta:netBaseQty,costUsdDelta:executedUsd,buyCountDelta:1},\n        {accountingWriter:\"IdcaEngine.checkPlusEntry\",mode,evidence:exchangeOrderId,fillIds:venueFillIds,\n         orderData:{...plusOrderData,cycleId:provisionalChildId}})).cycle\n    : (await repo.createCycleWithInitialFill(plusCycleData,plusOrderData,\n        {fillIds:[],accountingWriter:\"IdcaEngine.checkPlusEntry\"})).cycle;",
+          "count": 1
+        },
+        {
+          "before": "  if (mode === \"live\") {\n    // ─── MODO LIVE: Ejecutar PRIMERO, crear ciclo DESPUÉS ─────────\n    const execResult = await executeRealBuyWithGuard(\n      pair,\n      quantity,\n      currentPrice,\n      0, // cycleId aún no existe\n      \"recovery\",",
+          "after": "  let provisionalChildId = 0;\n  if (mode === \"live\") {\n    const plannedDip = entrySteps.length > 1 ? entrySteps[1] : null;\n    const plannedTp = isBtc ? rcfg.recoveryTpPctBtc : rcfg.recoveryTpPctEth;\n    const reservation = await repo.reserveProvisionalChildCycle({\n      pair,mode,status:\"provisional\",strategy:\"institutional_dca_v1_recovery\",cycleType:\"recovery\",parentCycleId:mainCycle.id,\n      capitalReservedUsd:recoveryCapital.toFixed(2),capitalUsedUsd:\"0\",totalCostBasisUsd:\"0\",totalQuantity:\"0\",\n      avgEntryPrice:currentPrice.toFixed(8),currentPrice:currentPrice.toFixed(8),buyCount:0,\n      tpTargetPct:plannedTp.toFixed(2),tpTargetPrice:(currentPrice*(1+plannedTp/100)).toFixed(8),\n      nextBuyLevelPct:plannedDip?.toFixed(2) ?? null,nextBuyPrice:plannedDip == null ? null : (currentPrice*(1-plannedDip/100)).toFixed(8),\n      marketScore:mainCycle.marketScore,\n      adaptiveSizeProfile:\"defensive\",\n    } as any);\n    if (!reservation.created) return; // the existing durable intent owns recovery\n    provisionalChildId=reservation.cycle.id;\n    const execResult = await executeRealBuyWithGuard(\n      pair,\n      quantity,\n      currentPrice,\n      provisionalChildId,\n      \"recovery\",",
+          "count": 1
+        },
+        {
+          "before": "      console.error(`${TAG}[LIVE][RECOVERY] FAILED: ${execResult.rejectionReason}`);\n      await createHumanEvent({\n        cycleId: undefined,",
+          "after": "      const rr=execResult.rejectionReason ?? \"\";\n      const mayHaveSubmitted=/execution_unknown|send_failed|no_fill: (accepted_pending|uncertain|partial|filled)/.test(rr);\n      if(!mayHaveSubmitted) await repo.updateCycle(provisionalChildId,{status:\"closed\",closeReason:\"voided_no_fill_terminal_or_guard\",closedAt:new Date()} as any);\n      console.error(`${TAG}[LIVE][RECOVERY] FAILED: ${execResult.rejectionReason}`);\n      await createHumanEvent({\n        cycleId: provisionalChildId,",
+          "count": 1
+        },
+        {
+          "before": "const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({\n    pair,\n    strategy: \"institutional_dca_v1_recovery\",\n    mode,\n    status: \"active\",\n    avgEntryPrice: avgFillPrice.toFixed(8),\n    // HOTFIX: Usar netBaseQty (cantidad neta post-fee en base asset) para totalQuantity\n    totalQuantity: (mode === \"live\" ? netBaseQty : executedQty).toFixed(8),\n    capitalUsedUsd: executedUsd.toFixed(2),\n    totalCostBasisUsd: executedUsd.toFixed(2),\n    capitalReservedUsd: recoveryCapital.toFixed(2),\n    buyCount: 1,\n    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,\n    nextBuyPrice: nextBuyPrice?.toFixed(8) || null,\n    tpTargetPct: tpPct.toFixed(2),\n    tpTargetPrice: tpPrice.toFixed(8),\n    cycleType: \"recovery\",\n    parentCycleId: mainCycle.id,\n    marketScore: mainCycle.marketScore,\n    currentPrice: currentPrice.toFixed(8),\n    adaptiveSizeProfile: \"defensive\",\n    startedAt: new Date(),\n  } as any,\n  {\n\n    pair, mode,\n    orderType: \"base_buy\",\n    buyIndex: 1,\n    side: \"buy\",\n    price: avgFillPrice.toFixed(8),\n    quantity: executedQty.toFixed(8),\n    grossValueUsd: (mode === \"live\" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),\n    feesUsd: feeUsd.toFixed(mode === \"live\" ? 4 : 2),\n    slippageUsd: (mode === \"simulation\" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),\n    netValueUsd: executedUsd.toFixed(2),\n    triggerReason: `Recovery base buy: main DD=${mainDrawdown.toFixed(1)}%`,\n    entrySource: \"recovery\",\n    humanReason: formatOrderReason(\"base_buy\"),\n    // HOTFIX: Campos de trazabilidad\n    executionStatus: mode === \"live\" ? \"filled\" : \"simulated\",\n    intendedQuantity: quantity.toFixed(8),\n    intendedUsd: buyUsd.toFixed(2),\n    executedQuantity: executedQty.toFixed(8),\n    executedUsd: executedUsd.toFixed(2),\n    avgFillPrice: avgFillPrice.toFixed(8),\n    exchangeOrderId,\n    sizeAdjusted: wasAdjusted,\n    originalIntendedUsd: wasAdjusted ? buyUsd.toFixed(2) : undefined,\n    adjustedUsd: wasAdjusted ? executedUsd.toFixed(2) : undefined,\n    // Fee tracking (solo LIVE)\n    ...(mode === \"live\" ? {\n      grossBaseQty: grossBaseQty.toFixed(8),\n      netBaseQty: netBaseQty.toFixed(8),\n      feeAsset: feeAsset || null,\n      feeAmount: feeAmount?.toFixed(8) || null,\n      feeSource: feeSource || null,\n    } : {}),\n  } as any,\n  { fillIds: mode === \"live\" ? venueFillIds : [], accountingWriter: \"IdcaEngine.checkRecoveryEntry\" });",
+          "after": "const recoveryCycleData = {\n    pair,\n    strategy: \"institutional_dca_v1_recovery\",\n    mode,\n    status: \"active\",\n    avgEntryPrice: avgFillPrice.toFixed(8),\n    // HOTFIX: Usar netBaseQty (cantidad neta post-fee en base asset) para totalQuantity\n    totalQuantity: (mode === \"live\" ? netBaseQty : executedQty).toFixed(8),\n    capitalUsedUsd: executedUsd.toFixed(2),\n    totalCostBasisUsd: executedUsd.toFixed(2),\n    capitalReservedUsd: recoveryCapital.toFixed(2),\n    buyCount: 1,\n    nextBuyLevelPct: nextDipPct?.toFixed(2) || null,\n    nextBuyPrice: nextBuyPrice?.toFixed(8) || null,\n    tpTargetPct: tpPct.toFixed(2),\n    tpTargetPrice: tpPrice.toFixed(8),\n    cycleType: \"recovery\",\n    parentCycleId: mainCycle.id,\n    marketScore: mainCycle.marketScore,\n    currentPrice: currentPrice.toFixed(8),\n    adaptiveSizeProfile: \"defensive\",\n    startedAt: new Date(),\n  } as any;\n  const recoveryOrderData = {\n\n    pair, mode,\n    orderType: \"base_buy\",\n    buyIndex: 1,\n    side: \"buy\",\n    price: avgFillPrice.toFixed(8),\n    quantity: executedQty.toFixed(8),\n    grossValueUsd: (mode === \"live\" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),\n    feesUsd: feeUsd.toFixed(mode === \"live\" ? 4 : 2),\n    slippageUsd: (mode === \"simulation\" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),\n    netValueUsd: executedUsd.toFixed(2),\n    triggerReason: `Recovery base buy: main DD=${mainDrawdown.toFixed(1)}%`,\n    entrySource: \"recovery\",\n    humanReason: formatOrderReason(\"base_buy\"),\n    // HOTFIX: Campos de trazabilidad\n    executionStatus: mode === \"live\" ? \"filled\" : \"simulated\",\n    intendedQuantity: quantity.toFixed(8),\n    intendedUsd: buyUsd.toFixed(2),\n    executedQuantity: executedQty.toFixed(8),\n    executedUsd: executedUsd.toFixed(2),\n    avgFillPrice: avgFillPrice.toFixed(8),\n    exchangeOrderId,\n    sizeAdjusted: wasAdjusted,\n    originalIntendedUsd: wasAdjusted ? buyUsd.toFixed(2) : undefined,\n    adjustedUsd: wasAdjusted ? executedUsd.toFixed(2) : undefined,\n    // Fee tracking (solo LIVE)\n    ...(mode === \"live\" ? {\n      grossBaseQty: grossBaseQty.toFixed(8),\n      netBaseQty: netBaseQty.toFixed(8),\n      feeAsset: feeAsset || null,\n      feeAmount: feeAmount?.toFixed(8) || null,\n      feeSource: feeSource || null,\n    } : {}),\n  } as any;\n  const recoveryCycle = mode === \"live\"\n    ? (await repo.applyBuyFillAccounting(provisionalChildId,recoveryCycleData,\n        {qtyDelta:netBaseQty,costUsdDelta:executedUsd,buyCountDelta:1},\n        {accountingWriter:\"IdcaEngine.checkRecoveryEntry\",mode,evidence:exchangeOrderId,fillIds:venueFillIds,\n         orderData:{...recoveryOrderData,cycleId:provisionalChildId}})).cycle\n    : (await repo.createCycleWithInitialFill(recoveryCycleData,recoveryOrderData,\n        {fillIds:[],accountingWriter:\"IdcaEngine.checkRecoveryEntry\"})).cycle;",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaAccountingWriterContract.ts",
+      "blob": "ec0679de03a4d712dce240fac67f9f9664625ba5",
+      "edits": [
+        {
+          "before": "  \"IdcaEngine.checkSafetyBuy\": {",
+          "after": "  \"IdcaEngine.checkPlusEntry\": {\n    fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,\n    reason: \"promotes the durable provisional PLUS cycle with its verified initial delta\",\n  },\n  \"IdcaEngine.checkRecoveryEntry\": {\n    fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,\n    reason: \"promotes the durable provisional RECOVERY cycle with its verified initial delta\",\n  },\n  \"IdcaEngine.checkSafetyBuy\": {",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaRepository.ts",
+      "blob": "dd18ceb0ee239143b11ecf2a73f80b0975de6af2",
+      "edits": [
+        {
+          "before": "export async function createOrder(\n  data: InsertInstitutionalDcaOrder\n): Promise<InstitutionalDcaOrder> {",
+          "after": "/** Reserve a child cycle before any venue submission. Same-parent\n * concurrent provisional requests serialize and reuse the durable owner. */\nexport async function reserveProvisionalChildCycle(data: InsertInstitutionalDcaCycle): Promise<{cycle:InstitutionalDcaCycle;created:boolean}> {\n  if (data.mode !== \"live\" || data.status !== \"provisional\" || !data.parentCycleId || ![\"plus\",\"recovery\"].includes(String(data.cycleType))) throw new Error(\"IDCA_PROVISIONAL_SCOPE_INVALID\");\n  return db.transaction(async(tx:any)=>{\n    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${\"idca_child_provisional:\"+data.parentCycleId+\":\"+data.cycleType}))`);\n    const [existing]=await tx.select().from(institutionalDcaCycles).where(and(\n      eq(institutionalDcaCycles.parentCycleId,data.parentCycleId!),\n      eq(institutionalDcaCycles.cycleType,data.cycleType!),\n      eq(institutionalDcaCycles.mode,\"live\"),\n      eq(institutionalDcaCycles.status,\"provisional\")\n    )).limit(1);\n    if(existing)return {cycle:existing,created:false};\n    const [cycle]=await tx.insert(institutionalDcaCycles).values(data).returning();\n    return {cycle,created:true};\n  });\n}\nexport async function createOrder(\n  data: InsertInstitutionalDcaOrder\n): Promise<InstitutionalDcaOrder> {",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts",
+      "blob": "c675e2182e9899b6a50be6de04400c3793ff4c4c",
+      "edits": [
+        {
+          "before": "    expect(count).toBe(1);\n  });\n});\n",
+          "after": "    expect(count).toBe(1);\n  });\n\n  it(\"O) PG real: pending cumulative revisions run through atomic, old replay cannot cancel new\",async()=>{\n    const id=await seedCycle({total_quantity:\"1\",capital_used_usd:\"100\",total_cost_basis_usd:\"100\",avg_entry_price:\"100\",buy_count:\"1\"});\n    await seedIntent(\"o-b1\",id,\"buy\");\n    const initial=buy(id,\"o-b1\",\"o-ox\",0.5,100,0.25,[\"o-f1\"]);\n    await applyReconciledOutcomeAtomic(initial,drizzle(pool));\n    const revision=(fee:number)=>({...buy(id,\"o-b1\",\"o-ox\",0.5,100,fee,[\"o-f1\"]),newFillIds:[]});\n    const meta=async()=>JSON.parse(String((await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='o-b1'`)).rows[0].reason).slice(10));\n    expect((await applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).skippedReason).toBe(\"fee_revision_pending\");\n    expect((await applyReconciledOutcomeAtomic(revision(1.00),drizzle(pool))).skippedReason).toBe(\"fee_revision_pending\");\n    await expect(applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).rejects.toThrow(/IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS/);\n    const rows=(await db.execute(sql`SELECT evidence_status,amount FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id} ORDER BY id`)).rows;\n    expect(rows.map((r:any)=>r.evidence_status)).toEqual([\"superseded\",\"pending_review\"]);\n    expect(Number(rows[1].amount)).toBeCloseTo(.75,8);\n    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.25,8);\n    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,executed_quantity,avg_fill_price,fee_source)\n      VALUES (${id},${PAIR},'live','base_buy','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);\n    const {reprocessPendingAdjustments}=await import(\"../IdcaAccountingAdjustmentLedger\");\n    expect((await reprocessPendingAdjustments(id,drizzle(pool))).confirmed).toHaveLength(1);\n    await applyReconciledOutcomeAtomic(revision(1.00),drizzle(pool));\n    expect((await cyc(id)).capital).toBeCloseTo(151,2);\n    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(1,8);\n    expect((await meta()).pendingFeeAdjustmentIds).toEqual([]);\n    await expect(applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).rejects.toThrow(/IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS/);\n    expect((await cyc(id)).capital).toBeCloseTo(151,2);\n  });\n\n  it(\"P) PG real: quote component applied while base fee is pending cannot be applied twice\",async()=>{\n    const id=await seedCycle();await seedIntent(\"p-b1\",id,\"buy\");await seedIntent(\"p-s1\",id,\"sell\");\n    await applyReconciledOutcomeAtomic(buy(id,\"p-b1\",\"p-ox\",1,100,.25,[\"p-f1\"]),drizzle(pool));\n    await applyReconciledOutcomeAtomic(sell(id,\"p-s1\",\"p-sx\",1,110,.1,[\"p-sfill\"]),drizzle(pool));\n    const revise=(quote:number,net:number)=>{const a=buy(id,\"p-b1\",\"p-ox\",1,100,quote+(1-net)*100,[\"p-f1\"]);\n      return {...a,newFillIds:[],effect:{...a.effect,cumulativeCostBasisFeeUsd:quote,cumulativeNetFilledQty:net}};};\n    const meta=async()=>JSON.parse(String((await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='p-b1'`)).rows[0].reason).slice(10));\n    await applyReconciledOutcomeAtomic(revise(.50,.99),drizzle(pool));\n    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.50,8);\n    expect((await meta()).pendingFeeAdjustmentIds).toHaveLength(1);\n    await applyReconciledOutcomeAtomic(revise(.60,.99),drizzle(pool));\n    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.60,8);\n    const quoteRows=(await db.execute(sql`SELECT amount FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id} AND fee_asset='USD' AND evidence_status='confirmed'`)).rows;\n    expect(quoteRows.reduce((n:number,r:any)=>n+Number(r.amount),0)).toBeCloseTo(.35,8);\n    expect((await cyc(id)).pnl).toBeCloseTo(9.30,2);\n    // New cumulative snapshot cancels the un-applied base correction.\n    await applyReconciledOutcomeAtomic(revise(.60,1),drizzle(pool));\n    expect((await meta()).pendingFeeAdjustmentIds).toEqual([]);\n    expect((await cyc(id)).pnl).toBeCloseTo(9.30,2);\n  });\n});\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaBuyRouteGuards.test.ts",
+      "blob": "17a84d8121b34d46ac49d7d4fb6290b8ac941c8b",
+      "edits": [
+        {
+          "before": "  createCycleWithInitialFill: vi.fn(async (cycle: any, order: any, _opts: any) => ({ cycle: { id: 900, ...cycle }, order: { id: 901, ...order, cycleId: 900 } })),",
+          "after": "  createCycleWithInitialFill: vi.fn(async (cycle: any, order: any, _opts: any) => ({ cycle: { id: 900, ...cycle }, order: { id: 901, ...order, cycleId: 900 } })),\n  reserveProvisionalChildCycle:vi.fn(async(cycle:any)=>({cycle:{id:900,...cycle},created:true})),",
+          "count": 1
+        },
+        {
+          "before": "  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (repoMock.updateCycle as any)(id, patch, opts), order: null, replayed: false })),",
+          "after": "  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => {\n    await (repoMock.updateCycle as any)(id,patch,opts);\n    return {cycle:{id,...patch},order:opts?.orderData?{id:901,...opts.orderData}:null,replayed:false};\n  }),",
+          "count": 1
+        },
+        {
+          "before": "    newlyAppliedFillIds: [\"fill-1\"],\n    alreadyApplied: false,",
+          "after": "    newlyAppliedFillIds: [],\n    observedUnaccountedFillIds:[\"fill-1\"],\n    deferredBuyDelta:{fillIds:[\"fill-1\"],grossQty:qty,netQty:qty,grossUsd:qty*price,feesUsd:0.1,costBasisFeeUsd:0.1,costUsd:qty*price+0.1,avgPrice:price},\n    alreadyApplied: false,",
+          "count": 1
+        },
+        {
+          "before": "expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: \"plus\", mode: \"live\" }), expect.anything(), expect.objectContaining({ accountingWriter: expect.any(String) }));",
+          "after": "expect(repoMock.reserveProvisionalChildCycle).toHaveBeenCalledWith(expect.objectContaining({cycleType:\"plus\",mode:\"live\",status:\"provisional\"}));\n    expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledWith(expect.objectContaining({cycleId:900,side:\"buy\"}));\n    expect(repoMock.applyBuyFillAccounting).toHaveBeenCalledWith(900,expect.objectContaining({cycleType:\"plus\",status:\"active\"}),expect.anything(),expect.objectContaining({fillIds:[\"fill-1\"]}));",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/routes/institutionalDca.routes.ts",
+      "blob": "077c76a9781a70d11d93dbc06074531e05e036c9",
+      "edits": [
+        {
+          "before": "      const validPnls: number[] = [];",
+          "after": "      const validPnls: number[] = [];\n      const uncertainClosedCycleIds: number[] = [];",
+          "count": 1
+        },
+        {
+          "before": "        if (recStatus.includes(\"uncertain\") || recStatus.includes(\"accounting_uncertain\")) continue;",
+          "after": "        if (recStatus.includes(\"uncertain\") || recStatus.includes(\"accounting_uncertain\")) {uncertainClosedCycleIds.push(c.id);continue;}",
+          "count": 1
+        },
+        {
+          "before": "        if (certainty.status !== \"confirmed\") continue;",
+          "after": "        if (certainty.status !== \"confirmed\") {uncertainClosedCycleIds.push(c.id);continue;}",
+          "count": 1
+        },
+        {
+          "before": "      res.json({\n        curve,\n        summary: {\n          totalPnlUsd,",
+          "after": "      const uncertainCycleIds=[...new Set([...(canonicalSummary.uncertainCycleIds ?? []),...uncertainClosedCycleIds])];\n      const incompleteAccounting=uncertainCycleIds.length>0;\n      res.json({\n        curve,\n        summary: {\n          accountingCertainty:incompleteAccounting?\"partial\":\"confirmed\",\n          uncertainCycleIds,\n          totalPnlUsd,",
+          "count": 1
+        },
+        {
+          "before": "          strategyScore,\n          strategyStatus,\n          strategyRiskLevel,\n          strategyPros,\n          strategyCons,",
+          "after": "          strategyScore:incompleteAccounting?null:strategyScore,\n          strategyStatus:incompleteAccounting?\"Pendiente de reconciliación contable\":strategyStatus,\n          strategyRiskLevel:incompleteAccounting?null:strategyRiskLevel,\n          strategyPros:incompleteAccounting?[]:strategyPros,\n          strategyCons:incompleteAccounting?[\"Datos contables pendientes\"]:strategyCons,",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "newFiles": []
+}
