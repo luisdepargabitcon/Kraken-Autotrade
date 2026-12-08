@@ -83,3 +83,30 @@ Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefacto
   fill_ids_json; reproducciones verdes.
 - Apartado 5: recorrido E2E reconcileIntent→Drizzle→atomic→ledger verde 13/13.
 - Regresión TangoIntegration corregida (mock delta-writer).
+
+
+## 2026-12-08 (sesión 2) — SUBSANACIÓN COMPLETADA — HEAD f65d0e0d
+
+### Fixtures mock-port: TODOS corregidos (era la deuda pendiente)
+- idcaSubmissionMatrixAndValidation 15/15, idcaLiveOrderReconciler 25/25 — mocks con aritmética fiel al repo
+  (coste proporcional fila vigente, extinción por eps 1e-8, orderData atómico). Aserciones REFORZADAS
+  (verifican no-llamada al escritor delta en rechazos, qtyDelta y side en aplicaciones), nunca debilitadas.
+- idcaAtomicApplyPglite 36/36 e idcaRealPgConcurrency verde: harnesses aplican migración candidata 100 real.
+- DEFECTO REAL de coherencia corregido: la vía legacy de ventas cerraba por flag meta.closePosition mientras el
+  escritor atómico cierra por extinción física — unificado a extinción verificable (apartado 3 explícito).
+
+### Apartado 5: recorrido completo REAL verificado (f65d0e0d)
+- venue simulado → reconcileIntent → Drizzle → atomic → ledger → agregados: fee tardía +0.30 corrige PnL
+  realizado en −0.30, un solo ajuste durable, replay no-op. Los agregados CAMBIAN, no solo existe la fila.
+
+### Validación final (código definitivo)
+- Suite IDCA: **520/520 tests, 42/42 archivos, 0 fallos** (maxWorkers=2, PGlite+PG embebido incluidos).
+- tsc exit 0, build exit 0, git diff --check limpio.
+- Suite general en ejecución al cierre de esta nota — resultado en el informe final.
+- +11 tests IDCA vs baseline 509: adopción verificada (4), fills mixtos (3), unicidad fill (2), regresión
+  ventas (2). Cero tests eliminados u omitidos (diff test files: +314/−14 líneas, solo adiciones y fixtures).
+
+### Estado apartados orden integral
+2 limpieza: 5.6-5.8 GB libres, techo de permisos (9.2 GB requieren admin) | 3 ventas: COMPLETO |
+4 adopción/mixtos: COMPLETO | 5 ledger E2E: COMPLETO | 6 phantom/fills: COMPLETO |
+7 incertidumbre: gates verificados (solo exposición, nunca salidas) | 8 validación: en curso | 9 docs: este archivo.
