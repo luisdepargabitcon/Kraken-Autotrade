@@ -770,3 +770,50 @@ describe("fills parciales mixtos motor+reconciliador — resolución exacta (apa
   });
 });
 
+describe("unicidad durable por fill individual (apartado 6)", () => {
+  it("un fill ya contabilizado por otro writer no puede reclamarse de nuevo — ni en el mismo ciclo ni en otro", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100", total_cost_basis_usd: "100", avg_entry_price: "100", buy_count: "1" });
+      // Fila existente que ya reclama el fill 'f-dup' (p.ej. escritura unificada del motor).
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fill_ids_json, accounting_writer)
+        VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.5','50','0.25','50.25','safety','filled','0.5','100','0.5','0.5','oxA','["f-dup"]','IdcaEngine.checkSafetyBuy')`);
+      // Intent nuevo de OTRA orden de compra que observa el mismo fill id.
+      await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
+        VALUES ('IDCA_buy_dupfill','revolutx','BTC/USD','buy','0.5','accepted_pending','IDCA_buy_dupfill','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"safety_buy"}')`);
+      await expect(applyReconciledOutcomeAtomic({
+        clientOrderId: "IDCA_buy_dupfill", cycleId, pair: "BTC/USD", exchangeOrderId: "oxB", feeSource: "venue",
+        newStatus: "filled", mergedFillIds: ["f-dup"], newFillIds: ["f-dup"], terminal: true,
+        fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
+        effect: { side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5, cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.25, cumulativeCostBasisFeeUsd: 0.25,
+          deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.25, averagePrice: 100, terminal: true, orderType: "safety_buy", triggerReason: "safety_buy" },
+      } as any, db)).rejects.toThrow(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+      // Nada aplicado.
+      const after = (await db.execute(sql`SELECT total_quantity FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(after.total_quantity)).toBeCloseTo(1, 8);
+    } finally { await pg.close(); }
+  });
+
+  it("phantom recovery: mismo fill con diferente exchangeOrderId es rechazado (apartado 6 explícito)", async () => {
+    const { pg, db } = await open();
+    try {
+      const seedPhantom = async () => {
+        const res = await db.execute(sql`INSERT INTO institutional_dca_cycles (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count)
+          VALUES ('BTC/USD','live','active','1','100','100','100',1) RETURNING id`);
+        const cycleId = res.rows[0].id as number;
+        const ph = await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, voided_reason, voided_at)
+          VALUES (${cycleId},'BTC/USD','live','safety_buy',2,'buy','90','0.5','45','0','45','safety_buy','phantom_voided','no_exchange_evidence',NOW()) RETURNING id`);
+        return { cycleId, phantomId: Number(ph.rows[0].id) };
+      };
+      const c1 = await seedPhantom();
+      const fills = [{ id: "fill-shared", quantity: 0.5, price: 90, feeEvidence: "venue_zero" as const }];
+      const first = await recoverPhantomBuyLinked({ cycleId: c1.cycleId, pair: "BTC/USD", phantomOrderId: c1.phantomId, exchangeOrderId: "xo-1", fills, source: "venue_fills_api" }, db);
+      expect(first.recovered).toBe(true);
+      // Segundo phantom en OTRO ciclo con MISMO fill pero DISTINTO order id.
+      const c2 = await seedPhantom();
+      await expect(recoverPhantomBuyLinked({ cycleId: c2.cycleId, pair: "BTC/USD", phantomOrderId: c2.phantomId, exchangeOrderId: "xo-2-different", fills, source: "venue_fills_api" }, db))
+        .rejects.toThrow(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+    } finally { await pg.close(); }
+  });
+});
+

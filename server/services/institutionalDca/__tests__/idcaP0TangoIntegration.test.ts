@@ -63,6 +63,8 @@ async function makeDb() {
   await pg.exec(strip(mig("038_idca_execution_traceability.sql"), [/UPDATE institutional_dca_orders[\s\S]*?;/g, /CREATE INDEX[\s\S]*?;/g, /COMMENT ON[\s\S]*?;/g]));
   await pg.exec(strip(mig("042_idca_order_fee_tracking.sql"), [/COMMENT ON[\s\S]*?;/g]));
   await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS entry_source text;");
+  await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS fill_ids_json text;");
+  await pg.exec("ALTER TABLE institutional_dca_orders ADD COLUMN IF NOT EXISTS accounting_writer text;");
   return { pg, db: drizzle(pg) };
 }
 // Una unica instancia PGlite compartida por fichero: cada PGlite es un postgres
@@ -86,7 +88,7 @@ async function seedIntent(db: any, clientOrderId: string, cycleId: number, side 
 function sellParams(cycleId: number, clientOrderId: string, over: Record<string, unknown> = {}) {
   return {
     clientOrderId, cycleId, pair: "BTC/USD", exchangeOrderId: "o1", feeSource: "venue",
-    newStatus: "filled", mergedFillIds: ["f1"], newFillIds: ["f1"], terminal: true,
+    newStatus: "filled", mergedFillIds: [`f-${clientOrderId}`], newFillIds: [`f-${clientOrderId}`], terminal: true,
     fillPrice: 110, fillVolume: 1, feeUsd: 0.05,
     effect: {
       side: "sell" as const, cumulativeFilledQty: 1, cumulativeGrossValueUsd: 110, cumulativeFeesUsd: 0.05,
@@ -138,12 +140,12 @@ describe("TANGO 7480725733: reconciliación Drizzle real por lado", () => {
       getFills: async () => fills,
     };
     for (const [index, qty] of [0.4, 0.3, 0.3].entries()) {
-      fills.push({ id: `sequence-${index}`, order_id: "sequence-order", symbol: "BTC/USD",
+      fills.push({ id: `sequence-${feePerUnit}-${index}`, order_id: "sequence-order", symbol: "BTC/USD",
         quantity: qty, price: 110, fee: qty * feePerUnit, fee_asset: "USD", fee_evidence: "venue_amount" });
       if (index === 2) status = "FILLED";
       const result = await reconcileIntent((await store.get(key))!, venue, store);
       expect(result.state).toBe(index === 2 ? "filled" : "partial");
-      expect(result.newlyAppliedFillIds).toEqual([`sequence-${index}`]);
+      expect(result.newlyAppliedFillIds).toEqual([`sequence-${feePerUnit}-${index}`]);
     }
     const before = (await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
     expect(Number(before.total_quantity)).toBeCloseTo(0, 8);
@@ -283,6 +285,10 @@ describe("P0-4 fallos de consulta de fills y evidencia ausente -> uncertain", ()
       updateCycle: vi.fn(async () => ({})),
       createOrder: vi.fn(async (o: any) => o),
       getOrdersByCycle: vi.fn(async () => []),
+      // Contrato vigente (S1/apartado 3): la contabilidad de ventas live exige
+      // el escritor delta — la vía de escritura absoluta fue eliminada por
+      // diseño. El mock implementa el puerto conforme al contrato.
+      applySellFillDelta: vi.fn(async () => ({})),
     };
     return port as any;
   }
@@ -317,10 +323,14 @@ describe("P0-4 fallos de consulta de fills y evidencia ausente -> uncertain", ()
     const v = venueMock();
     await submitAndReconcile(params(v, store));
     v.getOrder.mockResolvedValue({ id: "order-1", status: "FILLED", filledSize: 1, averagePrice: 100 });
-    v.getFills.mockResolvedValue([{ fill_id: "f1", order_id: "order-1", symbol: "BTC-USD", price: 100, quantity: 1, fee: 0.09 }]);
+    v.getFills.mockResolvedValue([{ fill_id: "f-p04-control", order_id: "order-1", symbol: "BTC-USD", price: 100, quantity: 1, fee: 0.09 }]);
     const acc = accounting();
     const out = await reconcilePendingIntents(v, store, acc);
     expect(out[0].state).toBe("filled");
-    expect(acc.createOrder).toHaveBeenCalledTimes(1);
+    // La contabilidad se aplica vía escritor delta con la orden en la misma tx.
+    expect(acc.applySellFillDelta).toHaveBeenCalledTimes(1);
+    const deltaArgs = acc.applySellFillDelta.mock.calls[0];
+    expect(Number(deltaArgs[2].qtyDelta)).toBeCloseTo(1, 8);
+    expect(deltaArgs[3]?.orderData?.side).toBe("sell");
   });
 });

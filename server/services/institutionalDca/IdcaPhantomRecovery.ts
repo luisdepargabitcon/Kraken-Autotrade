@@ -105,6 +105,18 @@ export async function recoverPhantomBuyLinked(input: PhantomRecoveryInput, dbIns
     if (crossLive.length) throw new Error(`IDCA_PHANTOM_RECOVERY_CROSS_CYCLE_CONFLICT: evidence already accounted in cycle ${crossLive[0].cycle_id} order ${crossLive[0].id}`);
     if (String(cycle.status) === "closed") throw new Error("IDCA_PHANTOM_RECOVERY_CYCLE_CLOSED");
 
+    // Orden integral apartado 6: exchangeOrderId uniqueness alone is NOT
+    // sufficient — each individual fill id must be globally unique across all
+    // cycles and writers. The same fill with a different order id, or shared
+    // with normal accounting, is contradictory evidence: fail closed.
+    for (const fid of [...fillIds].sort()) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_fill:" + fid}))`);
+    }
+    for (const fid of fillIds) {
+      const hit = (await tx.execute(sql`SELECT id, cycle_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid}) LIMIT 1`)).rows?.[0];
+      if (hit) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (phantom_recovery)`);
+    }
+
     let intentRow: any = null;
     if (input.clientOrderId) {
       intentRow = (await tx.execute(sql`SELECT * FROM order_intents WHERE client_order_id=${input.clientOrderId} AND engine_owner='IDCA' FOR UPDATE`)).rows?.[0];
@@ -118,13 +130,13 @@ export async function recoverPhantomBuyLinked(input: PhantomRecoveryInput, dbIns
     const ins = await tx.execute(sql`INSERT INTO institutional_dca_orders
       (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, human_reason,
        exchange_order_id, execution_status, executed_quantity, executed_usd, avg_fill_price, gross_base_qty, net_base_qty, fee_asset, fee_amount, fee_source,
-       idempotency_key, raw_exchange_response_json, reconciled_at)
+       idempotency_key, raw_exchange_response_json, reconciled_at, fill_ids_json, accounting_writer)
       VALUES (${input.cycleId}, ${input.pair}, 'live', ${phantom.order_type}, ${phantom.buy_index ?? null}, 'buy', ${avgPrice.toFixed(8)}, ${grossQty.toFixed(8)},
         ${grossUsd.toFixed(2)}, ${feesUsd.toFixed(2)}, '0', ${(grossUsd + quoteFee).toFixed(2)}, 'phantom_recovery_linked',
         ${`Compra recuperada con evidencia real; vinculada a la orden fantasma #${phantom.id}`}, ${exchangeOrderId}, 'filled', ${grossQty.toFixed(8)},
         ${(grossUsd + quoteFee).toFixed(2)}, ${avgPrice.toFixed(8)}, ${grossQty.toFixed(8)}, ${netQty.toFixed(8)},
         ${baseFee > 0 ? base : quoteFee > 0 ? quote : null}, ${baseFee > 0 ? baseFee.toFixed(8) : quoteFee > 0 ? quoteFee.toFixed(8) : "0"}, 'exchange_api',
-        ${linkKey}, ${raw}::jsonb, NOW())
+        ${linkKey}, ${raw}::jsonb, NOW(), ${JSON.stringify([...fillIds])}, 'IdcaPhantomRecovery')
       RETURNING id`);
     const recoveredOrderId = Number(ins.rows[0].id);
 

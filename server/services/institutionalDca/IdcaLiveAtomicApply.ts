@@ -340,7 +340,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     const residQty = e.cumulativeFilledQty - previouslyAppliedQty - xGrossQty;
     const residGross = e.cumulativeGrossValueUsd - metaAmounts.appliedGrossUsd - xGrossUsd;
     const residFees = e.cumulativeFeesUsd - metaAmounts.appliedFeesUsd - xFeesUsd;
-    const residCostFee = e.cumulativeCostBasisFeeUsd - metaAmounts.appliedCostBasisFeeUsd - xFeesUsd;
+    const residCostFee = num(e.cumulativeCostBasisFeeUsd) - metaAmounts.appliedCostBasisFeeUsd - xFeesUsd;
     const residNet = e.cumulativeNetFilledQty - metaAmounts.appliedNetQty - xNetQty;
     const resids = [residQty, residGross, residFees, residCostFee, residNet];
     if (resids.some((v) => !Number.isFinite(v) || v < -tolM)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
@@ -412,6 +412,32 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     avg_fill_price: e.averagePrice.toFixed(8),
   };
   return { cyclePatch, orderRow, qtyToApply };
+}
+
+/**
+ * TANGO orden integral apartado 6: durable per-fill uniqueness BEYOND the
+ * exchangeOrderId. A venue fill id may only ever be accounted once across ALL
+ * cycles and ALL writers (atomic reconciler, engine unified write, phantom
+ * recovery). Rows carry fill_ids_json (candidate migration 100); any fill
+ * already claimed by another row is a scope conflict — fail closed, never
+ * double-count. Rows without provenance cannot claim fills, so legacy data
+ * never false-positives here.
+ */
+export async function assertFillIdsUniqueInTx(tx: any, fillIds: string[], context: string): Promise<void> {
+  // Advisory locks in SORTED order (deadlock-free across writers): two
+  // concurrent writers claiming the same fill in different transactions
+  // serialize here — after lock-wait the committed row is visible and the
+  // uniqueness check rejects the second claimant.
+  for (const fid of [...fillIds].sort()) {
+    if (!fid) continue;
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_fill:" + fid}))`);
+  }
+  for (const fid of fillIds) {
+    if (!fid) continue;
+    const rows = await tx.execute(sql`SELECT id, cycle_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid}) LIMIT 1`);
+    const hit = rows.rows?.[0];
+    if (hit) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (${context})`);
+  }
 }
 
 // ── Atomic application ──
@@ -552,7 +578,10 @@ export async function applyReconciledOutcomeAtomic(
         }
       }
       if (computation) {
-        // 3. Insert the accounting order row.
+        // 3. Insert the accounting order row — but first enforce durable
+        // per-fill uniqueness: the fills this row will claim must be unclaimed
+        // everywhere. Replay never reaches here (unappliedFillIds empty).
+        if (unappliedFillIds.length > 0) await assertFillIdsUniqueInTx(tx, unappliedFillIds, `atomic_apply ${params.clientOrderId}`);
         const o = computation.orderRow;
         await tx.execute(sql`INSERT INTO institutional_dca_orders
           (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, entry_source, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source, fill_ids_json, accounting_writer)
