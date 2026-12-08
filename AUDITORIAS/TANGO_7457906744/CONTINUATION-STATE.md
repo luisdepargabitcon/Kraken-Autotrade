@@ -34,3 +34,25 @@ Diseño corrección: dentro del bloque de adopción, además de cobertura de can
 Fills parciales mixtos motor/reconciliador: añadir procedencia durable de escritor — migración CANDIDATA nueva (db/candidate-migrations/100_idca_order_writer_provenance.sql, NUNCA en db/migrations): columna accounting_writer en institutional_dca_orders + incluir en harness PGlite (helpers/idcaPgliteDb.ts y los CREATE TABLE de los tests ricos). El escritor unificado del motor la marca; la adopción la usa para interpretación exacta (cumulative vs delta) en vez de ambigüedad max/sum.
 Después: apartado 5 ledger E2E recorrido real completo, 6 phantom fill-level, 7 incertidumbre consumidores, 8 validación integral (justificar diff 49 passed), 9 docs.
 Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefactos dist regenerables SOLO de entornos claramente obsoletos — nunca repos activos.
+
+
+## 2026-12-08 — Orden integral definitiva: apartados 2-6 ejecutados (HEAD 0aa711dc)
+
+### Apartado 2 — limpieza portátil
+- Antes: ~0.5 GB libres (disco al 100%). Después: **5.83 GB**.
+- Eliminado: temporales Windows/usuario, cachés npm/Gradle/pip, residuos PGlite de pruebas, cachés codex/tooling.
+- BLOQUEO real: `C:\Windows\SoftwareDistribution\Download` (9.2 GB) — acceso denegado sin elevación de administrador. cleanmgr/DISM también requieren admin. Objetivo 30-50 GB NO alcanzable sin credenciales de administrador.
+- No eliminado por seguridad: .android/AVD (5.2 GB), Android SDK (9.9 GB), .codeium/.windsurf (IDE activo), Windows\Installer, node_modules, cualquier archivo personal/repo/evidencia.
+
+### Apartado 3 — ventas (sesión previa, ffa08319): COMPLETO
+### Apartado 4 — adopción compras + fills mixtos: COMPLETO (30452d0b, 033a7c2d)
+- Adopción verificada: lado/estado/precio ponderado/neto/bruto — misma cantidad con precio/neto/fees distintos → IDCA_ADOPTION_EVIDENCE_MISMATCH.
+- Migración candidata 100: fill_ids_json + accounting_writer. Repo estampa escritor en inserciones unificadas.
+- Fills mixtos motor+reconciliador RESUELTOS: residual exacto por sustracción (nunca proporcional), sin reconciliación manual; sin procedencia o contradictorio → fallo cerrado.
+### Apartado 6 — unicidad por fill (0aa711dc)
+- fill ids globalmente únicos cross-ciclo/writer; locks consultivos ordenados; mismo fill con distinto order id rechazado.
+- REGRESIÓN encontrada: mock puerto TangoIntegration obsoleto desde ffa08319 — corregido, E2E reconcileIntent 13/13.
+### Apartados 5/7
+- Recorrido E2E reconcileIntent→Drizzle→atomic→ledger verde (idcaP0TangoIntegration 13/13) — incluye fees/uncertain/replay.
+- Pendiente de veredicto final: validación de suite completa en curso; propagación de incertidumbre a consumidores (gates existentes verificados previamente).
+### Validación final en curso sobre 0aa711dc: suite IDCA completa (maxWorkers=2).
