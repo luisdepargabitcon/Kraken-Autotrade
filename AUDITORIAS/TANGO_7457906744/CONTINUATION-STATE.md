@@ -147,3 +147,118 @@ en interface BuyExecutionResult — eso sí queda); (2) propagar fillIds en sell
 fillIds OBLIGATORIO en live una vez propagado todo (requireLiveFillIds ya tiene el throw comentado en git diff);
 (4) test PG real motor vs phantom mismo fill distinto orderId; (5) reejecutar suite IDCA completa + general.
 S5 consumidores incertidumbre: pendiente de verificación final. Entrega anterior e3aae7e7 sigue siendo la última completa validada.
+
+## 2026-12-08 — Ejecución parcial ChatGPT (orden 7527495272): B1 reproducido; entorno de build no disponible
+
+**Veredicto B — P0 INCOMPLETO.** SHA funcional intacto `096f01b228ecbbdc8022a3aebaae1500a3922df7`. Se leyeron AGENTS, BITACORA (secciones pertinentes), este checkpoint y comentarios 7527495272, 7521061075, 7517660594. Rama/SHA identical 0/0 al inicio. No se repitió la auditoría general.
+
+### Evidencia de ejecución y limitación del entorno
+- Conector GitHub: lectura y escritura disponibles. No equivale a checkout ejecutable.
+- En un contenedor aislado sin credenciales de exchange: `GIT_TERMINAL_PROMPT=0 timeout 12 git ls-remote https://github.com/luisdepargabitcon/Kraken-Autotrade.git refs/heads/candidate/idca-accounting-p0-20261207` → exit 128, `Could not resolve host: github.com`.
+- Node v22.16.0 y npm 10.9.2 disponibles; no hay checkout, Vitest ni PostgreSQL/Docker local detectados. La resolución de registry.npmjs.org tampoco devolvió IP. Los dos workflows existentes son AMA, no una suite IDCA candidata. No se creó workflow ni se disparó ningún deploy.
+- Sí se ejecutó el tramo puro de adopción de computeBuyApplication, extraído directamente del fichero del SHA funcional y convertido a JS eliminando únicamente anotaciones TypeScript y añadiendo un throw fuera de la rama extraída. Esto NO ejecuta Drizzle, Vitest ni PostgreSQL.
+- No se publican modificaciones ejecutables sin verificar regresión integral. El presente checkpoint es documental. Los cambios de código siguientes son propuestas no aplicadas, para retomar sin perder evidencia.
+
+### B1 — reproducciones negativas nuevas, ejecutadas
+Ciclo activo qty 0.49, acumulado venue qty 0.5, net 0.49, precio 100, gross USD 50, fees USD 0.75, fee de coste 0.75. Fila base: exchange_order_id=test, side=buy, execution_status=filled, price=100, executed_quantity=0.5, net_base_qty=0.49, gross_value_usd=50, fees_usd=0.75, net_value_usd=50.75. previousAppliedQty=0. Reproducciones con el código original:
+- fees 0.25, net_value 50.25 → rechaza (control anterior correcto).
+- net_value 999 con demás valores iguales → **externallyConsumed=true** (incorrecto).
+- Dos filas: primera qty .5/net .49/gross 49.5/fees .1/net_value 49.6; segunda qty .2/net .2/gross 50/fees .75/net_value 50.75 → **externallyConsumed=true** (incorrecto: máximos de filas distintas).
+- net_value ausente, fees no finita (venue fees=0), dos filas acumuladas iguales, fee de coste distinta del net_value, net_base_qty ausente (venue net=.5) → también aceptados por la rama original en las pruebas aisladas.
+La rama actual usa num() que convierte datos no finitos a cero y no comprueba net_value_usd. En la creación de órdenes canónicas, net_value_usd = grossValue + costBasisFeeUsd (líneas 429–432); no es gross + fees totales necesariamente.
+
+### Propuesta B1 focalizada — probada de forma aislada, NO aplicada
+Sustituir en computeBuyApplication las líneas del comentario Quantity-weighted price reconstruction hasta justo antes de return externallyConsumed por el siguiente bloque. Mantener el bad() y los controles anteriores. La propuesta requiere completar evidencia net_base_qty de fixtures legítimos, por ejemplo el positivo motor en idcaP0AccountingWriters.test.ts L599–605 (y usar los mismos IDs auténticos del fixture en motor/reconciler; ahora aparecen fill-ox1 vs fb1). No fabricar evidencia de registros legacy. Revisar además granularidad/identidad y casos mixed residual ya exigidos: el residual de coste L373 resta xFeesUsd, debe derivar coste de adquisición de xNetValueUsd − xGrossUsd con evidencia finita, no asumir todos los fees en quote. Este tramo mixed NO está corregido por la propuesta.
+
+```ts
+      // Select one coherent cumulative snapshot, or the exact delta rows.
+      if (coverByMax && coverBySum && rows.length > 1) {
+        bad(`ambiguous coverage: max and sum interpretations both match with ${rows.length} rows`);
+      }
+      const strict = (v: unknown): number => {
+        if ((typeof v !== "number" && typeof v !== "string") ||
+            (typeof v === "string" && !v.trim())) bad("missing numeric evidence");
+        const n = Number(v);
+        if (!Number.isFinite(n)) bad("non-finite numeric evidence");
+        return n;
+      };
+      const qOf = (o: any) => strict(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity);
+      const selected = coverBySum ? rows : rows.filter(o => Math.abs(qOf(o) - e.cumulativeFilledQty) <= tolQ);
+      if (selected.length === 0 || (!coverBySum && selected.length !== 1)) bad("ambiguous covering snapshot");
+      let q = 0, weighted = 0, net = 0, gross = 0, fees = 0, cost = 0;
+      for (const o of selected) {
+        const oq = qOf(o);
+        const price = strict(o?.avg_fill_price ?? o?.avgFillPrice ?? o?.price);
+        const onet = strict(o?.net_base_qty ?? o?.netBaseQty);
+        const ogross = strict(o?.gross_value_usd ?? o?.grossValueUsd);
+        const ofees = strict(o?.fees_usd ?? o?.feesUsd);
+        const ocost = strict(o?.net_value_usd ?? o?.netValueUsd);
+        if (oq <= 0 || price <= 0 || onet < 0 || onet > oq + tolQ || ogross < 0 || ocost < 0) bad("invalid covering row");
+        q += oq; weighted += oq * price; net += onet; gross += ogross; fees += ofees; cost += ocost;
+      }
+      const targetQty = strict(e.cumulativeFilledQty);
+      const targetNet = strict(e.cumulativeNetFilledQty);
+      const targetPrice = strict(e.averagePrice);
+      const targetGross = strict(e.cumulativeGrossValueUsd);
+      const targetFees = strict(e.cumulativeFeesUsd);
+      const targetCostFee = strict(e.cumulativeCostBasisFeeUsd);
+      const targetCost = targetGross + targetCostFee;
+      if (targetCostFee < 0 || targetNet < 0 || targetNet > targetQty + tolQ || !Number.isFinite(targetCost)) bad("invalid cumulative evidence");
+      if (Math.abs(q - targetQty) > tolQ ||
+          Math.abs(weighted / q - targetPrice) > Math.max(1e-8, targetPrice * 1e-4) ||
+          Math.abs(net - targetNet) > Math.max(1e-8, targetNet * 1e-6) ||
+          Math.abs(gross - targetGross) > Math.max(0.011, targetGross * 1e-6) ||
+          Math.abs(fees - targetFees) > Math.max(0.011, Math.abs(targetFees) * 1e-6) ||
+          Math.abs(cost - targetCost) > Math.max(0.011, targetCost * 1e-6)) {
+        bad("covering snapshot does not match venue quantity/price/net/gross/fees/cost");
+      }
+```
+
+Matriz ejecutada en la rama pura original vs propuesta (11 casos; 11/11 resultados esperados para la propuesta, NO suite del repo):
+
+| Caso | Original | Propuesta |
+|---|---|---|
+| fee quote 0.25 vs 0.75 | rechazo | rechazo |
+| net_value 999 | adopta | rechazo |
+| máximos incoherentes | adopta | rechazo |
+| quote+base coherente (fila base) | adopta | adopta |
+| fee de coste 0, net_value 50 | adopta | adopta |
+| fee de coste 0.1, net_value 50.1 | adopta | adopta |
+| net_value null | adopta | rechazo |
+| fees NaN, venue fees 0 | adopta | rechazo |
+| dos filas iguales con cobertura max | adopta | rechazo |
+| fee de coste 0.1 pero net_value 50.75 | adopta | rechazo |
+| net_base_qty null, venue net .5 | adopta | rechazo |
+
+Antes de aplicar la propuesta: trasladar estos casos a Vitest/PGlite; preservar controles positivos y comprobar precisión/tolerancias, provenance e identidad, mixed residual, cobertura y no-duplicación. No afirmar B1 completo por esta prueba aislada.
+
+### Fixture CounterauditFixes — corrección preparada, NO aplicada
+En el SHA leído, idcaCounterauditFixes.test.ts L400–423, dos invocaciones negativas ex-close-1 y ex-close-x siguen sin orderData; el checkpoint previo hablaba de tres. L392/396 ya contienen orderData, pero la primera declara qty 0.5 frente al delta 5, y la segunda utiliza id en vez de empty. El helper L333–337 fija gross/net 55 aunque qty cambie. Corrección:
+- helper sellOrderData(cid, exId, qty="0.5", price="110"): price, quantity=qty, grossValueUsd/netValueUsd=(Number(qty)*Number(price)).toFixed(2), feesUsd="0"; conservar resto.
+- Añadir fillIds: ["fill-"+evidence] en las invocaciones de venta con IDs de fixture; replay ex-close-1 debe conservar el mismo fill. En los dos negativos ex-close-1/ex-close-x, proporcionar también orderData:sellOrderData(id, correspondiente ID, "0.5").
+- Exceso: sellOrderData(id,"ex-sell-excess","5","100"); ciclo vacío: sellOrderData(empty,"ex-sell-empty","0.5","100").
+- Mantener literalmente las aserciones IDCA_FILL_CONFLICT, IDCA_ACCOUNTING_COST_BASIS_WRITE_FORBIDDEN, IDCA_SELL_EXCEEDS_INVENTORY y IDCA_SELL_WITHOUT_INVENTORY. Ejecutar 25/25 y revisar los demás fixtures al endurecer fillIds. No se ha ejecutado Vitest.
+
+### B3 — mapa puntual adicional de rutas verificadas (NO implementado)
+- IdcaEngine: L2950, 3938, 7005, 8382 writers de entry/safety/plus safety/recovery safety no pasan IDs. L6648+6676 y L8026+8051: plus/recovery inicial crean ciclo y orden por separado; revisar reachability efectiva LIVE y, si son alcanzables, integrar con writer/intent atómico, sin repetir orden. No basta añadir IDs a los cuatro callers unificados.
+- IdcaLiveAccounting L6–16: ambos puertos omiten fillIds; BUY también omite orderData. L223–266: BUY llama applyBuyFillDelta sin orderData y después createOrder separado; conserva fallback updateCycle absoluto. Debe acreditarse si se alcanza desde live real; en caso afirmativo unificar orderData y delta en una sola tx y eliminar fallback inseguro. L104–118 SELL tiene orderData pero no fillIds.
+- IdcaRepository L547–563: requireLiveFillIds no exige IDs; guard Promise<void> devuelve cast never. L738–758: orderData/evidence dependen del modo declarado antes de leer modo persistido; L779–785 replay de venta verifica cantidad pero no net proceeds ni conjunto de IDs. Corregir contrato de replay y modo efectivo bajo lock, junto con B3.
+- Pruebas PG concurrentes cross-writer todavía no ejecutadas.
+
+### B2/S5
+B2: pendiente de ejecutar revisiones superpuestas, confirmación concurrente y mezcla de activos. L582/586 identifica por acumulado+delta calculado desde marcadores aplicados; si una revisión anterior sigue pendiente y llega otra, no se ha demostrado que ambas no puedan contabilizar un delta solapado. Ejemplo aritmético: 0.25 aplicado, 0.90 observado (delta .65), luego 1.00 observado (delta .75); si ambos ajustes se confirman independientemente suman 1.40 en vez del incremento .75. Esto es un escenario de riesgo, no prueba de DB ejecutada. L723 puede reemplazar lista de pendientes. Mantener pruebas verdes previas y resolver según orden.
+S5: no confirmado. Falta seguir DTOs/lista/detalle/informes/estadística y probar gates de salida segura. No modificar UX.
+
+### Matriz de aceptación actual
+| Requisito | Estado |
+|---|---|
+| Fixture 25/25 | corrección preparada; sin ejecución |
+| B1 adopción pura | 11 casos propuesta aislada correctos; no aplicada; mixed pendiente |
+| B2 revisiones pendientes | no probado end-to-end en esta sesión |
+| B3 todos writers / PG concurrente | mapa ampliado, implementación y pruebas pendientes |
+| S5 | pendiente |
+| IDCA completa / rutas / general vs baseline / tsc / build | no ejecutados en esta sesión |
+| Publicación | checkpoint documental únicamente; SHA funcional intacto |
+
+### Reanudación
+Primero aplicar y validar fixture/B1 en checkout autorizado con dependencias y PostgreSQL desechable; luego B3, B2 y S5 según la orden 7527495272. Ejecutar gates finales, publicar evidencias, no aprobar ni desplegar. No se usaron VPS/NAS/staging/producción/DB operativa ni órdenes reales. No se tocó main, PR, UX/APK ni parámetros.
