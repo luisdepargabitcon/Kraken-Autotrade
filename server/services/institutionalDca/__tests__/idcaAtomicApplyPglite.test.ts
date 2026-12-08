@@ -567,4 +567,3 @@ describe("S3: recorrido ledger end-to-end — revisión de fee sobre fill ya apl
     } finally { await pg.close(); }
   });
 });
-

@@ -585,3 +585,49 @@ describe("S4: unicidad phantom cross-cycle", () => {
   });
 });
 
+describe("re-reconciliación de compra ya contabilizada por el motor (recorrido operativo real)", () => {
+  it("REPRO: motor contabiliza vía escritura unificada, reconciliador posterior NO debe duplicar ni lanzar spam", async () => {
+    const { pg, db } = await open();
+    try {
+      const cycleId = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100", total_cost_basis_usd: "100", avg_entry_price: "100", buy_count: "1" });
+      await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
+        VALUES ('IDCA_buy_engine_path','revolutx','BTC/USD','buy','0.5','accepted_pending','IDCA_buy_engine_path','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"safety_buy"}')`);
+      // 1. Flujo inmediato del motor: la compra se contabiliza por la escritura
+      //    unificada (como hace checkSafetyBuy tras submitAndReconcile con defer).
+      await repo.applyBuyFillAccounting(cycleId, { lastBuyAt: new Date() } as any,
+        { qtyDelta: 0.5, costUsdDelta: 50.25, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ox1",
+          orderData: { cycleId, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy",
+            price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0.25", netValueUsd: "50.25",
+            triggerReason: "safety", executionStatus: "filled", executedQuantity: "0.5", avgFillPrice: "100",
+            exchangeOrderId: "ox1", feeSource: "exchange_api" } as any,
+          dbInstance: db });
+      const mid = (await db.execute(sql`SELECT total_quantity, capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      expect(Number(mid.total_quantity)).toBeCloseTo(1.5, 8);
+
+      // 2. Tick posterior: reconcilePendingIntents reprocesa el intent (meta sin
+      //    aplicar) con los acumulados reales — no debe duplicar ni explotar.
+      const reapply = await applyReconciledOutcomeAtomic({
+        clientOrderId: "IDCA_buy_engine_path", cycleId, pair: "BTC/USD", exchangeOrderId: "ox1", feeSource: "venue",
+        newStatus: "filled", mergedFillIds: ["fb1"], newFillIds: ["fb1"], terminal: true,
+        fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
+        effect: {
+          side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
+          cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.25, cumulativeCostBasisFeeUsd: 0.25,
+          deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.25, averagePrice: 100,
+          terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
+        },
+      } as any, db);
+
+      const after = (await db.execute(sql`SELECT total_quantity, capital_used_usd FROM institutional_dca_cycles WHERE id=${cycleId}`)).rows[0];
+      // INVARIANTE: la cantidad jamás se duplica.
+      expect(Number(after.total_quantity)).toBeCloseTo(1.5, 8);
+      expect(Number(mid.capital_used_usd)).toBeCloseTo(Number(after.capital_used_usd), 2);
+      // El intent queda marcado como aplicado — sale del conjunto pendiente.
+      const intentRow = (await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='IDCA_buy_engine_path'`)).rows[0];
+      expect(String(intentRow.reason)).toContain('"appliedQty":0.5');
+      expect(reapply.alreadyApplied).toBe(true);
+    } finally { await pg.close(); }
+  });
+});
+

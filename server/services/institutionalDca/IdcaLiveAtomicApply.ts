@@ -216,6 +216,22 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     : 0;
   const accountedQty = Math.max(previouslyAppliedQty, externallyAccountedQty, initialFloor);
   const qtyToApply = Math.max(0, e.cumulativeFilledQty - accountedQty);
+  // Counter-audit: the engine's unified writer (applyBuyFillAccounting) accounts
+  // live buys OUTSIDE this transaction and never touches the intent meta. When
+  // the reconciler later revisits the intent, the order rows are verifiable
+  // evidence: if the externally accounted quantity covers EXACTLY the cumulative
+  // venue evidence — under either the cumulative-row interpretation (max, atomic
+  // writer style) or the per-fill-delta interpretation (sum, engine writer
+  // style) — the fill is already faithfully accounted and the caller must ADOPT
+  // the markers instead of throwing or re-applying. Anything short of an exact
+  // cover is unverifiable legacy accounting: fail closed as before.
+  if (previouslyAppliedQty <= 1e-12 && externallyAccountedQty > 0 && qtyToApply <= 1e-12) {
+    const tolQ = Math.max(1e-8, e.cumulativeFilledQty * 1e-6);
+    const extSum = matching.reduce((acc, o) => acc + num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity), 0);
+    const coverByMax = Math.abs(externallyAccountedQty - e.cumulativeFilledQty) <= tolQ;
+    const coverBySum = Math.abs(extSum - e.cumulativeFilledQty) <= tolQ;
+    if (coverByMax || coverBySum) return { externallyConsumed: true } as any;
+  }
   if (accountedQty > previouslyAppliedQty + 1e-12) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
   if (qtyToApply <= 1e-12) return null;
 
@@ -399,6 +415,12 @@ export async function applyReconciledOutcomeAtomic(
         computation = computeBuyApplication(cycle, ordersRes.rows ?? [], effect as AtomicBuyInput, appliedQtyPrev, orderKey);
       }
 
+      let externallyConsumed = false;
+      if (computation && (computation as any).externallyConsumed === true) {
+        externallyConsumed = true;
+        computation = null;
+        skipped = "externally_consumed_adopted";
+      }
       if (computation) {
         // 3. Insert the accounting order row.
         const o = computation.orderRow;
@@ -430,7 +452,7 @@ export async function applyReconciledOutcomeAtomic(
         quantityApplied = effect.side === "sell" ? (computation as SellComputation).quantitySold : (computation as BuyComputation).qtyToApply;
         closed = effect.side === "sell" ? (computation as SellComputation).closed : undefined;
         residualQty = effect.side === "sell" ? (computation as SellComputation).residualQty : undefined;
-      } else {
+      } else if (!externallyConsumed) {
         skipped = "nothing_to_apply";
       }
     }
@@ -454,7 +476,9 @@ export async function applyReconciledOutcomeAtomic(
     // reconciliacion vuelven a ser "nuevos" y se contabilizan exactamente una
     // vez cuando la evidencia sea valida. Jamas se pierde un fill ni se
     // contabiliza dos veces.
-    const appliedNow = quantityApplied > 0;
+    // externallyConsumed is scoped per-invocation of the buy branch above.
+    const externallyConsumedBuy = skipped === "externally_consumed_adopted" && effect.side === "buy";
+    const appliedNow = quantityApplied > 0 || externallyConsumedBuy;
     let newAppliedQty = appliedQtyPrev;
     let newAppliedGross = num(meta.appliedGrossUsd);
     let newAppliedFees = num(meta.appliedFeesUsd);
@@ -498,7 +522,7 @@ export async function applyReconciledOutcomeAtomic(
 
     return {
       applied: quantityApplied > 0,
-      alreadyApplied: skipped === "no_new_fills" || skipped === "nothing_to_apply" || skipped === "fee_revision_recorded_in_ledger",
+      alreadyApplied: skipped === "no_new_fills" || skipped === "nothing_to_apply" || skipped === "fee_revision_recorded_in_ledger" || skipped === "externally_consumed_adopted",
       skippedReason: skipped,
       quantityApplied,
       sellSettlement: effect.side === "sell"
