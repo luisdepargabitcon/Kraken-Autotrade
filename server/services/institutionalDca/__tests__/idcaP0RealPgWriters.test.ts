@@ -10,7 +10,7 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { sql, eq } from "drizzle-orm";
 import { institutionalDcaCycles } from "@shared/schema";
-import { applyIdcaSchema, CANDIDATE_LEDGER_MIGRATION } from "./helpers/idcaPgliteDb";
+import { applyIdcaSchema, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 import { recordAccountingAdjustment, confirmAdjustmentConversion } from "../IdcaAccountingAdjustmentLedger";
 import { recoverPhantomBuyLinked } from "../IdcaPhantomRecovery";
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await epg.start();
   pool = new Pool({ host: "127.0.0.1", port: PORT, user: "tangop0", password: "tangop0", database: "postgres", max: 10 });
   db = drizzle(pool);
-  await applyIdcaSchema((t) => pool.query(t), [CANDIDATE_LEDGER_MIGRATION]);
+  await applyIdcaSchema((t) => pool.query(t), [CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION]);
 }, 240_000);
 
 afterAll(async () => {
@@ -320,5 +320,42 @@ describe("TANGO P0: concurrencia real entre escritores contables (PostgreSQL des
     const again = await confirmAdjustmentConversion({ adjustmentId: pend.adjustmentId, quoteAmountUsd: 0.33, conversionEvidence: { statementLine: 11 }, source: "venue_statement" }, drizzle(pool));
     expect(again.duplicate).toBe(true);
     expect((await cyc(id)).capital).toBeCloseTo(capBefore + 0.33, 2);
+  });
+
+  it("L) B2 contraauditoría 7531516197: revisión acumulativa con ajuste previo PENDIENTE — la pendiente queda superseded, el incremento total es exactamente el delta auténtico", async () => {
+    const id = await seedCycle(); await seedIntent("l-b1", id, "buy");
+    // Fill base: 1 unidad a 100 con fee venue acumulada 0.25.
+    await applyReconciledOutcomeAtomic(buy(id, "l-b1", "l-x1", 1, 100, 0.25, ["l1"]), db);
+    const capBase = (await cyc(id)).capital;
+    // Primera revisión acumulativa 0.25→0.90 (delta +0.65) en asset sin conversión → PENDIENTE.
+    const rev1 = { evidenceId: "feerev:l-b1:quote:0.90000000:0.65000000", cycleId: id, pair: PAIR, exchangeOrderId: "l-x1", adjustmentType: "late_fee" as const, feeAsset: "EUR", amount: 0.65, source: "reconciler_cumulative_fee_revision" };
+    const r1 = await recordAccountingAdjustment(rev1, drizzle(pool));
+    expect(r1.applied).toBe(false);
+    expect(r1.evidenceStatus).toBe("pending_conversion");
+    const capPending = (await cyc(id)).capital;
+    expect(capPending).toBeCloseTo(capBase, 2); // pendiente: agregados intactos
+    // Segunda revisión acumulativa llega ANTES de resolver la primera: acumulado venue 1.00,
+    // delta auténtico contra lo aplicado (0.25) = +0.75 — NO +0.65+0.75=1.40.
+    // Mismo asset que la primera (la verdad de fee es UNA por asset): la segunda
+    // también queda pendiente de conversión, pero SUPERSEDE la primera.
+    const rev2 = { evidenceId: "feerev:l-b1:quote:1.00000000:0.75000000", cycleId: id, pair: PAIR, exchangeOrderId: "l-x1", adjustmentType: "late_fee" as const, feeAsset: "EUR", amount: 0.75, source: "reconciler_cumulative_fee_revision" };
+    const r2 = await recordAccountingAdjustment(rev2, drizzle(pool));
+    expect(r2.applied).toBe(false);
+    // La pendiente anterior quedó SUPERSEDED — jamás se aplicará.
+    const st1 = (await db.execute(sql`SELECT evidence_status FROM institutional_dca_accounting_adjustments WHERE evidence_id=${rev1.evidenceId}`)).rows[0].evidence_status;
+    expect(st1).toBe("superseded");
+    // La confirmación tardía de la pendiente superseded no puede aplicar nada.
+    await expect(confirmAdjustmentConversion({ adjustmentId: r1.adjustmentId, quoteAmountUsd: 0.7, conversionEvidence: {}, source: "venue_statement" }, drizzle(pool))).rejects.toThrow();
+    expect((await cyc(id)).capital).toBeCloseTo(capBase, 2);
+    // Al confirmar la conversión de la revisión vigente, el incremento total es
+    // exactamente 0.75 — nunca 0.65+0.75=1.40.
+    const conf = await confirmAdjustmentConversion({ adjustmentId: r2.adjustmentId, quoteAmountUsd: 0.75, conversionEvidence: { statementLine: 22 }, source: "venue_statement" }, drizzle(pool));
+    expect(conf.applied).toBe(true);
+    expect((await cyc(id)).capital).toBeCloseTo(capBase + 0.75, 2);
+    // Replay de la revisión 2: dedupe exacto, sin efecto.
+    const dup = await recordAccountingAdjustment(rev2, drizzle(pool));
+    expect(dup.duplicate).toBe(true);
+    expect((await cyc(id)).capital).toBeCloseTo(capBase + 0.75, 2);
+    await expectCanonical(id);
   });
 });

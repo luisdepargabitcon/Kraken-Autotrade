@@ -105,7 +105,15 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
   // its order row and the cycle patch commit in ONE transaction. The evidence key
   // is unique per registration — an externalOrderId replay is a no-op, and two
   // distinct registrations never collide.
-  const manualEvidence = externalOrderId || `manual-buy-cycle-${cycle.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  // Contraauditoría 7531516197: la identidad sintética de registro NO es evidencia
+  // de fill venue auténtica. Cuando el usuario aporta externalOrderId la compra es
+  // verificable contra el venue y la identidad deriva de esa evidencia real. Cuando
+  // no la aporta, la identidad es una identidad de REGISTRO (prefijo manualreg:),
+  // nunca puede colisionar ni hacerse pasar por un fill venue, y la fila queda
+  // marcada como evidencia de registro pendiente de verificación venue.
+  const manualEvidence = externalOrderId
+    ? String(externalOrderId)
+    : `manualreg:cycle-${cycle.id}:${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const buildManualOrderData = (orderCycleId: number) => ({
     cycleId: orderCycleId,
     pair,
@@ -133,6 +141,7 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
     exchangeOrderId: externalOrderId || undefined,
     rawExchangeResponseJson: {
       manualEntry: true,
+      evidenceKind: externalOrderId ? "venue_verifiable_registration" : "manual_registration_unverified",
       continueAutomaticManagement,
       userRegistered: true,
       note: note || null,

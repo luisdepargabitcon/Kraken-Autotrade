@@ -54,6 +54,7 @@ async function makeDb() {
   await pg.exec(mig("098_idca_cycle_trace.sql"));
   await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "099_idca_accounting_adjustments.sql"), "utf8").split(String.fromCharCode(13)).join(""));
   await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "100_idca_writer_provenance.sql"), "utf8").split(String.fromCharCode(13)).join(""));
+  await pg.exec(fs.readFileSync(path.resolve(process.cwd(), "db/candidate-migrations", "101_idca_adjustment_superseded.sql"), "utf8").split(String.fromCharCode(13)).join(""));
   return { pg, db: drizzle(pg) };
 }
 

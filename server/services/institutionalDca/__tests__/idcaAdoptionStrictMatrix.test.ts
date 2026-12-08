@@ -9,13 +9,13 @@ import { sql } from "drizzle-orm";
 const holder = vi.hoisted(() => ({ db: null as any }));
 vi.mock("../../../db", () => ({ get db() { return holder.db; }, pool: {} }));
 
-import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION } from "./helpers/idcaPgliteDb";
+import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 
 const PAIR = "BTC/USD";
 
 async function open() {
-  const ctx = await makeIdcaPgliteDb([CANDIDATE_LEDGER_MIGRATION]);
+  const ctx = await makeIdcaPgliteDb([CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION]);
   holder.db = ctx.db;
   return ctx;
 }
