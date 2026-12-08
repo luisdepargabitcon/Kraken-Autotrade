@@ -262,3 +262,45 @@ S5: no confirmado. Falta seguir DTOs/lista/detalle/informes/estadística y proba
 
 ### Reanudación
 Primero aplicar y validar fixture/B1 en checkout autorizado con dependencias y PostgreSQL desechable; luego B3, B2 y S5 según la orden 7527495272. Ejecutar gates finales, publicar evidencias, no aprobar ni desplegar. No se usaron VPS/NAS/staging/producción/DB operativa ni órdenes reales. No se tocó main, PR, UX/APK ni parámetros.
+
+
+## 2026-12-08 — CASCADE comment-7527495272: B1+B2+B3+S5 COMPLETOS (HEAD 01b0f88b)
+
+### Bloqueante 1 — verificación monetaria adopción: COMPLETO (ronda previa 096f01b2 + refinamiento)
+- Adopción exige reconstrucción exacta gross/fees bajo la interpretación de cobertura; ambigüedad max/sum con varias filas → fallo cerrado; evidencia monetaria ausente → fallo cerrado (estructuralmente imposible: columnas NOT NULL).
+- Matriz idcaAdoptionStrictMatrix 11/11 verde (caso fee quote 0.25 vs 0.75 rechazado).
+- Corrección residual mixto: residCostFee deriva correctamente por sustracción.
+
+### Bloqueante 2 — separación registrado/pendiente/aplicado: COMPLETO (096f01b2 + pruebas J/K esta ronda)
+- Marcadores appliedFees/appliedCostBasisFeeUsd/appliedNetQty solo avanzan con ajuste APLICADO.
+- Evidence ids con delta — replay exacto sin duplicados ni colisiones.
+- Duplicado confirmado reporta applied:true (semántica exacta para avance de marcadores en replay).
+- confirmAdjustmentConversion revalida bajo FOR UPDATE.
+- NUEVO test J (PG real): revisiones solapadas acumulativas se aplican exactamente una vez; duplicado fuera de orden dedupe sin recontabilizar; contradictorio falla cerrado.
+- NUEVO test K (PG real): 5 confirmaciones de conversión concurrentes — exactamente una aplica, el agregado se mueve una sola vez.
+
+### Bloqueante 3 — unicidad de fills compartida por TODOS los escritores: COMPLETO (37a348a4)
+- requireLiveFillIds endurecido: la exigencia se aplica dentro de la tx sobre el modo EFECTIVO persistido, no sobre opts declarados — un caller no puede declarar simulation sobre un ciclo live ni omitir la identidad de sus fills (IDCA_FILL_IDENTITY_REQUIRED).
+- Eliminado el never-cast del guard helper.
+- Sell replay contract endurecido: coherencia de net proceeds ratio y del conjunto de fill ids en replay; divergencia → IDCA_FILL_CONFLICT.
+- Caminos iniciales plus/recovery unificados en createCycleWithInitialFill atómico (ciclo+orden+claim de fills en UNA tx).
+- Puerto legacy de compras unificado: orderData viaja en la tx del escritor delta — el createOrder separado solo queda como fallback para mocks legacy.
+- Manual buy pasa la evidencia de registro como id del fill sintético.
+- Reconciler propaga newIds (fills exactos del delta) a ambos efectos buy/sell; puerto los traslada al writer.
+- Verificado: atomicStore es siempre true en producción live (resolveStore fail-closed sin Drizzle) — los efectos legacy no son alcanzables en live real, pero quedan correctos y endurecidos.
+- PRUEBAS PG REAL cross-writer (idcaP0RealPgWriters F/G/H/I): mismo fill con distinto orderId entre repo writer/atomic/phantom → exactamente uno gana, el resto IDCA_FILL_ID_SCOPE_CONFLICT; live sin fillIds falla cerrado; modo EFECTIVO manda sobre el declarado.
+- idcaRealPgConcurrency 5/5 verdes (phantom concurrente, crash mid-tx, caps).
+
+### S5 — consumidores de incertidumbre: COMPLETO
+- AccountingCertainty extendido con structuralReasons/monetaryReasons/kind (structural|monetary|mixed|none) — distinción durable estructural vs exclusivamente monetaria en el contrato de lectura único (engine, API lista/detalle, informes, feeds FISCO/ORION).
+- Clasificación por naturaleza real: execution_unverified/buy_without_positive_data → estructural; adjustment_*/fee_* → monetario.
+- cycleAccountingFlag (lista) expone la misma distinción.
+- exposureIncreaseBlockReason sigue bloqueando exposición con cualquier incertidumbre (conservador correcto); salidas reductoras preservadas.
+- idcaS5UncertaintyConsumers 11/11 verdes incluido contrato de ruta detalle.
+
+### Validación integral de esta ronda
+- Suite IDCA completa: 549/549 tests, 44/44 archivos, 0 fallos (maxWorkers=3 — el portátil bajo carga paralela agota timeouts de PGlite/embebido a 5s; aislados o con workers limitados todo verde; los timeouts son infraestructura, no defectos).
+- PG real embebido multiconexión: 11/11 (idcaP0RealPgWriters) + 5/5 (idcaRealPgConcurrency).
+- tsc exit 0. Build exit 0. git diff --check limpio en código (solo whitespace en logs de evidencia histórica).
+- Fixture test A actualizado al contrato B2 corregido (duplicados confirmados reportan applied) — invariante contable real reforzado (una fila, un efecto).
+- Fixture idcaBuyRouteGuards actualizado al writer atómico de creación inicial — verificación reforzada con accountingWriter.
