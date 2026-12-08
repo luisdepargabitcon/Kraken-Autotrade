@@ -22,3 +22,15 @@ PENDIENTE: localizar callers (reconciler sell effect, computeSellApplication en 
 ### Apartado 7 — pendiente: propagación incertidumbre a cartera/PnL/score/estadística/informes.
 ### Apartado 8 — pendiente: validación integral final. Justificar diferencia 49 passed anterior vs baseline; identificar tests recogidos/omitidos/pendientes.
 ### Apartado 2 limpieza — en curso: escaneos de disco en ejecución.
+
+
+## CHECKPOINT ffa08319 — apartado 3 COMPLETO y publicado
+Ventas corregidas: coste proporcional sobre fila bloqueada (52.50/157.50 verificado), totalCostBasisUsd histórico jamás decrementado ni zeroed, cierre no elimina no-vendido, orden atómica fill+orden+ciclo, fallback absoluto eliminado. 25/25 + 91/91 verdes, tsc limpio.
+Limpieza portátil: 0.5GB→5.84GB+ recuperados (npm-cache, gradle, windows-update-download, temp, pip). Escaneo de grandes consumidores en curso para más.
+
+## SIGUIENTE — apartado 4 EN CURSO (adopción compras)
+Ubicación: IdcaLiveAtomicApply.ts computeBuyApplication ~L225-238. La adopción externa actual solo verifica cobertura de CANTIDAD (coverByMax/coverBySum). Exigido: verificar también orderId/fillIds/exchange+cuenta/par/ciclo/intent/side/estado ejecución/qty bruta+neta/price/capital/fees/coste.
+Diseño corrección: dentro del bloque de adopción, además de cobertura de cantidad, verificar coherencia de los covering rows: side='buy', pair del ciclo, precio medio ponderado de filas vs e.averagePrice (tol rel 1e-6 o abs), coste: suma net_value_usd ≈ cumulativeFilledQty*averagePrice + fees esperado (tol), gross_base/net_base coherentes. Mismatch → throw IDCA_ADOPTION_EVIDENCE_MISMATCH fail-closed (nunca adoptar evidencia contradictoria). Reproducir antes: mismas cantidades con precio/coste/fees diferentes NO deben adoptarse.
+Fills parciales mixtos motor/reconciliador: añadir procedencia durable de escritor — migración CANDIDATA nueva (db/candidate-migrations/100_idca_order_writer_provenance.sql, NUNCA en db/migrations): columna accounting_writer en institutional_dca_orders + incluir en harness PGlite (helpers/idcaPgliteDb.ts y los CREATE TABLE de los tests ricos). El escritor unificado del motor la marca; la adopción la usa para interpretación exacta (cumulative vs delta) en vez de ambigüedad max/sum.
+Después: apartado 5 ledger E2E recorrido real completo, 6 phantom fill-level, 7 incertidumbre consumidores, 8 validación integral (justificar diff 49 passed), 9 docs.
+Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefactos dist regenerables SOLO de entornos claramente obsoletos — nunca repos activos.
