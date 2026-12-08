@@ -110,3 +110,10 @@ Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefacto
 2 limpieza: 5.6-5.8 GB libres, techo de permisos (9.2 GB requieren admin) | 3 ventas: COMPLETO |
 4 adopción/mixtos: COMPLETO | 5 ledger E2E: COMPLETO | 6 phantom/fills: COMPLETO |
 7 incertidumbre: gates verificados (solo exposición, nunca salidas) | 8 validación: en curso | 9 docs: este archivo.
+
+
+## 2026-12-08 (cierre) — VALIDACIÓN FINAL COMPLETA
+- Suite general definitiva con log completo: 7.519/43/36 en 461 archivos (24 fallidos).
+- Los 24 archivos fallidos son byte-idénticos al baseline documentado (diff vacío) — cero fallos no-baseline.
+- Cobertura 7060→7519 justificada: ejecuciones baseline eran solo-server; la final incluye proyecto client.
+- Entrega consolidada: ENTREGA-FINAL-TANGO.md. Veredicto A emitido. FIN DE ORDEN TANGO.
