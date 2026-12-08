@@ -56,3 +56,30 @@ Limpieza: continuar con node_modules obsoletos/duplicados si los hay y artefacto
 - Recorrido E2E reconcileIntent→Drizzle→atomic→ledger verde (idcaP0TangoIntegration 13/13) — incluye fees/uncertain/replay.
 - Pendiente de veredicto final: validación de suite completa en curso; propagación de incertidumbre a consumidores (gates existentes verificados previamente).
 ### Validación final en curso sobre 0aa711dc: suite IDCA completa (maxWorkers=2).
+
+
+## CONTINUACIÓN EXACTA — leer primero (2026-12-08, HEAD 43d35cd7)
+
+### Trabajo restante MUY acotado (no repetir lo ya hecho)
+1. **Fixtures mock-port obsoletos (27 tests en ~4 archivos)**: desde ffa08319 (apartado 3) el contrato exige
+   `applySellFillDelta`/`applyBuyFillDelta` en el puerto contable; los mocks de estos archivos aún usan la vía
+   absoluta eliminada. Fallo típico: `out[0].state` undefined porque reconcileIntent lanza
+   `IDCA_ACCOUNTING_PORT_MISSING_DELTA_WRITER`. NO son defectos de producción (el puerto real sí implementa el
+   escritor delta; writers 32/32 e integración E2E 13/13 verdes). Archivo confirmado:
+   `idcaSubmissionMatrixAndValidation.test.ts` (makeAccounting línea 27 — añadir applySellFillDelta fiel al
+   repo: aplica patch + resta qtyDelta de totalQuantity, reduce capital proporcionalmente, inserta orderData en
+   orders[]; actualizar expectativas createOrder→applySellFillDelta). Identificar los otros 3 archivos lanzando
+   la suite y filtrando FAIL. Corrección ya validada como patrón en idcaP0TangoIntegration.test.ts (13/13).
+2. **Validación final pendiente**: suite IDCA completa verde tras arreglar fixtures + suite general + baseline +
+   build (tsc ya limpio, diff-check limpio). Entonces veredicto final.
+3. **Limpieza portátil**: 5.83 GB libres. Los 9.2 GB de SoftwareDistribution requieren admin — pedir al usuario
+   ejecutar como administrador: `cleanmgr /sagerun:1` o borrar `C:\Windows\SoftwareDistribution\Download\*`
+   tras `net stop wuauserv`. Eso + hibernación desactivada acercaría al objetivo.
+
+### Lo ya completado hoy (no repetir)
+- Apartado 4 COMPLETO: adopción verificada (precio/neto/lado/estado), migración candidata 100 (fill_ids_json +
+  accounting_writer), fills mixtos resueltos con residual exacto por sustracción. 32/32 writers verdes.
+- Apartado 6 COMPLETO: unicidad durable por fill cross-writer con locks ordenados; phantom recovery estampa
+  fill_ids_json; reproducciones verdes.
+- Apartado 5: recorrido E2E reconcileIntent→Drizzle→atomic→ledger verde 13/13.
+- Regresión TangoIntegration corregida (mock delta-writer).
