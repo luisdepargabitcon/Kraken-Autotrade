@@ -3,8 +3,8 @@ import * as repo from "./IdcaRepository";
 export interface IdcaAccountingPort {
   getCycleById(cycleId: number): Promise<any>;
   updateCycle(cycleId: number, patch: Record<string, unknown>, opts?: { mode?: string; evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
-  applyBuyFillDelta?(cycleId: number, patch: Record<string, unknown>, fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null }): Promise<unknown>;
-  applySellFillDelta?(cycleId: number, patch: Record<string, unknown>, sell: { qtyDelta: number; netProceedsUsd: number; partialSellCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null; orderData?: Record<string, unknown> }): Promise<unknown>;
+  applyBuyFillDelta?(cycleId: number, patch: Record<string, unknown>, fill: { qtyDelta: number; costUsdDelta: number; buyCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null; orderData?: Record<string, unknown>; fillIds?: string[] }): Promise<unknown>;
+  applySellFillDelta?(cycleId: number, patch: Record<string, unknown>, sell: { qtyDelta: number; netProceedsUsd: number; partialSellCountDelta: number }, opts?: { evidence?: string; expectedUpdatedAt?: Date | string | null; orderData?: Record<string, unknown>; fillIds?: string[] }): Promise<unknown>;
   createOrder(order: Record<string, unknown>): Promise<unknown>;
   getOrdersByCycle?(cycleId: number): Promise<any[]>;
 }
@@ -12,8 +12,8 @@ export interface IdcaAccountingPort {
 export const defaultIdcaAccountingPort: IdcaAccountingPort = {
   getCycleById: (cycleId) => repo.getCycleById(cycleId),
   updateCycle: (cycleId, patch, opts) => repo.updateCycle(cycleId, patch as any, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: opts?.mode ?? "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt }),
-  applyBuyFillDelta: (cycleId, patch, fill, opts) => repo.applyBuyFillAccounting(cycleId, patch as any, fill, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, consumedFillCheck: "external" } as any),
-  applySellFillDelta: (cycleId, patch, sell, opts) => repo.applySellFillAccounting(cycleId, patch as any, sell, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, orderData: opts?.orderData, consumedFillCheck: "external" } as any),
+  applyBuyFillDelta: (cycleId, patch, fill, opts) => repo.applyBuyFillAccounting(cycleId, patch as any, fill, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, orderData: opts?.orderData, fillIds: opts?.fillIds ?? [], consumedFillCheck: "external" } as any),
+  applySellFillDelta: (cycleId, patch, sell, opts) => repo.applySellFillAccounting(cycleId, patch as any, sell, { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: opts?.evidence, expectedUpdatedAt: opts?.expectedUpdatedAt, orderData: opts?.orderData, fillIds: opts?.fillIds ?? [], consumedFillCheck: "external" } as any),
   createOrder: (order) => repo.createOrder(order as any),
   getOrdersByCycle: (cycleId) => repo.getOrdersByCycle(cycleId),
 };
@@ -32,6 +32,8 @@ export interface ReconciledSellEffect {
   exchangeOrderId: string | null;
   clientOrderId: string;
   feeSource: string;
+  /** B3: ids exactos de los fills de este delta — exigidos por el escritor en live. */
+  fillIds?: string[];
 }
 
 export interface AppliedSellAccounting {
@@ -115,7 +117,7 @@ export async function applyReconciledSellEffect(
     qtyDelta: quantitySold,
     netProceedsUsd: netValue,
     partialSellCountDelta: closed ? 0 : 1,
-  }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null, orderData });
+  }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null, orderData, fillIds: effect.fillIds ?? [] });
   const computed = (written as any)?.computed;
   const costBasisSold = computed?.costBasisSold ?? 0;
   const realizedPnlIncrement = computed?.realizedPnlDelta ?? 0;
@@ -143,6 +145,8 @@ export interface ReconciledBuyEffect {
   clientOrderId: string;
   feeSource: string;
   terminal: boolean;
+  /** B3: ids exactos de los fills de este delta — exigidos por el escritor en live. */
+  fillIds?: string[];
 }
 
 export interface AppliedBuyAccounting {
@@ -220,24 +224,10 @@ export async function applyReconciledBuyEffect(
     lastBuyAt: new Date(),
     currentPrice: effect.averagePrice.toFixed(8),
   };
-  if (port.applyBuyFillDelta) {
-    await port.applyBuyFillDelta(effect.cycleId, accountingPatch, {
-      qtyDelta: positionQtyToApply,
-      costUsdDelta: grossValue,
-      buyCountDelta: shouldIncrementBuyCount ? 1 : 0,
-    }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null });
-  } else {
-    await port.updateCycle(effect.cycleId, {
-      totalQuantity: newQty.toFixed(8),
-      capitalUsedUsd: newCapital.toFixed(2),
-      totalCostBasisUsd: (oldCostBasis + grossValue).toFixed(2),
-      avgEntryPrice: newAvg.toFixed(8),
-      buyCount: newBuyCount,
-      ...accountingPatch,
-    }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
-  }
-
-  await port.createOrder({
+  // B3: la fila de orden se construye ANTES del delta y viaja en la MISMA
+  // transacción (orderData) — sin doble write. Solo si el puerto no devolvió
+  // orden insertada (mocks legacy) se conserva el createOrder separado.
+  const buyOrderData = {
     cycleId: effect.cycleId,
     pair: effect.pair,
     mode: "live",
@@ -263,7 +253,27 @@ export async function applyReconciledBuyEffect(
       ? effect.entrySource ?? (effect.triggerReason === "plus_buy" ? "plus" : effect.triggerReason === "recovery_buy" ? "recovery" : null)
       : null,
     feeSource: effect.feeSource === "venue" ? "exchange_api" : effect.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null,
-  });
+  };
+  let unifiedOrderInserted = false;
+  if (port.applyBuyFillDelta) {
+    const writtenBuy: any = await port.applyBuyFillDelta(effect.cycleId, accountingPatch, {
+      qtyDelta: positionQtyToApply,
+      costUsdDelta: grossValue,
+      buyCountDelta: shouldIncrementBuyCount ? 1 : 0,
+    }, { evidence: effect.exchangeOrderId ?? effect.clientOrderId ?? undefined, expectedUpdatedAt: (cycle as any)?.updatedAt ?? null, orderData: buyOrderData as any, fillIds: effect.fillIds ?? [] });
+    unifiedOrderInserted = Boolean(writtenBuy?.order) || writtenBuy?.replayed === true;
+  } else {
+    await port.updateCycle(effect.cycleId, {
+      totalQuantity: newQty.toFixed(8),
+      capitalUsedUsd: newCapital.toFixed(2),
+      totalCostBasisUsd: (oldCostBasis + grossValue).toFixed(2),
+      avgEntryPrice: newAvg.toFixed(8),
+      buyCount: newBuyCount,
+      ...accountingPatch,
+    }, { mode: "live", evidence: effect.exchangeOrderId ?? effect.clientOrderId, expectedUpdatedAt: cycle?.updatedAt ?? null });
+  }
+
+  if (!unifiedOrderInserted) await port.createOrder(buyOrderData as any);
 
   return { quantityBought: qtyToApply, grossValueUsd: grossValue, feesUsd, alreadyAccounted: false };
 }

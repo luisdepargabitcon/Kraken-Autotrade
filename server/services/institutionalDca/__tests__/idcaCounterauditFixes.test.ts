@@ -214,7 +214,7 @@ describe("contrauditoría — escritura live por deltas (ramas operativas no sob
         { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-c", fillIds: ["fill-ex-fill-c"], orderData: { ...{ cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled" }, exchangeOrderId: "ex-fill-c" } as any });
       // Un segundo escritor que leyó la revisión ANTES del primer write: conflicto, no corrupción.
       await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-stale", expectedUpdatedAt: before, fillIds: ["fill-ex-fill-stale"], orderData: { ...{ cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled" }, exchangeOrderId: "ex-fill-stale" } as any }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-fill-stale", fillIds: ["fill-ex-fill-stale"], expectedUpdatedAt: before, fillIds: ["fill-ex-fill-stale"], orderData: { ...{ cycleId: id, pair: "BTC/USD", mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled" }, exchangeOrderId: "ex-fill-stale" } as any }))
         .rejects.toThrow(/IDCA_ACCOUNTING_REVISION_CONFLICT/);
       // La cantidad no cambió: el write en conflicto nunca persistió.
       expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
@@ -237,7 +237,7 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
     try {
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       const res = await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-unified-1", orderData: orderDataFor(id, "ex-unified-1") as any });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-unified-1", fillIds: ["fill-ex-unified-1"], orderData: orderDataFor(id, "ex-unified-1") as any });
       expect(res.replayed).toBe(false);
       expect(res.order).toBeTruthy();
       const c = await cyc(db, id);
@@ -253,7 +253,7 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
     try {
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       const args = (): [any, any, any, any] => [id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-replay-1", orderData: orderDataFor(id, "ex-replay-1") as any }];
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-replay-1", fillIds: ["fill-ex-replay-1"], orderData: orderDataFor(id, "ex-replay-1") as any }];
       const first = await repo.applyBuyFillAccounting(...args());
       expect(first.replayed).toBe(false);
       // Replay tras "reinicio": mismo fill, mismo delta — exactamente la misma contabilidad.
@@ -276,9 +276,9 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
     try {
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       await repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", orderData: orderDataFor(id, "ex-conflict-1") as any });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", fillIds: ["fill-ex-conflict-1"], orderData: orderDataFor(id, "ex-conflict-1") as any });
       await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.7, costUsdDelta: 70, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", orderData: orderDataFor(id, "ex-conflict-1", "0.7", "70") as any }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-conflict-1", fillIds: ["fill-ex-conflict-1"], orderData: orderDataFor(id, "ex-conflict-1", "0.7", "70") as any }))
         .rejects.toThrow(/IDCA_FILL_CONFLICT/);
       // Nada cambió: ni la cantidad del fill contradictorio ni una segunda orden.
       expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1.5, 8);
@@ -292,9 +292,9 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
       const idA = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       const idB = await seedCycle(db, { total_quantity: "2", capital_used_usd: "200.00", total_cost_basis_usd: "200.00", avg_entry_price: "100", buy_count: "1" });
       await repo.applyBuyFillAccounting(idA, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", orderData: orderDataFor(idA, "ex-shared-1") as any });
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", fillIds: ["fill-ex-shared-1"], orderData: orderDataFor(idA, "ex-shared-1") as any });
       await expect(repo.applyBuyFillAccounting(idB, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", orderData: orderDataFor(idB, "ex-shared-1") as any }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-shared-1", fillIds: ["fill-ex-shared-1"], orderData: orderDataFor(idB, "ex-shared-1") as any }))
         .rejects.toThrow(/IDCA_FILL_SCOPE_CONFLICT/);
       expect(Number((await cyc(db, idB)).total_quantity)).toBeCloseTo(2, 8);
       expect(await ordersOf(db, idB)).toHaveLength(0);
@@ -306,7 +306,7 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
     try {
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-real-1", orderData: orderDataFor(id, "ex-distinto") as any }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-real-1", fillIds: ["fill-ex-real-1"], orderData: orderDataFor(id, "ex-distinto") as any }))
         .rejects.toThrow(/IDCA_ACCOUNTING_EVIDENCE_MISMATCH/);
       expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1, 8);
       expect(await ordersOf(db, id)).toHaveLength(0);
@@ -320,7 +320,7 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
       // Orden inválida (pair nulo viola NOT NULL) → toda la transacción revierte.
       const bad = { ...orderDataFor(id, "ex-rollback-1"), pair: null };
       await expect(repo.applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
-        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-rollback-1", orderData: bad as any }))
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "ex-rollback-1", fillIds: ["fill-ex-rollback-1"], orderData: bad as any }))
         .rejects.toThrow();
       expect(Number((await cyc(db, id)).total_quantity)).toBeCloseTo(1, 8); // delta revertido
       expect(Number((await cyc(db, id)).buy_count)).toBe(1);
@@ -330,9 +330,10 @@ describe("contrauditoría S1 — idempotencia durable de fills LIVE unificada", 
 });
 
 describe("contrauditoría S1 — escritor delta de ventas y prohibición de absolutos LIVE", () => {
-  const sellOrderData = (cid: number, exId: string, qty = "0.5") => ({
+  const sellOrderData = (cid: number, exId: string, qty = "0.5", price = "110") => ({
     cycleId: cid, pair: PAIR, mode: "live", orderType: "final_sell", side: "sell",
-    price: "110", quantity: qty, grossValueUsd: "55", feesUsd: "0", netValueUsd: "55",
+    price, quantity: qty, grossValueUsd: (Number(qty) * Number(price)).toFixed(2), feesUsd: "0",
+    netValueUsd: (Number(qty) * Number(price)).toFixed(2),
     executionStatus: "filled", feeSource: "exchange_api", exchangeOrderId: exId,
   });
 
@@ -341,7 +342,7 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
     try {
       const id = await seedCycle(db, { total_quantity: "2", capital_used_usd: "210.00", total_cost_basis_usd: "210.00", avg_entry_price: "105", buy_count: "2" });
       const r = await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, netProceedsUsd: 55, partialSellCountDelta: 1 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-mand", orderData: sellOrderData(id, "ex-sell-mand") as any });
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-mand", fillIds: ["fill-ex-sell-mand"], orderData: sellOrderData(id, "ex-sell-mand") as any });
       const c = await cyc(db, id);
       // costSold = 210 * (0.5/2) = 52.50 — nunca un valor aportado por el caller.
       expect(r.computed?.costBasisSold).toBeCloseTo(52.5, 2);
@@ -359,14 +360,14 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
     try {
       const id = await seedCycle(db, { total_quantity: "2", capital_used_usd: "200.00", total_cost_basis_usd: "200.00", avg_entry_price: "100", buy_count: "2" });
       await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, netProceedsUsd: 55, partialSellCountDelta: 1 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-1", orderData: sellOrderData(id, "ex-sell-1") as any });
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-1", fillIds: ["fill-ex-sell-1"], orderData: sellOrderData(id, "ex-sell-1") as any });
       // Fill de compra intermedio aplicado directamente (simula el escritor atómico)
       await db.execute(sql`UPDATE institutional_dca_cycles SET total_quantity='2.0', capital_used_usd='210.00', total_cost_basis_usd='210.00' WHERE id=${id}`);
       // Segunda venta: la proporción se calcula sobre la fila FRESCA bloqueada:
       // qty = 2.0 - 0.5 = 1.5 (nunca pisa el fill intermedio); coste = 210*(0.5/2) = 52.50;
       // capital = 210 - 52.50 = 157.50 — el resultado defectuoso de 160 queda rechazado.
       await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, netProceedsUsd: 55, partialSellCountDelta: 1 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-2", orderData: sellOrderData(id, "ex-sell-2") as any });
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-2", fillIds: ["fill-ex-sell-2"], orderData: sellOrderData(id, "ex-sell-2") as any });
       const c = await cyc(db, id);
       expect(Number(c.total_quantity)).toBeCloseTo(1.5, 8);
       expect(Number(c.capital_used_usd)).toBeCloseTo(157.5, 2);
@@ -383,17 +384,17 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
       const id = await seedCycle(db, { total_quantity: "2", capital_used_usd: "210.00", total_cost_basis_usd: "210.00", avg_entry_price: "105", buy_count: "2" });
       // El venue solo ejecutó 1.0 de las 2 — el ciclo NO puede quedar a cero.
       await repo.applySellFillAccounting(id, {} as any, { qtyDelta: 1.0, netProceedsUsd: 110, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-partialclose", orderData: sellOrderData(id, "ex-sell-partialclose", "1") as any });
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-partialclose", fillIds: ["fill-ex-sell-partialclose"], orderData: sellOrderData(id, "ex-sell-partialclose", "1") as any });
       const c = await cyc(db, id);
       expect(Number(c.total_quantity)).toBeCloseTo(1.0, 8);
       expect(Number(c.capital_used_usd)).toBeCloseTo(105, 2);
       // Evidencia de venta superior al inventario: fallo cerrado, nunca inventar.
       await expect(repo.applySellFillAccounting(id, {} as any, { qtyDelta: 5, netProceedsUsd: 500, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-excess", fillIds: ["fill-ex-sell-excess"], orderData: sellOrderData(id, "ex-sell-excess", "0.5") as any })).rejects.toThrow(/IDCA_SELL_EXCEEDS_INVENTORY/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-excess", fillIds: ["fill-ex-sell-excess"], orderData: sellOrderData(id, "ex-sell-excess", "5", "100") as any })).rejects.toThrow(/IDCA_SELL_EXCEEDS_INVENTORY/);
       // Venta sin inventario: evidencia contradictoria.
       const empty = await seedCycle(db, { total_quantity: "0", capital_used_usd: "0", total_cost_basis_usd: "100.00", avg_entry_price: "0", buy_count: "1" });
       await expect(repo.applySellFillAccounting(empty, {} as any, { qtyDelta: 0.5, netProceedsUsd: 50, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-empty", fillIds: ["fill-ex-sell-empty"], orderData: sellOrderData(id, "ex-sell-empty", "0.5") as any })).rejects.toThrow(/IDCA_SELL_WITHOUT_INVENTORY/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-sell-empty", fillIds: ["fill-ex-sell-empty"], orderData: sellOrderData(empty, "ex-sell-empty", "0.5", "100") as any })).rejects.toThrow(/IDCA_SELL_WITHOUT_INVENTORY/);
     } finally { await pg.close(); }
   });
 
@@ -402,7 +403,7 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
     try {
       const id = await seedCycle(db, { total_quantity: "1", capital_used_usd: "100.00", total_cost_basis_usd: "100.00", avg_entry_price: "100", buy_count: "1" });
       const args = (): [any, any, any, any] => [id, {} as any, { qtyDelta: 1, netProceedsUsd: 110, partialSellCountDelta: 0 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1", orderData: sellOrderData(id, "ex-close-1", "1") as any }];
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1", fillIds: ["fill-ex-close-1"], orderData: sellOrderData(id, "ex-close-1", "1") as any }];
       const first = await repo.applySellFillAccounting(...args());
       expect(first.replayed).toBe(false);
       expect(Number(first.cycle.totalQuantity)).toBeCloseTo(0, 8);
@@ -417,10 +418,10 @@ describe("contrauditoría S1 — escritor delta de ventas y prohibición de abso
       expect(orders).toHaveLength(1);
       // Conflicto: misma clave con cantidad distinta.
       await expect(repo.applySellFillAccounting(id, {} as any, { qtyDelta: 0.5, netProceedsUsd: 55, partialSellCountDelta: 1 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1" })).rejects.toThrow(/IDCA_FILL_CONFLICT/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-1", fillIds: ["fill-ex-close-1b"], orderData: sellOrderData(id, "ex-close-1", "0.5", "110") as any })).rejects.toThrow(/IDCA_FILL_CONFLICT/);
       // totalCostBasisUsd no se puede escribir en una venta.
       await expect(repo.applySellFillAccounting(id, { totalCostBasisUsd: "0" } as any, { qtyDelta: 0.5, netProceedsUsd: 55, partialSellCountDelta: 1 },
-        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-x" })).rejects.toThrow(/IDCA_ACCOUNTING_COST_BASIS_WRITE_FORBIDDEN/);
+        { accountingWriter: "IdcaLiveAccounting.legacyPort", mode: "live", evidence: "ex-close-x", fillIds: ["fill-ex-close-x"], orderData: sellOrderData(id, "ex-close-x", "0.5", "110") as any })).rejects.toThrow(/IDCA_ACCOUNTING_COST_BASIS_WRITE_FORBIDDEN/);
     } finally { await pg.close(); }
   });
 

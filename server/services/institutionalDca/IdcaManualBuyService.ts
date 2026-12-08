@@ -184,7 +184,7 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
       },
     ],
   } as any, { qtyDelta: quantity, costUsdDelta: manualNetCost, buyCountDelta: 1 },
-    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: manualEvidence, expectedUpdatedAt: (cycle as any).updatedAt ?? null, orderData: String(cycle.mode).toLowerCase() === "live" ? buildManualOrderData(cycleId) as any : undefined });
+    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: manualEvidence, expectedUpdatedAt: (cycle as any).updatedAt ?? null, orderData: String(cycle.mode).toLowerCase() === "live" ? buildManualOrderData(cycleId) as any : undefined, fillIds: String(cycle.mode).toLowerCase() === "live" ? [manualEvidence] : [] });
 
   // ── Order record: inserted atomically with the fill in live; simulation keeps the direct insert ──
   const order = String(cycle.mode).toLowerCase() === "live" ? manualBuyRes.order! : await repo.createOrder(buildManualOrderData(cycleId) as any);

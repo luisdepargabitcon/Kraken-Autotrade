@@ -553,14 +553,19 @@ async function assertFillIdsUniqueInRepoTx(tx: any, fillIds: string[], context: 
     const hit = (await tx.execute(sql`SELECT id, cycle_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid}) LIMIT 1`)).rows?.[0];
     if (hit) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (${context})`);
   }
-  return ids.length as never;
 }
 
-/** Valida la identidad por fill exigida a writers live y devuelve los ids exactos del delta. */
-function requireLiveFillIds(opts: { mode?: string; fillIds?: string[]; accountingWriter?: string }): string[] {
-  const isLive = String(opts.mode ?? "").toLowerCase() === "live";
-  const ids = [...new Set((opts.fillIds ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))];
-  return ids;
+/** Normaliza los ids exactos del delta. La EXIGENCIA se aplica dentro de la
+ * transacción sobre el modo EFECTIVO (el persistido en la fila bloqueada), no
+ * sobre un opts omitible: un caller no puede declarar simulation sobre un ciclo
+ * live ni omitir la identidad de sus fills. */
+function normalizeDeltaFillIds(opts: { fillIds?: string[] }): string[] {
+  return [...new Set((opts.fillIds ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))];
+}
+function assertLiveFillIdentity(effectiveLive: boolean, ids: string[], writer: string): void {
+  if (effectiveLive && ids.length === 0) {
+    throw new Error(`IDCA_FILL_IDENTITY_REQUIRED: live writer '${writer}' without exact per-fill ids of the delta — identity missing means accounting NOT confirmed`);
+  }
 }
 
 /**
@@ -605,7 +610,7 @@ export async function applyBuyFillAccounting(
     // contabilidad sin evidencia durable de orden jamás queda confirmada.
     if (!opts.orderData) throw new Error(`IDCA_ORDER_ROW_REQUIRED_LIVE: live writer '${opts.accountingWriter}' must insert its order row atomically`);
   }
-  const deltaFillIds = requireLiveFillIds(opts);
+  const deltaFillIds = normalizeDeltaFillIds(opts);
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx
       .select()
@@ -618,6 +623,8 @@ export async function applyBuyFillAccounting(
     if (persistedMode && declaredMode && persistedMode !== declaredMode) {
       throw new Error(`IDCA_ACCOUNTING_MODE_MISMATCH: writer '${opts.accountingWriter}' declared '${declaredMode}' but cycle #${id} persists '${persistedMode}'`);
     }
+    // B3: la identidad por fill se exige sobre el modo EFECTIVO persistido.
+    assertLiveFillIdentity(persistedMode === "live", deltaFillIds, String(opts.accountingWriter));
     if (opts.expectedUpdatedAt != null) {
       const expected = new Date(opts.expectedUpdatedAt).getTime();
       if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
@@ -743,7 +750,7 @@ export async function applySellFillAccounting(
     }
     if (!opts.orderData) throw new Error(`IDCA_ORDER_ROW_REQUIRED_LIVE: live writer '${opts.accountingWriter}' must insert its order row atomically`);
   }
-  const deltaFillIds = requireLiveFillIds(opts);
+  const deltaFillIds = normalizeDeltaFillIds(opts);
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx
       .select()
@@ -756,6 +763,7 @@ export async function applySellFillAccounting(
     if (persistedMode && declaredMode && persistedMode !== declaredMode) {
       throw new Error(`IDCA_ACCOUNTING_MODE_MISMATCH: writer '${opts.accountingWriter}' declared '${declaredMode}' but cycle #${id} persists '${persistedMode}'`);
     }
+    assertLiveFillIdentity(persistedMode === "live", deltaFillIds, String(opts.accountingWriter));
     if (opts.expectedUpdatedAt != null) {
       const expected = new Date(opts.expectedUpdatedAt).getTime();
       if (!Number.isFinite(expected) || expected !== new Date(current.updatedAt).getTime()) {
@@ -780,6 +788,21 @@ export async function applySellFillAccounting(
         const priorQty = Number(priorSell.quantity ?? 0);
         const tol = Math.max(1e-8, Math.abs(sell.qtyDelta) * 1e-6);
         if (Math.abs(priorQty - sell.qtyDelta) <= tol) {
+          // B3: un replay idéntico en cantidad pero con NET PROCEEDS divergentes
+          // es evidencia contradictoria, no un replay. Igualmente si los ids de
+          // fill aportados no coinciden con los reclamados durablemente.
+          const priorNet = Number((priorSell as any).netValueUsd ?? (priorSell as any).net_value_usd ?? NaN);
+          if (Number.isFinite(priorNet) && sell.qtyDelta > 1e-12) {
+            const priorProceedsRatio = priorNet / priorQty;
+            const replayProceedsRatio = sell.netProceedsUsd / sell.qtyDelta;
+            if (Math.abs(priorProceedsRatio - replayProceedsRatio) > Math.max(0.011, Math.abs(priorProceedsRatio) * 1e-4)) {
+              throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory net proceeds (recorded ${priorNet}, replay implies ${(replayProceedsRatio * priorQty).toFixed(2)}) — manual reconciliation required`);
+            }
+          }
+          const priorFillIds: string[] = (() => { try { return JSON.parse(String((priorSell as any).fillIdsJson ?? (priorSell as any).fill_ids_json ?? "[]")); } catch { return []; } })();
+          if (deltaFillIds.length > 0 && priorFillIds.length > 0 && JSON.stringify([...deltaFillIds].sort()) !== JSON.stringify([...priorFillIds].sort())) {
+            throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with different fill ids (recorded ${priorFillIds.join(",")}, replay ${deltaFillIds.join(",")}) — manual reconciliation required`);
+          }
           return { cycle: current, order: priorSell, replayed: true };
         }
         throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with contradictory quantity (recorded ${priorQty}, replay ${sell.qtyDelta}) — manual reconciliation required`);
@@ -1064,6 +1087,38 @@ export async function createOrder(
     .values(data)
     .returning();
   return created;
+}
+
+/**
+ * B3 (contraauditoría 7521061075): creación ATÓMICA de ciclo inicial + orden de
+ * fill en UNA sola transacción. Los caminos de entrada inicial plus/recovery
+ * escribían ciclo y orden en dos transacciones separadas sin identidad por fill:
+ * una interrupción intermedia dejaba un ciclo live cuya evidencia inicial no
+ * reclamaba fills en el ámbito compartido, y un replay podía recontabilizarlos.
+ * Aquí ambas filas se insertan dentro del mismo tx tras reclamar los fills bajo
+ * los mismos locks consultivos que el resto de escritores unificados.
+ */
+export async function createCycleWithInitialFill(
+  cycleData: InsertInstitutionalDcaCycle,
+  orderData: Omit<InsertInstitutionalDcaOrder, "cycleId">,
+  opts: { fillIds: string[]; accountingWriter: string },
+): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder }> {
+  const ids = [...new Set((opts.fillIds ?? []).map((x) => String(x ?? "").trim()).filter(Boolean))];
+  const isLive = String(cycleData.mode ?? "").toLowerCase() === "live";
+  if (isLive && ids.length === 0) {
+    throw new Error(`IDCA_FILL_IDENTITY_REQUIRED: live initial fill writer '${opts.accountingWriter}' without exact per-fill ids — identity missing means accounting NOT confirmed`);
+  }
+  return db.transaction(async (tx: any) => {
+    if (ids.length > 0) await assertFillIdsUniqueInRepoTx(tx, ids, `createCycleWithInitialFill ${opts.accountingWriter}`);
+    const [cycle] = await tx.insert(institutionalDcaCycles).values(cycleData as any).returning();
+    const [order] = await tx.insert(institutionalDcaOrders).values({
+      ...orderData,
+      cycleId: cycle.id,
+      accountingWriter: opts.accountingWriter,
+      ...(ids.length > 0 ? { fillIdsJson: JSON.stringify(ids) } : {}),
+    } as any).returning();
+    return { cycle, order };
+  });
 }
 
 export async function getOrdersByCycle(cycleId: number): Promise<InstitutionalDcaOrder[]> {
@@ -1851,5 +1906,11 @@ export function cycleAccountingFlag(cycle: Pick<InstitutionalDcaCycle, "status" 
   const reasons: string[] = [];
   if (cycle.status === "needs_reconciliation") reasons.push("cycle_needs_reconciliation");
   if (cycle.reconciliationStatus === "accounting_uncertain") reasons.push(...String(cycle.reconciliationBlockedReason ?? "cycle_marked_accounting_uncertain").split("; "));
-  return { status: reasons.length ? "uncertain" : "confirmed", reasons };
+  const uniq = [...new Set(reasons)];
+  // Misma clasificación que el contrato completo: fee/ajustes = monetario; el resto estructural.
+  const isMonetaryOnly = (r: string) => r.startsWith("adjustment_") || r.startsWith("fee_unknown") || r.startsWith("fee_evidence_unknown") || r.startsWith("fee_amount_missing");
+  const structuralReasons = uniq.filter(r => !isMonetaryOnly(r));
+  const monetaryReasons = uniq.filter(isMonetaryOnly);
+  const kind = structuralReasons.length ? (monetaryReasons.length ? "mixed" : "structural") : (monetaryReasons.length ? "monetary" : "none");
+  return { status: uniq.length ? "uncertain" : "confirmed", reasons: uniq, structuralReasons, monetaryReasons, kind: kind as AccountingCertainty["kind"] };
 }

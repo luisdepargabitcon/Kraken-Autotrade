@@ -359,15 +359,36 @@ export function exposureIncreaseBlockReason(cycle: any): string | null {
   return null;
 }
 
-export type AccountingCertainty = { status: "confirmed" | "uncertain"; reasons: string[] };
+export type AccountingCertainty = {
+  status: "confirmed" | "uncertain";
+  reasons: string[];
+  /** Orden integral S5: la incertidumbre ESTRUCTURAL (cantidades o ejecuciones
+   * sin evidencia suficiente) se distingue durablemente de la exclusivamente
+   * MONETARIA (fees/conversiones pendientes). La estructural bloquea exposición
+   * y ventas de cantidad no acreditable; la monetaria solo impide presentar
+   * agregados monetarios como definitivos. */
+  structuralReasons: string[];
+  monetaryReasons: string[];
+  kind: "none" | "structural" | "monetary" | "mixed";
+};
 
 /** Single read contract for every consumer (engine, API, reports, FISCO/ORION feeds). */
 export function resolveCycleAccountingCertainty(cycle: any, orders: any[], adjustments: CanonicalAdjustment[] = []): AccountingCertainty {
   const a = rebuildCycleAccountingFromOrders(orders, adjustments);
-  const reasons = [...a.blockingIssues.map(i => `blocking:${i}`), ...a.structuralReasons, ...a.uncertaintyReasons];
+  // S5: clasificación por naturaleza real — las razones que afectan a la
+  // EXISTENCIA/PROVENIENCIA de cantidades son estructurales (execution_unverified,
+  // buy_without_positive_data); las exclusivamente monetarias son fees y
+  // conversiones de ajustes (adjustment_*, fee_*).
+  const isMonetaryOnly = (r: string) => r.startsWith("adjustment_") || r.startsWith("fee_unknown") || r.startsWith("fee_evidence_unknown") || r.startsWith("fee_amount_missing");
+  const structural = [...a.blockingIssues.map(i => `blocking:${i}`), ...a.structuralReasons, ...a.uncertaintyReasons.filter(r => !isMonetaryOnly(r))];
+  const monetary = a.uncertaintyReasons.filter(isMonetaryOnly);
+  const reasons = [...structural, ...monetary];
   const status = String(col(cycle, "status") ?? "");
   const recon = String(col(cycle, "reconciliationStatus") ?? "");
-  if (status === "needs_reconciliation") reasons.push("cycle_needs_reconciliation");
-  if (recon === "accounting_uncertain" && !reasons.length) reasons.push("cycle_marked_accounting_uncertain");
-  return { status: reasons.length ? "uncertain" : "confirmed", reasons: [...new Set(reasons)] };
+  if (status === "needs_reconciliation") { reasons.push("cycle_needs_reconciliation"); structural.push("cycle_needs_reconciliation"); }
+  if (recon === "accounting_uncertain" && !reasons.length) { reasons.push("cycle_marked_accounting_uncertain"); structural.push("cycle_marked_accounting_uncertain"); }
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const su = uniq(structural), mu = uniq(monetary.filter(m => !su.includes(m)));
+  const kind = su.length ? (mu.length ? "mixed" : "structural") : (mu.length ? "monetary" : "none");
+  return { status: reasons.length ? "uncertain" : "confirmed", reasons: uniq(reasons), structuralReasons: su, monetaryReasons: mu, kind: kind as AccountingCertainty["kind"] };
 }

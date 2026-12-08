@@ -4,6 +4,7 @@ const repoMock = vi.hoisted(() => ({
   createEvent: vi.fn(async () => ({})),
   createOrder: vi.fn(async (order: any) => order),
   createCycle: vi.fn(async (cycle: any) => ({ id: 900, ...cycle })),
+  createCycleWithInitialFill: vi.fn(async (cycle: any, order: any, _opts: any) => ({ cycle: { id: 900, ...cycle }, order: { id: 901, ...order, cycleId: 900 } })),
   updateCycle: vi.fn(async () => undefined),
   applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (repoMock.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
   getCycleById: vi.fn(async () => null),
@@ -249,12 +250,12 @@ describe("guards priorizados de rutas de compra IDCA", () => {
     const main = safetyCycle({ id: 10, buyCount: 3, avgEntryPrice: "100", marketScore: "60" });
     await checkPlusActivationForTest(main, 97, config(), assetConfig(), "simulation", plusCfg());
     expect(reconcilerMock.submitAndReconcile).not.toHaveBeenCalled();
-    expect(repoMock.createCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "plus", mode: "simulation" }));
+    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "plus", mode: "simulation" }), expect.anything(), expect.objectContaining({ accountingWriter: expect.any(String) }));
 
     vi.clearAllMocks();
     await checkPlusActivationForTest({ ...main, mode: "live" }, 97, config(), assetConfig(), "live", plusCfg());
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
-    expect(repoMock.createCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "plus", mode: "live" }));
+    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "plus", mode: "live" }), expect.anything(), expect.objectContaining({ accountingWriter: expect.any(String) }));
   });
 
   it("PLUS safety: cooldown bloquea; v2 pending-exit bloquea", async () => {
@@ -292,14 +293,14 @@ describe("guards priorizados de rutas de compra IDCA", () => {
     const main = safetyCycle({ id: 70, unrealizedPnlPct: "-12", marketScore: "60", lastBuyAt: null });
     await checkRecoveryActivationForTest(main, 88, config(), assetConfig(), "simulation", recoveryCfg());
     expect(reconcilerMock.submitAndReconcile).not.toHaveBeenCalled();
-    expect(repoMock.createCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "simulation" }));
+    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "simulation" }), expect.anything(), expect.anything());
 
     vi.clearAllMocks();
     reconcilerMock.submitAndReconcile.mockImplementation(async (params: any) => liveFill(params.requestedQty, 88));
     repoMock.getCycleById.mockImplementation(async (id: number) => ({ id, mode: "live", isImported: false }));
     await checkRecoveryActivationForTest({ ...main, mode: "live" }, 88, config(), assetConfig(), "live", recoveryCfg());
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
-    expect(repoMock.createCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "live" }));
+    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "live" }), expect.anything(), expect.anything());
   });
 
   it("recovery safety: cooldown fijo bloquea; v2 pending-exit bloquea", async () => {

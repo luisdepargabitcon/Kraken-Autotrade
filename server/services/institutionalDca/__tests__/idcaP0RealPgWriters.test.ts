@@ -12,10 +12,10 @@ import { sql, eq } from "drizzle-orm";
 import { institutionalDcaCycles } from "@shared/schema";
 import { applyIdcaSchema, CANDIDATE_LEDGER_MIGRATION } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
-import { recordAccountingAdjustment } from "../IdcaAccountingAdjustmentLedger";
+import { recordAccountingAdjustment, confirmAdjustmentConversion } from "../IdcaAccountingAdjustmentLedger";
 import { recoverPhantomBuyLinked } from "../IdcaPhantomRecovery";
 import { applyCanonicalRebuild, rebuildCycleAccountingFromOrders } from "../IdcaCanonicalAccounting";
-import { updateCycleWithEditAudit } from "../IdcaRepository";
+import { updateCycleWithEditAudit, applyBuyFillAccounting, applySellFillAccounting } from "../IdcaRepository";
 
 const PAIR = "BTC/USD";
 let epg: EmbeddedPostgres;
@@ -94,9 +94,15 @@ describe("TANGO P0: concurrencia real entre escritores contables (PostgreSQL des
     const input = { evidenceId: "a-late-fee", cycleId: id, pair: PAIR, exchangeOrderId: "a-x1", adjustmentType: "late_fee" as const, feeAsset: "USD", amount: 0.05, source: "venue" };
     const res = await settled(Array.from({ length: 6 }, () => recordAccountingAdjustment(input, drizzle(pool))));
     expect(res.every(r => r.ok)).toBe(true);
-    expect(res.filter(r => r.value.applied).length).toBe(1);
+    // Contrato B2 corregido: exactamente UNA inserción no-duplicada aplica el
+    // delta; los duplicados de un ajuste ya CONFIRMADO reportan applied:true —
+    // es la semántica exacta que permite al replay avanzar marcadores sin
+    // recontabilizar (el efecto en agregados ocurre una sola vez).
+    expect(res.filter(r => !r.value.duplicate).length).toBe(1);
     expect(res.filter(r => r.value.duplicate).length).toBe(5);
+    expect(res.filter(r => r.value.duplicate && !r.value.applied).length).toBe(0);
     expect((await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id}`)).rows[0].n).toBe(1);
+    // Invariante contable real: el ajuste modificó los agregados EXACTAMENTE una vez.
     expect((await cyc(id)).capital).toBeCloseTo(100.15, 2);
   });
 
@@ -186,5 +192,133 @@ describe("TANGO P0: concurrencia real entre escritores contables (PostgreSQL des
     expect(c.qty).toBeCloseTo(1, 8);
     expect(c.capital).toBeCloseTo(100.10, 2);
     expect((await applyReconciledOutcomeAtomic(buy(id, "e-b1", "e-x1", 1, 100, 0.1, ["e1"]), drizzle(pool))).applied).toBe(false);
+  });
+
+  it("F) B3 cross-writer: el escritor repo nunca reclama un fill ya contabilizado por el atomic (distinto orderId)", async () => {
+    const id = await seedCycle(); await seedIntent("f-b1", id, "buy");
+    await applyReconciledOutcomeAtomic(buy(id, "f-b1", "f-x-atomic", 1, 100, 0.1, ["shared-fill-f"]), db);
+    const qtyBefore = (await cyc(id)).qty;
+    // Mismo fill id, DISTINTO order id y distinto escritor: evidencia contradictoria — fallo cerrado.
+    await expect(applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "f-x-repo", fillIds: ["shared-fill-f"],
+        orderData: { cycleId: id, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "f-x-repo" } as any, dbInstance: drizzle(pool) })).rejects.toThrow(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+    // Nada se aplicó: ni cantidad ni orden nueva.
+    expect((await cyc(id)).qty).toBeCloseTo(qtyBefore, 8);
+    expect((await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=${id} AND exchange_order_id='f-x-repo'`)).rows[0].n).toBe(0);
+    // Y el camino inverso: el atomic tampoco reclama un fill ya contabilizado por el escritor repo.
+    const id2 = await seedCycle();
+    await applyBuyFillAccounting(id2, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "f-x-repo2", fillIds: ["shared-fill-g"],
+        orderData: { cycleId: id2, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "f-x-repo2" } as any, dbInstance: drizzle(pool) });
+    await seedIntent("f-b2", id2, "buy");
+    const res2 = await applyReconciledOutcomeAtomic(buy(id2, "f-b2", "f-x-atomic2", 0.5, 100, 0.05, ["shared-fill-g"]), drizzle(pool)).then(() => "applied" as const).catch((e: any) => String(e?.message));
+    expect(typeof res2).toBe("string");
+    expect(String(res2)).toMatch(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+  });
+
+  it("G) B3 cross-writer concurrente: repo writer y atomic reclaman el mismo fill a la vez — exactamente uno gana", async () => {
+    for (let round = 0; round < 4; round++) {
+      const id = await seedCycle(); await seedIntent(`g-b${round}`, id, "buy");
+      const repoWrite = applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+        { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: `g-x-repo${round}`, fillIds: [`shared-fill-g${round}`],
+          orderData: { cycleId: id, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: `g-x-repo${round}` } as any, dbInstance: drizzle(pool) }).then(() => ({ ok: true })).catch((e: any) => ({ ok: false, error: String(e?.message) }));
+      const atomicWrite = applyReconciledOutcomeAtomic(buy(id, `g-b${round}`, `g-x-atomic${round}`, 0.5, 100, 0.05, [`shared-fill-g${round}`]), drizzle(pool))
+        .then((r: any) => ({ ok: true, applied: r.applied })).catch((e: any) => ({ ok: false, error: String(e?.message) }));
+      const [r1, r2] = await Promise.all([repoWrite, atomicWrite]);
+      const winners = [r1, r2].filter(r => r.ok && (r as any).applied !== false).length;
+      const conflicts = [r1, r2].filter(r => !r.ok && /IDCA_FILL_ID_SCOPE_CONFLICT/.test((r as any).error)).length;
+      // Exactamente un escritor gana; el otro falla cerrado con conflicto de scope
+      // (o el atomic detecta el fill ya consumido como replay/conflicto interno).
+      expect(winners).toBe(1);
+      expect(conflicts + (r1.ok && r2.ok ? 1 : 0)).toBeGreaterThanOrEqual(1);
+      // Contabilidad exacta: el fill se aplicó UNA sola vez pese a la carrera.
+      const c = await cyc(id);
+      expect(c.qty).toBeCloseTo(0.5, 8);
+    }
+  });
+
+  it("H) B3 cross-writer: phantom recovery nunca reclama un fill ya contabilizado por el escritor repo ni viceversa", async () => {
+    const id = await seedCycle();
+    await applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "h-x-repo", fillIds: ["shared-fill-h"],
+        orderData: { cycleId: id, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "h-x-repo" } as any, dbInstance: drizzle(pool) });
+    const ph = await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,buy_index,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status)
+      VALUES (${id},${PAIR},'live','safety_buy',2,'buy','90','0.5','45','0','45','safety_buy','phantom_voided') RETURNING id`);
+    // Phantom con distinto orderId pero el MISMO fill id: evidencia contradictoria.
+    await expect(recoverPhantomBuyLinked({ cycleId: id, pair: PAIR, phantomOrderId: Number(ph.rows[0].id), exchangeOrderId: "h-recovered", source: "venue",
+      fills: [{ id: "shared-fill-h", quantity: 0.5, price: 90, feeAsset: "USD", feeAmount: 0.045, feeEvidence: "venue_amount" as const }] }, drizzle(pool)))
+      .rejects.toThrow(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+    // Inverso: phantom primero, escritor repo después con el mismo fill.
+    const id2 = await seedCycle();
+    const ph2 = await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,buy_index,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status)
+      VALUES (${id2},${PAIR},'live','safety_buy',1,'buy','90','0.5','45','0','45','safety_buy','phantom_voided') RETURNING id`);
+    await recoverPhantomBuyLinked({ cycleId: id2, pair: PAIR, phantomOrderId: Number(ph2.rows[0].id), exchangeOrderId: "h-recovered2", source: "venue",
+      fills: [{ id: "shared-fill-h2", quantity: 0.5, price: 90, feeAsset: "USD", feeAmount: 0.045, feeEvidence: "venue_amount" as const }] }, drizzle(pool));
+    await expect(applyBuyFillAccounting(id2, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "h-x-repo2", fillIds: ["shared-fill-h2"],
+        orderData: { cycleId: id2, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "h-x-repo2" } as any, dbInstance: drizzle(pool) })).rejects.toThrow(/IDCA_FILL_ID_SCOPE_CONFLICT/);
+  });
+
+  it("I) B3: el escritor live sin fillIds falla cerrado — la identidad ausente nunca significa contabilidad confirmada", async () => {
+    const id = await seedCycle();
+    await expect(applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "live", evidence: "i-x-noids",
+        orderData: { cycleId: id, pair: PAIR, mode: "live", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "i-x-noids" } as any, dbInstance: drizzle(pool) })).rejects.toThrow(/IDCA_FILL_IDENTITY_REQUIRED/);
+    // Ni siquiera un caller que declare simulation sobre un ciclo live: el modo EFECTIVO manda.
+    await expect(applyBuyFillAccounting(id, {} as any, { qtyDelta: 0.5, costUsdDelta: 50, buyCountDelta: 1 },
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation", evidence: "i-x-noids2", fillIds: [],
+        orderData: { cycleId: id, pair: PAIR, mode: "simulation", orderType: "safety_buy", side: "buy", price: "100", quantity: "0.5", grossValueUsd: "50", feesUsd: "0", netValueUsd: "50", triggerReason: "t", executionStatus: "filled", exchangeOrderId: "i-x-noids2" } as any, dbInstance: drizzle(pool) })).rejects.toThrow(/IDCA_ACCOUNTING_MODE_MISMATCH|IDCA_FILL_IDENTITY_REQUIRED/);
+    expect((await cyc(id)).qty).toBeCloseTo(0, 8);
+  });
+
+  it("J) B2 revisiones solapadas: la revisión acumulativa se aplica una vez; el duplicado fuera de orden no recontabiliza; la contradictoria falla cerrado", async () => {
+    const id = await seedCycle(); await seedIntent("j-b1", id, "buy");
+    await applyReconciledOutcomeAtomic(buy(id, "j-b1", "j-x1", 1, 100, 0.1, ["j1"]), db);
+    // Revisión 1: fees acumuladas venue 0.5 (delta +0.4 sobre las 0.1 del fill).
+    const rev1 = { evidenceId: "feerev:j-b1:quote:0.50000000:0.40000000", cycleId: id, pair: PAIR, exchangeOrderId: "j-x1", adjustmentType: "late_fee" as const, feeAsset: "USD", amount: 0.4, source: "reconciler_cumulative_fee_revision" };
+    const r1 = await recordAccountingAdjustment(rev1, drizzle(pool));
+    expect(r1.applied).toBe(true);
+    const cap1 = (await cyc(id)).capital;
+    expect(cap1).toBeCloseTo(100.10 + 0.4, 2);
+    // Revisión 2 SOLAPADA: el venue reporta ahora acumulado 0.75 — el delta exacto
+    // +0.25 se aplica como ajuste independiente (nunca el acumulado entero).
+    const rev2 = { evidenceId: "feerev:j-b1:quote:0.75000000:0.25000000", cycleId: id, pair: PAIR, exchangeOrderId: "j-x1", adjustmentType: "late_fee" as const, feeAsset: "USD", amount: 0.25, source: "reconciler_cumulative_fee_revision" };
+    const r2 = await recordAccountingAdjustment(rev2, drizzle(pool));
+    expect(r2.applied).toBe(true);
+    expect((await cyc(id)).capital).toBeCloseTo(100.10 + 0.4 + 0.25, 2);
+    // Duplicado fuera de orden de la revisión 1 (llega tarde repetida): dedupe exacto,
+    // ni fila nueva ni recontabilización. Reporta applied porque ya está confirmada —
+    // el replay puede avanzar marcadores con exactitud sin efecto doble.
+    const dup = await recordAccountingAdjustment(rev1, drizzle(pool));
+    expect(dup.duplicate).toBe(true);
+    expect(dup.applied).toBe(true);
+    expect((await cyc(id)).capital).toBeCloseTo(100.10 + 0.65, 2);
+    expect((await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id}`)).rows[0].n).toBe(2);
+    // Evidencia contradictoria: mismo evidenceId con importe distinto → fallo cerrado, nada cambia.
+    await expect(recordAccountingAdjustment({ ...rev1, amount: 0.41 }, drizzle(pool))).rejects.toThrow(/IDCA_ADJUSTMENT_EVIDENCE_CONFLICT/);
+    expect((await cyc(id)).capital).toBeCloseTo(100.10 + 0.65, 2);
+    expect((await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id}`)).rows[0].n).toBe(2);
+  });
+
+  it("K) B2 confirmación concurrente: 5 conexiones confirman la misma conversión pendiente — exactamente una aplica, el agregado se mueve una vez", async () => {
+    const id = await seedCycle(); await seedIntent("k-b1", id, "buy");
+    await applyReconciledOutcomeAtomic(buy(id, "k-b1", "k-x1", 1, 100, 0.1, ["k1"]), db);
+    // Fee en asset distinto del quote/base sin conversión verificada → pending_conversion.
+    const pend = await recordAccountingAdjustment({ evidenceId: "k-fee-eur", cycleId: id, pair: PAIR, exchangeOrderId: "k-x1", adjustmentType: "late_fee" as const, feeAsset: "EUR", amount: 0.3, source: "venue" }, drizzle(pool));
+    expect(pend.evidenceStatus).toBe("pending_conversion");
+    expect(pend.applied).toBe(false);
+    const capBefore = (await cyc(id)).capital;
+    // 5 confirmaciones concurrentes con la MISMA conversión verificada.
+    const res = await settled(Array.from({ length: 5 }, () => confirmAdjustmentConversion({ adjustmentId: pend.adjustmentId, quoteAmountUsd: 0.33, conversionEvidence: { statementLine: 11 }, source: "venue_statement" }, drizzle(pool))));
+    expect(res.every(r => r.ok)).toBe(true);
+    expect(res.filter(r => r.value.applied).length).toBe(1);
+    expect(res.filter(r => r.value.duplicate).length).toBe(4);
+    // El ajuste se aplicó EXACTAMENTE una vez pese a la carrera.
+    expect((await cyc(id)).capital).toBeCloseTo(capBefore + 0.33, 2);
+    expect((await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id}`)).rows[0].n).toBe(1);
+    // Confirmación repetida posterior: duplicado sin efecto.
+    const again = await confirmAdjustmentConversion({ adjustmentId: pend.adjustmentId, quoteAmountUsd: 0.33, conversionEvidence: { statementLine: 11 }, source: "venue_statement" }, drizzle(pool));
+    expect(again.duplicate).toBe(true);
+    expect((await cyc(id)).capital).toBeCloseTo(capBefore + 0.33, 2);
   });
 });

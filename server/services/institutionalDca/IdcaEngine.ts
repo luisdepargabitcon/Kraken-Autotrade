@@ -2735,6 +2735,7 @@ async function checkEntry(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -2851,6 +2852,7 @@ async function checkEntry(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -2947,7 +2949,7 @@ async function checkEntry(
   });
   let liveEntryResult: { cycle: any; order: any; replayed: boolean } | null = null;
   const cycle = mode === "live"
-    ? (liveEntryResult = await repo.applyBuyFillAccounting(provisionalCycleId, cycleValues as any, { qtyDelta: netBaseQty, costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkEntry", mode, evidence: exchangeOrderId ?? undefined, orderData: buildEntryOrderData(provisionalCycleId) as any }), liveEntryResult!.cycle)
+    ? (liveEntryResult = await repo.applyBuyFillAccounting(provisionalCycleId, cycleValues as any, { qtyDelta: netBaseQty, costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkEntry", mode, evidence: exchangeOrderId ?? undefined, orderData: buildEntryOrderData(provisionalCycleId) as any, fillIds: venueFillIds }), liveEntryResult!.cycle)
     : await repo.createCycle(cycleValues as any);
 
 
@@ -3736,6 +3738,7 @@ async function checkSafetyBuy(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -3790,6 +3793,7 @@ async function checkSafetyBuy(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -3947,7 +3951,7 @@ async function checkSafetyBuy(
     tpTargetPrice: tpPrice.toFixed(8),
     tpBreakdownJson: tpBreakdownSafety,
     lastBuyAt: new Date(),
-  } as any, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkSafetyBuy(cycle.id) as any : undefined });
+  } as any, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkSafetyBuy(cycle.id) as any : undefined, fillIds: venueFillIds });
 
   // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
   const order = mode === "live" ? buyRes_checkSafetyBuy.order! : await repo.createOrder(buildOrderData_checkSafetyBuy(cycle.id) as any);
@@ -6583,6 +6587,7 @@ async function checkPlusActivation(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -6627,6 +6632,7 @@ async function checkPlusActivation(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -6645,7 +6651,7 @@ async function checkPlusActivation(
   const nextBuyPrice = nextDipPct ? avgFillPrice * (1 - nextDipPct / 100) : null;
 
   // ─── Crear ciclo SOLO después de fill confirmado ─────────────────
-  const plusCycle = await repo.createCycle({
+const { cycle: plusCycle } = await repo.createCycleWithInitialFill({
     pair,
     strategy: "institutional_dca_v1_plus",
     mode,
@@ -6670,11 +6676,9 @@ async function checkPlusActivation(
     tpBreakdownJson: tpBreakdown,
     cycleType: "plus",
     parentCycleId: mainCycle.id,
-  } as any);
+  } as any,
+  {
 
-  // Crear orden con valores EJECUTADOS
-  await repo.createOrder({
-    cycleId: plusCycle.id,
     pair,
     mode,
     orderType: "base_buy",
@@ -6708,7 +6712,8 @@ async function checkPlusActivation(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  });
+  } as any,
+  { fillIds: mode === "live" ? venueFillIds : [], accountingWriter: "IdcaEngine.checkPlusEntry" });
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -6873,6 +6878,7 @@ async function checkPlusSafetyBuy(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -6917,6 +6923,7 @@ async function checkPlusSafetyBuy(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -7013,7 +7020,7 @@ async function checkPlusSafetyBuy(
     tpTargetPrice: tpPrice.toFixed(8),
     tpBreakdownJson: tpBreakdownPlus,
     lastBuyAt: new Date(),
-  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkPlusSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkPlusSafetyBuy(plusCycle.id) as any : undefined });
+  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkPlusSafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkPlusSafetyBuy(plusCycle.id) as any : undefined, fillIds: venueFillIds });
 
   // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
   const plusSafetyOrder = mode === "live" ? buyRes_checkPlusSafetyBuy.order! : await repo.createOrder(buildOrderData_checkPlusSafetyBuy(plusCycle.id) as any);
@@ -7957,6 +7964,7 @@ async function executeRecoveryEntry(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -8001,6 +8009,7 @@ async function executeRecoveryEntry(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -8023,7 +8032,7 @@ async function executeRecoveryEntry(
   const nextBuyPrice = nextDipPct ? avgFillPrice * (1 - nextDipPct / 100) : null;
 
   // ─── Crear ciclo SOLO después de fill confirmado ─────────────────
-  const recoveryCycle = await repo.createCycle({
+const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({
     pair,
     strategy: "institutional_dca_v1_recovery",
     mode,
@@ -8045,11 +8054,9 @@ async function executeRecoveryEntry(
     currentPrice: currentPrice.toFixed(8),
     adaptiveSizeProfile: "defensive",
     startedAt: new Date(),
-  });
+  } as any,
+  {
 
-  // Crear orden con valores EJECUTADOS
-  await repo.createOrder({
-    cycleId: recoveryCycle.id,
     pair, mode,
     orderType: "base_buy",
     buyIndex: 1,
@@ -8082,7 +8089,8 @@ async function executeRecoveryEntry(
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  });
+  } as any,
+  { fillIds: mode === "live" ? venueFillIds : [], accountingWriter: "IdcaEngine.checkRecoveryEntry" });
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -8267,6 +8275,7 @@ async function checkRecoverySafetyBuy(
 
   // Fee tracking variables (default to executedQty for simulation)
   let netBaseQty = quantity;
+  let venueFillIds: string[] = [];
   let grossBaseQty = quantity;
   let feeAsset: string | null | undefined = null;
   let feeAmount: number | null | undefined = null;
@@ -8311,6 +8320,7 @@ async function checkRecoverySafetyBuy(
 
     // Fee tracking: usar netBaseQty si está disponible (fee en base asset)
     netBaseQty = execResult.netBaseQty ?? executedQty;
+    venueFillIds = execResult.fillIds ?? venueFillIds;
     grossBaseQty = execResult.grossBaseQty ?? executedQty;
     feeAsset = execResult.feeAsset ?? null;
     feeAmount = execResult.feeAmount ?? null;
@@ -8389,7 +8399,7 @@ async function checkRecoverySafetyBuy(
     tpTargetPct: tpPct.toFixed(2),
     tpTargetPrice: tpPrice.toFixed(8),
     lastBuyAt: new Date(),
-  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkRecoverySafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkRecoverySafetyBuy(recoveryCycle.id) as any : undefined });
+  }, { qtyDelta: (mode === "live" ? netBaseQty : executedQty), costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkRecoverySafetyBuy", mode, evidence: exchangeOrderId ?? undefined, orderData: mode === "live" ? buildOrderData_checkRecoverySafetyBuy(recoveryCycle.id) as any : undefined, fillIds: venueFillIds });
 
   // Order record: inserted atomically with the fill in live; simulation keeps the direct insert.
   if (mode !== "live") await repo.createOrder(buildOrderData_checkRecoverySafetyBuy(recoveryCycle.id) as any);

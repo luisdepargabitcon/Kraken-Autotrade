@@ -426,6 +426,7 @@ export async function reconcileIntent(
       clientOrderId: intent.clientOrderId,
       feeSource,
       terminal,
+      fillIds: newIds,
     }, accounting);
   }
 
@@ -444,6 +445,7 @@ export async function reconcileIntent(
       exchangeOrderId: intent.exchangeOrderId ?? order?.id ?? null,
       clientOrderId: intent.clientOrderId,
       feeSource,
+      fillIds: newIds,
     }, accounting);
   }
 
