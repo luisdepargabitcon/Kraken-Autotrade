@@ -1448,10 +1448,10 @@ export const institutionalDcaOrders = pgTable("institutional_dca_orders", {
   side: text("side").notNull(), // buy | sell
   price: decimal("price", { precision: 18, scale: 8 }).notNull(),
   quantity: decimal("quantity", { precision: 18, scale: 8 }).notNull(),
-  grossValueUsd: decimal("gross_value_usd", { precision: 18, scale: 8 }).notNull(),
-  feesUsd: decimal("fees_usd", { precision: 18, scale: 8 }).notNull().default("0"),
-  slippageUsd: decimal("slippage_usd", { precision: 18, scale: 8 }).notNull().default("0"),
-  netValueUsd: decimal("net_value_usd", { precision: 18, scale: 8 }).notNull(),
+  grossValueUsd: decimal("gross_value_usd", { precision: 24, scale: 8 }).notNull(),
+  feesUsd: decimal("fees_usd", { precision: 24, scale: 8 }).notNull().default("0"),
+  slippageUsd: decimal("slippage_usd", { precision: 24, scale: 8 }).notNull().default("0"),
+  netValueUsd: decimal("net_value_usd", { precision: 24, scale: 8 }).notNull(),
   triggerReason: text("trigger_reason"),
   entrySource: text("entry_source"), // new confirmed base buys only; null means undocumented
   humanReason: text("human_reason"),
@@ -1462,7 +1462,7 @@ export const institutionalDcaOrders = pgTable("institutional_dca_orders", {
   intendedQuantity: decimal("intended_quantity", { precision: 18, scale: 8 }),
   intendedUsd: decimal("intended_usd", { precision: 18, scale: 2 }),
   executedQuantity: decimal("executed_quantity", { precision: 18, scale: 8 }),
-  executedUsd: decimal("executed_usd", { precision: 18, scale: 8 }),
+  executedUsd: decimal("executed_usd", { precision: 24, scale: 8 }),
   avgFillPrice: decimal("avg_fill_price", { precision: 18, scale: 8 }),
   rawExchangeResponseJson: jsonb("raw_exchange_response_json"),
   voidedReason: text("voided_reason"),
