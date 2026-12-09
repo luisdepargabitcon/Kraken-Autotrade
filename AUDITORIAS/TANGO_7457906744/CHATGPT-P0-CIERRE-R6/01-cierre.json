@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "base": "f9dc72a3318444088627d4905ccdb4a15369c55e",
+  "description": "R6 narrow fixes A-C",
+  "files": [
+    {
+      "path": "server/services/exchanges/RevolutXService.ts",
+      "blob": "639390a1e26cfb326dd23a14b46d82aa0907926a",
+      "edits": [
+        {
+          "before": "export function readStrictFillFee(raw: any):",
+          "after": "/** No timestamp/price substitute in strict financial evidence. */\nexport function readStrictVenueFillId(...values: unknown[]): string {\n  for (const v of values) {\n    if (typeof v === \"string\" && v.length && v === v.trim() && !v.startsWith(\"manualreg:\")) return v;\n  }\n  throw new Error(\"REVOLUTX_STRICT_FILL_IDENTITY_MISSING\");\n}\nfunction readStrictVenueNumber(v: unknown): number {\n  if (typeof v !== \"number\" && (typeof v !== \"string\" || !v.trim())) return NaN;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : NaN;\n}\nexport function readStrictFillFee(raw: any):",
+          "count": 1
+        },
+        {
+          "before": "    filledSize?: number;\n    executedValue?: number;",
+          "after": "    filledSize?: number;\n    filledSizeEvidence?: \"venue_total\" | \"derived_or_missing\";\n    orderIdEvidence?: \"venue_id\" | \"request_fallback\";\n    executedValue?: number;",
+          "count": 1
+        },
+        {
+          "before": "      let filledSize = parseNum(\n        orderData.filled_size ??\n          orderData.executed_size ??\n          orderData.filled_quantity ??\n          orderData.filled_qty ??\n          orderData.quantity_filled ??\n          orderData.filledSize ??\n          orderData.executedSize\n      );",
+          "after": "      const rawFilledSize = orderData.filled_size ??\n          orderData.executed_size ??\n          orderData.filled_quantity ??\n          orderData.filled_qty ??\n          orderData.quantity_filled ??\n          orderData.filledSize ??\n          orderData.executedSize;\n      const explicitFilledSize = readStrictVenueNumber(rawFilledSize);\n      let filledSize = parseNum(rawFilledSize);",
+          "count": 1
+        },
+        {
+          "before": "      return {\n        id: orderData.venue_order_id || orderData.id || orderData.order_id || orderId,",
+          "after": "      const venueOrderId = orderData.venue_order_id || orderData.id || orderData.order_id;\n      return {\n        id: venueOrderId || orderId,\n        orderIdEvidence: typeof venueOrderId === \"string\" && venueOrderId.length > 0 && venueOrderId === venueOrderId.trim() ? \"venue_id\" : \"request_fallback\",\n        filledSizeEvidence: explicitFilledSize > 0 && explicitFilledSize === filledSize ? \"venue_total\" : \"derived_or_missing\",",
+          "count": 1
+        },
+        {
+          "before": "fill_id: f.id || f.fill_id || f.trade_id || `${f.created_at}-${f.price}`,",
+          "after": "fill_id: params?.strict ? readStrictVenueFillId(f.id, f.fill_id, f.trade_id) : (f.id || f.fill_id || f.trade_id || `${f.created_at}-${f.price}`),",
+          "count": 1
+        },
+        {
+          "before": "fill_id: t?.tid || t?.id || t?.trade_id || t?.txid || `${createdAtIso}-${t?.p ?? t?.price ?? ''}`,",
+          "after": "fill_id: params?.strict ? readStrictVenueFillId(t?.tid, t?.id, t?.trade_id, t?.txid) : (t?.tid || t?.id || t?.trade_id || t?.txid || `${createdAtIso}-${t?.p ?? t?.price ?? ''}`),",
+          "count": 1
+        },
+        {
+          "before": "          price: parseFloat(f.price || '0'),\n          quantity: parseFloat(f.quantity || f.amount || f.size || '0'),",
+          "after": "          price: params?.strict ? readStrictVenueNumber(f.price) : parseFloat(f.price || '0'),\n          quantity: params?.strict ? readStrictVenueNumber(f.quantity ?? f.amount ?? f.size) : parseFloat(f.quantity || f.amount || f.size || '0'),",
+          "count": 1
+        },
+        {
+          "before": "            price: parseFloat(t?.p ?? t?.price ?? '0'),\n            quantity: parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),",
+          "after": "            price: params?.strict ? readStrictVenueNumber(t?.p ?? t?.price) : parseFloat(t?.p ?? t?.price ?? '0'),\n            quantity: params?.strict ? readStrictVenueNumber(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol) : parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaRepository.ts",
+      "blob": "883a2b1a7a21f37a09bf14d7959023f2be356886",
+      "edits": [
+        {
+          "before": "import { db } from \"../../db\";",
+          "after": "import { db } from \"../../db\";\nimport { normalizeVerifiedIds } from \"./IdcaP0VerifiedEvidence\";\nimport { verifyManualVenueEvidence, assertManualDeltaMatches, mergeManualReasons, isManualRevolutRegistration, type ManualVenueEvidence } from \"./IdcaP0ManualEvidence\";",
+          "count": 1
+        },
+        {
+          "before": "      reconciliationBlockedReason:`manual_registration_unverified:${order.id}`,",
+          "after": "      reconciliationBlockedReason:mergeManualReasons(cycle.reconciliationBlockedReason,cycle.reconciliationStatus,`manual_registration_unverified:${order.id}`),\n      ...((data as any).rawExchangeResponseJson?.continueAutomaticManagement === false ? {isManualCycle:true,managedBy:\"manual\"} : {}),",
+          "count": 1
+        },
+        {
+          "before": "    exchangeOrderId: string;\n    feeAsset?: string;\n    feeAmount?: number;\n  },\n  opts: { accountingWriter?: string; dbInstance?: any } = {},",
+          "after": "    exchangeOrderId: string;\n    venueEvidence?: ManualVenueEvidence;\n    feeAsset?: string;\n    feeAmount?: number;\n  },\n  opts: { accountingWriter?: string; dbInstance?: any } = {},",
+          "count": 1
+        },
+        {
+          "before": "  const ids = normalizeDeltaFillIds({ fillIds: verification.fillIds });\n  if (ids.length === 0) throw new Error(\"IDCA_FILL_IDENTITY_REQUIRED: manual buy promotion without exact venue fill ids\");\n  for (const fid of ids) {\n    if (fid.startsWith(\"manualreg:\")) throw new Error(\"IDCA_FILL_IDENTITY_SYNTHETIC: registration identity is not venue evidence\");\n  }\n  if (!(verification.netQty > 0) || !(verification.costUsd > 0)) throw new Error(\"IDCA_ACCOUNTING_INVALID_FILL_DELTA\");",
+          "after": "  if (verification.fillIds?.some(fid=>typeof fid===\"string\" && fid.startsWith(\"manualreg:\")))\n    throw new Error(\"IDCA_FILL_IDENTITY_SYNTHETIC: registration identity is not venue evidence\");\n  const ids=normalizeVerifiedIds(verification.fillIds);\n  if(!verification.venueEvidence) throw new Error(\"IDCA_MANUAL_ORDER_EVIDENCE_INCOMPLETE\");",
+          "count": 1
+        },
+        {
+          "before": "    if (!current || String(current.mode).toLowerCase() !== \"live\") throw new Error(\"IDCA_MANUAL_REGISTRATION_SCOPE_INVALID\");\n    const orow = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE id=${orderId} FOR UPDATE`)).rows?.[0];\n    if (!orow || Number(orow.cycle_id) !== cycleId) throw new Error(\"IDCA_MANUAL_REGISTRATION_SCOPE_INVALID\");",
+          "after": "    if (!current || String(current.mode).toLowerCase() !== \"live\" || current.status === \"closed\") throw new Error(\"IDCA_MANUAL_REGISTRATION_SCOPE_INVALID\");\n    const orow = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE id=${orderId} FOR UPDATE`)).rows?.[0];\n    if (!orow || Number(orow.cycle_id) !== cycleId || orow.mode!==\"live\" || orow.pair!==current.pair ||\n        orow.side!==\"buy\" || orow.order_type!==\"manual_buy\" || !verification.exchangeOrderId ||\n        orow.exchange_order_id!==verification.exchangeOrderId) throw new Error(\"IDCA_MANUAL_REGISTRATION_SCOPE_INVALID\");",
+          "count": 1
+        },
+        {
+          "before": "    // Replay exacto: la orden ya quedó promovida con el mismo conjunto de ids.\n    const priorIds = orow.fill_ids_json ? JSON.parse(orow.fill_ids_json) : [];",
+          "after": "    if(!isManualRevolutRegistration(response.exchange)) throw new Error(\"IDCA_MANUAL_REGISTRATION_EXCHANGE_UNVERIFIED\");\n    const declared = orow.execution_status===\"filled\" ? response.originalRegistration?.quantity : orow.quantity;\n    const verified=verifyManualVenueEvidence(current.pair,verification.exchangeOrderId,declared,verification.venueEvidence!);\n    assertManualDeltaMatches(verified,verification);\n    // Replay must match the immutable evidence and persisted amounts.\n    const priorIds = orow.fill_ids_json ? JSON.parse(orow.fill_ids_json) : [];",
+          "count": 1
+        },
+        {
+          "before": "      if (sameSet) {\n        return { promoted: false, replayed: true, cycle: current, order: orow as any };\n      }",
+          "after": "      const exactAmounts = [\n        [orow.quantity,verified.grossQty],[orow.executed_quantity,verified.grossQty],\n        [orow.gross_base_qty,verified.grossQty],[orow.net_base_qty,verified.netQty],\n        [orow.gross_value_usd,verified.grossUsd],[orow.net_value_usd,verified.costUsd],\n        [orow.executed_usd,verified.costUsd],[orow.fees_usd,verified.feesUsd],\n        [orow.price,verified.avgPrice],[orow.avg_fill_price,verified.avgPrice],\n      ].every(([a,b])=>a!=null && Number(a).toFixed(8)===Number(b).toFixed(8));\n      if (sameSet && exactAmounts && response.evidenceKind===\"venue_verified_manual_buy\") {\n        return { promoted: false, replayed: true, cycle: current, order: orow as any };\n      }",
+          "count": 1
+        },
+        {
+          "before": "    // Limpieza de incertidumbre SOLO si no queda NINGÚN otro registro manual\n    // pendiente en el ciclo — promover uno jamás absuelve a los demás.\n    const othersPending = (await tx.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders\n      WHERE cycle_id=${cycleId} AND id<>${orderId} AND order_type='manual_buy'\n      AND execution_status='execution_unknown_pending_reconciliation'`)).rows?.[0]?.n ?? 1;\n    const blockedByThis = String((current as any).reconciliationBlockedReason ?? \"\") === `manual_registration_unverified:${orderId}`;",
+          "after": "    const ownReason=`manual_registration_unverified:${orderId}`;\n    const oldReasons=String(current.reconciliationBlockedReason ?? \"\").split(\"; \").filter(Boolean);\n    const remainingReasons=oldReasons.filter(r=>r!==ownReason);",
+          "count": 1
+        },
+        {
+          "before": "      lastBuyAt: new Date(),\n      updatedAt: new Date(),\n    };\n    if (blockedByThis && Number(othersPending) === 0) {\n      patch.reconciliationStatus = \"reconciled\";\n      patch.reconciliationBlockedReason = null;\n    }",
+          "after": "      lastBuyAt: new Date(),\n      updatedAt: new Date(),\n      ...(response.continueAutomaticManagement===false?{isManualCycle:true,managedBy:\"manual\"}:{}),\n    };\n    // Preserve the established manual-buy management contract.\n    const tpPct=Number(current.tpTargetPct??0),nextPct=Number(current.nextBuyLevelPct??0);\n    if(tpPct>0)patch.tpTargetPrice=(avg*(1+tpPct/100)).toFixed(8);\n    if(nextPct>0)patch.nextBuyPrice=(avg*(1-nextPct/100)).toFixed(8);",
+          "count": 1
+        },
+        {
+          "before": "    const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();\n    // La fila promovida",
+          "after": "    // La fila promovida",
+          "count": 1
+        },
+        {
+          "before": "      fee_source='venue',\n      avg_fill_price=",
+          "after": "      fee_source='exchange_api',\n      fee_asset=NULL,\n      fee_amount=NULL,\n      avg_fill_price=",
+          "count": 1
+        },
+        {
+          "before": "avgPrice: verification.avgPrice } })}",
+          "after": "avgPrice: verification.avgPrice, venueEvidence: {order:verification.venueEvidence!.order, fills:verification.venueEvidence!.fills.filter(f=>f?.order_id===verification.exchangeOrderId)} } })}",
+          "count": 1
+        },
+        {
+          "before": "      WHERE id=${orderId}`);\n    await tx.insert(institutionalDcaEvents).values({\n      cycleId, pair: current.pair, mode: \"live\", eventType: \"manual_buy_verified\",",
+          "after": "      WHERE id=${orderId}`);\n    const allOrders=(await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId} ORDER BY executed_at,id`)).rows??[];\n    const adjustments=await loadCanonicalAdjustments(tx,cycleId);\n    // Remove only resolved manual markers. A previously derived execution\n    // pending marker for this exact row is also owned by this registration.\n    const retained=remainingReasons.filter(r=>r!==`execution_pending_evidence:${orderId}:execution_unknown_pending_reconciliation`);\n    const candidate={...current,...patch,reconciliationBlockedReason:retained.join(\"; \")||null,\n      reconciliationStatus:oldReasons.includes(ownReason)&&!retained.length?\"reconciled\":current.reconciliationStatus};\n    const certainty=resolveCycleAccountingCertainty(candidate,allOrders,adjustments);\n    const reasons=[...new Set([...retained,...certainty.reasons])];\n    if(reasons.length){\n      patch.reconciliationStatus=\"accounting_uncertain\";patch.reconciliationBlockedReason=reasons.join(\"; \");\n    }else if(oldReasons.includes(ownReason)){\n      patch.reconciliationStatus=\"reconciled\";patch.reconciliationBlockedReason=null;\n    }\n    const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();\n    await tx.insert(institutionalDcaEvents).values({\n      cycleId, pair: current.pair, mode: \"live\", eventType: \"manual_buy_verified\",",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaManualBuyVerification.ts",
+      "blob": "c575d83630402f859fb550909483755e127a4baa",
+      "edits": [
+        {
+          "before": "/**\n * TANGO — verificación posterior de compras manuales pendientes, compatible\n * con la evidencia REAL de Revolut X. Reglas inviolables:\n *  - Un registro sin externalOrderId NO es verificable: permanece pendiente\n *    salvo acción humana; ninguna coincidencia de importes lo promueve.\n *  - La verificación exige evidencia venue auténtica vinculada por el PROPIO\n *    externalOrderId: la orden debe ser TERMINAL en el venue y cada fill debe\n *    pertenecer a esa orden (order_id exacto), al par registrado (symbol\n *    normalizado BTC-USD/BTC/USD) y al lado buy, con fill_id auténtico y fee\n *    con evidencia venue_amount.\n *  - La agregación contable se delega a IdcaP0VerifiedEvidence — UNA sola\n *    implementación de la verdad contable, compartida con el reconciliador.\n *  - Jamás se promueve por coincidencia de importe con fills de otra orden.\n *  - La promoción delega en el writer atómico del repositorio, que reclama los\n *    fill ids en el ámbito compartido: duplicación imposible, replay no-op.\n */\nimport { sql } from \"drizzle-orm\";\nimport { db } from \"../../db\";\nimport { promoteVerifiedManualBuy } from \"./IdcaRepository\";\nimport { summarizeVerifiedBuyFills } from \"./IdcaP0VerifiedEvidence\";\n\nexport interface ManualVerificationVenuePort {\n  getFills: (params: { orderId: string; symbol?: string; limit?: number; strict?: boolean }) => Promise<any[]>;\n  getOrder?: (id: string) => Promise<any>;\n}\n\nexport interface ManualVerificationSummary {\n  scanned: number;\n  promoted: number[];\n  stillPending: number[];\n  unverifiable: number[];\n  errors: Array<{ orderId: number; error: string }>;\n}\n\nfunction num(x: unknown): number {\n  const n = Number(x);\n  return Number.isFinite(n) ? n : 0;\n}\n\n/** Tolerancia relativa entre lo registrado por el usuario y la evidencia venue.\n * La evidencia venue es la verdad contable; si difiere más de esto, el registro\n * es incorrecto y permanece pendiente — jamás se corrige solo. */\nconst QTY_TOLERANCE_REL = 0.001; // 0.1%\n\n/** Estados de orden terminal en el venue: solo una orden cerrada es evidencia\n * completa. Una orden aún viva puede recibir más fills — verificarla ahora\n * contabilizaría una evidencia incompleta. */\nconst TERMINAL_ORDER_STATUSES = new Set([\"FILLED\", \"CANCELED\", \"CANCELLED\", \"EXPIRED\", \"REJECTED\"]);\n\nfunction normalizeSymbol(s: unknown): string {\n  return String(s ?? \"\").toUpperCase().replace(\"-\", \"/\");\n}\n\nexport async function verifyPendingManualBuys(\n  venue: ManualVerificationVenuePort,\n  opts: { cycleId?: number; dbInstance?: any } = {},\n): Promise<ManualVerificationSummary> {\n  const dbi = opts.dbInstance ?? db;\n  const summary: ManualVerificationSummary = { scanned: 0, promoted: [], stillPending: [], unverifiable: [], errors: [] };\n  const rows = (await dbi.execute(sql`SELECT id, cycle_id, pair, quantity, price, exchange_order_id, raw_exchange_response_json\n    FROM institutional_dca_orders\n    WHERE execution_status='execution_unknown_pending_reconciliation'\n      AND order_type='manual_buy'\n      AND side='buy'\n      ${opts.cycleId != null ? sql`AND cycle_id=${opts.cycleId}` : sql``}`)).rows ?? [];\n  for (const row of rows as any[]) {\n    summary.scanned++;\n    const orderId = Number(row.id);\n    try {\n      const externalOrderId = row.exchange_order_id != null ? String(row.exchange_order_id).trim() : \"\";\n      if (!externalOrderId) {\n        // Sin identidad de orden venue no existe nada que verificar — pendiente perpetuo.\n        summary.unverifiable.push(orderId);\n        continue;\n      }\n      // ── Terminalidad: la orden venue debe estar cerrada. Una orden viva aún\n      // puede ejecutarse más — la evidencia sería incompleta por construcción.\n      if (venue.getOrder) {\n        let order: any = null;\n        try { order = await venue.getOrder(externalOrderId); } catch { order = null; }\n        if (!order) {\n          summary.stillPending.push(orderId);\n          continue;\n        }\n        const status = String(order.status ?? \"\").toUpperCase();\n        if (!TERMINAL_ORDER_STATUSES.has(status)) {\n          summary.stillPending.push(orderId);\n          continue;\n        }\n      }\n      let fills: any[];\n      try {\n        fills = await venue.getFills({ orderId: externalOrderId, symbol: row.pair, limit: 100, strict: true });\n      } catch {\n        fills = [];\n      }\n      const pairNorm = normalizeSymbol(row.pair);\n      // ── Compatibilidad real Revolut X: fill_id (no id), order_id exacto,\n      // símbolo del par y lado buy exigidos en CADA fill. Las fills que no\n      // vinculan con esta orden/par/lado jamás se agregan.\n      const linked = (fills ?? []).filter((f) => {\n        const fid = String(f?.fill_id ?? \"\").trim();\n        if (!fid || fid.startsWith(\"manualreg:\")) return false;\n        if (String(f?.order_id ?? \"\") !== externalOrderId) return false;\n        if (normalizeSymbol(f?.symbol) !== pairNorm) return false;\n        if (String(f?.side ?? \"\").toLowerCase() !== \"buy\") return false;\n        return true;\n      });\n      if (linked.length === 0) {\n        summary.stillPending.push(orderId);\n        continue;\n      }\n      // ── Normalización a la forma de evidencia pura compartida. Una sola fill\n      // sin evidencia de fee invalida el conjunto completo.\n      const entries = linked.map((f) => ({\n        id: String(f.fill_id).trim(),\n        qty: num(f.quantity),\n        price: num(f.price),\n        fee: Number.isFinite(num(f.fee)) ? num(f.fee) : NaN,\n        feeAsset: typeof f.fee_asset === \"string\" ? f.fee_asset.toUpperCase() : undefined,\n        feeEvidence: f.fee_evidence ?? \"missing\",\n      }));\n      let delta;\n      try {\n        delta = summarizeVerifiedBuyFills(pairNorm, entries, entries.map((e) => e.id));\n      } catch {\n        // Evidencia incompleta/incoherente según el contrato puro — pendiente.\n        summary.stillPending.push(orderId);\n        continue;\n      }\n      // ── Coherencia con lo registrado: la cantidad bruta venue debe reproducir\n      // la cantidad declarada dentro de tolerancia estricta. La vinculación es\n      // el order id — una coincidencia de importe sin ella nunca es suficiente.\n      const declaredQty = num(row.quantity);\n      const qtyDrift = declaredQty > 0 ? Math.abs(delta.grossQty - declaredQty) / declaredQty : 1;\n      if (qtyDrift > QTY_TOLERANCE_REL) {\n        summary.stillPending.push(orderId);\n        continue;\n      }\n      const result = await promoteVerifiedManualBuy(Number(row.cycle_id), orderId, {\n        fillIds: delta.fillIds,\n        grossQty: delta.grossQty,\n        netQty: delta.netQty,\n        grossUsd: delta.grossUsd,\n        costUsd: delta.costUsd,\n        feesUsd: delta.feesUsd,\n        avgPrice: delta.avgPrice,\n        exchangeOrderId: externalOrderId,\n      }, { dbInstance: dbi });\n      if (result.promoted) summary.promoted.push(orderId);\n      else summary.stillPending.push(orderId);\n    } catch (e: any) {\n      summary.errors.push({ orderId, error: String(e?.message ?? e) });\n    }\n  }\n  return summary;\n}\n",
+          "after": "/** Manual registration verification: read-only venue evidence, then one\n * transactional repository promotion. No order placement or amount matching. */\nimport { sql } from \"drizzle-orm\";\nimport { db } from \"../../db\";\nimport { promoteVerifiedManualBuy } from \"./IdcaRepository\";\nimport { verifyManualVenueEvidence, isManualRevolutRegistration } from \"./IdcaP0ManualEvidence\";\nexport interface ManualVerificationVenuePort {\n  getFills: (params: { orderId: string; symbol?: string; limit?: number; strict?: boolean }) => Promise<any[]>;\n  getOrder: (id: string) => Promise<any>;\n}\nexport interface ManualVerificationSummary {\n  scanned: number;\n  promoted: number[];\n  stillPending: number[];\n  unverifiable: number[];\n  errors: Array<{ orderId: number; error: string }>;\n}\nexport async function verifyPendingManualBuys(\n  venue: ManualVerificationVenuePort,\n  opts: { cycleId?: number; dbInstance?: any } = {},\n): Promise<ManualVerificationSummary> {\n  const dbi=opts.dbInstance ?? db;\n  const summary: ManualVerificationSummary={scanned:0,promoted:[],stillPending:[],unverifiable:[],errors:[]};\n  const rows=(await dbi.execute(sql`SELECT id,cycle_id,pair,quantity,exchange_order_id,raw_exchange_response_json\n    FROM institutional_dca_orders WHERE mode='live' AND execution_status='execution_unknown_pending_reconciliation'\n    AND order_type='manual_buy' AND side='buy'\n    ${opts.cycleId != null ? sql`AND cycle_id=${opts.cycleId}` : sql``} ORDER BY id`)).rows ?? [];\n  for(const row of rows as any[]){\n    summary.scanned++;\n    const orderId=Number(row.id);\n    try {\n      const ext=row.exchange_order_id;\n      const raw=typeof row.raw_exchange_response_json===\"string\" ? JSON.parse(row.raw_exchange_response_json) : row.raw_exchange_response_json;\n      if(typeof ext!==\"string\" || !ext || ext!==ext.trim() || !isManualRevolutRegistration(raw?.exchange)){\n        summary.unverifiable.push(orderId);continue;\n      }\n      if(typeof venue.getOrder!==\"function\"){summary.stillPending.push(orderId);continue;}\n      let venueEvidence,delta;\n      try{\n        const order=await venue.getOrder(ext);\n        const fills=await venue.getFills({orderId:ext,symbol:row.pair,limit:100,strict:true});\n        venueEvidence={order,fills};\n        delta=verifyManualVenueEvidence(row.pair,ext,row.quantity,venueEvidence);\n      }catch{summary.stillPending.push(orderId);continue;}\n      const result=await promoteVerifiedManualBuy(Number(row.cycle_id),orderId,\n        {...delta,exchangeOrderId:ext,venueEvidence},{dbInstance:dbi});\n      if(result.promoted)summary.promoted.push(orderId);\n      else if(!result.replayed)summary.stillPending.push(orderId);\n    }catch(e:any){summary.errors.push({orderId,error:String(e?.message??e)});}\n  }\n  return summary;\n}\n",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "newFiles": [
+    {
+      "path": "server/services/institutionalDca/IdcaP0ManualEvidence.ts",
+      "content": "import { normalizeVerifiedIds, summarizeVerifiedBuyFills, type VerifiedBuyDelta } from \"./IdcaP0VerifiedEvidence\";\n\nexport function strictEvidenceNumber(value: unknown): number {\n  if (typeof value !== \"number\" && (typeof value !== \"string\" || !value.trim())) return NaN;\n  const n = Number(value);\n  return Number.isFinite(n) ? n : NaN;\n}\nexport function normalizeManualPair(value: unknown): string {\n  return typeof value === \"string\" ? value.toUpperCase().replace(\"-\", \"/\") : \"\";\n}\nexport function isManualRevolutRegistration(value: unknown): boolean {\n  return typeof value === \"string\" && [\"revolut_x\",\"revolutx\"].includes(value.toLowerCase());\n}\nconst terminal = new Set([\"FILLED\",\"CANCELED\",\"CANCELLED\",\"EXPIRED\",\"REJECTED\"]);\nexport const MANUAL_QTY_DECLARATION_TOLERANCE = 0.001;\nexport type ManualVenueEvidence = { order: any; fills: readonly any[] };\n/** Recompute from the original authenticated read-port response; the writer\n * calls this again under cycle/order locks. No aggregate-only authorization. */\nexport function verifyManualVenueEvidence(pair: string, externalId: string, declaredQty: unknown,\n    evidence: ManualVenueEvidence): VerifiedBuyDelta {\n  const order = evidence?.order;\n  const norm = normalizeManualPair(pair);\n  const total = strictEvidenceNumber(order?.filledSize);\n  if (typeof externalId !== \"string\" || !externalId || externalId !== externalId.trim() ||\n      order?.id !== externalId || order?.orderIdEvidence !== \"venue_id\" ||\n      order?.filledSizeEvidence !== \"venue_total\" ||\n      normalizeManualPair(order?.symbol) !== norm ||\n      String(order?.side ?? \"\").toLowerCase() !== \"buy\" ||\n      !terminal.has(String(order?.status ?? \"\").toUpperCase()) || !(total > 0) || !Number.isFinite(total)) {\n    throw new Error(\"IDCA_MANUAL_ORDER_EVIDENCE_INCOMPLETE\");\n  }\n  if (!Array.isArray(evidence.fills)) throw new Error(\"IDCA_MANUAL_FILL_EVIDENCE_INCOMPLETE\");\n  const linked = evidence.fills.filter(f => f?.order_id === externalId);\n  if (!linked.length) throw new Error(\"IDCA_MANUAL_FILL_EVIDENCE_INCOMPLETE\");\n  const entries = linked.map(f => {\n    if (normalizeManualPair(f.symbol) !== norm || String(f.side ?? \"\").toLowerCase() !== \"buy\")\n      throw new Error(\"IDCA_MANUAL_FILL_SCOPE_CONFLICT\");\n    return { id:f.fill_id, qty:strictEvidenceNumber(f.quantity), price:strictEvidenceNumber(f.price),\n      fee:strictEvidenceNumber(f.fee), feeAsset:f.fee_asset, feeEvidence:f.fee_evidence };\n  });\n  const ids = normalizeVerifiedIds(entries.map(f => f.id));\n  const delta = summarizeVerifiedBuyFills(norm, entries, ids);\n  if (Math.abs(delta.grossQty-total) > Math.max(5e-9, Number.EPSILON*Math.abs(total)*8))\n    throw new Error(\"IDCA_MANUAL_FILL_TOTAL_MISMATCH\");\n  const declared = strictEvidenceNumber(declaredQty);\n  if (!(declared > 0) || Math.abs(delta.grossQty-declared)/declared > MANUAL_QTY_DECLARATION_TOLERANCE)\n    throw new Error(\"IDCA_MANUAL_DECLARATION_MISMATCH\");\n  return delta;\n}\nexport function assertManualDeltaMatches(actual: VerifiedBuyDelta, supplied: any): void {\n  const ids = normalizeVerifiedIds(supplied.fillIds);\n  if (JSON.stringify(ids) !== JSON.stringify(actual.fillIds)) throw new Error(\"IDCA_MANUAL_DELTA_ID_CONFLICT\");\n  for (const k of [\"grossQty\",\"netQty\",\"grossUsd\",\"costUsd\",\"feesUsd\",\"avgPrice\"] as const) {\n    const n = supplied[k];\n    if (typeof n !== \"number\" || !Number.isFinite(n) || n !== actual[k])\n      throw new Error(\"IDCA_MANUAL_DELTA_AMOUNT_CONFLICT:\"+k);\n  }\n}\nexport function mergeManualReasons(existing: unknown, status: unknown, added: string): string {\n  const prior = String(existing ?? \"\").split(\"; \").filter(Boolean);\n  if (!prior.length && status === \"accounting_uncertain\") prior.push(\"cycle_marked_accounting_uncertain\");\n  return [...new Set([...prior,added])].join(\"; \");\n}\n"
+    }
+  ]
+}
