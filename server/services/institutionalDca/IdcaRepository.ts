@@ -1133,6 +1133,111 @@ export async function recordUnverifiedManualBuy(
   });
 }
 
+/**
+ * TANGO certificación final — promoción de un registro manual pendiente tras
+ * verificación venue REAL. La promoción:
+ *  - exige ids de fill auténticos del venue (jamás identidades sintéticas ni
+ *    prefijo manualreg:), reclamados en el mismo ámbito compartido de locks que
+ *    el resto de escritores unificados — duplicación imposible;
+ *  - actualiza la MISMA fila de orden pendiente (nunca inserta una segunda);
+ *  - aplica el delta contable verificado exactamente una vez; un replay con los
+ *    mismos ids es no-op, con ids distintos es conflicto explícito;
+ *  - solo limpia la incertidumbre del ciclo si era exclusivamente de este registro.
+ */
+export async function promoteVerifiedManualBuy(
+  cycleId: number,
+  orderId: number,
+  verification: {
+    fillIds: string[];
+    grossQty: number;
+    netQty: number;
+    costUsd: number;
+    feesUsd: number;
+    avgPrice: number;
+    exchangeOrderId: string;
+    feeAsset?: string;
+    feeAmount?: number;
+  },
+  opts: { accountingWriter?: string; dbInstance?: any } = {},
+): Promise<{ promoted: boolean; replayed: boolean; cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder }> {
+  const dbi = opts.dbInstance ?? db;
+  const writer = opts.accountingWriter ?? "IdcaManualBuyVerification";
+  const ids = normalizeDeltaFillIds({ fillIds: verification.fillIds });
+  if (ids.length === 0) throw new Error("IDCA_FILL_IDENTITY_REQUIRED: manual buy promotion without exact venue fill ids");
+  for (const fid of ids) {
+    if (fid.startsWith("manualreg:")) throw new Error("IDCA_FILL_IDENTITY_SYNTHETIC: registration identity is not venue evidence");
+  }
+  if (!(verification.netQty > 0) || !(verification.costUsd > 0)) throw new Error("IDCA_ACCOUNTING_INVALID_FILL_DELTA");
+  return dbi.transaction(async (tx: any) => {
+    const [current] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id, cycleId)).for("update");
+    if (!current || String(current.mode).toLowerCase() !== "live") throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
+    const orow = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE id=${orderId} FOR UPDATE`)).rows?.[0];
+    if (!orow || Number(orow.cycle_id) !== cycleId) throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
+    const response = typeof orow.raw_exchange_response_json === "string" ? JSON.parse(orow.raw_exchange_response_json) : (orow.raw_exchange_response_json ?? {});
+    // Replay exacto: la orden ya quedó promovida con el mismo conjunto de ids.
+    const priorIds = orow.fill_ids_json ? JSON.parse(orow.fill_ids_json) : [];
+    if (orow.execution_status === "filled" && priorIds.length > 0) {
+      const sameSet = priorIds.length === ids.length && priorIds.every((x: string) => ids.includes(x));
+      if (sameSet) {
+        return { promoted: false, replayed: true, cycle: current, order: orow as any };
+      }
+      throw new Error("IDCA_FILL_CONFLICT: manual order already promoted with a different fill id set");
+    }
+    if (orow.execution_status !== "execution_unknown_pending_reconciliation") {
+      throw new Error("IDCA_MANUAL_REGISTRATION_NOT_PENDING");
+    }
+    if (String(response.evidenceKind ?? "") !== "manual_registration_unverified" && String(response.evidenceKind ?? "") !== "venue_verifiable_registration") {
+      throw new Error("IDCA_MANUAL_REGISTRATION_NOT_PENDING");
+    }
+    // Reclama los fills auténticos en el ámbito compartido — conflicto = otro writer los tiene.
+    await assertFillIdsUniqueInRepoTx(tx, ids, writer);
+    // Delta contable verificado sobre la fila fresca bloqueada — misma aritmética
+    // que el writer de compras unificado.
+    const qty = Number(current.totalQuantity ?? 0) + verification.netQty;
+    const capital = Number(current.capitalUsedUsd ?? 0) + verification.costUsd;
+    const costBasis = Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) + verification.costUsd;
+    const avg = qty > 1e-8 ? capital / qty : 0;
+    const buyCount = Number(current.buyCount ?? 0) + 1;
+    // Limpieza de incertidumbre SOLO si era exclusivamente de este registro.
+    const blockedByThis = String((current as any).reconciliationBlockedReason ?? "") === `manual_registration_unverified:${orderId}`;
+    const patch: Record<string, any> = {
+      totalQuantity: qty.toFixed(8),
+      capitalUsedUsd: capital.toFixed(8),
+      totalCostBasisUsd: costBasis.toFixed(8),
+      avgEntryPrice: avg.toFixed(8),
+      buyCount,
+      lastBuyAt: new Date(),
+      updatedAt: new Date(),
+    };
+    if (blockedByThis) {
+      patch.reconciliationStatus = "reconciled";
+      patch.reconciliationBlockedReason = null;
+    }
+    const merged = { ...current, ...patch };
+    assertAccountingInvariants(merged, writer);
+    const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();
+    await tx.execute(sql`UPDATE institutional_dca_orders SET
+      execution_status='filled',
+      executed_quantity=${verification.netQty.toFixed(8)},
+      executed_usd=${verification.costUsd.toFixed(8)},
+      gross_base_qty=${verification.grossQty.toFixed(8)},
+      net_base_qty=${verification.netQty.toFixed(8)},
+      fees_usd=${verification.feesUsd.toFixed(8)},
+      avg_fill_price=${verification.avgPrice.toFixed(8)},
+      fill_ids_json=${JSON.stringify(ids)},
+      accounting_writer=${writer},
+      raw_exchange_response_json=${JSON.stringify({ ...response, evidenceKind: "venue_verified_manual_buy", verifiedAt: new Date().toISOString() })}
+      WHERE id=${orderId}`);
+    await tx.insert(institutionalDcaEvents).values({
+      cycleId, pair: current.pair, mode: "live", eventType: "manual_buy_verified", severity: "info",
+      message: "Registro manual verificado contra evidencia venue auténtica y aplicado exactamente una vez.",
+      payloadJson: { orderId, fillIds: ids, exchangeOrderId: verification.exchangeOrderId },
+    } as any);
+    const finalOrder = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE id=${orderId}`)).rows?.[0];
+    return { promoted: true, replayed: false, cycle: updated, order: finalOrder as any };
+  });
+}
+
 /** Reserve a child cycle before any venue submission. Same-parent
  * concurrent provisional requests serialize and reuse the durable owner. */
 export async function reserveProvisionalChildCycle(data: InsertInstitutionalDcaCycle): Promise<{cycle:InstitutionalDcaCycle;created:boolean}> {
