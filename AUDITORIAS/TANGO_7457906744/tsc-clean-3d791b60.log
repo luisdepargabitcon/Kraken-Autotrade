@@ -1,0 +1,11 @@
+TypeScript en checkout limpio 3d791b60 (npm ci real, sin junction):
+comando: npx tsc --noEmit -p tsconfig.json
+exit code: 0 — sin salida (compilación limpia, cero errores)
+
+Build en el mismo checkout:
+comando: npm run build
+exit code: 0 — ver build-clean-3d791b60.log (cola de salida)
+
+npm ci --no-audit --no-fund en el mismo checkout:
+exit code: 0 — node_modules real materializado íntegramente desde package-lock.json,
+embedded-postgres y @embedded-postgres/windows-x64 resueltos.

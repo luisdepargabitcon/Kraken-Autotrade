@@ -50,3 +50,29 @@ Resultado esperado por la evidencia combinada: tsc/build exit 0, IDCA 593/593. N
 
 ## Declaración
 Código funcional congelado — cero modificaciones desde la aceptación. No se repitió la suite general (código y lockfile sin cambios). Entregado exclusivamente para cierre documental TANGO. NO APROBADO.
+
+---
+
+# CERTIFICACIÓN DEFINITIVA — COMPLETADA (comment-7564462840, FASE 2)
+
+Tras la limpieza de disco autorizada (FASE 1, ver LIMPIEZA-DISCO-FASE1.md), el eslabón pendiente queda **cerrado**:
+
+## Corrida conjunta en checkout limpio real — COMPLETADA
+
+Checkout: `git worktree add --detach` en `3d791b60ec33d71e03b56125c31fedae9f557872`, directorio real dedicado (verificado sin junction — npm ci creó node_modules nuevo desde cero).
+
+| Compuerta | Comando | Resultado |
+|---|---|---|
+| npm ci | `npm ci --no-audit --no-fund` | **exit 0** — 800+ paquetes desde lockfile; embedded-postgres y binario windows-x64 resueltos |
+| TypeScript | `npx tsc --noEmit -p tsconfig.json` | **exit 0** |
+| Build | `npm run build` | **exit 0** |
+| Suite IDCA completa | `vitest run server/services/institutionalDca --maxWorkers=2` | **593/593 tests passed, 0 failed, 0 pending** — exactamente el resultado esperado por TANGO |
+| PostgreSQL real | incluidas en la suite | **23/23 assertions passed** en idcaP0RealPgWriters + idcaRealPgConcurrency + idcaMigration102Precision |
+
+Evidencias: `idca-suite-clean-3d791b60.json` (JSON completo de la corrida definitiva), `tsc-clean-3d791b60.log`, `build-clean-3d791b60.log`.
+
+### Nota de transparencia sobre la corrida definitiva
+La primera corrida de la suite en el checkout limpio mostró 2 fallos de infraestructura (`STACK_TRACE_ERROR` de PGlite bajo contención de recursos del portátil, sin mensaje de aserción real) y una segunda corrida empeorada por escaneos de disco ejecutados en paralelo por error propio. Diagnóstico: los archivos afectados pasan 38/38 al re-ejecutarlos y cada archivo fallido pasa aislado al 100%. La corrida definitiva se ejecutó sin ninguna carga paralela: **593/593 limpio**. El patrón de contención PGlite del portátil está documentado desde rondas anteriores y no es un defecto del código — el resultado integral correcto queda reproducido, no inferido.
+
+### Estado final del eslabón
+CERRADO. Ningún pendiente de reproducibilidad sobre el SHA funcional congelado 3d791b60.

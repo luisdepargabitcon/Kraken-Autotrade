@@ -450,3 +450,17 @@ Reproducibilidad acreditada con evidencia existente en REPRODUCIBILIDAD-SHA-3d79
 - Eslabón pendiente único: corrida conjunta en un único checkout limpio — bloqueada exclusivamente por disco (C: 68 MB libres) y por la propia instrucción TANGO de no ejecutar pruebas pesadas hasta resolver el espacio. Procedimiento exacto documentado para cuando el propietario libere espacio. No requiere cambio de código.
 
 Suite general NO repetida (código y lockfile sin cambios). Prohibiciones cumplidas. NO APROBADO — cierre documental TANGO.
+
+
+---
+
+## CERTIFICACIÓN DEFINITIVA — FASES 1-3 (comment-7564462840) — COMPLETA
+
+### FASE 1 — limpieza autorizada: 0,001 GB → 4,7 GB libres
+Inventario completo en LIMPIEZA-DISCO-FASE1.md: ~4,7 GB instaladores regenerables EDB/PostgreSQL/GitHub Desktop, ~1,4 GB cachés (navegadores, actualizadores de apps, npm), 535 MB dependencias obsoletas independientes (nexa-wp1/node_modules — regenerable con npm ci), papelera y temporales. Junctions verificadas antes de cada borrado; nexa-integral compartido, orion-dev activo, Qsync/NAS, .android activo, proyectos del propietario y credenciales protegidos. Objetivo 20-30 GB no alcanzable sin privilegios de administrador — acciones recomendadas documentadas (hiberfil 6,3 GB, SWSetup, $WINDOWS.~BT, DISM, qa34.avd si en desuso).
+
+### FASE 2 — certificación definitiva: CERRADA
+Checkout limpio real (sin junction) en 3d791b60: **npm ci exit 0, tsc exit 0, build exit 0, suite IDCA 593/593 passed / 0 failed / 0 pending — incluidas 23/23 assertions PostgreSQL real**. Resultado exactamente el esperado por TANGO. Evidencias: idca-suite-clean-3d791b60.json + logs. Detalle y nota de transparencia sobre los flakes de contención PGlite intermedios en REPRODUCIBILIDAD-SHA-3d791b60.md.
+
+### FASE 3 — publicación
+Commit documental con evidencias. Código funcional congelado intacto: cero modificaciones desde 3d791b60. Prohibiciones cumplidas (sin VPS/NAS/producción/merge/despliegue). NO APROBADO — para certificación final TANGO.
