@@ -435,3 +435,18 @@ HEAD funcional: **3d791b60**. Base: ce93ef23. Preflight exacto: 32 grupos, 6 mod
 Sesión iniciada con 404 MB libres. Liberados artefactos propios desechables (node_modules del checkout ronda 5 ya certificado, worktree propio, clusters PG efímeros) → validación completada sin recurrir a nada fuera de alcance. El disco sigue crítico — requiere acción del propietario con privilegios de administrador.
 
 ### Prohibiciones — todas cumplidas. NO declarado aprobado — para certificación independiente TANGO.
+
+
+---
+
+## CIERRE DOCUMENTAL — ACEPTACIÓN FUNCIONAL R6 (comment-7555311829)
+
+TANGO acepta las correcciones funcionales del paquete R6. SHA funcional CONGELADO: **3d791b60ec33d71e03b56125c31fedae9f557872**. Cero modificaciones desde la aceptación; HEAD ed592caf es solo documentación de evidencias.
+
+Reproducibilidad acreditada con evidencia existente en REPRODUCIBILIDAD-SHA-3d791b60.md:
+- npm ci real exit 0 en checkout limpio sin junction (ronda 5, SHA 1fe5f3e6) + lockfile byte-idéntico entre ese SHA y 3d791b60 (diff vacío verificado) → npm ci reproducible en el SHA aceptado.
+- Lockfile estructuralmente completo (100/100 deps, 804 entradas con integrity, embedded-postgres presente).
+- tsc exit 0 / build exit 0 / suite IDCA 593/593 validados sobre el árbol exacto de 3d791b60 (ronda 6) — con la matización honesta de que corrieron en el worktree principal (node_modules compartido), no en el checkout npm-ci.
+- Eslabón pendiente único: corrida conjunta en un único checkout limpio — bloqueada exclusivamente por disco (C: 68 MB libres) y por la propia instrucción TANGO de no ejecutar pruebas pesadas hasta resolver el espacio. Procedimiento exacto documentado para cuando el propietario libere espacio. No requiere cambio de código.
+
+Suite general NO repetida (código y lockfile sin cambios). Prohibiciones cumplidas. NO APROBADO — cierre documental TANGO.
