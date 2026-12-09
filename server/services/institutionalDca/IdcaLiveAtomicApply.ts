@@ -12,6 +12,9 @@
 import { db as defaultDb } from "../../db";
 import { sql } from "drizzle-orm";
 import { recordAccountingAdjustmentInTx, ledgerTableExists } from "./IdcaAccountingAdjustmentLedger";
+import { normalizeVerifiedIds, summarizeVerifiedBuyFills, type VerifiedBuyDelta } from "./IdcaP0VerifiedEvidence";
+import { applyCanonicalRebuild } from "./IdcaCanonicalAccounting";
+import { partitionBuyCoverage, assertBuyRowMatchesEvidence } from "./IdcaP0FillCoverage";
 
 export interface AtomicSellInput {
   side: "sell";
@@ -194,6 +197,8 @@ export interface BuyComputation {
   cyclePatch: Record<string, unknown>;
   orderRow: Record<string, unknown>;
   qtyToApply: number;
+  coveringRows?: any[];
+  externallyConsumed?: boolean;
 }
 
 export interface BuyMetaAmounts {
@@ -203,7 +208,7 @@ export interface BuyMetaAmounts {
   appliedNetQty: number;
 }
 
-export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicBuyInput, previouslyAppliedQty: number, orderKey: string, metaAmounts?: BuyMetaAmounts): BuyComputation | null {
+export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicBuyInput, previouslyAppliedQty: number, orderKey: string, metaAmounts?: BuyMetaAmounts, exactDelta?: VerifiedBuyDelta, orderAlreadyCounted = false): BuyComputation | null {
   if (!(e.cumulativeFilledQty > 0) || !(e.averagePrice > 0)) return null;
   if (!cycle || cycle.status === "closed") throw new Error(`IDCA_BUY_CYCLE_UNAVAILABLE`);
 
@@ -218,11 +223,15 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
   const netRatio = e.cumulativeFilledQty > 0
     ? Math.min(1, Math.max(0, e.cumulativeNetFilledQty / e.cumulativeFilledQty))
     : 1;
-  const initialFloor = isInitialLike && externallyAccountedQty <= 0
+  const initialFloor = !exactDelta && isInitialLike && externallyAccountedQty <= 0
     ? Math.min(e.cumulativeFilledQty, Math.max(0, cycleQty) / Math.max(netRatio, 1e-12))
     : 0;
   const accountedQty = Math.max(previouslyAppliedQty, externallyAccountedQty, initialFloor);
-  const qtyToApply = Math.max(0, e.cumulativeFilledQty - accountedQty);
+  const qtyToApply = exactDelta?.grossQty ?? Math.max(0, e.cumulativeFilledQty - accountedQty);
+  let coveringRows: any[] = [];
+  if(exactDelta) e={...e,deltaQty:exactDelta.grossQty,deltaGrossValueUsd:exactDelta.grossUsd,
+    deltaFeesUsd:exactDelta.feesUsd,deltaCostBasisFeeUsd:exactDelta.costBasisFeeUsd,deltaNetQty:exactDelta.netQty,
+    averagePrice:exactDelta.avgPrice};
   // Counter-audit: the engine's unified writer (applyBuyFillAccounting) accounts
   // live buys OUTSIDE this transaction and never touches the intent meta. When
   // the reconciler later revisits the intent, the order rows are verifiable
@@ -232,7 +241,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
   // style) — the fill is already faithfully accounted and the caller must ADOPT
   // the markers instead of throwing or re-applying. Anything short of an exact
   // cover is unverifiable legacy accounting: fail closed as before.
-  if (previouslyAppliedQty <= 1e-12 && externallyAccountedQty > 0 && qtyToApply <= 1e-12) {
+  if (!exactDelta && previouslyAppliedQty <= 1e-12 && externallyAccountedQty > 0 && qtyToApply <= 1e-12) {
     const tolQ = Math.max(1e-8, e.cumulativeFilledQty * 1e-6);
     const extSum = matching.reduce((acc, o) => acc + num(o?.executed_quantity ?? o?.executedQuantity ?? o?.quantity), 0);
     const coverByMax = Math.abs(externallyAccountedQty - e.cumulativeFilledQty) <= tolQ;
@@ -302,10 +311,10 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
           Math.abs(cost - targetCost) > Math.max(0.011, targetCost * 1e-6)) {
         bad(`covering snapshot does not match venue quantity/price/net/gross/fees/cost (rows qty=${q.toFixed(8)} net=${net.toFixed(8)} gross=${gross.toFixed(2)} fees=${fees.toFixed(4)} cost=${cost.toFixed(2)} vs venue qty=${targetQty.toFixed(8)} net=${targetNet.toFixed(8)} gross=${targetGross.toFixed(2)} fees=${targetFees.toFixed(4)} cost=${targetCost.toFixed(2)})`);
       }
-      return { externallyConsumed: true } as any;
+      return { externallyConsumed: true, coveringRows: selected } as any;
     }
   }
-  if (accountedQty > previouslyAppliedQty + 1e-12) {
+  if (!exactDelta && accountedQty > previouslyAppliedQty + 1e-12) {
     // TANGO orden integral apartado 4: mixed partial fills (engine unified write
     // covering fill1, reconciler observing fill1+fill2) must be resolved EXACTLY,
     // never delegated to manual reconciliation when the evidence is verifiable.
@@ -332,6 +341,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
       throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
     }
     const x = externalRows[0];
+    coveringRows = [x];
     if (String(x?.side ?? "").toLowerCase() !== "buy") throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
     const xst = String(x?.execution_status ?? x?.executionStatus ?? "").toLowerCase();
     if (xst && !["filled", "partial"].includes(xst)) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
@@ -392,7 +402,10 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
   const newCapital = oldCapital + grossValue + costBasisFeeUsd;
   const newAvg = newQty > 0 ? newCapital / newQty : 0;
   const isBaseBuy = isInitialLike;
-  const shouldIncrementBuyCount = e.terminal && !isBaseBuy;
+  // One buy count per venue order, not one count per residual fill.
+  const shouldIncrementBuyCount = exactDelta ? !orderAlreadyCounted
+    : isBaseBuy ? Number(cycle.buy_count ?? cycle.buyCount ?? 0) === 0
+    : coveringRows.length === 0 && previouslyAppliedQty <= 1e-12;
   const newBuyCount = shouldIncrementBuyCount ? Number(cycle.buy_count ?? cycle.buyCount ?? 0) + 1 : Number(cycle.buy_count ?? cycle.buyCount ?? 0);
 
   const cyclePatch: Record<string, unknown> = {
@@ -426,7 +439,7 @@ export function computeBuyApplication(cycle: any, cycleOrders: any[], e: AtomicB
     net_base_qty: positionQtyToApply.toFixed(8),
     avg_fill_price: e.averagePrice.toFixed(8),
   };
-  return { cyclePatch, orderRow, qtyToApply };
+  return { cyclePatch, orderRow, qtyToApply, coveringRows };
 }
 
 /**
@@ -482,8 +495,10 @@ export async function applyReconciledOutcomeAtomic(
       || !["live", "real"].includes(String(intentRow.execution_mode).toLowerCase())) {
       throw new Error("IDCA_ATOMIC_INTENT_SCOPE_MISMATCH");
     }
+    if (intentRow.exchange_order_id != null && params.exchangeOrderId != null &&
+        String(intentRow.exchange_order_id) !== String(params.exchangeOrderId)) throw new Error("IDCA_ATOMIC_INTENT_ORDER_MISMATCH");
     const priorFillIds = new Set<string>(meta.fillIds ?? []);
-    const unappliedFillIds = params.newFillIds.filter(id => !priorFillIds.has(id));
+    let unappliedFillIds = params.newFillIds.filter(id => !priorFillIds.has(id));
     const appliedQtyPrev = Math.max(0, num(meta.appliedQty));
 
     // 2. Lock the cycle row: serializes accounting against other intents of the cycle.
@@ -506,6 +521,47 @@ export async function applyReconciledOutcomeAtomic(
     let feeRevision: { quoteDelta: number; baseDelta: number; fees: number; costBasisFee?: number; netQty?: number } | null = null;
     let feeRevisionFullyApplied = false;
     let feeRevisionEvidenceIds: number[] = [];
+    type FeeTarget = {fees:number; costBasisFee?:number; netQty?:number};
+    type PendingComponent = {id:number; kind:"quote"|"base"};
+    type PendingRevision = {target:FeeTarget; refs:PendingComponent[]};
+    const keyOf = (t: FeeTarget) => JSON.stringify([t.fees.toFixed(8),t.costBasisFee?.toFixed(8) ?? null,t.netQty?.toFixed(8) ?? null]);
+    let pendingRevision: PendingRevision | null = meta.pendingFeeRevision ?? null;
+    let settledPriorRevision = false;
+    const history: string[] = Array.isArray(meta.feeRevisionHistory) ? [...meta.feeRevisionHistory] : [];
+    // Import each externally confirmed component exactly once from durable rows.
+    // The intent and cycle locks are already held. Missing/foreign metadata is
+    // uncertainty, never grounds for guessing a new fee delta.
+    if (!pendingRevision && Array.isArray(meta.pendingFeeAdjustmentIds) && meta.pendingFeeAdjustmentIds.length) {
+      throw new Error("IDCA_LEGACY_PENDING_FEE_REVISION_REQUIRES_RECONCILIATION");
+    }
+    const advanceComponent = (kind:"quote"|"base", target:FeeTarget) => {
+      if (kind === "quote") {
+        if (effect.side === "buy") meta.appliedCostBasisFeeUsd = target.costBasisFee;
+        else meta.appliedFeesUsd = target.fees;
+      } else meta.appliedNetQty = target.netQty;
+    };
+    if (pendingRevision) {
+      const remaining: PendingComponent[] = [];
+      for (const ref of pendingRevision.refs) {
+        const row = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments
+          WHERE id=${ref.id} AND cycle_id=${params.cycleId} AND client_order_id=${params.clientOrderId} FOR UPDATE`)).rows?.[0];
+        if (!row || String(row.exchange_order_id) !== String(params.exchangeOrderId ?? params.clientOrderId)) throw new Error("IDCA_PENDING_FEE_SCOPE_CONFLICT");
+        if (row.evidence_status === "confirmed") advanceComponent(ref.kind,pendingRevision.target);
+        else if (["pending_review","pending_conversion"].includes(row.evidence_status)) remaining.push(ref);
+        else throw new Error("IDCA_PENDING_FEE_REVISION_STATE_CONFLICT");
+      }
+      if (!remaining.length) {
+        meta.appliedFeesUsd = pendingRevision.target.fees;
+        pendingRevision = null; settledPriorRevision = true;
+      } else pendingRevision = {...pendingRevision,refs:remaining};
+      meta.pendingFeeRevision = pendingRevision;
+      meta.pendingFeeAdjustmentIds = pendingRevision?.refs.map(x=>x.id) ?? [];
+    }
+    // Never mix a new position delta with an unresolved fee adjustment.
+    // The durable intent remains recoverable and is not resubmitted.
+    if (pendingRevision && params.effect.cumulativeFilledQty > appliedQtyPrev + 1e-12) {
+      throw new Error("IDCA_FEE_REVISION_PENDING_BEFORE_NEW_FILL");
+    }
     if (params.effect.side === "sell") {
       const se = params.effect as AtomicSellInput;
       const deltaQty = Math.max(0, se.cumulativeFilledQty - appliedQtyPrev);
@@ -516,7 +572,7 @@ export async function applyReconciledOutcomeAtomic(
       // Late fee correction / rebate on an already-applied sell: no quantity
       // moved, only the fee changed. It goes to the durable ledger, never lost.
       if (appliedQtyPrev > 0 && Math.abs(se.cumulativeFilledQty - appliedQtyPrev) <= 1e-12
-        && Math.abs(se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd)) <= 1e-10 && Math.abs(rawFeeDelta) > 1e-10) {
+        && Math.abs(se.cumulativeGrossValueUsd - num(meta.appliedGrossUsd)) <= 1e-10 && (Math.abs(rawFeeDelta) > 1e-10 || pendingRevision != null)) {
         feeRevision = { quoteDelta: rawFeeDelta, baseDelta: 0, fees: se.cumulativeFeesUsd };
       }
     }
@@ -532,7 +588,7 @@ export async function applyReconciledOutcomeAtomic(
       const deltaNet = be.cumulativeNetFilledQty - num(meta.appliedNetQty);
       if ([deltaQty, deltaGross, deltaFee, deltaCostFee, deltaNet].some(v => !Number.isFinite(v))) throw new Error("IDCA_CUMULATIVE_ACCOUNTING_REVISION_REQUIRED");
       const feeOnly = Math.abs(deltaQty) <= 1e-12 && Math.abs(deltaGross) <= 1e-10
-        && [deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10);
+        && ([deltaFee, deltaCostFee, deltaNet].some(v => Math.abs(v) > 1e-10) || pendingRevision != null);
       if (feeOnly) {
         // Late fee / rebate on already-applied quantity: durable ledger adjustment.
         feeRevision = { quoteDelta: deltaCostFee, baseDelta: deltaNet, fees: be.cumulativeFeesUsd, costBasisFee: cumulativeFee, netQty: be.cumulativeNetFilledQty };
@@ -546,6 +602,12 @@ export async function applyReconciledOutcomeAtomic(
     }
     const hasNewFills = unappliedFillIds.length > 0 && (effect.side === "sell" ? effect.deltaQty > 1e-12 : true);
 
+    // A positive newly accounted quantity needs real individual identities.
+    // Fee-only revisions do not introduce new fills.
+    if (!feeRevision && effect.deltaQty > 1e-12 && ["partial","filled"].includes(params.newStatus) &&
+        !(params.validationIssues?.length) && effect.cumulativeFilledQty > appliedQtyPrev + 1e-12) {
+      unappliedFillIds = normalizeVerifiedIds(unappliedFillIds);
+    }
     if (feeRevision) {
       // Without the ledger table the revision cannot be recorded: fail closed.
       if (!(await ledgerTableExists(tx))) throw new Error("IDCA_FEE_ADJUSTMENT_LEDGER_REQUIRED");
@@ -559,6 +621,16 @@ export async function applyReconciledOutcomeAtomic(
       // fila en lugar de insertar duplicados. El acumulado en el id distingue
       // revisiones distintas; mismo id con importe distinto es evidencia
       // contradictoria y el propio ledger falla cerrado.
+      const target: FeeTarget = {fees:feeRevision.fees,costBasisFee:feeRevision.costBasisFee,netQty:feeRevision.netQty};
+      const snapshotKey = keyOf(target);
+      // A repeated historical snapshot is not a newer venue revision.
+      // Without a verified venue sequence we cannot distinguish it from a
+      // genuine return to that amount (rebate): fail closed on ambiguity.
+      if (meta.lastFeeRevisionKey && snapshotKey !== meta.lastFeeRevisionKey && history.includes(snapshotKey)) {
+        throw new Error("IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS");
+      }
+      if (!history.includes(snapshotKey)) history.push(snapshotKey);
+      meta.lastFeeRevisionKey = snapshotKey;
       const common = { cycleId: params.cycleId, pair: params.pair, exchangeOrderId: orderKey, clientOrderId: params.clientOrderId,
         source: "reconciler_cumulative_fee_revision", evidence: { feeEvidence: params.feeEvidence ?? [], fillIds: params.mergedFillIds } };
       let quoteAdj: { applied: boolean; evidenceStatus: string; adjustmentId: number } | null = null;
@@ -577,12 +649,37 @@ export async function applyReconciledOutcomeAtomic(
       // (review/conversion) queda durable en el ledger, la marca no avanza y el
       // siguiente reconcile lo reintenta: dedup no-op hasta que se confirme, y
       // entonces (duplicate con applied=true) los marcadores avanzan exactos.
-      const adjResults = [quoteAdj, baseAdj].filter((r): r is NonNullable<typeof r> => r != null);
-      feeRevisionFullyApplied = adjResults.every((r) => r.applied);
-      feeRevisionEvidenceIds = adjResults.map((r) => r.adjustmentId);
+      const refs: PendingComponent[] = [];
+      let cancelledPending = false;
+      for (const [kind, result] of [["quote",quoteAdj],["base",baseAdj]] as const) {
+        if (result?.evidenceStatus === "superseded") throw new Error("IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS");
+        if (result?.applied) advanceComponent(kind,target);
+        else if (result) refs.push({id:result.adjustmentId,kind});
+        else {
+          // A newer verified cumulative snapshot can cancel a pending
+          // component by returning it to its currently applied value.
+          // There is no nonzero adjustment to insert in this case.
+          for (const old of pendingRevision?.refs.filter(x=>x.kind===kind) ?? []) {
+            cancelledPending = true;
+            await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',
+              pending_reason='superseded_by_zero_delta_revision'
+              WHERE id=${old.id} AND cycle_id=${params.cycleId} AND client_order_id=${params.clientOrderId}
+              AND evidence_status IN ('pending_review','pending_conversion') AND applied_at IS NULL`);
+          }
+        }
+      }
+      feeRevisionFullyApplied = refs.length === 0;
+      feeRevisionEvidenceIds = refs.map(x=>x.id);
+      pendingRevision = refs.length ? {target,refs} : null;
+      meta.pendingFeeRevision = pendingRevision;
+      // Cancellation is a ledger transition too. Recompute persisted flags
+      // from current evidence, never keep uncertainty solely from history.
+      if(cancelledPending && feeRevisionFullyApplied) await applyCanonicalRebuild(tx,params.cycleId,{
+        writer:"accounting_adjustment_ledger",extra:{cancelledPendingRevision:true}
+      });
       skipped = feeRevisionFullyApplied ? "fee_revision_recorded_in_ledger" : "fee_revision_pending";
     } else if (!hasNewFills && !(effect.side === "buy" && num((effect as AtomicBuyInput).cumulativeFilledQty) > appliedQtyPrev)) {
-      skipped = "no_new_fills";
+      skipped = settledPriorRevision ? "fee_revision_recorded_in_ledger" : "no_new_fills";
     } else if (effect.side === "sell" && cycle.status === "closed") {
       skipped = "cycle_already_closed";
     } else {
@@ -592,63 +689,103 @@ export async function applyReconciledOutcomeAtomic(
         computation = computeSellApplication(cycle, effect as AtomicSellInput);
       } else {
         const ordersRes = await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${params.cycleId}`);
-        computation = computeBuyApplication(cycle, ordersRes.rows ?? [], effect as AtomicBuyInput, appliedQtyPrev, orderKey,
-          { appliedGrossUsd: num(meta.appliedGrossUsd), appliedFeesUsd: num(meta.appliedFeesUsd),
-            appliedCostBasisFeeUsd: num(meta.appliedCostBasisFeeUsd), appliedNetQty: num(meta.appliedNetQty) });
+        const rows=ordersRes.rows ?? [];
+        // Production reconcileIntent supplies the complete individual venue
+        // evidence. Use the durable disjoint union rather than max(orderQty),
+        // which cannot describe engine+atomic partials across several rows.
+        if (effect.cumulativeFilledQty > appliedQtyPrev + 1e-12 && params.feeEvidence?.length) {
+          const total=summarizeVerifiedBuyFills(params.pair,params.feeEvidence,params.mergedFillIds);
+          const be=effect as AtomicBuyInput;
+          const same=(a:number,b:number|undefined,t:number)=>typeof b==="number"&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(t,Math.abs(a)*1e-8);
+          if (!same(total.grossQty,be.cumulativeFilledQty,1e-8)||!same(total.netQty,be.cumulativeNetFilledQty,1e-8)
+            ||!same(total.grossUsd,be.cumulativeGrossValueUsd,.011)||!same(total.feesUsd,be.cumulativeFeesUsd,.00011)
+            ||!same(total.costBasisFeeUsd,be.cumulativeCostBasisFeeUsd,.011)) throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: cumulative fill evidence");
+          const matching=rows.filter((o:any)=>String(o.exchange_order_id ?? "")===orderKey && ["filled","partial"].includes(String(o.execution_status)));
+          // No unidentified legacy partial can claim a subset by arithmetic.
+          if (matching.some((o:any)=>o.fill_ids_json==null)) {
+            const fullSingle=matching.length===1 && same(Number(matching[0].gross_base_qty ?? matching[0].quantity),total.grossQty,1e-8);
+            if(!fullSingle) throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+          }
+          let partition: ReturnType<typeof partitionBuyCoverage>;
+          try {partition=partitionBuyCoverage(params.pair,matching,params.feeEvidence,params.mergedFillIds,[...priorFillIds],true);}
+          catch(e:any){throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: "+String(e.message));}
+          if (appliedQtyPrev>1e-12) {
+            if(!priorFillIds.size)throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED");
+            const prior=summarizeVerifiedBuyFills(params.pair,params.feeEvidence,[...priorFillIds]);
+            if(!same(prior.grossQty,appliedQtyPrev,1e-8)||!same(prior.grossUsd,Number(meta.appliedGrossUsd),.011)
+              ||!same(prior.netQty,Number(meta.appliedNetQty),1e-8)||!same(prior.costBasisFeeUsd,Number(meta.appliedCostBasisFeeUsd),.011)) {
+              throw new Error("IDCA_FILL_CONFLICT: prior markers contradict venue evidence");
+            }
+          }
+          if(!partition.remainingIds.length){
+            computation={externallyConsumed:true,coveringRows:matching} as BuyComputation;
+          }else{
+            const delta=summarizeVerifiedBuyFills(params.pair,params.feeEvidence,partition.remainingIds);
+            unappliedFillIds=delta.fillIds;
+            computation=computeBuyApplication(cycle,[],be,0,orderKey,undefined,delta,matching.length>0);
+            if(computation) (computation as BuyComputation).coveringRows=matching;
+          }
+        } else {
+          computation = computeBuyApplication(cycle, rows, effect as AtomicBuyInput, appliedQtyPrev, orderKey,
+            { appliedGrossUsd: num(meta.appliedGrossUsd), appliedFeesUsd: num(meta.appliedFeesUsd),
+              appliedCostBasisFeeUsd: num(meta.appliedCostBasisFeeUsd), appliedNetQty: num(meta.appliedNetQty) });
+        }
       }
 
       let externallyConsumed = false;
-      if (computation && (computation as any).externallyConsumed === true) {
+      const isAdoption = effect.side === "buy" && (computation as BuyComputation | null)?.externallyConsumed === true;
+      const covering = effect.side === "buy" ? (computation as BuyComputation | null)?.coveringRows ?? [] : [];
+      if (covering.length) {
+        if (!params.exchangeOrderId || !params.feeEvidence?.length) throw new Error("IDCA_LEGACY_ACCOUNTING_EVIDENCE_REQUIRED: individual venue evidence absent");
+        // Selected covering rows only. Include previous atomic rows to prove
+        // earlier intent markers, not merely a scope match.
+        const scopeRows = (await tx.execute(sql`SELECT * FROM institutional_dca_orders
+          WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId}
+            AND side='buy' AND execution_status IN ('filled','partial')`)).rows ?? [];
+        const selected = isAdoption ? covering : scopeRows;
+        // Ambiguous additional accounting rows cannot receive the same ids.
+        if (isAdoption && selected.length !== scopeRows.length) throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: unselected covering rows");
+        const part = partitionBuyCoverage(params.pair, selected, params.feeEvidence,
+          params.mergedFillIds, [...priorFillIds], isAdoption);
+        const all = normalizeVerifiedIds(params.mergedFillIds);
+        for (const fid of all) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_fill:" + fid}))`);
+        for (const assignment of part.assignments) {
+          for (const fid of assignment.ids) {
+            const hits = (await tx.execute(sql`SELECT id,cycle_id,exchange_order_id FROM institutional_dca_orders
+              WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb,${fid})`)).rows ?? [];
+            if (hits.some((hit: any) => Number(hit.id) !== assignment.rowId ||
+                Number(hit.cycle_id) !== params.cycleId || String(hit.exchange_order_id) !== params.exchangeOrderId)) {
+              throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: adoption ${fid}`);
+            }
+          }
+          if (assignment.needsStamp) {
+            await tx.execute(sql`UPDATE institutional_dca_orders SET fill_ids_json=${JSON.stringify(assignment.ids)}
+              WHERE id=${assignment.rowId} AND cycle_id=${params.cycleId} AND fill_ids_json IS NULL`);
+          }
+        }
+        if (isAdoption && part.remainingIds.length) throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: incomplete fill coverage");
+        if (!isAdoption) {
+          unappliedFillIds = normalizeVerifiedIds(part.remainingIds);
+          const d = summarizeVerifiedBuyFills(params.pair,params.feeEvidence,unappliedFillIds);
+          assertBuyRowMatchesEvidence((computation as BuyComputation).orderRow,d);
+        }
+      }
+      if (isAdoption) {
+        if (!covering.length) throw new Error("IDCA_ADOPTION_EVIDENCE_MISMATCH: no covering rows");
         externallyConsumed = true;
         computation = null;
         skipped = "externally_consumed_adopted";
-        // Adoption is verification: the covering rows verifiably account exactly
-        // these venue fills. Stamp the linkage durably so later reconciliations
-        // (including mixed partial fills) resolve per-fill instead of failing.
-        if (params.exchangeOrderId) {
-          // Contraauditoría 7531516197: el stamping NO es indiscriminado. Solo se
-          // estampa el conjunto EXACTO de fills que la adopción verificó en las
-          // covering rows (los aplicados acumulados del venue), reclamándolos
-          // bajo los mismos locks consultivos compartidos y con verificación de
-          // scope — nunca ids que ya pertenezcan a otra fila o ciclo. Si la fila
-          // ya tiene ids, deben ser exactamente los mismos (replay); cualquier
-          // discrepancia es evidencia contradictoria y falla cerrado.
-          const adoptIds = [...new Set(params.mergedFillIds.map(x => String(x ?? "").trim()).filter(Boolean))];
-          if (adoptIds.length > 0) {
-            // Scope-aware: la adopción VERIFICA fills que las covering rows de ESTE
-            // mismo order ya reclaman legítimamente (escritura unificada del motor).
-            // Conflicto real = reclamado por cualquier fila FUERA de este scope
-            // (cross-writer/cross-cycle) — fail-closed. Los locks compartidos se
-            // toman igualmente para excluir carreras con otros writers.
-            for (const fid of [...adoptIds].sort()) {
-              await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'idca_fill:' + fid}))`);
-            }
-            for (const fid of adoptIds) {
-              const rows = await tx.execute(sql`SELECT id, cycle_id, exchange_order_id FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb, ${fid})`);
-              for (const hit of rows.rows ?? []) {
-                const sameScope = Number(hit.cycle_id) === params.cycleId && String(hit.exchange_order_id ?? '') === String(params.exchangeOrderId ?? '');
-                if (!sameScope) throw new Error(`IDCA_FILL_ID_SCOPE_CONFLICT: fill '${fid}' already accounted in order ${hit.id} cycle ${hit.cycle_id} (adoption_stamping ${params.clientOrderId})`);
-              }
-            }
-          }
-          const covered = (await tx.execute(sql`SELECT id, fill_ids_json FROM institutional_dca_orders WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NOT NULL`)).rows ?? [];
-          for (const row of covered) {
-            let existing: string[] = [];
-            try { existing = JSON.parse(String(row.fill_ids_json ?? "[]")); } catch { existing = []; }
-            if (JSON.stringify([...existing].sort()) !== JSON.stringify([...adoptIds].sort())) {
-              throw new Error(`IDCA_FILL_CONFLICT: adoption stamping on order ${row.id} with pre-existing different fill ids — contradictory evidence, manual reconciliation required`);
-            }
-          }
-          if (adoptIds.length > 0) {
-            await tx.execute(sql`UPDATE institutional_dca_orders SET fill_ids_json=${JSON.stringify(adoptIds)} WHERE cycle_id=${params.cycleId} AND exchange_order_id=${params.exchangeOrderId} AND fill_ids_json IS NULL`);
-          }
-        }
       }
       if (computation) {
         // 3. Insert the accounting order row — but first enforce durable
         // per-fill uniqueness: the fills this row will claim must be unclaimed
         // everywhere. Replay never reaches here (unappliedFillIds empty).
-        if (unappliedFillIds.length > 0) await assertFillIdsUniqueInTx(tx, unappliedFillIds, `atomic_apply ${params.clientOrderId}`);
+        unappliedFillIds = normalizeVerifiedIds(unappliedFillIds);
+        if (effect.side === "buy" && params.feeEvidence?.length) {
+          assertBuyRowMatchesEvidence(computation.orderRow,
+            summarizeVerifiedBuyFills(params.pair, params.feeEvidence, unappliedFillIds));
+        }
+        await assertFillIdsUniqueInTx(tx, unappliedFillIds, `atomic_apply ${params.clientOrderId}`);
         const o = computation.orderRow;
         await tx.execute(sql`INSERT INTO institutional_dca_orders
           (cycle_id, pair, mode, order_type, buy_index, side, price, quantity, gross_value_usd, fees_usd, slippage_usd, net_value_usd, trigger_reason, entry_source, exchange_order_id, human_reason, execution_status, executed_quantity, gross_base_qty, net_base_qty, avg_fill_price, fee_source, fill_ids_json, accounting_writer)
@@ -730,8 +867,17 @@ export async function applyReconciledOutcomeAtomic(
     // el ajuste está APLICADO contablemente. Pendiente → marcadores quietos.
     const feeMarksAdvance = feeRevision != null && feeRevisionFullyApplied;
     if (feeMarksAdvance) newAppliedFees = feeRevision!.fees;
+    if (appliedNow) {
+      const initialKey=keyOf(effect.side === "buy" ? {
+        fees:effect.cumulativeFeesUsd,costBasisFee:effect.cumulativeCostBasisFeeUsd,netQty:effect.cumulativeNetFilledQty
+      } : {fees:effect.cumulativeFeesUsd});
+      if (!history.includes(initialKey)) history.push(initialKey);
+      meta.lastFeeRevisionKey=initialKey;
+    }
     const newMeta = {
       ...meta,
+      feeRevisionHistory:history,
+      pendingFeeRevision:pendingRevision,
       fillIds: appliedNow ? params.mergedFillIds : [...priorFillIds],
       appliedQty: newAppliedQty,
       appliedGrossUsd: newAppliedGross,
@@ -746,7 +892,7 @@ export async function applyReconciledOutcomeAtomic(
       appliedFeeEvidence: appliedNow ? [...(meta.appliedFeeEvidence ?? []), ...(params.feeEvidence ?? []).filter(e => !priorFillIds.has(e.id))] : meta.appliedFeeEvidence ?? [],
       accountingValidationIssues: params.validationIssues ?? [],
       ...(params.dustRemainderQty != null && params.dustRemainderQty > 0 ? { dustRemainderQty: params.dustRemainderQty } : {}),
-      applied: params.terminal && !(params.validationIssues?.length)
+      applied: params.terminal && !pendingRevision && !(params.validationIssues?.length)
         && ((["rejected", "expired"].includes(params.newStatus) && !(Number(params.fillVolume) > 0))
           || (Number(params.fillVolume) > 0 && newAppliedQty >= Number(params.fillVolume) - 1e-12)),
     };

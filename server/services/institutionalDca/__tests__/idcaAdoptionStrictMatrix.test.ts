@@ -9,13 +9,13 @@ import { sql } from "drizzle-orm";
 const holder = vi.hoisted(() => ({ db: null as any }));
 vi.mock("../../../db", () => ({ get db() { return holder.db; }, pool: {} }));
 
-import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
+import { makeIdcaPgliteDb, CANDIDATE_MIGRATIONS_ALL } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 
 const PAIR = "BTC/USD";
 
 async function open() {
-  const ctx = await makeIdcaPgliteDb([CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION]);
+  const ctx = await makeIdcaPgliteDb(CANDIDATE_MIGRATIONS_ALL);
   holder.db = ctx.db;
   return ctx;
 }
@@ -37,7 +37,7 @@ async function seedMatrix(db: any, rows: RowOver[]): Promise<number> {
   for (const r of rows) {
     const base: RowOver = {
       price: "100", qty: "0.5", gross: "50", fees: "0.75", netval: "50.75",
-      execqty: "0.5", avgprice: "100", grossbase: "0.5", netbase: "0.49", ...r,
+      execqty: "0.5", avgprice: "100", grossbase: "0.5", netbase: "0.5", ...r,
     };
     await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source, accounting_writer)
       VALUES (${cycleId},'BTC/USD','live','safety_buy','buy',${base.price},${base.qty},${base.gross},${base.fees},${base.netval},'safety','filled',${base.execqty},${base.avgprice},${base.grossbase},${base.netbase},'oxm','exchange_api','IdcaEngine.checkSafetyBuy')`);
@@ -46,13 +46,19 @@ async function seedMatrix(db: any, rows: RowOver[]): Promise<number> {
 }
 
 function reapplyMatrix(cycleId: number, db: any, venue: Venue = {}) {
+  // Coherent quote-only default; explicit mixed case uses independent base and quote fills.
+  const qty=venue.qty ?? 0.5, net=venue.net ?? 0.5, costFee=venue.costFee ?? 0.75;
+  const evidence = net < qty ? [
+    {id:"fm1",qty:qty/2,price:100,fee:costFee,feeAsset:"USD",feeEvidence:"venue_amount"},
+    {id:"fm2",qty:qty/2,price:100,fee:qty-net,feeAsset:"BTC",feeEvidence:"venue_amount"},
+  ] : [{id:"fm1",qty,price:100,fee:costFee,feeAsset:"USD",feeEvidence:"venue_amount"}];
   return applyReconciledOutcomeAtomic({
     clientOrderId: "IDCA_buy_matrix", cycleId, pair: PAIR, exchangeOrderId: "oxm", feeSource: "venue",
-    newStatus: "filled", mergedFillIds: ["fm1"], newFillIds: ["fm1"], terminal: true,
+    newStatus: "filled", mergedFillIds: evidence.map(x=>x.id), newFillIds: evidence.map(x=>x.id), feeEvidence:evidence, terminal: true,
     fillPrice: 100, fillVolume: 0.5, feeUsd: 0.75,
     effect: {
       side: "buy",
-      cumulativeFilledQty: venue.qty ?? 0.5, cumulativeNetFilledQty: venue.net ?? 0.49,
+      cumulativeFilledQty: venue.qty ?? 0.5, cumulativeNetFilledQty: venue.net ?? 0.5,
       cumulativeGrossValueUsd: venue.gross ?? 50, cumulativeFeesUsd: venue.fees ?? 0.75,
       cumulativeCostBasisFeeUsd: venue.costFee ?? 0.75,
       deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.75, averagePrice: 100,
@@ -108,8 +114,8 @@ describe("adopción estricta — matriz de reproducción contraauditoría 752749
   it("4. fila coherente completa (quote+base) → adopción (control positivo)", async () => {
     const { pg, db } = await open();
     try {
-      const cycleId = await seedMatrix(db, [{}]);
-      await expectAdopted(cycleId, db);
+      const cycleId = await seedMatrix(db, [{fees:"1.75",netbase:"0.49"}]);
+      await expectAdopted(cycleId, db,{net:0.49,fees:1.75,costFee:0.75});
     } finally { await pg.close(); }
   });
 

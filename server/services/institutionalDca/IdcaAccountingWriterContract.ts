@@ -50,6 +50,14 @@ export const ACCOUNTING_WRITER_REGISTRY: Readonly<Record<string, WriterContractE
     fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,
     reason: "promotes the provisional cycle with the executed initial-fill values",
   },
+  "IdcaEngine.checkPlusEntry": {
+    fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,
+    reason: "promotes the durable provisional PLUS cycle with its verified initial delta",
+  },
+  "IdcaEngine.checkRecoveryEntry": {
+    fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,
+    reason: "promotes the durable provisional RECOVERY cycle with its verified initial delta",
+  },
   "IdcaEngine.checkSafetyBuy": {
     fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,
     reason: "applies the executed safety-fill values (order row pre-marked filled)",

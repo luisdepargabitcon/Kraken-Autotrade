@@ -659,7 +659,7 @@ export async function applyBuyFillAccounting(
         .where(and(eq(institutionalDcaOrders.cycleId, id), eq(institutionalDcaOrders.exchangeOrderId, evidenceKey), eq(institutionalDcaOrders.side, "buy")));
       const priorBuy = strictFillCheck ? sameRows[0] : undefined;
       if (priorBuy) {
-        const priorQty = Number(priorBuy.quantity ?? 0);
+        const priorQty = Number((priorBuy as any).netBaseQty ?? priorBuy.quantity ?? 0);
         const tol = Math.max(1e-8, Math.abs(fill.qtyDelta) * 1e-6);
         // Contraauditoría 7531516197: el replay BUY NO se verifica solo por
         // cantidad — coste e identidad de fills deben coincidir exactamente o
@@ -812,7 +812,8 @@ export async function applySellFillAccounting(
             }
           }
           const priorFillIds: string[] = (() => { try { return JSON.parse(String((priorSell as any).fillIdsJson ?? (priorSell as any).fill_ids_json ?? "[]")); } catch { return []; } })();
-          if (deltaFillIds.length > 0 && priorFillIds.length > 0 && JSON.stringify([...deltaFillIds].sort()) !== JSON.stringify([...priorFillIds].sort())) {
+          if (persistedMode === "live" && (!Number.isFinite(priorNet) || !Array.isArray(priorFillIds) || !priorFillIds.length ||
+              JSON.stringify([...deltaFillIds].sort()) !== JSON.stringify([...priorFillIds].sort()))) {
             throw new Error(`IDCA_FILL_CONFLICT: fill '${evidenceKey}' replayed with different fill ids (recorded ${priorFillIds.join(",")}, replay ${deltaFillIds.join(",")}) — manual reconciliation required`);
           }
           return { cycle: current, order: priorSell, replayed: true };
@@ -1091,6 +1092,64 @@ export async function closeCyclesBulk(
 
 // ─── Orders ────────────────────────────────────────────────────────
 
+/** A manual registration is evidence of an operator assertion, not a venue
+ * fill. Preserve it atomically, without changing held quantity, cost or PnL. */
+export async function recordUnverifiedManualBuy(
+  cycleId: number, data: InsertInstitutionalDcaOrder, registrationId: string,
+  expectedUpdatedAt: Date | string | null, dbInstance: any = db,
+): Promise<{cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder; event: InstitutionalDcaEvent}> {
+  return dbInstance.transaction(async (tx: any) => {
+    const [cycle] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id,cycleId)).for("update");
+    if (!cycle || cycle.mode !== "live" || cycle.status === "closed" || cycle.pair !== data.pair) {
+      throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
+    }
+    if (expectedUpdatedAt != null && new Date(expectedUpdatedAt).getTime() !== new Date(cycle.updatedAt).getTime()) {
+      throw new Error("IDCA_ACCOUNTING_REVISION_CONFLICT");
+    }
+    const previous = (await tx.execute(sql`SELECT id FROM institutional_dca_orders
+      WHERE cycle_id=${cycleId} AND raw_exchange_response_json::jsonb->>'registrationId'=${registrationId}`)).rows ?? [];
+    if (previous.length) throw new Error("IDCA_MANUAL_REGISTRATION_DUPLICATE");
+    if (data.exchangeOrderId) {
+      const byExternal = (await tx.execute(sql`SELECT id FROM institutional_dca_orders WHERE cycle_id=${cycleId} AND exchange_order_id=${data.exchangeOrderId}`)).rows ?? [];
+      if (byExternal.length) throw new Error("IDCA_MANUAL_REGISTRATION_DUPLICATE");
+    }
+    const [order] = await tx.insert(institutionalDcaOrders).values({
+      ...data, cycleId, mode:"live", executionStatus:"execution_unknown_pending_reconciliation",
+      executedQuantity:null, executedUsd:null, grossBaseQty:null, netBaseQty:null,
+      fillIdsJson:null, accountingWriter:null,
+      rawExchangeResponseJson:{...((data as any).rawExchangeResponseJson ?? {}),registrationId,evidenceKind:"manual_registration_unverified"},
+    } as any).returning();
+    const [updated] = await tx.update(institutionalDcaCycles).set({
+      reconciliationStatus:"accounting_uncertain",
+      reconciliationBlockedReason:`manual_registration_unverified:${order.id}`,
+      updatedAt:new Date(Math.max(Date.now(),new Date(cycle.updatedAt).getTime()+1)),
+    } as any).where(eq(institutionalDcaCycles.id,cycleId)).returning();
+    const [event] = await tx.insert(institutionalDcaEvents).values({
+      cycleId,pair:cycle.pair,mode:"live",eventType:"manual_buy_pending_verification",severity:"warning",
+      message:"Registro manual pendiente de verificación del exchange; no modifica posición ni coste.",
+      payloadJson:{orderId:order.id,registrationId},
+    } as any).returning();
+    return {cycle:updated,order,event};
+  });
+}
+
+/** Reserve a child cycle before any venue submission. Same-parent
+ * concurrent provisional requests serialize and reuse the durable owner. */
+export async function reserveProvisionalChildCycle(data: InsertInstitutionalDcaCycle): Promise<{cycle:InstitutionalDcaCycle;created:boolean}> {
+  if (data.mode !== "live" || data.status !== "provisional" || !data.parentCycleId || !["plus","recovery"].includes(String(data.cycleType))) throw new Error("IDCA_PROVISIONAL_SCOPE_INVALID");
+  return db.transaction(async(tx:any)=>{
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_child_provisional:"+data.parentCycleId+":"+data.cycleType}))`);
+    const [existing]=await tx.select().from(institutionalDcaCycles).where(and(
+      eq(institutionalDcaCycles.parentCycleId,data.parentCycleId!),
+      eq(institutionalDcaCycles.cycleType,data.cycleType!),
+      eq(institutionalDcaCycles.mode,"live"),
+      eq(institutionalDcaCycles.status,"provisional")
+    )).limit(1);
+    if(existing)return {cycle:existing,created:false};
+    const [cycle]=await tx.insert(institutionalDcaCycles).values(data).returning();
+    return {cycle,created:true};
+  });
+}
 export async function createOrder(
   data: InsertInstitutionalDcaOrder
 ): Promise<InstitutionalDcaOrder> {
@@ -1504,10 +1563,15 @@ export async function getModuleSummary(mode: string) {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
+  const uncertainCycleIds: number[] = [];
   for (const cycle of activeCycles) {
+    // All recorded exposure remains reserved; never free uncertain capital.
     totalCapitalUsed += parseFloat(String(cycle.capitalUsedUsd || "0"));
-    totalUnrealizedPnl += parseFloat(String(cycle.unrealizedPnlUsd || "0"));
-    totalRealizedPnl += parseFloat(String(cycle.realizedPnlUsd || "0"));
+    const certainty = await getCycleAccountingCertainty(cycle);
+    if (certainty.status === "confirmed") {
+      totalUnrealizedPnl += parseFloat(String(cycle.unrealizedPnlUsd || "0"));
+      totalRealizedPnl += parseFloat(String(cycle.realizedPnlUsd || "0"));
+    } else uncertainCycleIds.push(cycle.id);
     if (cycle.status === "trailing_active") trailingCount++;
   }
 
@@ -1536,6 +1600,8 @@ export async function getModuleSummary(mode: string) {
     realizedPnlUsd: totalRealizedPnl,
     unrealizedPnlUsd: totalUnrealizedPnl,
     activeCyclesCount: activeCycles.length,
+    accountingCertainty: uncertainCycleIds.length ? "partial" : "confirmed",
+    uncertainCycleIds,
     trailingActiveCount: trailingCount,
     buysToday,
     sellsToday,

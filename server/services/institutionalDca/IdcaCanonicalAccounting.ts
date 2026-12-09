@@ -97,6 +97,8 @@ export function rebuildCycleAccountingFromOrders(orders: any[], adjustments: Can
   const adjByOrder = new Map<number, CanonicalAdjustment[]>();
   const cycleOrderIds = new Set((orders ?? []).map((o: any) => Number(col(o, "id"))));
   for (const a of adjustments) {
+    // Superseded evidence was never applied and is a terminal audit record.
+    if (a.evidenceStatus === "superseded") continue;
     if (a.evidenceStatus !== "confirmed") { r.uncertaintyReasons.push(`adjustment_${a.evidenceStatus}:${a.id}`); continue; }
     if (a.orderId == null) { r.blockingIssues.push(`adjustment_without_order:${a.id}`); continue; }
     // Counter-audit: an adjustment must correspond to a valid order OF THIS
@@ -382,11 +384,18 @@ export function resolveCycleAccountingCertainty(cycle: any, orders: any[], adjus
   const isMonetaryOnly = (r: string) => r.startsWith("adjustment_") || r.startsWith("fee_unknown") || r.startsWith("fee_evidence_unknown") || r.startsWith("fee_amount_missing");
   const structural = [...a.blockingIssues.map(i => `blocking:${i}`), ...a.structuralReasons, ...a.uncertaintyReasons.filter(r => !isMonetaryOnly(r))];
   const monetary = a.uncertaintyReasons.filter(isMonetaryOnly);
-  const reasons = [...structural, ...monetary];
   const status = String(col(cycle, "status") ?? "");
   const recon = String(col(cycle, "reconciliationStatus") ?? "");
-  if (status === "needs_reconciliation") { reasons.push("cycle_needs_reconciliation"); structural.push("cycle_needs_reconciliation"); }
-  if (recon === "accounting_uncertain" && !reasons.length) { reasons.push("cycle_marked_accounting_uncertain"); structural.push("cycle_marked_accounting_uncertain"); }
+  if (status === "needs_reconciliation") structural.push("cycle_needs_reconciliation");
+  if (!(orders ?? []).length && Number(col(cycle, "totalQuantity") ?? 0) > QTY_EPS) structural.push("no_order_evidence");
+  const blocked = String(col(cycle, "reconciliationBlockedReason") ?? "").trim();
+  if (blocked) {
+    for (const reason of blocked.split("; ").filter(Boolean)) {
+      (isMonetaryOnly(reason) ? monetary : structural).push(reason);
+    }
+  }
+  if (recon === "accounting_uncertain" && !structural.length && !monetary.length) structural.push("cycle_marked_accounting_uncertain");
+  const reasons = [...structural, ...monetary];
   const uniq = (xs: string[]) => [...new Set(xs)];
   const su = uniq(structural), mu = uniq(monetary.filter(m => !su.includes(m)));
   const kind = su.length ? (mu.length ? "mixed" : "structural") : (mu.length ? "monetary" : "none");

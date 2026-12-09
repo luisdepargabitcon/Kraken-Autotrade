@@ -24,6 +24,7 @@ export interface ManualBuyInput {
 
 export interface ManualBuyResult {
   success: boolean;
+  pendingVerification?: boolean;
   cycleId: number;
   pair: string;
   previousAvg: number;
@@ -157,12 +158,24 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
     } as any,
   
   });
+  // LIVE: externalOrderId is only a lookup hint, not a fill id. Preserve
+  // the registration without increasing position until actual venue evidence
+  // can be linked by a separately verified reconciliation.
+  if (String(cycle.mode).toLowerCase() === "live") {
+    const registrationId = JSON.stringify([cycleId,exchange,externalOrderId ?? null,executedAt,price,quantity,notionalUsd,feesUsd]);
+    const pending = await repo.recordUnverifiedManualBuy(cycleId,buildManualOrderData(cycleId) as any,
+      registrationId,(cycle as any).updatedAt ?? null);
+    return { success:true,pendingVerification:true,cycleId,pair,
+      previousAvg:prevAvg,newAvg:prevAvg,previousQty:prevQty,newQty:prevQty,
+      previousCapitalUsed:prevCost,newCapitalUsed:prevCost,previousTp:prevTp,newTp:prevTp,
+      previousNextBuy:prevNextBuy,newNextBuy:prevNextBuy,orderId:pending.order.id,eventId:pending.event.id,cycle:pending.cycle };
+  }
   // ── Update cycle ──
   // Counter-audit: the accounting portion is applied as a delta over the
   // fresh locked row (an intervening fill can never be overwritten), and the
   // optimistic revision rejects the operator action if the cycle changed
   // since it was read — the operator retries instead of corrupting state.
-  const manualBuyRes = await repo.applyBuyFillAccounting(cycleId, {
+  await repo.applyBuyFillAccounting(cycleId, {
     capitalUsedUsd: newCost.toFixed(2),
     totalCostBasisUsd: (prevTotalCostBasis + manualNetCost).toFixed(2),
     totalQuantity: newQty.toFixed(8),
@@ -193,10 +206,10 @@ export async function addManualBuyToCycle(input: ManualBuyInput): Promise<Manual
       },
     ],
   } as any, { qtyDelta: quantity, costUsdDelta: manualNetCost, buyCountDelta: 1 },
-    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: manualEvidence, expectedUpdatedAt: (cycle as any).updatedAt ?? null, orderData: String(cycle.mode).toLowerCase() === "live" ? buildManualOrderData(cycleId) as any : undefined, fillIds: String(cycle.mode).toLowerCase() === "live" ? [manualEvidence] : [] });
+    { accountingWriter: "IdcaManualBuyService.addManualBuyToCycle", mode: cycle.mode, evidence: manualEvidence, expectedUpdatedAt: (cycle as any).updatedAt ?? null });
 
   // ── Order record: inserted atomically with the fill in live; simulation keeps the direct insert ──
-  const order = String(cycle.mode).toLowerCase() === "live" ? manualBuyRes.order! : await repo.createOrder(buildManualOrderData(cycleId) as any);
+  const order = await repo.createOrder(buildManualOrderData(cycleId) as any);
 
   // ── Create audit event ──
   const naturalMessage = continueAutomaticManagement

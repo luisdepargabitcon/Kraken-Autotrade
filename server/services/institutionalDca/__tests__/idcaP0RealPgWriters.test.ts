@@ -10,7 +10,7 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { sql, eq } from "drizzle-orm";
 import { institutionalDcaCycles } from "@shared/schema";
-import { applyIdcaSchema, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
+import { applyIdcaSchema, CANDIDATE_MIGRATIONS_ALL } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 import { recordAccountingAdjustment, confirmAdjustmentConversion } from "../IdcaAccountingAdjustmentLedger";
 import { recoverPhantomBuyLinked } from "../IdcaPhantomRecovery";
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await epg.start();
   pool = new Pool({ host: "127.0.0.1", port: PORT, user: "tangop0", password: "tangop0", database: "postgres", max: 10 });
   db = drizzle(pool);
-  await applyIdcaSchema((t) => pool.query(t), [CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION]);
+  await applyIdcaSchema((t) => pool.query(t), CANDIDATE_MIGRATIONS_ALL);
 }, 240_000);
 
 afterAll(async () => {
@@ -344,6 +344,13 @@ describe("TANGO P0: concurrencia real entre escritores contables (PostgreSQL des
     // La pendiente anterior quedó SUPERSEDED — jamás se aplicará.
     const st1 = (await db.execute(sql`SELECT evidence_status FROM institutional_dca_accounting_adjustments WHERE evidence_id=${rev1.evidenceId}`)).rows[0].evidence_status;
     expect(st1).toBe("superseded");
+    // A replay of the old revision must not supersede the current pending one.
+    const stale = await recordAccountingAdjustment(rev1, drizzle(pool));
+    expect(stale.duplicate).toBe(true);
+    expect(stale.evidenceStatus).toBe("superseded");
+    const st2 = (await db.execute(sql`SELECT evidence_status FROM institutional_dca_accounting_adjustments WHERE evidence_id=${rev2.evidenceId}`)).rows[0].evidence_status;
+    expect(st2).toBe("pending_conversion");
+    expect((await cyc(id)).capital).toBeCloseTo(capBase, 2);
     // La confirmación tardía de la pendiente superseded no puede aplicar nada.
     await expect(confirmAdjustmentConversion({ adjustmentId: r1.adjustmentId, quoteAmountUsd: 0.7, conversionEvidence: {}, source: "venue_statement" }, drizzle(pool))).rejects.toThrow();
     expect((await cyc(id)).capital).toBeCloseTo(capBase, 2);
@@ -357,5 +364,110 @@ describe("TANGO P0: concurrencia real entre escritores contables (PostgreSQL des
     expect(dup.duplicate).toBe(true);
     expect((await cyc(id)).capital).toBeCloseTo(capBase + 0.75, 2);
     await expectCanonical(id);
+  });
+
+  it("M) PG real: mixed motor f1 + reconciler f2 claims exact disjoint ids and cost", async () => {
+    const id=await seedCycle(); await seedIntent("m-b1",id,"buy");
+    await applyBuyFillAccounting(id,{} as any,{qtyDelta:0.3,costUsdDelta:30.15,buyCountDelta:1},{
+      accountingWriter:"IdcaEngine.checkSafetyBuy",mode:"live",evidence:"m-ox",fillIds:["m-f1"],
+      orderData:{cycleId:id,pair:PAIR,mode:"live",orderType:"safety_buy",side:"buy",price:"100",quantity:"0.3",grossBaseQty:"0.3",netBaseQty:"0.3",grossValueUsd:"30",feesUsd:"0.15",netValueUsd:"30.15",triggerReason:"test",executionStatus:"partial",executedQuantity:"0.3",avgFillPrice:"100",exchangeOrderId:"m-ox",feeSource:"exchange_api"} as any,dbInstance:drizzle(pool)
+    });
+    const input={...buy(id,"m-b1","m-ox",0.5,100,0.25,["m-f1","m-f2"]),feeEvidence:[
+      {id:"m-f1",qty:0.3,price:100,fee:0.15,feeAsset:"USD",feeEvidence:"venue_amount"},
+      {id:"m-f2",qty:0.2,price:100,fee:0.10,feeAsset:"USD",feeEvidence:"venue_amount"}
+    ]};
+    expect((await applyReconciledOutcomeAtomic(input,drizzle(pool))).quantityApplied).toBeCloseTo(0.2,8);
+    const rows=(await db.execute(sql`SELECT fill_ids_json FROM institutional_dca_orders WHERE cycle_id=${id} ORDER BY id`)).rows;
+    expect(rows.map((r:any)=>JSON.parse(r.fill_ids_json))).toEqual([["m-f1"],["m-f2"]]);
+    const c=await expectCanonical(id);expect(c.qty).toBeCloseTo(0.5,8);expect(c.capital).toBeCloseTo(50.25,2);
+    expect((await applyReconciledOutcomeAtomic(input,drizzle(pool))).quantityApplied).toBe(0);
+  });
+
+  it("N) PG real: concurrent cross-cycle repo vs atomic for same fill has one durable winner", async()=>{
+    const a=await seedCycle(), b=await seedCycle();await seedIntent("n-b1",b,"buy");
+    const results=await settled([
+      applyBuyFillAccounting(a,{} as any,{qtyDelta:0.5,costUsdDelta:50.25,buyCountDelta:1},{
+        accountingWriter:"IdcaEngine.checkSafetyBuy",mode:"live",evidence:"n-repo",fillIds:["n-fill"],
+        orderData:{cycleId:a,pair:PAIR,mode:"live",orderType:"safety_buy",side:"buy",price:"100",quantity:"0.5",grossBaseQty:"0.5",netBaseQty:"0.5",grossValueUsd:"50",feesUsd:"0.25",netValueUsd:"50.25",triggerReason:"test",executionStatus:"filled",exchangeOrderId:"n-repo",feeSource:"exchange_api"} as any,dbInstance:drizzle(pool)
+      }),
+      applyReconciledOutcomeAtomic(buy(b,"n-b1","n-atomic",0.5,100,0.25,["n-fill"]),drizzle(pool))
+    ]);
+    expect(results.filter(x=>x.ok)).toHaveLength(1);
+    expect(results.filter(x=>!x.ok && /IDCA_FILL_ID_SCOPE_CONFLICT/.test((x as any).error))).toHaveLength(1);
+    const c1=await cyc(a),c2=await cyc(b);
+    expect(c1.qty+c2.qty).toBeCloseTo(0.5,8);expect(c1.capital+c2.capital).toBeCloseTo(50.25,2);
+    expect(c1.cost+c2.cost).toBeCloseTo(50.25,2);expect(c1.pnl+c2.pnl).toBe(0);
+    const count=(await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id IN (${a},${b})`)).rows[0].n;
+    expect(count).toBe(1);
+  });
+
+  it("O) PG real: pending cumulative revisions run through atomic, old replay cannot cancel new",async()=>{
+    const id=await seedCycle({total_quantity:"1",capital_used_usd:"100",total_cost_basis_usd:"100",avg_entry_price:"100",buy_count:"1"});
+    await seedIntent("o-b1",id,"buy");
+    const initial=buy(id,"o-b1","o-ox",0.5,100,0.25,["o-f1"]);
+    await applyReconciledOutcomeAtomic(initial,drizzle(pool));
+    const revision=(fee:number)=>({...buy(id,"o-b1","o-ox",0.5,100,fee,["o-f1"]),newFillIds:[]});
+    const meta=async()=>JSON.parse(String((await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='o-b1'`)).rows[0].reason).slice(10));
+    expect((await applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).skippedReason).toBe("fee_revision_pending");
+    expect((await applyReconciledOutcomeAtomic(revision(1.00),drizzle(pool))).skippedReason).toBe("fee_revision_pending");
+    await expect(applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).rejects.toThrow(/IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS/);
+    const rows=(await db.execute(sql`SELECT evidence_status,amount FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id} ORDER BY id`)).rows;
+    expect(rows.map((r:any)=>r.evidence_status)).toEqual(["superseded","pending_review"]);
+    expect(Number(rows[1].amount)).toBeCloseTo(.75,8);
+    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.25,8);
+    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,executed_quantity,avg_fill_price,fee_source)
+      VALUES (${id},${PAIR},'live','base_buy','buy','100','1','100','0','100','seed','filled','1','100','exchange_api')`);
+    const {reprocessPendingAdjustments}=await import("../IdcaAccountingAdjustmentLedger");
+    expect((await reprocessPendingAdjustments(id,drizzle(pool))).confirmed).toHaveLength(1);
+    await applyReconciledOutcomeAtomic(revision(1.00),drizzle(pool));
+    expect((await cyc(id)).capital).toBeCloseTo(151,2);
+    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(1,8);
+    expect((await meta()).pendingFeeAdjustmentIds).toEqual([]);
+    await expect(applyReconciledOutcomeAtomic(revision(.90),drizzle(pool))).rejects.toThrow(/IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS/);
+    expect((await cyc(id)).capital).toBeCloseTo(151,2);
+  });
+
+  it("P) PG real: quote component applied while base fee is pending cannot be applied twice",async()=>{
+    const id=await seedCycle();await seedIntent("p-b1",id,"buy");await seedIntent("p-s1",id,"sell");
+    await applyReconciledOutcomeAtomic(buy(id,"p-b1","p-ox",1,100,.25,["p-f1"]),drizzle(pool));
+    await applyReconciledOutcomeAtomic(sell(id,"p-s1","p-sx",1,110,.1,["p-sfill"]),drizzle(pool));
+    const revise=(quote:number,net:number)=>{const a=buy(id,"p-b1","p-ox",1,100,quote+(1-net)*100,["p-f1"]);
+      return {...a,newFillIds:[],effect:{...a.effect,cumulativeCostBasisFeeUsd:quote,cumulativeNetFilledQty:net}};};
+    const meta=async()=>JSON.parse(String((await db.execute(sql`SELECT reason FROM order_intents WHERE client_order_id='p-b1'`)).rows[0].reason).slice(10));
+    await applyReconciledOutcomeAtomic(revise(.50,.99),drizzle(pool));
+    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.50,8);
+    expect((await meta()).pendingFeeAdjustmentIds).toHaveLength(1);
+    await applyReconciledOutcomeAtomic(revise(.60,.99),drizzle(pool));
+    expect((await meta()).appliedCostBasisFeeUsd).toBeCloseTo(.60,8);
+    const quoteRows=(await db.execute(sql`SELECT amount FROM institutional_dca_accounting_adjustments WHERE cycle_id=${id} AND fee_asset='USD' AND evidence_status='confirmed'`)).rows;
+    expect(quoteRows.reduce((n:number,r:any)=>n+Number(r.amount),0)).toBeCloseTo(.35,8);
+    expect((await cyc(id)).pnl).toBeCloseTo(9.30,2);
+    // New cumulative snapshot cancels the un-applied base correction.
+    await applyReconciledOutcomeAtomic(revise(.60,1),drizzle(pool));
+    expect((await meta()).pendingFeeAdjustmentIds).toEqual([]);
+    expect((await cyc(id)).pnl).toBeCloseTo(9.30,2);
+  });
+
+  it("Q) PG real: concurrent phantom and repo across cycles claim one fill only",async()=>{
+    for(let round=0;round<2;round++){
+      const a=await seedCycle(), b=await seedCycle();
+      const ph=await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,buy_index,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status)
+        VALUES (${b},${PAIR},'live','safety_buy',1,'buy','100','0.5','50','0.25','50.25','test','phantom_voided') RETURNING id`);
+      const fid="q-fill-"+round;
+      const rw=()=>applyBuyFillAccounting(a,{} as any,{qtyDelta:.5,costUsdDelta:50.25,buyCountDelta:1},{
+        accountingWriter:"IdcaEngine.checkSafetyBuy",mode:"live",evidence:"q-repo-"+round,fillIds:[fid],
+        orderData:{cycleId:a,pair:PAIR,mode:"live",orderType:"safety_buy",side:"buy",price:"100",quantity:".5",grossBaseQty:".5",netBaseQty:".5",grossValueUsd:"50",feesUsd:".25",netValueUsd:"50.25",triggerReason:"test",executionStatus:"filled",exchangeOrderId:"q-repo-"+round,feeSource:"exchange_api"} as any,dbInstance:drizzle(pool)
+      });
+      const pw=()=>recoverPhantomBuyLinked({cycleId:b,pair:PAIR,phantomOrderId:Number(ph.rows[0].id),exchangeOrderId:"q-phantom-"+round,source:"venue",
+        fills:[{id:fid,quantity:.5,price:100,feeAsset:"USD",feeAmount:.25,feeEvidence:"venue_amount"}]},drizzle(pool));
+      const out=await settled(round===0?[rw(),pw()]:[pw(),rw()]);
+      expect(out.filter(x=>x.ok)).toHaveLength(1);
+      expect(out.filter(x=>!x.ok && /IDCA_FILL_ID_SCOPE_CONFLICT/.test((x as any).error))).toHaveLength(1);
+      const c1=await cyc(a),c2=await cyc(b);
+      expect(c1.qty+c2.qty).toBeCloseTo(.5,8);expect(c1.capital+c2.capital).toBeCloseTo(50.25,2);
+      expect(c1.cost+c2.cost).toBeCloseTo(50.25,2);expect(c1.pnl+c2.pnl).toBe(0);
+      const claimed=(await db.execute(sql`SELECT count(*)::int AS n FROM institutional_dca_orders WHERE fill_ids_json IS NOT NULL AND jsonb_exists(fill_ids_json::jsonb,${fid})`)).rows[0].n;
+      expect(claimed).toBe(1);
+    }
   });
 });

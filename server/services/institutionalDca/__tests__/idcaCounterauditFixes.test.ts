@@ -10,14 +10,14 @@ import { sql } from "drizzle-orm";
 const holder = vi.hoisted(() => ({ db: null as any }));
 vi.mock("../../../db", () => ({ get db() { return holder.db; }, pool: {} }));
 
-import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
+import { makeIdcaPgliteDb, CANDIDATE_MIGRATIONS_ALL } from "./helpers/idcaPgliteDb";
 import { rebuildCycleAccountingFromOrders, applyCanonicalRebuild, resolveCycleAccountingCertainty } from "../IdcaCanonicalAccounting";
 import * as repo from "../IdcaRepository";
 
 const PAIR = "BTC/USD";
 
 async function open() {
-  const ctx = await makeIdcaPgliteDb([CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION]);
+  const ctx = await makeIdcaPgliteDb(CANDIDATE_MIGRATIONS_ALL);
   holder.db = ctx.db;
   return ctx;
 }

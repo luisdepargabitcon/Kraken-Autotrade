@@ -5,8 +5,12 @@ const repoMock = vi.hoisted(() => ({
   createOrder: vi.fn(async (order: any) => order),
   createCycle: vi.fn(async (cycle: any) => ({ id: 900, ...cycle })),
   createCycleWithInitialFill: vi.fn(async (cycle: any, order: any, _opts: any) => ({ cycle: { id: 900, ...cycle }, order: { id: 901, ...order, cycleId: 900 } })),
+  reserveProvisionalChildCycle:vi.fn(async(cycle:any)=>({cycle:{id:900,...cycle},created:true})),
   updateCycle: vi.fn(async () => undefined),
-  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (repoMock.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
+  applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => {
+    await (repoMock.updateCycle as any)(id,patch,opts);
+    return {cycle:{id,...patch},order:opts?.orderData?{id:901,...opts.orderData}:null,replayed:false};
+  }),
   getCycleById: vi.fn(async () => null),
   getSimulationWallet: vi.fn(async () => ({ availableBalanceUsd: "10000", usedBalanceUsd: "0", totalOrdersSimulated: 0 })),
   updateSimulationWallet: vi.fn(async () => undefined),
@@ -122,7 +126,9 @@ function liveFill(qty: number, price: number): any {
     feeSource: "venue",
     remainingQty: 0,
     intent: { exchangeOrderId: "venue-order-1", clientOrderId: "client-order-1" },
-    newlyAppliedFillIds: ["fill-1"],
+    newlyAppliedFillIds: [],
+    observedUnaccountedFillIds:["fill-1"],
+    deferredBuyDelta:{fillIds:["fill-1"],grossQty:qty,netQty:qty,grossUsd:qty*price,feesUsd:0.1,costBasisFeeUsd:0.1,costUsd:qty*price+0.1,avgPrice:price},
     alreadyApplied: false,
     deltaFilledQty: qty,
     deltaGrossValueUsd: qty * price,
@@ -255,7 +261,9 @@ describe("guards priorizados de rutas de compra IDCA", () => {
     vi.clearAllMocks();
     await checkPlusActivationForTest({ ...main, mode: "live" }, 97, config(), assetConfig(), "live", plusCfg());
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
-    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "plus", mode: "live" }), expect.anything(), expect.objectContaining({ accountingWriter: expect.any(String) }));
+    expect(repoMock.reserveProvisionalChildCycle).toHaveBeenCalledWith(expect.objectContaining({cycleType:"plus",mode:"live",status:"provisional"}));
+    expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledWith(expect.objectContaining({cycleId:900,side:"buy"}));
+    expect(repoMock.applyBuyFillAccounting).toHaveBeenCalledWith(900,expect.objectContaining({cycleType:"plus",status:"active"}),expect.anything(),expect.objectContaining({fillIds:["fill-1"]}));
   });
 
   it("PLUS safety: cooldown bloquea; v2 pending-exit bloquea", async () => {
@@ -300,7 +308,11 @@ describe("guards priorizados de rutas de compra IDCA", () => {
     repoMock.getCycleById.mockImplementation(async (id: number) => ({ id, mode: "live", isImported: false }));
     await checkRecoveryActivationForTest({ ...main, mode: "live" }, 88, config(), assetConfig(), "live", recoveryCfg());
     expect(reconcilerMock.submitAndReconcile).toHaveBeenCalledTimes(1);
-    expect(repoMock.createCycleWithInitialFill).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "live" }), expect.anything(), expect.anything());
+    // WP10e: en live el ciclo recovery es PROVISIONAL persistido antes del venue
+    // y la contabilidad se aplica sobre ese id durable — nunca un ciclo creado
+    // después del fill sin identidad recuperable.
+    expect(repoMock.reserveProvisionalChildCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleType: "recovery", mode: "live", status: "provisional" }));
+    expect(repoMock.applyBuyFillAccounting).toHaveBeenCalledWith(900, expect.objectContaining({ cycleType: "recovery" }), expect.anything(), expect.objectContaining({ accountingWriter: expect.any(String) }));
   });
 
   it("recovery safety: cooldown fijo bloquea; v2 pending-exit bloquea", async () => {

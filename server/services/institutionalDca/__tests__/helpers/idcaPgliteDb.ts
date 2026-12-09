@@ -66,4 +66,5 @@ export async function makeIdcaPgliteDb(extraMigrationPaths: string[] = []) {
 export const CANDIDATE_LEDGER_MIGRATION = "db/candidate-migrations/099_idca_accounting_adjustments.sql";
 export const CANDIDATE_PROVENANCE_MIGRATION = "db/candidate-migrations/100_idca_writer_provenance.sql";
 export const CANDIDATE_SUPERSEDE_MIGRATION = "db/candidate-migrations/101_idca_adjustment_superseded.sql";
-export const CANDIDATE_MIGRATIONS_ALL = [CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION];
+export const CANDIDATE_MONEY_SCALE_MIGRATION = "db/candidate-migrations/102_idca_order_money_scale.sql";
+export const CANDIDATE_MIGRATIONS_ALL = [CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION, CANDIDATE_MONEY_SCALE_MIGRATION];

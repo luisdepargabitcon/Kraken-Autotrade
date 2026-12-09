@@ -70,8 +70,8 @@ async function enrichCyclesWithAnchor(cycles: any[]): Promise<any[]> {
       cycleAnchorTimestamp: anchorTs,
       cycleAnchorAgeHours: anchorAgeHours,
       cycleAnchorIsFrozen: anchorPrice != null,
-      // Durable accounting flag (cycle row only); full detail in GET /cycles/:id.
-      accountingCertainty: repo.cycleAccountingFlag(cycle),
+      // Same evidence-backed certainty as detail, not merely a persisted flag.
+      accountingCertainty: await repo.getCycleAccountingCertainty(cycle),
     };
   }));
 }
@@ -1210,6 +1210,7 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       let losses = 0;
       const curve: { time: string; pnl: number; cumPnl: number; pair: string }[] = [];
       const validPnls: number[] = [];
+      const uncertainClosedCycleIds: number[] = [];
 
       for (const c of sorted) {
         // Contraauditoría 7531516197 S5: un ciclo con incertidumbre contable
@@ -1217,9 +1218,11 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
         // en métricas — su evidencia no está verificada aunque el PnL sea
         // aritméticamente calculable.
         const recStatus = String((c as any).reconciliationStatus ?? "").toLowerCase();
-        if (recStatus.includes("uncertain") || recStatus.includes("accounting_uncertain")) continue;
-        // Get orders for this cycle to calculate canonical PnL
+        if (recStatus.includes("uncertain") || recStatus.includes("accounting_uncertain")) {uncertainClosedCycleIds.push(c.id);continue;}
+        // A clean persisted flag does not establish evidence-backed certainty.
         const orders = await repo.getOrdersByCycle(c.id);
+        const certainty = await repo.getCycleAccountingCertainty(c, orders);
+        if (certainty.status !== "confirmed") {uncertainClosedCycleIds.push(c.id);continue;}
         // Map cycle to IdcaCyclePnlInput (handle null -> undefined conversion)
         const cycleInput = {
           id: c.id,
@@ -1321,9 +1324,13 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       const totalPnlUsd = parseFloat(canonicalRealizedPnl.toFixed(2));
       const unrealizedPnlUsd = parseFloat(canonicalUnrealizedPnl.toFixed(2));
 
+      const uncertainCycleIds=[...new Set([...(canonicalSummary.uncertainCycleIds ?? []),...uncertainClosedCycleIds])];
+      const incompleteAccounting=uncertainCycleIds.length>0;
       res.json({
         curve,
         summary: {
+          accountingCertainty:incompleteAccounting?"partial":"confirmed",
+          uncertainCycleIds,
           totalPnlUsd,
           unrealizedPnlUsd,
           winRate: parseFloat(winRate.toFixed(1)),
@@ -1338,11 +1345,11 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
           avgLoss,
           avgWinLossRatio,
           expectancy,
-          strategyScore,
-          strategyStatus,
-          strategyRiskLevel,
-          strategyPros,
-          strategyCons,
+          strategyScore:incompleteAccounting?null:strategyScore,
+          strategyStatus:incompleteAccounting?"Pendiente de reconciliación contable":strategyStatus,
+          strategyRiskLevel:incompleteAccounting?null:strategyRiskLevel,
+          strategyPros:incompleteAccounting?[]:strategyPros,
+          strategyCons:incompleteAccounting?["Datos contables pendientes"]:strategyCons,
         },
       });
     } catch (e: any) {

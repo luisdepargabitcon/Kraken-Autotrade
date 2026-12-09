@@ -1195,7 +1195,9 @@ export async function recoverProvisionalCycles(): Promise<{ promoted: number[]; 
       const qty = parseFloat(String(cycle.totalQuantity ?? "0"));
       // ¿hay intents pendientes para este ciclo?
       const { rows } = await db.execute(
-        sql`SELECT client_order_id, status FROM order_intents WHERE engine_owner='IDCA' AND lot_id=${String(cycle.id)} AND status IN ('submitting','accepted_pending','uncertain','partial')`
+        sql`SELECT client_order_id, status FROM order_intents WHERE engine_owner='IDCA' AND lot_id=${String(cycle.id)}
+          AND (status IN ('submitting','accepted_pending','uncertain') OR
+            (status IN ('partial','filled','rejected','expired') AND COALESCE(reason,'') NOT LIKE '%"applied":true%'))`
       );
       const pendingIntents = rows ?? [];
       if (qty > 0) {
@@ -2920,8 +2922,8 @@ async function checkEntry(
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : baseBuyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : baseBuyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Entry dip ${check.entryDipPct?.toFixed(2)}% from base $${bp.price.toFixed(2)} (${bp.type}), score=${check.marketScore}`,
@@ -3912,8 +3914,8 @@ async function checkSafetyBuy(
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : buyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Safety buy #${newBuyCount} at -${safetyOrder.dipPct}%`,
@@ -6047,6 +6049,10 @@ async function executeRealBuyWithGuard(
     };
   }
 
+  if (cycleId <= 0) {
+    return {success:false,executedQty:0,executedUsd:0,avgPrice:0,feeUsd:0,wasAdjusted:false,originalQty:intendedQty,
+      rejectionReason:"execution_scope_invalid: durable_cycle_required"};
+  }
   if (cycleId > 0) {
     const scopedCycle = await repo.getCycleById(cycleId);
     const scope = resolveIdcaExecutionScope(scopedCycle, mode);
@@ -6149,7 +6155,8 @@ async function executeRealBuyWithGuard(
   try { onGuardsPassed?.(); } catch { /* el aviso jamás bloquea la ejecución */ }
 
   const exchangeOrderId = outcome.intent.exchangeOrderId ?? outcome.intent.clientOrderId;
-  if (outcome.filledQty <= 0) {
+  const delta = outcome.deferredBuyDelta;
+  if (!delta || !["partial", "filled"].includes(outcome.state) || outcome.feeSource !== "venue") {
     console.error(`${TAG}[LIVE][BUY][NO_FILL] ${pair} intent=${outcome.intent.clientOrderId} state=${outcome.state}`);
     return {
       success: false,
@@ -6160,11 +6167,13 @@ async function executeRealBuyWithGuard(
       feeUsd: 0,
       wasAdjusted: validation.reduced ?? false,
       originalQty: intendedQty,
-      rejectionReason: outcome.state === "uncertain" ? `execution_unknown: ${outcome.state}` : `no_fill: ${outcome.state}`,
+      rejectionReason: outcome.filledQty > 0 || outcome.state === "uncertain"
+        ? `execution_unknown: ${outcome.state}: no_verified_deferred_delta` : `no_fill: ${outcome.state}`,
     };
   }
 
-  const executedUsd = outcome.filledQty * outcome.avgPrice;
+  // Acquisition cost includes quote fees only; base fees reduce net quantity.
+  const executedUsd = delta.costUsd;
   console.log(
     `${TAG}[LIVE][BUY][CONFIRMED] ${pair} orderId=${exchangeOrderId} ` +
     `qty=${outcome.filledQty.toFixed(8)} avg=${outcome.avgPrice.toFixed(2)} fee=${outcome.feesUsd.toFixed(4)}`
@@ -6174,24 +6183,26 @@ async function executeRealBuyWithGuard(
   return {
     success: true,
     orderId: exchangeOrderId,
-    executedQty: outcome.filledQty,
+    executedQty: delta.grossQty,
     executedUsd,
-    avgPrice: outcome.avgPrice,
-    feeUsd: outcome.feesUsd,
+    avgPrice: delta.avgPrice,
+    feeUsd: delta.feesUsd,
     wasAdjusted: validation.reduced ?? false,
     originalQty: validation.reduced ? intendedQty : undefined,
-    grossBaseQty: outcome.filledQty,
-    netBaseQty: outcome.netFilledQty ?? outcome.filledQty,
-    feeAsset: outcome.feeSource === "estimated_preset" && (outcome.netFilledQty ?? outcome.filledQty) < outcome.filledQty ? pair.split("/")[0] : undefined,
-    feeAmount: Math.max(0, outcome.filledQty - (outcome.netFilledQty ?? outcome.filledQty)) || undefined,
-    feeSource: outcome.feeSource === "venue" ? "exchange_api" : outcome.feeSource === "estimated_preset" ? "inferred_from_default_pct" : null,
+    grossBaseQty: delta.grossQty,
+    netBaseQty: delta.netQty,
+    feeAsset: delta.grossQty > delta.netQty && delta.costBasisFeeUsd === 0 ? pair.split("/")[0]
+      : delta.grossQty === delta.netQty ? "USD" : undefined,
+    feeAmount: delta.grossQty > delta.netQty && delta.costBasisFeeUsd === 0 ? delta.grossQty - delta.netQty
+      : delta.grossQty === delta.netQty ? delta.costBasisFeeUsd : undefined,
+    feeSource: "exchange_api",
     // B3: ids exactos de los fills de ESTE delta — los reclaman los writers unificados.
     // B3 (contraauditoría 7531516197): el motor escribe la contabilidad de ESTA
     // ejecución — debe reclamar los fills observados pendientes de contabilizar
     // (delta auténtico), no solo lo que el atomic aplicara. Con deferBuyAccounting
     // el atomic no aplica en compras: newlyAppliedFillIds sería [] y el guard
     // rechazaría una compra venue válida. La separación es explícita.
-    fillIds: outcome.observedUnaccountedFillIds ?? outcome.newlyAppliedFillIds ?? [],
+    fillIds: delta.fillIds,
   };
 }
 
@@ -6598,13 +6609,26 @@ async function checkPlusActivation(
   let feeAmount: number | null | undefined = null;
   let feeSource: "exchange_api" | "inferred_from_default_pct" | "manual" | "legacy" | null | undefined = null;
 
+  let provisionalChildId = 0;
   if (mode === "live") {
-    // ─── MODO LIVE: Ejecutar PRIMERO, crear ciclo DESPUÉS ─────────
+    const plannedDip = entrySteps.length > 1 ? entrySteps[1] : null;
+    const plannedTp = tpPct;
+    const reservation = await repo.reserveProvisionalChildCycle({
+      pair,mode,status:"provisional",strategy:"institutional_dca_v1_plus",cycleType:"plus",parentCycleId:mainCycle.id,
+      capitalReservedUsd:plusCapital.toFixed(2),capitalUsedUsd:"0",totalCostBasisUsd:"0",totalQuantity:"0",
+      avgEntryPrice:currentPrice.toFixed(8),currentPrice:currentPrice.toFixed(8),buyCount:0,
+      tpTargetPct:plannedTp.toFixed(2),tpTargetPrice:(currentPrice*(1+plannedTp/100)).toFixed(8),
+      nextBuyLevelPct:plannedDip?.toFixed(2) ?? null,nextBuyPrice:plannedDip == null ? null : (currentPrice*(1-plannedDip/100)).toFixed(8),
+      marketScore:mainCycle.marketScore,
+      volatilityScore:mainCycle.volatilityScore,adaptiveSizeProfile:mainCycle.adaptiveSizeProfile,trailingPct:trailingPct.toFixed(2),tpBreakdownJson:tpBreakdown,
+    } as any);
+    if (!reservation.created) return; // the existing durable intent owns recovery
+    provisionalChildId=reservation.cycle.id;
     const execResult = await executeRealBuyWithGuard(
       pair,
       quantity,
       currentPrice,
-      0, // cycleId aún no existe
+      provisionalChildId,
       "plus",
       mode,
       assetConfig,
@@ -6613,9 +6637,12 @@ async function checkPlusActivation(
 
     if (!execResult.success) {
       // NO crear ciclo si la compra falló
+      const rr=execResult.rejectionReason ?? "";
+      const mayHaveSubmitted=/execution_unknown|send_failed|no_fill: (accepted_pending|uncertain|partial|filled)/.test(rr);
+      if(!mayHaveSubmitted) await repo.updateCycle(provisionalChildId,{status:"closed",closeReason:"voided_no_fill_terminal_or_guard",closedAt:new Date()} as any);
       console.error(`${TAG}[LIVE][PLUS] FAILED: ${execResult.rejectionReason}`);
       await createHumanEvent({
-        cycleId: undefined,
+        cycleId: provisionalChildId,
         pair,
         mode,
         eventType: "plus_buy_failed",
@@ -6656,7 +6683,7 @@ async function checkPlusActivation(
   const nextBuyPrice = nextDipPct ? avgFillPrice * (1 - nextDipPct / 100) : null;
 
   // ─── Crear ciclo SOLO después de fill confirmado ─────────────────
-const { cycle: plusCycle } = await repo.createCycleWithInitialFill({
+const plusCycleData = {
     pair,
     strategy: "institutional_dca_v1_plus",
     mode,
@@ -6681,8 +6708,8 @@ const { cycle: plusCycle } = await repo.createCycleWithInitialFill({
     tpBreakdownJson: tpBreakdown,
     cycleType: "plus",
     parentCycleId: mainCycle.id,
-  } as any,
-  {
+  } as any;
+  const plusOrderData = {
 
     pair,
     mode,
@@ -6691,8 +6718,8 @@ const { cycle: plusCycle } = await repo.createCycleWithInitialFill({
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : baseBuyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : baseBuyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - baseBuyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Plus cycle base buy, dip ${dipFromLastBuy.toFixed(1)}% from main avg`,
@@ -6717,8 +6744,14 @@ const { cycle: plusCycle } = await repo.createCycleWithInitialFill({
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  } as any,
-  { fillIds: mode === "live" ? venueFillIds : [], accountingWriter: "IdcaEngine.checkPlusEntry" });
+  } as any;
+  const plusCycle = mode === "live"
+    ? (await repo.applyBuyFillAccounting(provisionalChildId,plusCycleData,
+        {qtyDelta:netBaseQty,costUsdDelta:executedUsd,buyCountDelta:1},
+        {accountingWriter:"IdcaEngine.checkPlusEntry",mode,evidence:exchangeOrderId,fillIds:venueFillIds,
+         orderData:{...plusOrderData,cycleId:provisionalChildId}})).cycle
+    : (await repo.createCycleWithInitialFill(plusCycleData,plusOrderData,
+        {fillIds:[],accountingWriter:"IdcaEngine.checkPlusEntry"})).cycle;
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -6987,8 +7020,8 @@ async function checkPlusSafetyBuy(
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : buyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Plus safety buy #${newBuyCount}`,
@@ -7975,13 +8008,26 @@ async function executeRecoveryEntry(
   let feeAmount: number | null | undefined = null;
   let feeSource: "exchange_api" | "inferred_from_default_pct" | "manual" | "legacy" | null | undefined = null;
 
+  let provisionalChildId = 0;
   if (mode === "live") {
-    // ─── MODO LIVE: Ejecutar PRIMERO, crear ciclo DESPUÉS ─────────
+    const plannedDip = entrySteps.length > 1 ? entrySteps[1] : null;
+    const plannedTp = isBtc ? rcfg.recoveryTpPctBtc : rcfg.recoveryTpPctEth;
+    const reservation = await repo.reserveProvisionalChildCycle({
+      pair,mode,status:"provisional",strategy:"institutional_dca_v1_recovery",cycleType:"recovery",parentCycleId:mainCycle.id,
+      capitalReservedUsd:recoveryCapital.toFixed(2),capitalUsedUsd:"0",totalCostBasisUsd:"0",totalQuantity:"0",
+      avgEntryPrice:currentPrice.toFixed(8),currentPrice:currentPrice.toFixed(8),buyCount:0,
+      tpTargetPct:plannedTp.toFixed(2),tpTargetPrice:(currentPrice*(1+plannedTp/100)).toFixed(8),
+      nextBuyLevelPct:plannedDip?.toFixed(2) ?? null,nextBuyPrice:plannedDip == null ? null : (currentPrice*(1-plannedDip/100)).toFixed(8),
+      marketScore:mainCycle.marketScore,
+      adaptiveSizeProfile:"defensive",
+    } as any);
+    if (!reservation.created) return; // the existing durable intent owns recovery
+    provisionalChildId=reservation.cycle.id;
     const execResult = await executeRealBuyWithGuard(
       pair,
       quantity,
       currentPrice,
-      0, // cycleId aún no existe
+      provisionalChildId,
       "recovery",
       mode,
       assetConfig,
@@ -7990,9 +8036,12 @@ async function executeRecoveryEntry(
 
     if (!execResult.success) {
       // NO crear ciclo si la compra falló
+      const rr=execResult.rejectionReason ?? "";
+      const mayHaveSubmitted=/execution_unknown|send_failed|no_fill: (accepted_pending|uncertain|partial|filled)/.test(rr);
+      if(!mayHaveSubmitted) await repo.updateCycle(provisionalChildId,{status:"closed",closeReason:"voided_no_fill_terminal_or_guard",closedAt:new Date()} as any);
       console.error(`${TAG}[LIVE][RECOVERY] FAILED: ${execResult.rejectionReason}`);
       await createHumanEvent({
-        cycleId: undefined,
+        cycleId: provisionalChildId,
         pair,
         mode,
         eventType: "recovery_buy_failed",
@@ -8037,7 +8086,7 @@ async function executeRecoveryEntry(
   const nextBuyPrice = nextDipPct ? avgFillPrice * (1 - nextDipPct / 100) : null;
 
   // ─── Crear ciclo SOLO después de fill confirmado ─────────────────
-const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({
+const recoveryCycleData = {
     pair,
     strategy: "institutional_dca_v1_recovery",
     mode,
@@ -8059,8 +8108,8 @@ const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({
     currentPrice: currentPrice.toFixed(8),
     adaptiveSizeProfile: "defensive",
     startedAt: new Date(),
-  } as any,
-  {
+  } as any;
+  const recoveryOrderData = {
 
     pair, mode,
     orderType: "base_buy",
@@ -8068,8 +8117,8 @@ const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : buyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Recovery base buy: main DD=${mainDrawdown.toFixed(1)}%`,
@@ -8094,8 +8143,14 @@ const { cycle: recoveryCycle } = await repo.createCycleWithInitialFill({
       feeAmount: feeAmount?.toFixed(8) || null,
       feeSource: feeSource || null,
     } : {}),
-  } as any,
-  { fillIds: mode === "live" ? venueFillIds : [], accountingWriter: "IdcaEngine.checkRecoveryEntry" });
+  } as any;
+  const recoveryCycle = mode === "live"
+    ? (await repo.applyBuyFillAccounting(provisionalChildId,recoveryCycleData,
+        {qtyDelta:netBaseQty,costUsdDelta:executedUsd,buyCountDelta:1},
+        {accountingWriter:"IdcaEngine.checkRecoveryEntry",mode,evidence:exchangeOrderId,fillIds:venueFillIds,
+         orderData:{...recoveryOrderData,cycleId:provisionalChildId}})).cycle
+    : (await repo.createCycleWithInitialFill(recoveryCycleData,recoveryOrderData,
+        {fillIds:[],accountingWriter:"IdcaEngine.checkRecoveryEntry"})).cycle;
 
   if (mode === "simulation") {
     const wallet = await repo.getSimulationWallet();
@@ -8367,8 +8422,8 @@ async function checkRecoverySafetyBuy(
     side: "buy",
     price: avgFillPrice.toFixed(8),
     quantity: executedQty.toFixed(8),
-    grossValueUsd: (mode === "live" ? executedUsd - feeUsd : buyUsd).toFixed(2),
-    feesUsd: feeUsd.toFixed(2),
+    grossValueUsd: (mode === "live" ? grossBaseQty * avgFillPrice : buyUsd).toFixed(2),
+    feesUsd: feeUsd.toFixed(mode === "live" ? 4 : 2),
     slippageUsd: (mode === "simulation" ? (executedUsd - buyUsd - feeUsd) : 0).toFixed(2),
     netValueUsd: executedUsd.toFixed(2),
     triggerReason: `Recovery safety buy #${newBuyCount}`,

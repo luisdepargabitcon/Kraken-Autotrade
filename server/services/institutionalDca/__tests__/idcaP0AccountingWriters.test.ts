@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 const holder = vi.hoisted(() => ({ db: null as any }));
 vi.mock("../../../db", () => ({ get db() { return holder.db; }, pool: {} }));
 
-import { makeIdcaPgliteDb, CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION } from "./helpers/idcaPgliteDb";
+import { makeIdcaPgliteDb, CANDIDATE_MIGRATIONS_ALL } from "./helpers/idcaPgliteDb";
 import { applyReconciledOutcomeAtomic } from "../IdcaLiveAtomicApply";
 import { recordAccountingAdjustment, reprocessPendingAdjustments, confirmAdjustmentConversion } from "../IdcaAccountingAdjustmentLedger";
 import { recoverPhantomBuyLinked } from "../IdcaPhantomRecovery";
@@ -18,7 +18,7 @@ import * as repo from "../IdcaRepository";
 const PAIR = "BTC/USD";
 
 async function open(withLedger = true) {
-  const ctx = await makeIdcaPgliteDb(withLedger ? [CANDIDATE_LEDGER_MIGRATION, CANDIDATE_PROVENANCE_MIGRATION, CANDIDATE_SUPERSEDE_MIGRATION] : []);
+  const ctx = await makeIdcaPgliteDb(withLedger ? CANDIDATE_MIGRATIONS_ALL : []);
   holder.db = ctx.db;
   return ctx;
 }
@@ -265,13 +265,19 @@ describe("ledger de comisiones tardías y rebates", () => {
       const replay = await applyReconciledOutcomeAtomic(revised, db);
       expect(replay.skippedReason).toBe("no_new_fills");
       expect(await adjustments(db, id)).toHaveLength(1);
-      // Rebate posterior (acumulado baja) y vuelta al valor anterior: cada revisión real se registra una vez.
+      // Rebate posterior (acumulado baja): se registra una vez.
       await applyReconciledOutcomeAtomic(buy(id, "b1", "xb1", 1, 100, 0.12, ["a"]), db);
       expect((await cyc(db, id)).capital).toBeCloseTo(100.12, 2);
-      await applyReconciledOutcomeAtomic(buy(id, "b1", "xb1", 1, 100, 0.15, ["a"]), db);
-      expect((await cyc(db, id)).capital).toBeCloseTo(100.15, 2);
+      // Una NUEVA revisión a valor nunca visto sí se aplica (no ambigua).
+      await applyReconciledOutcomeAtomic(buy(id, "b1", "xb1", 1, 100, 0.18, ["a"]), db);
+      expect((await cyc(db, id)).capital).toBeCloseTo(100.18, 2);
       const adj = await adjustments(db, id);
-      expect(adj.map((a: any) => [a.adjustment_type, Number(a.amount)])).toEqual([["late_fee", 0.05], ["rebate", -0.03], ["late_fee", 0.03]]);
+      expect(adj.map((a: any) => [a.adjustment_type, Number(a.amount)])).toEqual([["late_fee", 0.05], ["rebate", -0.03], ["late_fee", 0.06]]);
+      // Ambigüedad de orden temporal (contraauditoría): volver a un acumulado
+      // YA OBSERVADO sin secuencia venue verificable es indistinguible de un
+      // replay obsoleto — fallo cerrado, nada cambia.
+      await expect(applyReconciledOutcomeAtomic(buy(id, "b1", "xb1", 1, 100, 0.12, ["a"]), db)).rejects.toThrow(/IDCA_FEE_REVISION_STALE_OR_AMBIGUOUS/);
+      expect((await cyc(db, id)).capital).toBeCloseTo(100.18, 2);
       expect((await orders(db, id))).toHaveLength(1);
       await expectCycleMatchesCanonical(db, id);
     } finally { await pg.close(); }
@@ -613,6 +619,7 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
       const reapply = await applyReconciledOutcomeAtomic({
         clientOrderId: "IDCA_buy_engine_path", cycleId, pair: "BTC/USD", exchangeOrderId: "ox1", feeSource: "venue",
         newStatus: "filled", mergedFillIds: ["fb1"], newFillIds: ["fb1"], terminal: true,
+        feeEvidence: [{id:"fb1",qty:0.5,price:100,fee:0.25,feeAsset:"USD",feeEvidence:"venue_amount"}],
         fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
         effect: {
           side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
@@ -647,6 +654,7 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
   const reapplyAdopt = (cycleId: number, db: any) => applyReconciledOutcomeAtomic({
     clientOrderId: "IDCA_buy_adopt", cycleId, pair: "BTC/USD", exchangeOrderId: "ox1", feeSource: "venue",
     newStatus: "filled", mergedFillIds: ["fb1"], newFillIds: ["fb1"], terminal: true,
+        feeEvidence: [{id:"fb1",qty:0.5,price:100,fee:0.25,feeAsset:"USD",feeEvidence:"venue_amount"}],
     fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
     effect: {
       side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.5,
@@ -696,18 +704,18 @@ describe("re-reconciliación de compra ya contabilizada por el motor (recorrido 
 });
 
 describe("fills parciales mixtos motor+reconciliador — resolución exacta (apartado 4)", () => {
-  // Escenario: el motor contabiliza fill1 (0.3 @ 100, fee 0.15) por escritura
+  // Escenario: el motor contabiliza fill1 (0.3 @ 100, fee quote 0.15 + fee base 0.00075) por escritura
   // unificada. El reconciliador observa después fill1+fill2 (acumulado 0.5,
-  // gross 50, fees 0.25, neto 0.49875). El residual exacto (0.2, gross 20,
-  // fees 0.10) debe aplicarse UNA vez — sin throw, sin doble contabilización.
+  // gross 50, fees 0.375, neto 0.49875). El residual exacto (0.2, gross 20,
+  // fee quote 0.10 + fee base 0.0005) debe aplicarse UNA vez — sin throw, sin doble contabilización.
   const seedMixed = async (db: any, writer: string | null) => {
     const cycleId = await seedCycle(db, { total_quantity: "1.29925", capital_used_usd: "130.15", total_cost_basis_usd: "130.15", avg_entry_price: "100", buy_count: "2" });
     await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
       VALUES ('IDCA_buy_mixed','revolutx','BTC/USD','buy','0.5','accepted_pending','IDCA_buy_mixed','IDCA','IDCA_WP10','live',${String(cycleId)},'IDCA_META:{"reason":"safety_buy"}')`);
-    // Fila del motor: cubre fill1 exactamente (0.3 bruto, 0.29925 neto, gross 30, fee 0.15).
+    // Fila del motor: cubre fill1 exactamente (0.3 bruto, 0.29925 neto, gross 30, fee USD equivalente 0.225).
     if (writer) {
-      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source, accounting_writer)
-        VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.3','30','0.15','30.15','safety','filled','0.3','100','0.3','0.29925','oxm','exchange_api',${writer})`);
+      await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source, accounting_writer, fill_ids_json)
+        VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.3','30','0.225','30.15','safety','filled','0.3','100','0.3','0.29925','oxm','exchange_api',${writer},${JSON.stringify(["f1","f1-base"])})`);
     } else {
       await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, price, quantity, gross_value_usd, fees_usd, net_value_usd, trigger_reason, execution_status, executed_quantity, avg_fill_price, gross_base_qty, net_base_qty, exchange_order_id, fee_source)
         VALUES (${cycleId},'BTC/USD','live','safety_buy','buy','100','0.3','30','0.15','30.15','safety','filled','0.3','100','0.3','0.29925','oxm','exchange_api')`);
@@ -716,12 +724,18 @@ describe("fills parciales mixtos motor+reconciliador — resolución exacta (apa
   };
   const reapplyMixed = (cycleId: number, db: any) => applyReconciledOutcomeAtomic({
     clientOrderId: "IDCA_buy_mixed", cycleId, pair: "BTC/USD", exchangeOrderId: "oxm", feeSource: "venue",
-    newStatus: "filled", mergedFillIds: ["f1", "f2"], newFillIds: ["f1", "f2"], terminal: true,
-    fillPrice: 100, fillVolume: 0.5, feeUsd: 0.25,
+    newStatus: "filled", mergedFillIds: ["f1", "f1-base", "f2", "f2-base"], newFillIds: ["f1", "f1-base", "f2", "f2-base"],
+    feeEvidence: [
+      {id:"f1",qty:0.15,price:100,fee:0.15,feeAsset:"USD",feeEvidence:"venue_amount"},
+      {id:"f1-base",qty:0.15,price:100,fee:0.00075,feeAsset:"BTC",feeEvidence:"venue_amount"},
+      {id:"f2",qty:0.1,price:100,fee:0.10,feeAsset:"USD",feeEvidence:"venue_amount"},
+      {id:"f2-base",qty:0.1,price:100,fee:0.0005,feeAsset:"BTC",feeEvidence:"venue_amount"},
+    ], terminal: true,
+    fillPrice: 100, fillVolume: 0.5, feeUsd: 0.375,
     effect: {
       side: "buy", cumulativeFilledQty: 0.5, cumulativeNetFilledQty: 0.49875,
-      cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.25, cumulativeCostBasisFeeUsd: 0.25,
-      deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.25, averagePrice: 100,
+      cumulativeGrossValueUsd: 50, cumulativeFeesUsd: 0.375, cumulativeCostBasisFeeUsd: 0.25,
+      deltaQty: 0.5, deltaGrossValueUsd: 50, deltaFeesUsd: 0.375, averagePrice: 100,
       terminal: true, orderType: "safety_buy", triggerReason: "safety_buy",
     },
   } as any, db);
@@ -741,7 +755,8 @@ describe("fills parciales mixtos motor+reconciliador — resolución exacta (apa
       const rows = (await db.execute(sql`SELECT accounting_writer, fill_ids_json, quantity FROM institutional_dca_orders WHERE cycle_id=${cycleId} AND exchange_order_id='oxm' ORDER BY id`)).rows;
       expect(rows.length).toBe(2);
       expect(String(rows[1].accounting_writer)).toBe("IdcaLiveAtomicApply");
-      expect(String(rows[1].fill_ids_json)).toContain("f2");
+      expect(JSON.parse(String(rows[0].fill_ids_json)).sort()).toEqual(["f1","f1-base"]);
+      expect(JSON.parse(String(rows[1].fill_ids_json)).sort()).toEqual(["f2","f2-base"]);
       // Replay: no-op exacto, nada se duplica.
       const r2 = await reapplyMixed(cycleId, db);
       expect(r2.quantityApplied).toBe(0);

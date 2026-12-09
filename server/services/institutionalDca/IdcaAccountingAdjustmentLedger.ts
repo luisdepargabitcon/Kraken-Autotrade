@@ -36,7 +36,7 @@ export interface AccountingAdjustmentInput {
 export interface AccountingAdjustmentResult {
   adjustmentId: number;
   duplicate: boolean;
-  evidenceStatus: "confirmed" | "pending_conversion" | "pending_review";
+  evidenceStatus: "confirmed" | "pending_conversion" | "pending_review" | "superseded";
   pendingReason?: string;
   applied: boolean;
 }
@@ -81,16 +81,14 @@ export async function recordAccountingAdjustmentInTx(tx: any, input: AccountingA
   // delta nuevo se calcula contra los marcadores aplicados y ya incluye el
   // incremento total correcto. Sin esto, 0.25→0.90 pendiente + llegada de 1.00
   // aplicaría 0.65+0.75=1.40 cuando el incremento auténtico es 0.75.
-  if (input.exchangeOrderId && input.source === "reconciler_cumulative_fee_revision") {
-    await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',
-      pending_reason=COALESCE(pending_reason,'') || ' superseded_by_newer_cumulative_revision'
-      WHERE exchange_order_id=${input.exchangeOrderId} AND fee_asset=${feeAsset}
-        AND source='reconciler_cumulative_fee_revision' AND evidence_status IN ('pending_review','pending_conversion')
-        AND evidence_id != ${input.evidenceId}`);
-  }
+
   const prior = (await tx.execute(sql`SELECT * FROM institutional_dca_accounting_adjustments WHERE evidence_id=${input.evidenceId}`)).rows?.[0];
   if (prior) {
-    if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)) {
+    if (Number(prior.cycle_id) !== input.cycleId || String(prior.fee_asset) !== feeAsset || !sameAmount(prior.amount, input.amount)
+        || String(prior.pair) !== input.pair || String(prior.source) !== input.source
+        || String(prior.adjustment_type) !== input.adjustmentType
+        || (input.exchangeOrderId != null && String(prior.exchange_order_id ?? "") !== input.exchangeOrderId)
+        || (input.clientOrderId != null && String(prior.client_order_id ?? "") !== input.clientOrderId)) {
       throw new Error(`IDCA_ADJUSTMENT_EVIDENCE_CONFLICT: ${input.evidenceId}`);
     }
     // Contraauditoría 7521061075 B2: un duplicado ya CONFIRMADO sí está aplicado
@@ -98,6 +96,17 @@ export async function recordAccountingAdjustmentInTx(tx: any, input: AccountingA
     return { adjustmentId: Number(prior.id), duplicate: true, evidenceStatus: prior.evidence_status, pendingReason: prior.pending_reason ?? undefined, applied: prior.evidence_status === "confirmed" };
   }
 
+  // A replay of an old evidenceId must be returned above BEFORE superseding.
+  // Scope includes the cycle and the durable intent; do not touch another owner.
+  if (input.exchangeOrderId && input.source === "reconciler_cumulative_fee_revision") {
+    await tx.execute(sql`UPDATE institutional_dca_accounting_adjustments SET evidence_status='superseded',
+      pending_reason=COALESCE(pending_reason,'') || ' superseded_by_newer_cumulative_revision'
+      WHERE cycle_id=${input.cycleId} AND pair=${input.pair}
+        AND exchange_order_id=${input.exchangeOrderId} AND fee_asset=${feeAsset}
+        AND client_order_id IS NOT DISTINCT FROM ${input.clientOrderId ?? null}
+        AND source='reconciler_cumulative_fee_revision' AND evidence_status IN ('pending_review','pending_conversion')
+        AND applied_at IS NULL AND evidence_id != ${input.evidenceId}`);
+  }
   const orders = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${input.cycleId} ORDER BY executed_at, id`)).rows ?? [];
   const live = orders.filter((o: any) => !CANONICAL_EXCLUDED_STATUSES.has(String(o.execution_status ?? "").trim().toLowerCase()));
   const matches = input.orderId != null

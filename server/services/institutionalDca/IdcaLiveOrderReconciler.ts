@@ -10,6 +10,7 @@ import { applyReconciledBuyEffect, applyReconciledSellEffect, type IdcaAccountin
 import { deterministicClientOrderId } from "../deterministicClientOrderId";
 import * as idcaRepo from "./IdcaRepository";
 import { applyReconciledOutcomeAtomic, type AtomicApplyResult, type DurableSellSettlement } from "./IdcaLiveAtomicApply";
+import { getVerifiedDeferredBuy, type VerifiedBuyDelta } from "./IdcaP0VerifiedEvidence";
 
 export type IdcaIntentState =
   | "created" | "submitting" | "accepted_pending" | "partial"
@@ -151,6 +152,8 @@ export interface ReconciledOutcome {
    * newlyAppliedFillIds, que solo refleja lo que el atomic aplicó este paso.
    * La separación es explícita: observados-pendientes ≠ aplicados. */
   observedUnaccountedFillIds: string[];
+  /** Only verified evidence from the first deferred live BUY, never a replay. */
+  deferredBuyDelta?: VerifiedBuyDelta;
   alreadyApplied: boolean;
   deltaFilledQty: number;
   deltaGrossValueUsd: number;
@@ -359,7 +362,10 @@ export async function reconcileIntent(
     const grossEstimate = qty > 0 ? (agg.entries.length > 0 ? agg.grossValueUsd : qty * avg) : 0;
     feeRevisionPending = qty > 0 && qty <= (meta.appliedQty ?? 0) + 1e-12
       && Math.abs(grossEstimate - (meta.appliedGrossUsd ?? 0)) <= 1e-10
-      && Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10;
+      && ((Array.isArray(previousMeta.pendingFeeAdjustmentIds) && previousMeta.pendingFeeAdjustmentIds.length > 0) || Math.abs(fees - (meta.appliedFeesUsd ?? 0)) > 1e-10
+        || (intent.side === "buy" && (
+          Math.abs(agg.quoteFeesUsd - Number(previousMeta.appliedCostBasisFeeUsd ?? 0)) > 1e-10
+          || Math.abs(qty - agg.baseFeesQty - Number(previousMeta.appliedNetQty ?? 0)) > 1e-10)));
   } else if (!feeSource || feeSource === "none") {
     if (qty > 0) { fees = qty * avg * 0.0009; feeSource = "estimated_preset"; } else feeSource = "none";
   }
@@ -544,9 +550,16 @@ export async function reconcileIntent(
   if (residualUnknown) {
     emitIntentCriticalEvent(intent, "idca_residual_indeterminate", `Venta ${state} sin residual determinable: el ciclo NO se cerrará hasta conciliar la cantidad remanente. Ausencia de dato jamás equivale a cierre.`, { state });
   }
+  const deferredBuyDelta = getVerifiedDeferredBuy({
+    pair: intent.pair, state, validationIssues,
+    defer: atomicStore && intent.side === "buy" && options.deferBuyAccounting === true,
+    appliedThisPass, appliedQty, priorIds: [...prior], evidence: agg.entries, ids: newIds,
+  });
   return {
     state, filledQty: qty, grossFilledQty, netFilledQty, avgPrice: avg, feesUsd: fees, feeSource, remainingQty, terminal,
-    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated, newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds, observedUnaccountedFillIds: newIds, alreadyApplied,
+    intent: atomicStore ? await store.get(intent.clientOrderId) ?? updated : updated,
+    newlyAppliedFillIds: atomicStore ? (appliedThisPass ? newIds : []) : newIds,
+    observedUnaccountedFillIds: deferredBuyDelta?.fillIds ?? [], deferredBuyDelta, alreadyApplied,
     deltaFilledQty, deltaGrossValueUsd, deltaFeesUsd,
     residualQty: atomicResidualQty,
     residualUnknown,
@@ -612,12 +625,15 @@ async function resolveStore(store?: IdcaIntentStore): Promise<IdcaIntentStore> {
 
 export async function submitAndReconcile(params: SubmitReconcileParams): Promise<ReconciledOutcome> {
   const store = await resolveStore(params.store);
+  if (store instanceof DrizzleIdcaIntentStore && (!Number.isInteger(params.cycleId) || params.cycleId <= 0)) {
+    throw new Error("IDCA_DURABLE_CYCLE_REQUIRED_BEFORE_VENUE");
+  }
   const venue = params.venue ?? createRevolutXVenuePort();
   const key = params.intentKey.replace(/[^A-Za-z0-9_.-]/g, "_");
   const clientOrderId = `IDCA_${params.side}_${params.cycleId}_${key}`;
   const venueClientOrderId = deterministicClientOrderId(`idca-live-order:${clientOrderId}`);
   let intent = await store.get(clientOrderId);
-  if (intent) return reconcileIntent(intent, venue, store, params.requestedQty, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: params.side === "buy" });
+  if (intent) return reconcileIntent(intent, venue, store, intent.volume, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: !(store instanceof DrizzleIdcaIntentStore) && params.side === "buy" });
   const pendingSameScope = (await store.listPending()).filter(i =>
     i.clientOrderId !== clientOrderId && i.lotId === String(params.cycleId) && i.side === params.side && i.pair === params.pair
   );
@@ -657,7 +673,7 @@ export async function submitAndReconcile(params: SubmitReconcileParams): Promise
   }
   if (!inserted) {
     const existing = await store.get(clientOrderId);
-    if (existing) return reconcileIntent(existing, venue, store, params.requestedQty, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: params.side === "buy" });
+    if (existing) return reconcileIntent(existing, venue, store, existing.volume, params.accounting ?? defaultIdcaAccountingPort, { deferBuyAccounting: !(store instanceof DrizzleIdcaIntentStore) && params.side === "buy" });
     throw new Error(`IDCA_INTENT_INSERT_CONFLICT_MISSING: ${clientOrderId}`);
   }
   let result: any;
