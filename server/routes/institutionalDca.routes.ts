@@ -760,6 +760,37 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
     }
   });
 
+  // TANGO — verificación posterior operativa de registros manuales pendientes.
+  // Usa el venue REAL de Revolut X (evidencia strict); sin evidencia verificable
+  // los registros permanecen pendientes — jamás se promueven por coincidencia.
+  app.post(`${PREFIX}/cycles/:id/manual-buy/verify`, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+      const { verifyPendingManualBuys } = await import("../services/institutionalDca/IdcaManualBuyVerification");
+      const { createRevolutXVenuePort } = await import("../services/institutionalDca/IdcaLiveOrderReconciler");
+      const venue = createRevolutXVenuePort() as any;
+      const summary = await verifyPendingManualBuys(venue, { cycleId: id });
+      res.json(summary);
+    } catch (e: any) {
+      console.error("[IDCA] manual-buy verify error:", e.message);
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.post(`${PREFIX}/manual-buys/verify`, async (_req, res) => {
+    try {
+      const { verifyPendingManualBuys } = await import("../services/institutionalDca/IdcaManualBuyVerification");
+      const { createRevolutXVenuePort } = await import("../services/institutionalDca/IdcaLiveOrderReconciler");
+      const venue = createRevolutXVenuePort() as any;
+      const summary = await verifyPendingManualBuys(venue, {});
+      res.json(summary);
+    } catch (e: any) {
+      console.error("[IDCA] manual-buys verify error:", e.message);
+      res.status(400).json({ error: e.message });
+    }
+  });
+
   // ─── Manual Close Cycle (sell position) ────────────────────────
 
   app.post(`${PREFIX}/cycles/:id/close-manual`, async (req, res) => {
