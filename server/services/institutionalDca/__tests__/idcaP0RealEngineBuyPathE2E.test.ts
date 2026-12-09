@@ -274,12 +274,24 @@ describe("TANGO E2E motor real: checkEntry → executeRealBuyWithGuard → recon
     venueState.fills = [
       { id: "runc-f1", order_id: "venue-real-eng-1", symbol: "BTC/USD", quantity: 2.2, price: 102, fee: null, fee_asset: null, fee_evidence: "missing" },
     ];
+    // Isolate from the preceding positive scenario; an early scope/cap guard
+    // must not make this negative test pass without contacting the fake venue.
+    // These are exclusively the disposable PGlite tables created by makeDb.
+    await db.execute(sql`DELETE FROM order_intents WHERE engine_owner='IDCA'`);
+    await db.execute(sql`DELETE FROM institutional_dca_orders`);
+    await db.execute(sql`DELETE FROM institutional_dca_events`);
+    await db.execute(sql`DELETE FROM institutional_dca_cycles`);
     const ordersBefore = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders`);
     const n0 = Number(ordersBefore.rows[0].n);
     const dirtyBefore = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_cycles WHERE CAST(total_quantity AS numeric) > 0 AND pair='BTC/USD'`);
     const d0 = Number(dirtyBefore.rows[0].n);
     await checkEntryForTest("BTC/USD", 102, baseConfig(), assetConfig(), "live");
     for (let i = 0; i < 30; i++) { await Promise.resolve(); }
+    expect(venueState.placeOrderCalls).toBe(1);
+    expect(venueState.getFillsCalls).toBeGreaterThan(0);
+    const intents=await db.execute(sql`SELECT status,reason FROM order_intents WHERE engine_owner='IDCA'`);
+    expect(intents.rows).toHaveLength(1);
+    expect(intents.rows[0].status).toBe("uncertain");
     // La evidencia incierta jamás se contabiliza: ninguna orden nueva en la base de datos.
     const ordersAfter = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders`);
     expect(Number(ordersAfter.rows[0].n)).toBe(n0);

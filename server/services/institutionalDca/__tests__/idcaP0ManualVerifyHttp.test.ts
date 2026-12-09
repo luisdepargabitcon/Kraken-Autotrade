@@ -26,7 +26,8 @@ const venueState=vi.hoisted(()=>({fillsByOrder:new Map<string,any[]>(),statusByO
 vi.mock("../../exchanges/ExchangeFactory",()=>({
   ExchangeFactory:{
     getExecutionVenue:vi.fn(()=>({
-      getOrder:vi.fn(async (id:string)=>({id,status:venueState.statusByOrder.get(id)??"OPEN"})),
+      getOrder:vi.fn(async (id:string)=>({id,status:venueState.statusByOrder.get(id)??"OPEN",symbol:"BTC-USD",side:"buy",
+        filledSize:id==="ext-good"?.5:.25,orderIdEvidence:"venue_id",filledSizeEvidence:"venue_total"})),
       getFills:vi.fn(async (p:any)=>venueState.fillsByOrder.get(String(p.orderId))??[]),
       placeOrder:vi.fn(),createOrder:vi.fn(),
     })),
@@ -61,7 +62,7 @@ describe("TANGO integración operativa: POST /manual-buys/verify endpoint real",
       price:p.toFixed(8),quantity:q.toFixed(8),
       grossValueUsd:(q*p).toFixed(8),feesUsd:"0",slippageUsd:"0",netValueUsd:(q*p).toFixed(8),
       triggerReason:"test",humanReason:"test",executionStatus:"filled",
-      exchangeOrderId:ext,rawExchangeResponseJson:{manualEntry:true},
+      exchangeOrderId:ext,rawExchangeResponseJson:{manualEntry:true,exchange:"revolut_x"},
     } as any);
     // Dos registros pendientes: uno verificable (ext-good), uno sin evidencia (ext-none).
     const good=await recordUnverifiedManualBuy(cid,regData(0.5,100000,"ext-good"),`reg-good-${cid}-${Date.now()}`,null);

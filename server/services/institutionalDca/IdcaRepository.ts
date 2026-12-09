@@ -5,6 +5,8 @@
 import { normalizeEpochToMs } from "../marketData/epochNormalizer";
 import { recordCycleObservation as recordObservation } from "./IdcaCycleTrace";
 import { db } from "../../db";
+import { normalizeVerifiedIds } from "./IdcaP0VerifiedEvidence";
+import { verifyManualVenueEvidence, assertManualDeltaMatches, mergeManualReasons, isManualRevolutRegistration, type ManualVenueEvidence } from "./IdcaP0ManualEvidence";
 import { resolveCycleAccountingCertainty, loadCanonicalAdjustments, type AccountingCertainty } from "./IdcaCanonicalAccounting";
 import { assertWriterContract, assertAccountingInvariants, ACCOUNTING_WRITER_REGISTRY, type AccountingWriteOptions } from "./IdcaAccountingWriterContract";
 import { eq, desc, asc, and, sql, lt, ne, inArray } from "drizzle-orm";
@@ -1121,7 +1123,8 @@ export async function recordUnverifiedManualBuy(
     } as any).returning();
     const [updated] = await tx.update(institutionalDcaCycles).set({
       reconciliationStatus:"accounting_uncertain",
-      reconciliationBlockedReason:`manual_registration_unverified:${order.id}`,
+      reconciliationBlockedReason:mergeManualReasons(cycle.reconciliationBlockedReason,cycle.reconciliationStatus,`manual_registration_unverified:${order.id}`),
+      ...((data as any).rawExchangeResponseJson?.continueAutomaticManagement === false ? {isManualCycle:true,managedBy:"manual"} : {}),
       updatedAt:new Date(Math.max(Date.now(),new Date(cycle.updatedAt).getTime()+1)),
     } as any).where(eq(institutionalDcaCycles.id,cycleId)).returning();
     const [event] = await tx.insert(institutionalDcaEvents).values({
@@ -1156,6 +1159,7 @@ export async function promoteVerifiedManualBuy(
     feesUsd: number;
     avgPrice: number;
     exchangeOrderId: string;
+    venueEvidence?: ManualVenueEvidence;
     feeAsset?: string;
     feeAmount?: number;
   },
@@ -1163,23 +1167,34 @@ export async function promoteVerifiedManualBuy(
 ): Promise<{ promoted: boolean; replayed: boolean; cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder }> {
   const dbi = opts.dbInstance ?? db;
   const writer = opts.accountingWriter ?? "IdcaManualBuyVerification";
-  const ids = normalizeDeltaFillIds({ fillIds: verification.fillIds });
-  if (ids.length === 0) throw new Error("IDCA_FILL_IDENTITY_REQUIRED: manual buy promotion without exact venue fill ids");
-  for (const fid of ids) {
-    if (fid.startsWith("manualreg:")) throw new Error("IDCA_FILL_IDENTITY_SYNTHETIC: registration identity is not venue evidence");
-  }
-  if (!(verification.netQty > 0) || !(verification.costUsd > 0)) throw new Error("IDCA_ACCOUNTING_INVALID_FILL_DELTA");
+  if (verification.fillIds?.some(fid=>typeof fid==="string" && fid.startsWith("manualreg:")))
+    throw new Error("IDCA_FILL_IDENTITY_SYNTHETIC: registration identity is not venue evidence");
+  const ids=normalizeVerifiedIds(verification.fillIds);
+  if(!verification.venueEvidence) throw new Error("IDCA_MANUAL_ORDER_EVIDENCE_INCOMPLETE");
   return dbi.transaction(async (tx: any) => {
     const [current] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id, cycleId)).for("update");
-    if (!current || String(current.mode).toLowerCase() !== "live") throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
+    if (!current || String(current.mode).toLowerCase() !== "live" || current.status === "closed") throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
     const orow = (await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE id=${orderId} FOR UPDATE`)).rows?.[0];
-    if (!orow || Number(orow.cycle_id) !== cycleId) throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
+    if (!orow || Number(orow.cycle_id) !== cycleId || orow.mode!=="live" || orow.pair!==current.pair ||
+        orow.side!=="buy" || orow.order_type!=="manual_buy" || !verification.exchangeOrderId ||
+        orow.exchange_order_id!==verification.exchangeOrderId) throw new Error("IDCA_MANUAL_REGISTRATION_SCOPE_INVALID");
     const response = typeof orow.raw_exchange_response_json === "string" ? JSON.parse(orow.raw_exchange_response_json) : (orow.raw_exchange_response_json ?? {});
-    // Replay exacto: la orden ya quedó promovida con el mismo conjunto de ids.
+    if(!isManualRevolutRegistration(response.exchange)) throw new Error("IDCA_MANUAL_REGISTRATION_EXCHANGE_UNVERIFIED");
+    const declared = orow.execution_status==="filled" ? response.originalRegistration?.quantity : orow.quantity;
+    const verified=verifyManualVenueEvidence(current.pair,verification.exchangeOrderId,declared,verification.venueEvidence!);
+    assertManualDeltaMatches(verified,verification);
+    // Replay must match the immutable evidence and persisted amounts.
     const priorIds = orow.fill_ids_json ? JSON.parse(orow.fill_ids_json) : [];
     if (orow.execution_status === "filled" && priorIds.length > 0) {
       const sameSet = priorIds.length === ids.length && priorIds.every((x: string) => ids.includes(x));
-      if (sameSet) {
+      const exactAmounts = [
+        [orow.quantity,verified.grossQty],[orow.executed_quantity,verified.grossQty],
+        [orow.gross_base_qty,verified.grossQty],[orow.net_base_qty,verified.netQty],
+        [orow.gross_value_usd,verified.grossUsd],[orow.net_value_usd,verified.costUsd],
+        [orow.executed_usd,verified.costUsd],[orow.fees_usd,verified.feesUsd],
+        [orow.price,verified.avgPrice],[orow.avg_fill_price,verified.avgPrice],
+      ].every(([a,b])=>a!=null && Number(a).toFixed(8)===Number(b).toFixed(8));
+      if (sameSet && exactAmounts && response.evidenceKind==="venue_verified_manual_buy") {
         return { promoted: false, replayed: true, cycle: current, order: orow as any };
       }
       throw new Error("IDCA_FILL_CONFLICT: manual order already promoted with a different fill id set");
@@ -1199,12 +1214,9 @@ export async function promoteVerifiedManualBuy(
     const costBasis = Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) + verification.costUsd;
     const avg = qty > 1e-8 ? capital / qty : 0;
     const buyCount = Number(current.buyCount ?? 0) + 1;
-    // Limpieza de incertidumbre SOLO si no queda NINGÚN otro registro manual
-    // pendiente en el ciclo — promover uno jamás absuelve a los demás.
-    const othersPending = (await tx.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders
-      WHERE cycle_id=${cycleId} AND id<>${orderId} AND order_type='manual_buy'
-      AND execution_status='execution_unknown_pending_reconciliation'`)).rows?.[0]?.n ?? 1;
-    const blockedByThis = String((current as any).reconciliationBlockedReason ?? "") === `manual_registration_unverified:${orderId}`;
+    const ownReason=`manual_registration_unverified:${orderId}`;
+    const oldReasons=String(current.reconciliationBlockedReason ?? "").split("; ").filter(Boolean);
+    const remainingReasons=oldReasons.filter(r=>r!==ownReason);
     const patch: Record<string, any> = {
       totalQuantity: qty.toFixed(8),
       capitalUsedUsd: capital.toFixed(8),
@@ -1213,14 +1225,14 @@ export async function promoteVerifiedManualBuy(
       buyCount,
       lastBuyAt: new Date(),
       updatedAt: new Date(),
+      ...(response.continueAutomaticManagement===false?{isManualCycle:true,managedBy:"manual"}:{}),
     };
-    if (blockedByThis && Number(othersPending) === 0) {
-      patch.reconciliationStatus = "reconciled";
-      patch.reconciliationBlockedReason = null;
-    }
+    // Preserve the established manual-buy management contract.
+    const tpPct=Number(current.tpTargetPct??0),nextPct=Number(current.nextBuyLevelPct??0);
+    if(tpPct>0)patch.tpTargetPrice=(avg*(1+tpPct/100)).toFixed(8);
+    if(nextPct>0)patch.nextBuyPrice=(avg*(1-nextPct/100)).toFixed(8);
     const merged = { ...current, ...patch };
     assertAccountingInvariants(merged, writer);
-    const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();
     // La fila promovida refleja EXACTAMENTE la evidencia venue verificada — la
     // misma verdad que el delta aplicado al ciclo — bajo la semántica canónica:
     // position=net_base_qty, cost=net_value_usd (gross+fees quote), quantity/executed
@@ -1247,12 +1259,29 @@ export async function promoteVerifiedManualBuy(
       gross_base_qty=${verification.grossQty.toFixed(8)},
       net_base_qty=${verification.netQty.toFixed(8)},
       fees_usd=${verification.feesUsd.toFixed(8)},
-      fee_source='venue',
+      fee_source='exchange_api',
+      fee_asset=NULL,
+      fee_amount=NULL,
       avg_fill_price=${verification.avgPrice.toFixed(8)},
       fill_ids_json=${JSON.stringify(ids)},
       accounting_writer=${writer},
-      raw_exchange_response_json=${JSON.stringify({ ...response, evidenceKind: "venue_verified_manual_buy", verifiedAt: new Date().toISOString(), originalRegistration, verifiedEvidence: { fillIds: ids, grossQty: verification.grossQty, netQty: verification.netQty, grossUsd: verification.grossUsd, costUsd: verification.costUsd, feesUsd: verification.feesUsd, avgPrice: verification.avgPrice } })}
+      raw_exchange_response_json=${JSON.stringify({ ...response, evidenceKind: "venue_verified_manual_buy", verifiedAt: new Date().toISOString(), originalRegistration, verifiedEvidence: { fillIds: ids, grossQty: verification.grossQty, netQty: verification.netQty, grossUsd: verification.grossUsd, costUsd: verification.costUsd, feesUsd: verification.feesUsd, avgPrice: verification.avgPrice, venueEvidence: {order:verification.venueEvidence!.order, fills:verification.venueEvidence!.fills.filter(f=>f?.order_id===verification.exchangeOrderId)} } })}
       WHERE id=${orderId}`);
+    const allOrders=(await tx.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cycleId} ORDER BY executed_at,id`)).rows??[];
+    const adjustments=await loadCanonicalAdjustments(tx,cycleId);
+    // Remove only resolved manual markers. A previously derived execution
+    // pending marker for this exact row is also owned by this registration.
+    const retained=remainingReasons.filter(r=>r!==`execution_pending_evidence:${orderId}:execution_unknown_pending_reconciliation`);
+    const candidate={...current,...patch,reconciliationBlockedReason:retained.join("; ")||null,
+      reconciliationStatus:oldReasons.includes(ownReason)&&!retained.length?"reconciled":current.reconciliationStatus};
+    const certainty=resolveCycleAccountingCertainty(candidate,allOrders,adjustments);
+    const reasons=[...new Set([...retained,...certainty.reasons])];
+    if(reasons.length){
+      patch.reconciliationStatus="accounting_uncertain";patch.reconciliationBlockedReason=reasons.join("; ");
+    }else if(oldReasons.includes(ownReason)){
+      patch.reconciliationStatus="reconciled";patch.reconciliationBlockedReason=null;
+    }
+    const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();
     await tx.insert(institutionalDcaEvents).values({
       cycleId, pair: current.pair, mode: "live", eventType: "manual_buy_verified", severity: "info",
       message: "Registro manual verificado contra evidencia venue auténtica y aplicado exactamente una vez.",

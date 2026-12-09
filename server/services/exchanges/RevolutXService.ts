@@ -175,6 +175,18 @@ export function parseAndValidatePairConfiguration(
 }
 
 
+/** No timestamp/price substitute in strict financial evidence. */
+export function readStrictVenueFillId(...values: unknown[]): string {
+  for (const v of values) {
+    if (typeof v === "string" && v.length && v === v.trim() && !v.startsWith("manualreg:")) return v;
+  }
+  throw new Error("REVOLUTX_STRICT_FILL_IDENTITY_MISSING");
+}
+function readStrictVenueNumber(v: unknown): number {
+  if (typeof v !== "number" && (typeof v !== "string" || !v.trim())) return NaN;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
 export function readStrictFillFee(raw: any): { fee?: number; fee_asset?: string; fee_evidence: string } {
   const value = raw.fee ?? raw.commission;
   const missing = value == null || (typeof value === "string" && !value.trim());
@@ -1171,6 +1183,8 @@ export class RevolutXService implements IExchangeService {
     side: string;
     status: string;
     filledSize?: number;
+    filledSizeEvidence?: "venue_total" | "derived_or_missing";
+    orderIdEvidence?: "venue_id" | "request_fallback";
     executedValue?: number;
     averagePrice?: number;
     createdAt?: Date;
@@ -1209,15 +1223,15 @@ export class RevolutXService implements IExchangeService {
         return NaN;
       };
 
-      let filledSize = parseNum(
-        orderData.filled_size ??
+      const rawFilledSize = orderData.filled_size ??
           orderData.executed_size ??
           orderData.filled_quantity ??
           orderData.filled_qty ??
           orderData.quantity_filled ??
           orderData.filledSize ??
-          orderData.executedSize
-      );
+          orderData.executedSize;
+      const explicitFilledSize = readStrictVenueNumber(rawFilledSize);
+      let filledSize = parseNum(rawFilledSize);
 
       let executedValue = parseNum(
         orderData.executed_value ??
@@ -1286,8 +1300,11 @@ export class RevolutXService implements IExchangeService {
         return undefined;
       })();
 
+      const venueOrderId = orderData.venue_order_id || orderData.id || orderData.order_id;
       return {
-        id: orderData.venue_order_id || orderData.id || orderData.order_id || orderId,
+        id: venueOrderId || orderId,
+        orderIdEvidence: typeof venueOrderId === "string" && venueOrderId.length > 0 && venueOrderId === venueOrderId.trim() ? "venue_id" : "request_fallback",
+        filledSizeEvidence: explicitFilledSize > 0 && explicitFilledSize === filledSize ? "venue_total" : "derived_or_missing",
         clientOrderId: orderData.client_order_id,
         symbol: orderData.symbol || '',
         side: orderData.side || '',
@@ -1381,13 +1398,13 @@ export class RevolutXService implements IExchangeService {
         const fills = Array.isArray(data) ? data : (data.data || data.fills || data.items || []);
 
         return fills.map((f: any) => ({
-          fill_id: f.id || f.fill_id || f.trade_id || `${f.created_at}-${f.price}`,
+          fill_id: params?.strict ? readStrictVenueFillId(f.id, f.fill_id, f.trade_id) : (f.id || f.fill_id || f.trade_id || `${f.created_at}-${f.price}`),
           order_id: f.order_id || '',
           client_order_id: f.client_order_id,
           symbol: f.symbol || '',
           side: f.side || '',
-          price: parseFloat(f.price || '0'),
-          quantity: parseFloat(f.quantity || f.amount || f.size || '0'),
+          price: params?.strict ? readStrictVenueNumber(f.price) : parseFloat(f.price || '0'),
+          quantity: params?.strict ? readStrictVenueNumber(f.quantity ?? f.amount ?? f.size) : parseFloat(f.quantity || f.amount || f.size || '0'),
           ...(params?.strict ? readStrictFillFee(f) : { fee: parseFloat(f.fee || f.commission || '0') }),
           created_at: f.created_at || f.timestamp || new Date().toISOString(),
         }));
@@ -1431,13 +1448,13 @@ export class RevolutXService implements IExchangeService {
           const createdAtIso = Number.isFinite(tsNum) ? new Date(tsNum).toISOString() : (tsRaw ? new Date(tsRaw).toISOString() : new Date().toISOString());
 
           return {
-            fill_id: t?.tid || t?.id || t?.trade_id || t?.txid || `${createdAtIso}-${t?.p ?? t?.price ?? ''}`,
+            fill_id: params?.strict ? readStrictVenueFillId(t?.tid, t?.id, t?.trade_id, t?.txid) : (t?.tid || t?.id || t?.trade_id || t?.txid || `${createdAtIso}-${t?.p ?? t?.price ?? ''}`),
             order_id: t?.order_id || t?.orderId || '',
             client_order_id: t?.client_order_id || t?.clientOrderId,
             symbol: t?.symbol || symbol,
             side: t?.side || t?.type || '',
-            price: parseFloat(t?.p ?? t?.price ?? '0'),
-            quantity: parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),
+            price: params?.strict ? readStrictVenueNumber(t?.p ?? t?.price) : parseFloat(t?.p ?? t?.price ?? '0'),
+            quantity: params?.strict ? readStrictVenueNumber(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol) : parseFloat(t?.q ?? t?.quantity ?? t?.amount ?? t?.vol ?? '0'),
             ...(params?.strict ? readStrictFillFee(t) : { fee: parseFloat(t?.fee ?? t?.commission ?? '0') }),
             created_at: createdAtIso,
           };
