@@ -376,3 +376,35 @@ Completado: los siete puntos exigidos. Detalle en CERTIFICACION-FINAL-CHATGPT-P0
 Pendiente honesto: ninguno bloqueante. La escritura de resultados finales de la suite IDCA
 en checkout limpio queda en clean-idca-suite.json (publicado si difiere del principal).
 NO declarado aprobado — certificación independiente TANGO.
+
+
+---
+
+## RONDA 5 — CIERRE ACOTADO TANGO (comment-7547779358) — COMPLETO
+
+HEAD funcional: 1fe5f3e6. Base aceptada: 2d326e0a. Sin reinicio de auditoría — solo correcciones acotadas.
+
+### Correcciones ejecutadas
+1. **Verificador manual compatible Revolut X real** (70deb3b7): reescrito sobre `IdcaP0VerifiedEvidence.summarizeVerifiedBuyFills` — cero duplicación de lógica contable. Forma real de fills: fill_id/order_id/client_order_id/symbol/side/price/quantity/fee/fee_asset/fee_evidence. Valida identidad de orden, par, lado, terminalidad, evidencia de comisiones.
+2. **promoteVerifiedManualBuy coherente** (70deb3b7): orden y ciclo reflejan exactamente las mismas cantidades/costes/comisiones; registro original preservado en auditoría (raw_exchange_response_json + evidenceKind venue_verified_manual_buy + verifiedAt); fills reclamados en ámbito compartido de locks; invariantes forzados.
+3. **Aislamiento de incertidumbre**: la promoción solo limpia el bloqueo cuando era exclusivamente manual_registration_unverified:{orderId}; incertidumbres de otros pendientes preservadas. Fila promovida filled con split bruto/neto → reconstrucción canónica la cuenta exactamente.
+4. **Integración operativa acreditada** (1fe5f3e6): endpoints POST /cycles/:id/manual-buy/verify y /manual-buys/verify cableados al venue real; prueba HTTP end-to-end con app express real + PGlite + venue simulado con forma real.
+5. **npm ci reproducible**: package-lock completo (binarios de plataforma embedded-postgres incluidos); npm ci exit 0 en checkout limpio REAL sin junction; tests del verificador 8/8 y tsc exit 0 en ese checkout.
+
+### Validación definitiva de la ronda
+| Compuerta | Resultado |
+|---|---|
+| tsc (principal + checkout limpio) | exit 0 / exit 0 |
+| Suite IDCA completa (maxWorkers=2) | **582/582, 0 fallos** (idca-suite-ronda5.json) |
+| Verificador manual unitario / HTTP | 7/7 + 1/1 |
+| Suite general (maxWorkers=4) | 7211 total / 43 failed / 24 archivos — **BYTE-IDENTICAL-BASELINE**: 43/43 aserciones byte-idénticas al baseline certificado, cero no-baseline; idcaP0BuyPathE2E ausente de fallos (general-suite-limited-ronda5.json, baseline-cmp-r5.cjs) |
+| npm ci checkout limpio sin junction | exit 0 + tests 8/8 + tsc exit 0 |
+| build | (ver ronda5-cierre-acotado-results.json) |
+
+### Incidente de infraestructura de la sesión (documentado)
+node_modules del worktree es junction compartida con nexa-integral. Un borrado recursivo del checkout limpio anterior atravesó la junction y dañó parcialmente el node_modules compartido (5 scopes + .bin). Reparado copiando desde sibling orion-dev tras verificar versiones idénticas (vitest 4.0.17, drizzle-orm 0.39.3, pglite 0.5.17). Lección aplicada: npm ci de la ronda se ejecutó en directorio real dedicado, jamás sobre junction. Disco C: sigue crítico (~300 MB libres) — requiere atención del usuario.
+
+### Pendiente honesto
+- Ninguno bloqueante del alcance acotado. El disco del portátil requiere limpieza con privilegios de administrador (fuera de alcance).
+
+### Prohibiciones — todas cumplidas. NO declarado aprobado — para certificación independiente TANGO.

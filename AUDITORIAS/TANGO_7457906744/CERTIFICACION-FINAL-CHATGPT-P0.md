@@ -83,3 +83,40 @@ verifyPendingManualBuys (orquestador). 6/6 pruebas PGlite:
 ## Prohibiciones cumplidas
 Sin VPS, NAS, staging, producción, DB operativa, órdenes reales, main, merge, despliegue,
 modificaciones de PR, estrategia, parámetros, UX ni APK. Todo en la rama candidata.
+
+
+---
+
+# ADENDA — CIERRE ACOTADO TANGO (comment-7547779358) — RONDA 5
+
+HEAD funcional validado: **1fe5f3e6**. Base aceptada por TANGO: 2d326e0a. Sin reinicio de auditoría.
+
+## Matriz de aceptación de la ronda
+
+| Exigencia TANGO | Estado | Evidencia |
+|---|---|---|
+| Verificador compatible Revolut X real (fill_id, orden, par, lado, terminalidad, fees) | COMPLETO | IdcaManualBuyVerification.ts reescrito; 7/7 tests con forma real de fills |
+| Reutilizar IdcaP0VerifiedEvidence (sin segunda implementación contable) | COMPLETO | summarizeVerifiedBuyFills compartido; cero lógica contable duplicada en el verificador |
+| promoteVerifiedManualBuy: orden/ciclo exactamente coherentes | COMPLETO | netQty/costUsd/feesUsd/avgPrice idénticos en ambas filas (8 decimales); invariantes forzados |
+| Preservar registro original en auditoría | COMPLETO | raw_exchange_response_json fusionado + evidenceKind venue_verified_manual_buy + verifiedAt |
+| Promoción no elimina incertidumbres de otros pendientes | COMPLETO | solo limpia si el motivo era exclusivamente manual_registration_unverified:{orderId}; test dedicado |
+| Reconstrucción canónica posterior sin agregados incorrectos | COMPLETO | fila filled con split bruto/neto contada exactamente; test de consistencia canónica |
+| Integración operativa del verificador | COMPLETO | endpoints cableados a venue real; test HTTP end-to-end 1/1 (app express real + PGlite) |
+| package-lock + npm ci checkout limpio sin junction | COMPLETO | npm ci exit 0 en directorio real; tests 8/8 + tsc exit 0 en ese checkout |
+| Resultados definitivos publicados | COMPLETO | ronda5-cierre-acotado-results.json + JSONs de suites |
+
+## Compuertas definitivas (HEAD funcional 1fe5f3e6)
+
+| Compuerta | Resultado |
+|---|---|
+| TypeScript | exit 0 (worktree principal y checkout limpio) |
+| Build | exit 0 |
+| Suite IDCA completa (maxWorkers=2) | **582/582 tests, 0 fallos** |
+| Suite general (maxWorkers=4) | 7211 total / 7132 passed / 43 failed / 36 pending — **43/43 aserciones byte-idénticas al baseline certificado c9f4bdf8, 24/24 archivos, cero no-baseline** |
+| npm ci reproducible | exit 0, sin junction, embedded-postgres resuelto |
+| Verificador manual en checkout limpio | 7/7 unitario + 1/1 HTTP |
+
+## Prohibiciones — todas cumplidas
+Sin VPS, NAS, staging, producción, DB operativa, órdenes reales, main, merge, despliegue, modificaciones de PR, estrategia, parámetros, UX ni APK.
+
+**NO declarado aprobado** — entregado para certificación independiente TANGO.

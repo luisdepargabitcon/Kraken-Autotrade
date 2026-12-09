@@ -1,0 +1,82 @@
+{
+  "round": "CIERRE ACOTADO TANGO (comment-7547779358)",
+  "branch": "candidate/idca-accounting-p0-20261207",
+  "baseHead": "2d326e0a32012f91e0ec747a87478f2765431f3b",
+  "scope": [
+    "Compatibilidad real verificador manual con Revolut X",
+    "Reutilización de IdcaP0VerifiedEvidence (sin segunda implementación contable)",
+    "promoteVerifiedManualBuy coherencia exacta orden/ciclo + preservación auditoría",
+    "Promoción no elimina incertidumbres ajenas + reconstrucción canónica consistente",
+    "Integración operativa del verificador manual",
+    "package-lock + npm ci desde checkout limpio sin junction",
+    "Resultados definitivos: tests, tsc, build, baseline"
+  ],
+  "corrections": {
+    "verifier_revolutx_compat": {
+      "file": "server/services/institutionalDca/IdcaManualBuyVerification.ts",
+      "detail": "Reescrito sobre IdcaP0VerifiedEvidence.summarizeVerifiedBuyFills. Forma real RevolutX: fill_id/order_id/client_order_id/symbol/side/price/quantity/fee/fee_asset/fee_evidence. Valida identidad de orden (order_id o client_order_id), par, lado, terminalidad y evidencia de comisiones.",
+      "commit": "70deb3b7"
+    },
+    "promotion_coherence": {
+      "file": "server/services/institutionalDca/IdcaRepository.ts",
+      "detail": "La orden y el ciclo reflejan exactamente las mismas cantidades/costes/comisiones (netQty/costUsd/feesUsd/avgPrice a 8 decimales). Registro original preservado en auditoría: raw_exchange_response_json fusiona el registro previo + evidenceKind venue_verified_manual_buy + verifiedAt. Fills reclamados en ámbito compartido de locks. assertAccountingInvariants forzado.",
+      "commit": "70deb3b7"
+    },
+    "uncertainty_isolation": {
+      "detail": "La promoción solo limpia reconciliationStatus/reconciliationBlockedReason cuando el motivo bloqueante era exclusivamente manual_registration_unverified:{orderId}; incertidumbres de otros pendientes se preservan. Fila promovida usa status filled con split bruto/neto → contada exactamente en reconstrucción canónica.",
+      "commit": "70deb3b7"
+    },
+    "operational_integration": {
+      "file": "server/routes/institutionalDca.routes.ts",
+      "detail": "POST /cycles/:id/manual-buy/verify y POST /manual-buys/verify cableados al venue real de producción (createRevolutXVenuePort).",
+      "test": "server/services/institutionalDca/__tests__/idcaP0ManualVerifyHttp.test.ts (HTTP end-to-end real)",
+      "commit": "1fe5f3e6"
+    }
+  },
+  "validation": {
+    "typescript": {
+      "mainWorktree": "exit 0",
+      "cleanCheckout": "exit 0"
+    },
+    "idcaSuite": {
+      "total": 582,
+      "passed": 582,
+      "failed": 0,
+      "maxWorkers": 2,
+      "evidence": "idca-suite-ronda5.json"
+    },
+    "manualVerificationTests": {
+      "unit": "7/7",
+      "httpIntegration": "1/1"
+    },
+    "generalSuite": {
+      "command": "vitest run server --maxWorkers=4",
+      "total": 7211,
+      "passed": 7132,
+      "failed": 43,
+      "pending": 36,
+      "failedFiles": 24,
+      "baselineComparison": "BYTE-IDENTICAL-BASELINE: 24/24 archivos y 43/43 aserciones byte-idénticas al baseline certificado c9f4bdf8; cero archivos no-baseline; cero aserciones no-baseline; idcaP0BuyPathE2E.test.ts NO aparece en fallos (desaparece el fallo de infraestructura de la corrida de alto paralelismo)",
+      "evidence": "general-suite-limited-ronda5.json",
+      "comparisonScript": "baseline-cmp-r5.cjs"
+    },
+    "npmCiCleanCheckout": {
+      "checkout": "C:\\Users\\JSLUI\\nexa-ci-checkout detached en HEAD funcional",
+      "junction": false,
+      "method": "npm ci --no-audit --no-fund con caché desechable",
+      "result": "exit 0",
+      "embeddedPostgresResolved": true,
+      "testsInCleanCheckout": {
+        "manualVerification": "7/7",
+        "httpIntegration": "1/1",
+        "tsc": "exit 0"
+      }
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "exit 0"
+    }
+  },
+  "prohibitions": "Sin VPS/NAS/staging/producción/DB operativa/órdenes reales/main/merge/deploy/cambios de PR/estrategia/parámetros/UX/APK. Commits selectivos por rutas.",
+  "declaration": "NO APROBADO — entregado para certificación independiente TANGO"
+}
