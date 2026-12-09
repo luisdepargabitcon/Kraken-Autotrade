@@ -1,11 +1,15 @@
 /**
- * TANGO certificación final — verificación posterior de compras manuales
- * pendientes. Reglas inviolables:
+ * TANGO — verificación posterior de compras manuales pendientes, compatible
+ * con la evidencia REAL de Revolut X. Reglas inviolables:
  *  - Un registro sin externalOrderId NO es verificable: permanece pendiente
- *    para siempre salvo acción humana; ninguna coincidencia de importes lo promueve.
+ *    salvo acción humana; ninguna coincidencia de importes lo promueve.
  *  - La verificación exige evidencia venue auténtica vinculada por el PROPIO
- *    externalOrderId: fills reales de esa orden con ids auténticos, fee con
- *    evidencia venue y cantidades coherentes con lo registrado.
+ *    externalOrderId: la orden debe ser TERMINAL en el venue y cada fill debe
+ *    pertenecer a esa orden (order_id exacto), al par registrado (symbol
+ *    normalizado BTC-USD/BTC/USD) y al lado buy, con fill_id auténtico y fee
+ *    con evidencia venue_amount.
+ *  - La agregación contable se delega a IdcaP0VerifiedEvidence — UNA sola
+ *    implementación de la verdad contable, compartida con el reconciliador.
  *  - Jamás se promueve por coincidencia de importe con fills de otra orden.
  *  - La promoción delega en el writer atómico del repositorio, que reclama los
  *    fill ids en el ámbito compartido: duplicación imposible, replay no-op.
@@ -13,9 +17,11 @@
 import { sql } from "drizzle-orm";
 import { db } from "../../db";
 import { promoteVerifiedManualBuy } from "./IdcaRepository";
+import { summarizeVerifiedBuyFills } from "./IdcaP0VerifiedEvidence";
 
 export interface ManualVerificationVenuePort {
   getFills: (params: { orderId: string; symbol?: string; limit?: number; strict?: boolean }) => Promise<any[]>;
+  getOrder?: (id: string) => Promise<any>;
 }
 
 export interface ManualVerificationSummary {
@@ -35,6 +41,15 @@ function num(x: unknown): number {
  * La evidencia venue es la verdad contable; si difiere más de esto, el registro
  * es incorrecto y permanece pendiente — jamás se corrige solo. */
 const QTY_TOLERANCE_REL = 0.001; // 0.1%
+
+/** Estados de orden terminal en el venue: solo una orden cerrada es evidencia
+ * completa. Una orden aún viva puede recibir más fills — verificarla ahora
+ * contabilizaría una evidencia incompleta. */
+const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"]);
+
+function normalizeSymbol(s: unknown): string {
+  return String(s ?? "").toUpperCase().replace("-", "/");
+}
 
 export async function verifyPendingManualBuys(
   venue: ManualVerificationVenuePort,
@@ -58,67 +73,78 @@ export async function verifyPendingManualBuys(
         summary.unverifiable.push(orderId);
         continue;
       }
+      // ── Terminalidad: la orden venue debe estar cerrada. Una orden viva aún
+      // puede ejecutarse más — la evidencia sería incompleta por construcción.
+      if (venue.getOrder) {
+        let order: any = null;
+        try { order = await venue.getOrder(externalOrderId); } catch { order = null; }
+        if (!order) {
+          summary.stillPending.push(orderId);
+          continue;
+        }
+        const status = String(order.status ?? "").toUpperCase();
+        if (!TERMINAL_ORDER_STATUSES.has(status)) {
+          summary.stillPending.push(orderId);
+          continue;
+        }
+      }
       let fills: any[];
       try {
         fills = await venue.getFills({ orderId: externalOrderId, symbol: row.pair, limit: 100, strict: true });
       } catch {
         fills = [];
       }
-      // Evidencia ausente o no verificable — pendiente, jamás promovido por importe.
-      const authentic = (fills ?? []).filter((f) => {
-        const id = String(f?.id ?? "").trim();
-        return id && !id.startsWith("manualreg:") && id === String(f.id).trim();
+      const pairNorm = normalizeSymbol(row.pair);
+      // ── Compatibilidad real Revolut X: fill_id (no id), order_id exacto,
+      // símbolo del par y lado buy exigidos en CADA fill. Las fills que no
+      // vinculan con esta orden/par/lado jamás se agregan.
+      const linked = (fills ?? []).filter((f) => {
+        const fid = String(f?.fill_id ?? "").trim();
+        if (!fid || fid.startsWith("manualreg:")) return false;
+        if (String(f?.order_id ?? "") !== externalOrderId) return false;
+        if (normalizeSymbol(f?.symbol) !== pairNorm) return false;
+        if (String(f?.side ?? "").toLowerCase() !== "buy") return false;
+        return true;
       });
-      if (authentic.length === 0) {
+      if (linked.length === 0) {
         summary.stillPending.push(orderId);
         continue;
       }
-      // Toda fill debe traer evidencia de fee del venue; una sola incierta invalida el conjunto.
-      const feeOk = authentic.every((f) => f.fee_evidence === "venue_amount" && Number.isFinite(num(f.fee)));
-      if (!feeOk) {
+      // ── Normalización a la forma de evidencia pura compartida. Una sola fill
+      // sin evidencia de fee invalida el conjunto completo.
+      const entries = linked.map((f) => ({
+        id: String(f.fill_id).trim(),
+        qty: num(f.quantity),
+        price: num(f.price),
+        fee: Number.isFinite(num(f.fee)) ? num(f.fee) : NaN,
+        feeAsset: typeof f.fee_asset === "string" ? f.fee_asset.toUpperCase() : undefined,
+        feeEvidence: f.fee_evidence ?? "missing",
+      }));
+      let delta;
+      try {
+        delta = summarizeVerifiedBuyFills(pairNorm, entries, entries.map((e) => e.id));
+      } catch {
+        // Evidencia incompleta/incoherente según el contrato puro — pendiente.
         summary.stillPending.push(orderId);
         continue;
       }
-      const grossQty = authentic.reduce((acc, f) => acc + num(f.quantity), 0);
-      if (!(grossQty > 0)) {
-        summary.stillPending.push(orderId);
-        continue;
-      }
-      // Coherencia con lo registrado: la cantidad venue debe reproducir la cantidad
-      // declarada dentro de tolerancia estricta. Una coincidencia de importe SIN
-      // esta vinculación nunca es suficiente — la vinculación es el order id.
+      // ── Coherencia con lo registrado: la cantidad bruta venue debe reproducir
+      // la cantidad declarada dentro de tolerancia estricta. La vinculación es
+      // el order id — una coincidencia de importe sin ella nunca es suficiente.
       const declaredQty = num(row.quantity);
-      const qtyDrift = declaredQty > 0 ? Math.abs(grossQty - declaredQty) / declaredQty : 1;
+      const qtyDrift = declaredQty > 0 ? Math.abs(delta.grossQty - declaredQty) / declaredQty : 1;
       if (qtyDrift > QTY_TOLERANCE_REL) {
         summary.stillPending.push(orderId);
         continue;
       }
-      // Agregado exacto de la evidencia venue (la verdad contable es el venue).
-      let costUsd = 0;
-      let baseFeeQty = 0;
-      let quoteFees = 0;
-      let grossQuote = 0;
-      for (const f of authentic) {
-        const q = num(f.quantity);
-        const p = num(f.price);
-        grossQuote += q * p;
-        if (String(f.fee_asset ?? "").toUpperCase() === String(row.pair).split("/")[0].toUpperCase()) {
-          baseFeeQty += num(f.fee);
-        } else {
-          quoteFees += num(f.fee);
-        }
-      }
-      costUsd = grossQuote + quoteFees;
-      const netQty = grossQty - baseFeeQty;
-      const avgPrice = grossQty > 0 ? grossQuote / grossQty : 0;
-      const fillIds = authentic.map((f) => String(f.id));
       const result = await promoteVerifiedManualBuy(Number(row.cycle_id), orderId, {
-        fillIds,
-        grossQty,
-        netQty,
-        costUsd,
-        feesUsd: quoteFees,
-        avgPrice,
+        fillIds: delta.fillIds,
+        grossQty: delta.grossQty,
+        netQty: delta.netQty,
+        grossUsd: delta.grossUsd,
+        costUsd: delta.costUsd,
+        feesUsd: delta.feesUsd,
+        avgPrice: delta.avgPrice,
         exchangeOrderId: externalOrderId,
       }, { dbInstance: dbi });
       if (result.promoted) summary.promoted.push(orderId);

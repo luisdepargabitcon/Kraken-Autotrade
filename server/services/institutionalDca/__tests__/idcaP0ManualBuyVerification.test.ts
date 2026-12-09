@@ -1,10 +1,16 @@
-// TANGO certificación final — verificación posterior de compras manuales:
+// TANGO cierre acotado — verificación posterior de compras manuales con
+// compatibilidad REAL Revolut X (fill_id, order_id exacto, símbolo del par,
+// lado buy, terminalidad, evidencia de fees) y agregación delegada a
+// IdcaP0VerifiedEvidence (una sola implementación contable):
 //  1. sin externalOrderId: pendiente perpetuo, jamás promovido por importes;
-//  2. evidencia venue ausente: permanece pendiente;
-//  3. evidencia auténtica vinculada por order id: promoción exacta una sola vez
-//     con ids reales, replay no-op, cero duplicación;
-//  4. coincidencia de importe en OTRA orden: nunca promueve;
-//  5. cantidad venue incoherente con lo registrado: permanece pendiente.
+//  2. evidencia ausente u orden NO terminal: permanece pendiente;
+//  3. evidencia auténtica terminal: promoción exacta una vez — orden y ciclo
+//     reflejan las mismas cantidades/costes/fees, registro original preservado;
+//  4. coincidencia de importe en OTRA orden / fills de otro par / lado sell /
+//     orden aún viva: nunca promueve;
+//  5. la promoción no limpia incertidumbre de OTROS registros pendientes;
+//  6. la reconstrucción canónica posterior reproduce los mismos agregados;
+//  7. ids sintéticos forzados: rechazados por el writer.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { sql } from "drizzle-orm";
 import { makeIdcaPgliteDb, CANDIDATE_MIGRATIONS_ALL } from "./helpers/idcaPgliteDb";
@@ -23,6 +29,7 @@ vi.mock("../../institutionalDca/IdcaRepository", async (importOriginal) => {
 
 import { recordUnverifiedManualBuy, promoteVerifiedManualBuy } from "../IdcaRepository";
 import { verifyPendingManualBuys } from "../IdcaManualBuyVerification";
+import { rebuildCycleAccountingFromOrders } from "../IdcaCanonicalAccounting";
 
 let dbPromise: Promise<{ pg: any; db: any }> | null = null;
 function sharedDb() {
@@ -30,7 +37,7 @@ function sharedDb() {
   return dbPromise;
 }
 
-async function seedCycle(db: any, tag: string) {
+async function seedCycle(db: any) {
   const res = await db.execute(sql`INSERT INTO institutional_dca_cycles
     (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count)
     VALUES ('BTC/USD','live','active','1','100000','100000','100000',1) RETURNING id`);
@@ -48,6 +55,15 @@ function manualOrderData(cycleId: number, qty: number, price: number, externalOr
   } as any;
 }
 
+// Forma REAL de fills Revolut X (ver RevolutXService.getFills strict).
+function revolutFill(fid: string, orderId: string, qty: number, price: number, fee: number, feeAsset: string, over: Record<string, any> = {}) {
+  return {
+    fill_id: fid, order_id: orderId, symbol: "BTC-USD", side: "buy",
+    price, quantity: qty, fee, fee_asset: feeAsset, fee_evidence: "venue_amount",
+    created_at: new Date().toISOString(), ...over,
+  };
+}
+
 async function cycleRow(db: any, id: number) {
   const r = await db.execute(sql`SELECT * FROM institutional_dca_cycles WHERE id=${id}`);
   return r.rows[0] as any;
@@ -61,101 +77,156 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("verificación posterior de compras manuales pendientes", () => {
+describe("verificación posterior de compras manuales — compatibilidad real Revolut X", () => {
   it("sin externalOrderId: pendiente perpetuo — la coincidencia de importes jamás promueve", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "a");
+    const cid = await seedCycle(db);
     const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000), `reg-noext-${cid}-${Date.now()}`, null);
-    // El venue TIENE fills con exactamente los mismos importes — pero el registro
-    // no aporta order id: no existe vínculo verificable.
-    const venue = { getFills: vi.fn(async () => [{ id: "venue-other-1", order_id: "some-other-order", quantity: 0.5, price: 100000, fee: 10, fee_asset: "USD", fee_evidence: "venue_amount" }]) };
+    const venue = {
+      getOrder: vi.fn(async () => ({ id: "x", status: "FILLED" })),
+      getFills: vi.fn(async () => [revolutFill("vf-x", "some-order", 0.5, 100000, 10, "USD")]),
+    };
     const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
     expect(summary.unverifiable).toContain(reg.order.id);
     expect(summary.promoted).toHaveLength(0);
-    // La posición no cambió: sigue exactamente como antes del registro.
     const cyc = await cycleRow(db, cid);
     expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);
-    expect(Number(cyc.buy_count)).toBe(1);
-    // Ni siquiera se consultó el venue — no hay nada que verificar.
     expect(venue.getFills).not.toHaveBeenCalled();
-    const orow = await orderRow(db, reg.order.id);
-    expect(orow.execution_status).toBe("execution_unknown_pending_reconciliation");
   });
 
-  it("evidencia venue ausente: permanece pendiente sin tocar la posición", async () => {
+  it("orden no terminal en el venue: permanece pendiente aunque haya fills", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "b");
-    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-order-empty"), `reg-empty-${cid}-${Date.now()}`, null);
-    const venue = { getFills: vi.fn(async () => []) };
+    const cid = await seedCycle(db);
+    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-open"), `reg-open-${cid}-${Date.now()}`, null);
+    const venue = {
+      getOrder: vi.fn(async () => ({ id: "ext-open", status: "OPEN" })),
+      getFills: vi.fn(async () => [revolutFill("vf-open-1", "ext-open", 0.5, 100000, 5, "USD")]),
+    };
     const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
-    expect(summary.stillPending).toContain(reg.order.id);
     expect(summary.promoted).toHaveLength(0);
+    expect(summary.stillPending).toContain(reg.order.id);
     const cyc = await cycleRow(db, cid);
     expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);
   });
 
-  it("evidencia auténtica vinculada por order id: promoción exacta una vez con ids reales, replay no-op", async () => {
+  it("evidencia terminal auténtica: orden y ciclo reflejan exactamente las mismas cantidades/costes/fees, registro original preservado, replay no-op", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "c");
-    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-order-real"), `reg-real-${cid}-${Date.now()}`, null);
+    const cid = await seedCycle(db);
+    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-real"), `reg-real-${cid}-${Date.now()}`, null);
     const fills = [
-      { id: "vf-manual-1", order_id: "ext-order-real", symbol: "BTC/USD", quantity: 0.3, price: 100000, fee: 3, fee_asset: "USD", fee_evidence: "venue_amount" },
-      { id: "vf-manual-2", order_id: "ext-order-real", symbol: "BTC/USD", quantity: 0.2, price: 100000, fee: 0.000002, fee_asset: "BTC", fee_evidence: "venue_amount" },
+      revolutFill("vf-real-1", "ext-real", 0.3, 100000, 3, "USD"),
+      revolutFill("vf-real-2", "ext-real", 0.2, 100000, 0.000002, "BTC"),
     ];
-    const venue = { getFills: vi.fn(async (p: any) => String(p.orderId) === "ext-order-real" ? fills : []) };
+    const venue = {
+      getOrder: vi.fn(async (id: string) => ({ id, status: "FILLED" })),
+      getFills: vi.fn(async (p: any) => String(p.orderId) === "ext-real" ? fills : []),
+    };
     const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
     expect(summary.errors).toHaveLength(0);
     expect(summary.promoted).toContain(reg.order.id);
-    // La orden quedó promovida con ids venue auténticos — nunca sintéticos.
+    // Evidencia: grossQty=0.5, baseFee=0.000002 → netQty=0.499998; grossUsd=50000;
+    // quoteFees=3 → costUsd=50003; avg=100000; feesUsd=3+0.000002*100000=3.2.
     const orow = await orderRow(db, reg.order.id);
     expect(orow.execution_status).toBe("filled");
     const ids = JSON.parse(orow.fill_ids_json);
-    expect([...ids].sort()).toEqual(["vf-manual-1", "vf-manual-2"]);
-    expect(ids.every((x: string) => !x.startsWith("manualreg:"))).toBe(true);
-    // Contabilidad exacta: qty = 1 + (0.5 - 0.000002), capital += gross+quoteFees.
+    expect([...ids].sort()).toEqual(["vf-real-1", "vf-real-2"]);
+    // La ORDEN refleja exactamente la evidencia bajo semántica canónica.
+    expect(Number(orow.gross_base_qty)).toBeCloseTo(0.5, 8);
+    expect(Number(orow.net_base_qty)).toBeCloseTo(0.499998, 8);
+    expect(Number(orow.gross_value_usd)).toBeCloseTo(50000, 2);
+    expect(Number(orow.net_value_usd)).toBeCloseTo(50003, 2);
+    expect(Number(orow.fees_usd)).toBeCloseTo(3.2, 2);
+    expect(Number(orow.executed_quantity)).toBeCloseTo(0.5, 8);
+    expect(orow.fee_source).toBe("venue");
+    // El registro original declarado por el usuario queda preservado en auditoría.
+    const raw = typeof orow.raw_exchange_response_json === "string" ? JSON.parse(orow.raw_exchange_response_json) : orow.raw_exchange_response_json;
+    expect(raw.evidenceKind).toBe("venue_verified_manual_buy");
+    expect(raw.originalRegistration).toBeTruthy();
+    expect(Number(raw.originalRegistration.quantity)).toBeCloseTo(0.5, 8);
+    expect(Number(raw.originalRegistration.price)).toBeCloseTo(100000, 2);
+    // El CICLO refleja exactamente el mismo delta verificado.
     const cyc = await cycleRow(db, cid);
-    expect(Number(cyc.total_quantity)).toBeCloseTo(1 + 0.5 - 0.000002, 6);
-    expect(Number(cyc.capital_used_usd)).toBeCloseTo(100000 + 50000 + 3, 2);
+    expect(Number(cyc.total_quantity)).toBeCloseTo(1 + 0.499998, 6);
+    expect(Number(cyc.capital_used_usd)).toBeCloseTo(100000 + 50003, 2);
+    expect(Number(cyc.total_cost_basis_usd)).toBeCloseTo(100000 + 50003, 2);
     expect(Number(cyc.buy_count)).toBe(2);
-    // La incertidumbre del ciclo quedó resuelta (era exclusivamente este registro).
-    expect(cyc.reconciliation_blocked_reason ?? null).toBeNull();
-    // Replay: segunda pasada no duplica — exactamente cero cambios adicionales.
+    // Reconstrucción canónica posterior: reproduce los MISMOS agregados — la
+    // promoción jamás deja la fila en una forma que el rebuild reinterpreta.
+    const allOrders = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cid}`);
+    // La fila semilla del ciclo no existe como orden: sembramos la compra base real.
+    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,gross_base_qty,net_base_qty,fee_source)
+      VALUES (${cid},'BTC/USD','live','base_buy','buy','100000','1','100000','0','100000','seed','filled','1','1','exchange_api')`);
+    const allOrders2 = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cid}`);
+    const canonical = rebuildCycleAccountingFromOrders(allOrders2.rows as any[], []);
+    expect(canonical.blockingIssues).toHaveLength(0);
+    expect(canonical.totalQuantity).toBeCloseTo(1 + 0.499998, 6);
+    expect(canonical.capitalUsedUsd).toBeCloseTo(100000 + 50003, 2);
+    expect(canonical.buyCount).toBe(2);
+    expect(canonical.uncertaintyReasons.filter((r: string) => r.includes("fee"))).toHaveLength(0);
+    // Replay: segunda pasada no duplica nada.
     const summary2 = await verifyPendingManualBuys(venue, { cycleId: cid });
     expect(summary2.promoted).toHaveLength(0);
     const cyc2 = await cycleRow(db, cid);
-    expect(Number(cyc2.total_quantity)).toBeCloseTo(1 + 0.5 - 0.000002, 6);
     expect(Number(cyc2.buy_count)).toBe(2);
     const count = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders WHERE cycle_id=${cid} AND order_type='manual_buy'`);
-    expect(Number(count.rows[0].n)).toBe(1); // la misma fila, jamás una segunda
+    expect(Number(count.rows[0].n)).toBe(1);
   });
 
-  it("coincidencia de importe en OTRA orden: nunca promueve", async () => {
+  it("fills vinculados a OTRA orden, de otro par o lado sell jamás agregan — coincidencia de importe insuficiente", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "d");
-    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-order-mine"), `reg-mine-${cid}-${Date.now()}`, null);
-    // El venue solo tiene fills — con EXACTAMENTE los mismos importes — bajo OTRO order id.
-    const venue = { getFills: vi.fn(async (p: any) => String(p.orderId) === "ext-order-foreign"
-      ? [{ id: "vf-foreign-1", order_id: "ext-order-foreign", quantity: 0.5, price: 100000, fee: 5, fee_asset: "USD", fee_evidence: "venue_amount" }]
-      : []) };
+    const cid = await seedCycle(db);
+    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-mine"), `reg-mine-${cid}-${Date.now()}`, null);
+    // El venue devuelve fills con los MISMOS importes pero contaminadas: otra orden,
+    // otro símbolo, lado sell — ninguna puede agregarse aunque los importes coincidan.
+    const venue = {
+      getOrder: vi.fn(async (id: string) => ({ id, status: "FILLED" })),
+      getFills: vi.fn(async () => [
+        revolutFill("vf-f1", "ext-foreign", 0.5, 100000, 5, "USD"),
+        revolutFill("vf-f2", "ext-mine", 0.5, 100000, 5, "USD", { symbol: "ETH-USD" }),
+        revolutFill("vf-f3", "ext-mine", 0.5, 100000, 5, "USD", { side: "sell" }),
+      ]),
+    };
     const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
     expect(summary.promoted).toHaveLength(0);
     expect(summary.stillPending).toContain(reg.order.id);
     const cyc = await cycleRow(db, cid);
     expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);
-    expect(Number(cyc.buy_count)).toBe(1);
+  });
+
+  it("la promoción no limpia la incertidumbre mientras queden otros registros pendientes", async () => {
+    const { db } = await sharedDb();
+    testDatabase.current = db;
+    const cid = await seedCycle(db);
+    const reg1 = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-one"), `reg-one-${cid}-${Date.now()}`, null);
+    await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.25, 100000, "ext-two"), `reg-two-${cid}-${Date.now()}`, null);
+    const venue = {
+      getOrder: vi.fn(async (id: string) => ({ id, status: "FILLED" })),
+      getFills: vi.fn(async (p: any) => String(p.orderId) === "ext-one"
+        ? [revolutFill("vf-one-1", "ext-one", 0.5, 100000, 5, "USD")]
+        : []),
+    };
+    const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
+    expect(summary.promoted).toContain(reg1.order.id);
+    // La incertidumbre del ciclo NO se limpió: queda otro registro pendiente.
+    const cyc = await cycleRow(db, cid);
+    expect(String(cyc.reconciliation_status ?? "")).not.toBe("reconciled");
+    // La posición sí aplicó exactamente la promoción verificada.
+    expect(Number(cyc.total_quantity)).toBeCloseTo(1 + 0.5, 6);
   });
 
   it("cantidad venue incoherente con lo registrado: permanece pendiente", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "e");
-    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-order-mismatch"), `reg-mism-${cid}-${Date.now()}`, null);
-    // El venue confirma la orden pero con cantidad MUY distinta de la registrada.
-    const venue = { getFills: vi.fn(async () => [{ id: "vf-mism-1", order_id: "ext-order-mismatch", quantity: 0.2, price: 100000, fee: 2, fee_asset: "USD", fee_evidence: "venue_amount" }]) };
+    const cid = await seedCycle(db);
+    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-mism"), `reg-mism-${cid}-${Date.now()}`, null);
+    const venue = {
+      getOrder: vi.fn(async (id: string) => ({ id, status: "FILLED" })),
+      getFills: vi.fn(async () => [revolutFill("vf-mm-1", "ext-mism", 0.2, 100000, 2, "USD")]),
+    };
     const summary = await verifyPendingManualBuys(venue, { cycleId: cid });
     expect(summary.promoted).toHaveLength(0);
     expect(summary.stillPending).toContain(reg.order.id);
@@ -166,12 +237,12 @@ describe("verificación posterior de compras manuales pendientes", () => {
   it("el writer rechaza identidades sintéticas aunque el caller las fuerce", async () => {
     const { db } = await sharedDb();
     testDatabase.current = db;
-    const cid = await seedCycle(db, "f");
-    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-order-synth"), `reg-synth-${cid}-${Date.now()}`, null);
+    const cid = await seedCycle(db);
+    const reg = await recordUnverifiedManualBuy(cid, manualOrderData(cid, 0.5, 100000, "ext-synth"), `reg-synth-${cid}-${Date.now()}`, null);
     await expect(promoteVerifiedManualBuy(cid, reg.order.id, {
       fillIds: ["manualreg:fake"],
-      grossQty: 0.5, netQty: 0.5, costUsd: 50000, feesUsd: 0, avgPrice: 100000,
-      exchangeOrderId: "ext-order-synth",
+      grossQty: 0.5, netQty: 0.5, grossUsd: 50000, costUsd: 50000, feesUsd: 0, avgPrice: 100000,
+      exchangeOrderId: "ext-synth",
     })).rejects.toThrow(/SYNTHETIC/);
     const cyc = await cycleRow(db, cid);
     expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);

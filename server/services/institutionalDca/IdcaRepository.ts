@@ -1151,6 +1151,7 @@ export async function promoteVerifiedManualBuy(
     fillIds: string[];
     grossQty: number;
     netQty: number;
+    grossUsd: number;
     costUsd: number;
     feesUsd: number;
     avgPrice: number;
@@ -1198,7 +1199,11 @@ export async function promoteVerifiedManualBuy(
     const costBasis = Number((current as any).totalCostBasisUsd ?? current.capitalUsedUsd ?? 0) + verification.costUsd;
     const avg = qty > 1e-8 ? capital / qty : 0;
     const buyCount = Number(current.buyCount ?? 0) + 1;
-    // Limpieza de incertidumbre SOLO si era exclusivamente de este registro.
+    // Limpieza de incertidumbre SOLO si no queda NINGÚN otro registro manual
+    // pendiente en el ciclo — promover uno jamás absuelve a los demás.
+    const othersPending = (await tx.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders
+      WHERE cycle_id=${cycleId} AND id<>${orderId} AND order_type='manual_buy'
+      AND execution_status='execution_unknown_pending_reconciliation'`)).rows?.[0]?.n ?? 1;
     const blockedByThis = String((current as any).reconciliationBlockedReason ?? "") === `manual_registration_unverified:${orderId}`;
     const patch: Record<string, any> = {
       totalQuantity: qty.toFixed(8),
@@ -1209,24 +1214,44 @@ export async function promoteVerifiedManualBuy(
       lastBuyAt: new Date(),
       updatedAt: new Date(),
     };
-    if (blockedByThis) {
+    if (blockedByThis && Number(othersPending) === 0) {
       patch.reconciliationStatus = "reconciled";
       patch.reconciliationBlockedReason = null;
     }
     const merged = { ...current, ...patch };
     assertAccountingInvariants(merged, writer);
     const [updated] = await tx.update(institutionalDcaCycles).set(patch as any).where(eq(institutionalDcaCycles.id, cycleId)).returning();
+    // La fila promovida refleja EXACTAMENTE la evidencia venue verificada — la
+    // misma verdad que el delta aplicado al ciclo — bajo la semántica canónica:
+    // position=net_base_qty, cost=net_value_usd (gross+fees quote), quantity/executed
+    // son la cantidad bruta ejecutada de la orden (terminal: total == delta).
+    // El registro original declarado por el usuario se preserva íntegro en la
+    // auditoría (raw_exchange_response_json.originalRegistration) — jamás se pierde.
+    const originalRegistration = {
+      quantity: orow.quantity ?? null,
+      price: orow.price ?? null,
+      grossValueUsd: orow.gross_value_usd ?? null,
+      feesUsd: orow.fees_usd ?? null,
+      netValueUsd: orow.net_value_usd ?? null,
+      exchangeOrderId: orow.exchange_order_id ?? null,
+      declaredAt: orow.executed_at ?? null,
+    };
     await tx.execute(sql`UPDATE institutional_dca_orders SET
       execution_status='filled',
-      executed_quantity=${verification.netQty.toFixed(8)},
+      quantity=${verification.grossQty.toFixed(8)},
+      price=${verification.avgPrice.toFixed(8)},
+      gross_value_usd=${verification.grossUsd.toFixed(8)},
+      net_value_usd=${verification.costUsd.toFixed(8)},
+      executed_quantity=${verification.grossQty.toFixed(8)},
       executed_usd=${verification.costUsd.toFixed(8)},
       gross_base_qty=${verification.grossQty.toFixed(8)},
       net_base_qty=${verification.netQty.toFixed(8)},
       fees_usd=${verification.feesUsd.toFixed(8)},
+      fee_source='venue',
       avg_fill_price=${verification.avgPrice.toFixed(8)},
       fill_ids_json=${JSON.stringify(ids)},
       accounting_writer=${writer},
-      raw_exchange_response_json=${JSON.stringify({ ...response, evidenceKind: "venue_verified_manual_buy", verifiedAt: new Date().toISOString() })}
+      raw_exchange_response_json=${JSON.stringify({ ...response, evidenceKind: "venue_verified_manual_buy", verifiedAt: new Date().toISOString(), originalRegistration, verifiedEvidence: { fillIds: ids, grossQty: verification.grossQty, netQty: verification.netQty, grossUsd: verification.grossUsd, costUsd: verification.costUsd, feesUsd: verification.feesUsd, avgPrice: verification.avgPrice } })}
       WHERE id=${orderId}`);
     await tx.insert(institutionalDcaEvents).values({
       cycleId, pair: current.pair, mode: "live", eventType: "manual_buy_verified", severity: "info",
