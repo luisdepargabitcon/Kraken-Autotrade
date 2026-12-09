@@ -21,6 +21,14 @@ import {registerInstitutionalDcaRoutes} from "../../../routes/institutionalDca.r
 describe("TANGO S5 actual GET consumers",()=>{
  it("clean persisted flag cannot hide structural/monetary uncertainty in list and detail",async()=>{
    const ctx=await makeIdcaPgliteDb(CANDIDATE_MIGRATIONS_ALL);holder.db=ctx.db;
+   // Config table (real DDL shape via Drizzle) for endpoints resolving effective mode.
+   const {getTableColumns,getTableName}=await import("drizzle-orm");
+   const sch=await import("@shared/schema");
+   await ctx.db.execute(sql`CREATE TABLE IF NOT EXISTS institutional_dca_config (id serial primary key)`);
+   for(const c of Object.values(getTableColumns(sch.institutionalDcaConfig)) as any[]){
+     if(c.name!=="id") await ctx.db.execute(sql.raw(`ALTER TABLE institutional_dca_config ADD COLUMN IF NOT EXISTS "${c.name}" ${c.getSQLType()}`));
+   }
+   await ctx.db.execute(sql`INSERT INTO institutional_dca_config (mode) VALUES ('live')`);
    const app=express();registerInstitutionalDcaRoutes(app);
    const server=app.listen(0,"127.0.0.1");
    try{
@@ -45,6 +53,26 @@ describe("TANGO S5 actual GET consumers",()=>{
        expect(data.accountingCertainty.kind).toBe(kind);
        expect(items.find(c=>c.id===id).accountingCertainty).toEqual(data.accountingCertainty);
      }
+     // Informes/métricas: un ciclo CERRADO con flag limpio pero evidencia incierta
+     // y PnL aritméticamente calculable NUNCA se agrega como definitivo — queda
+     // excluido y expuesto en uncertainCycleIds.
+     const closedUncertain=Number((await ctx.db.execute(sql`INSERT INTO institutional_dca_cycles
+       (pair,mode,status,total_quantity,capital_used_usd,total_cost_basis_usd,avg_entry_price,buy_count,closed_at,close_reason)
+       VALUES ('BTC/USD','live','closed','0','100','100','100',1,now(),'take_profit') RETURNING id`)).rows[0].id);
+     await ctx.db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,gross_base_qty,net_base_qty,fee_source)
+       VALUES (${closedUncertain},'BTC/USD','live','base_buy','buy','100','1','100','0','100','seed','execution_unknown_pending_reconciliation','1','1','exchange_api')`);
+     await ctx.db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status)
+       VALUES (${closedUncertain},'BTC/USD','live','take_profit','sell','110','1','110','0','110','seed','filled')`);
+     const perf=await fetch(base+"/performance?mode=live");
+     expect(perf.status).toBe(200);
+     const perfData=await perf.json() as any;
+     const curve=perfData.curve ?? perfData.equityCurve ?? [];
+     // El PnL incierto (positivo calculable) jamás aparece en la curva definitiva.
+     expect((curve as any[]).some((p:any)=>Math.abs(Number(p.pnl)-10)<0.5)).toBe(false);
+     expect(Array.isArray(perfData.summary?.uncertainCycleIds)).toBe(true);
+     expect(perfData.summary.uncertainCycleIds).toContain(closedUncertain);
+     const summary=await fetch(base+"/summary?mode=live");
+     expect(summary.status).toBe(200);
      // The manual recording endpoint's repository transaction must preserve
      // the existing known holding and cannot claim a fabricated fill.
      const before=await repo.getCycleById(monetary);
