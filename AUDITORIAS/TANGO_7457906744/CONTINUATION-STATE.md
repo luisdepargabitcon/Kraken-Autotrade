@@ -408,3 +408,30 @@ node_modules del worktree es junction compartida con nexa-integral. Un borrado r
 - Ninguno bloqueante del alcance acotado. El disco del portátil requiere limpieza con privilegios de administrador (fuera de alcance).
 
 ### Prohibiciones — todas cumplidas. NO declarado aprobado — para certificación independiente TANGO.
+
+
+---
+
+## RONDA 6 — PAQUETE CHATGPT-P0-CIERRE-R6 APLICADO Y VALIDADO (comment-7552996518)
+
+HEAD funcional: **3d791b60**. Base: ce93ef23. Preflight exacto: 32 grupos, 6 modificados, 2 nuevos. Sin rediseño — paquete aplicado tal cual.
+
+### Implementado por el paquete
+- **A**: verificación manual estricta — orden terminal con id auténtico venue (orderIdEvidence=venue_id), par, lado, filledSize explícito de venue (filledSizeEvidence=venue_total, no derivado), suma completa de fills propios con comisión válida; null/NaN jamás se convierte en cero; registros de otro exchange o sin identidad quedan pendientes por diseño.
+- **B**: adaptador strict de RevolutXService sin fallback sintético; comportamiento legacy no-strict conservado.
+- **C**: promoción re-verifica la evidencia original bajo locks del writer (nunca agregado arbitrario); scope exacto (ciclo live no cerrado, orden manual_buy live del par/lado correcto con el exchangeOrderId esperado); replay solo con ids E importes exactos + evidenceKind; razones de bloqueo fusionadas — promover un registro jamás sobrescribe las razones de otros pendientes; gestión manual elegida por el usuario (continueAutomaticManagement=false) preservada en registro y promoción; auditoría original intacta.
+- **D**: fixtures corregidos — el test negativo del motor afirma contacto real del venue (placeOrderCalls=1, getFillsCalls>0) e intención uncertain; fixtures HTTP con evidencia venue completa.
+
+### Validación definitiva
+| Compuerta | Resultado |
+|---|---|
+| tsc / build | exit 0 / exit 0 |
+| Batería obligatoria README | 4 archivos / 21 tests verdes |
+| Suite IDCA (maxWorkers=2) | **593/593, 0 fallos, 0 pendientes** — PG real 23/23 en los 3 archivos exigidos |
+| Suite general COMPLETA sin filtro (maxWorkers=4) | 7670 total / 7591 passed / 43 failed / 36 pending / 472 archivos — sameHistoricalFailures: true, cero archivos omitidos |
+| **verify-r6.mjs oficial** | **exit 0 — problems: []** |
+
+### Disco
+Sesión iniciada con 404 MB libres. Liberados artefactos propios desechables (node_modules del checkout ronda 5 ya certificado, worktree propio, clusters PG efímeros) → validación completada sin recurrir a nada fuera de alcance. El disco sigue crítico — requiere acción del propietario con privilegios de administrador.
+
+### Prohibiciones — todas cumplidas. NO declarado aprobado — para certificación independiente TANGO.

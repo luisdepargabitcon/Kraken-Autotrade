@@ -1,0 +1,45 @@
+{
+  "round": "CIERRE ACOTADO TANGO R6 (comment-7552996518)",
+  "branch": "candidate/idca-accounting-p0-20261207",
+  "baseHead": "ce93ef23b63ef1a3954e3de8b4d7d2d50c9a43c8",
+  "functionalSha": "3d791b60",
+  "package": {
+    "source": "AUDITORIAS/TANGO_7457906744/CHATGPT-P0-CIERRE-R6",
+    "preflight": "32 grupos, 6 modificados, 2 nuevos — exacto",
+    "installer": "apply-r6.mjs --check + --apply, git diff --check limpio"
+  },
+  "implements": {
+    "A": "Verificación manual estricta: orden terminal, id auténtico venue, par, lado, filledSize explícito (no derivado), suma completa de fills propios, comisión válida; null/NaN jamás a cero; registros de otro exchange o sin identidad pendientes",
+    "B": "Adaptador strict sin fallback sintético: orderIdEvidence/filledSizeEvidence explícitos; legacy no-strict conservado",
+    "C": "Promoción re-verifica evidencia bajo locks del writer; sin scope incorrecto/ciclo cerrado/replay con importes distintos; razones fusionadas; gestión manual del usuario preservada; auditoría original intacta",
+    "D": "Fixtures HTTP/motor corregidos: test negativo afirma contacto real del venue e intención uncertain"
+  },
+  "validation": {
+    "typescript": "exit 0",
+    "build": "exit 0",
+    "mandatoryBattery": {
+      "files": ["idcaP0ManualEvidence.test.ts", "idcaP0ManualBuyVerification.test.ts", "idcaP0ManualVerifyHttp.test.ts", "idcaP0RealEngineBuyPathE2E.test.ts"],
+      "result": "4 archivos / 21 tests passed, 0 failed"
+    },
+    "idcaSuite": {
+      "command": "vitest run server/services/institutionalDca --maxWorkers=2",
+      "total": 593, "passed": 593, "failed": 0, "pending": 0, "files": 53,
+      "pgReal": {"files": 3, "passedAssertions": 23},
+      "evidence": "idca-suite-ronda6.json"
+    },
+    "generalSuite": {
+      "command": "vitest run --maxWorkers=4 (sin filtro server, incluye client)",
+      "total": 7670, "passed": 7591, "failed": 43, "pending": 36, "files": 472,
+      "baselineComparison": "sameHistoricalFailures: true — conjuntos de fallos byte-idénticos al baseline certificado; cero archivos omitidos; cero no-baseline",
+      "evidence": "general-suite-ronda6.json"
+    },
+    "verifyR6": {"command": "verify-r6.mjs general-suite-ronda6.json idca-suite-ronda6.json", "exit": 0, "problems": []}
+  },
+  "disk": {
+    "startMb": 404,
+    "freedBy": "eliminación de artefactos propios desechables de la sesión (node_modules del checkout ronda 5 ya certificado, worktree propio, clusters PG efímeros)",
+    "note": "disco sigue crítico; requiere limpieza del propietario con privilegios de administrador"
+  },
+  "prohibitions": "Sin VPS/NAS/staging/producción/DB operativa/órdenes reales/main/merge/deploy/cambios de PR/estrategia/parámetros/UX/APK. Commits selectivos por rutas.",
+  "declaration": "NO APROBADO — entregado para certificación independiente TANGO"
+}
