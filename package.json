@@ -17,6 +17,7 @@
     "ama:migrate:staging": "node scripts/ama_apply_staging_migrations.mjs"
   },
   "dependencies": {
+      "embedded-postgres": "18.7.0-beta.19",
     "@hookform/resolvers": "^3.10.0",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@radix-ui/react-accordion": "^1.2.12",
