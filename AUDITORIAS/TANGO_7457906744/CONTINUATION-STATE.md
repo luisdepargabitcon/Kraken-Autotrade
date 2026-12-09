@@ -332,3 +332,30 @@ HEAD publicado: `fe367601` (+ commits previos `51a39f2a`, `f1880c66`). Rama: can
 - Informe consolidado final de la ronda y matriz de aceptación.
 
 ### Prohibiciones cumplidas: sin VPS/NAS/staging/producción/DB operativa/órdenes reales/main/merge/deploy/cambios de PR/estrategia/UX/APK.
+
+
+---
+
+## RONDA 3 — PAQUETE CHATGPT P0 APLICADO Y VALIDADO (HEAD tras commit local)
+
+### Completado esta ronda
+- Paquete `CHATGPT-P0-IMPLEMENTACION` aplicado limpio (preflight exacto: 102 grupos, 14 modificados, 5 nuevos) — commit `0f34fbc0`.
+- Migración candidata 102: escala monetaria de filas de orden ampliada — requisito físico para la verificación exacta de costes (fees 0.225 no cabían en numeric(20,2)).
+- Incompatibilidades concretas corregidas: fixtures mixtos/recovery/rebates actualizados al contrato endurecido; errata fixture ChatGPT (clave fillIds duplicada que excluía el archivo completo del transform).
+- E2E único exigido escrito: `idcaP0BuyPathE2E.test.ts` — submitAndReconcile→motor→repo writer atómico→reconciliación posterior→terminal→replay con parciales, fees quote/base, restart, evidencia incompleta (2/2 verdes). Descubrimiento clave: submitAndReconcile siempre difiere en compras; el writer repo realiza la contabilidad inicial con delta auténtico observado.
+- S5 HTTP endurecido: GET /performance real excluye ciclo cerrado incierto con PnL calculable de la curva definitiva y lo expone en uncertainCycleIds.
+
+### Validación integral de la ronda
+| Verificación | Resultado |
+|---|---|
+| Suite IDCA completa | 569/569 tests, 0 fallos (dos corridas) |
+| counterauditFixes + E2E (post-fixture-fix) | 27/27 verdes, tsc exit 0 |
+| PG real embebido multiconexión | verde (compuertas README: 41/41 + 32/32 + 13/13) |
+| Suite general | 7648 total / 45 failed — archivos fallidos byte-idénticos al baseline EXCEPTO idcaP0BuyPathE2E.test.ts (fallo a nivel de archivo sin error ni aserciones = timeout de worker bajo paralelismo masivo PGlite; pasa 2/2 aislado y con maxWorkers=2) |
+| TypeScript / build | exit 0 / exit 0 |
+
+### Pendiente honesto
+- Ejecución de la suite general completa con maxWorkers limitado para confirmar que idcaP0BuyPathE2E desaparece de la lista de fallos (infra laptop, no defecto).
+- Verificación checkout limpio reproducible desde cero (clonado fresco).
+
+### Prohibiciones — todas cumplidas. NO declarado aprobado — para revisión TANGO.
