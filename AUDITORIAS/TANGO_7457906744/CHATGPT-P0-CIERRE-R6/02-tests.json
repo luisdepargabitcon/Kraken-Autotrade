@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "base": "f9dc72a3318444088627d4905ccdb4a15369c55e",
+  "description": "R6 regressions and complete adapter fixture",
+  "files": [
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0ManualBuyVerification.test.ts",
+      "blob": "254391b984142aa5b8bb301dd8ee77c3d220e772",
+      "edits": [
+        {
+          "before": "rawExchangeResponseJson: { manualEntry: true },",
+          "after": "rawExchangeResponseJson: { manualEntry: true, exchange:\"revolut_x\" },",
+          "count": 1
+        },
+        {
+          "before": "  return Number(res.rows[0].id);\n}",
+          "after": "  const id=Number(res.rows[0].id);\n  await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,gross_base_qty,net_base_qty,fee_source)\n    VALUES (${id},'BTC/USD','live','base_buy','buy','100000','1','100000','0','100000','seed','filled','1','1','exchange_api')`);\n  return id;\n}",
+          "count": 1
+        },
+        {
+          "before": "getOrder: vi.fn(async (id: string) => ({ id, status: \"FILLED\" })),",
+          "after": "getOrder: vi.fn(async (id: string) => ({ id, status: \"FILLED\", symbol:\"BTC-USD\",side:\"buy\",filledSize:id===\"ext-two\"?.25:.5,orderIdEvidence:\"venue_id\",filledSizeEvidence:\"venue_total\" })),",
+          "count": 4
+        },
+        {
+          "before": "expect(orow.fee_source).toBe(\"venue\");",
+          "after": "expect(orow.fee_source).toBe(\"exchange_api\");",
+          "count": 1
+        },
+        {
+          "before": "    const allOrders = await db.execute(sql`SELECT * FROM institutional_dca_orders WHERE cycle_id=${cid}`);\n    // La fila semilla del ciclo no existe como orden: sembramos la compra base real.\n    await db.execute(sql`INSERT INTO institutional_dca_orders (cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,fees_usd,net_value_usd,trigger_reason,execution_status,gross_base_qty,net_base_qty,fee_source)\n      VALUES (${cid},'BTC/USD','live','base_buy','buy','100000','1','100000','0','100000','seed','filled','1','1','exchange_api')`);\n",
+          "after": "",
+          "count": 1
+        },
+        {
+          "before": ",\n      exchangeOrderId: \"ext-synth\",\n    })).rejects.toThrow(/SYNTHETIC/);\n    const cyc = await cycleRow(db, cid);\n    expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);\n  });\n});\n",
+          "after": ",\n      exchangeOrderId: \"ext-synth\",\n    })).rejects.toThrow(/SYNTHETIC/);\n    const cyc = await cycleRow(db, cid);\n    expect(Number(cyc.total_quantity)).toBeCloseTo(1, 8);\n  });\n  it(\"terminal total mismatch, invalid fee, missing getOrder and foreign venue stay pending\",async()=>{\n    const {db}=await sharedDb();testDatabase.current=db;\n    const cid=await seedCycle(db);\n    const reg=await recordUnverifiedManualBuy(cid,manualOrderData(cid,.5,100000,\"ext-r6\"),\"r6-invalid-\"+cid,null);\n    const order={id:\"ext-r6\",status:\"FILLED\",symbol:\"BTC-USD\",side:\"buy\",filledSize:.5,orderIdEvidence:\"venue_id\",filledSizeEvidence:\"venue_total\"};\n    const fill=revolutFill(\"r6-f1\",\"ext-r6\",.5,100000,5,\"USD\");\n    for(const venue of [\n      {getOrder:vi.fn(async()=>({...order,filledSize:1})),getFills:vi.fn(async()=>[fill])},\n      {getOrder:vi.fn(async()=>order),getFills:vi.fn(async()=>[{...fill,fee:null}])},\n      {getFills:vi.fn(async()=>[fill])},\n    ]){\n      expect((await verifyPendingManualBuys(venue as any,{cycleId:cid})).stillPending).toContain(reg.order.id);\n      expect(Number((await cycleRow(db,cid)).total_quantity)).toBe(1);\n    }\n    const other=await seedCycle(db);\n    const foreign=await recordUnverifiedManualBuy(other,{...manualOrderData(other,.5,100000,\"ext-r6\"),rawExchangeResponseJson:{exchange:\"kraken\"}},\"r6-foreign-\"+other,null);\n    const getOrder=vi.fn(async()=>order);\n    expect((await verifyPendingManualBuys({getOrder,getFills:vi.fn(async()=>[fill])},{cycleId:other})).unverifiable).toContain(foreign.order.id);\n    expect(getOrder).not.toHaveBeenCalled();\n  });\n\n  it(\"writer enforces scope, full evidence and exact replay; other uncertainty survives final manual\",async()=>{\n    const {db}=await sharedDb();testDatabase.current=db;\n    const cid=await seedCycle(db);\n    await db.execute(sql`UPDATE institutional_dca_cycles SET reconciliation_status='accounting_uncertain',reconciliation_blocked_reason='adjustment_pending_review:prior' WHERE id=${cid}`);\n    const reg=await recordUnverifiedManualBuy(cid,manualOrderData(cid,.5,100000,\"ext-r6-scope\"),\"r6-scope-\"+cid,null);\n    const order={id:\"ext-r6-scope\",status:\"FILLED\",symbol:\"BTC-USD\",side:\"buy\",filledSize:.5,orderIdEvidence:\"venue_id\",filledSizeEvidence:\"venue_total\"};\n    const fill=revolutFill(\"r6-scope-fill\",\"ext-r6-scope\",.5,100000,5,\"USD\");\n    const evidence={order,fills:[fill]};\n    const v={fillIds:[\"r6-scope-fill\"],grossQty:.5,netQty:.5,grossUsd:50000,costUsd:50005,feesUsd:5,avgPrice:100000,exchangeOrderId:\"ext-r6-scope\",venueEvidence:evidence};\n    await expect(promoteVerifiedManualBuy(cid,reg.order.id,{...v,exchangeOrderId:\"other\"})).rejects.toThrow(/SCOPE/);\n    await expect(promoteVerifiedManualBuy(cid,reg.order.id,{...v,costUsd:50006})).rejects.toThrow(/AMOUNT_CONFLICT/);\n    expect((await promoteVerifiedManualBuy(cid,reg.order.id,v)).promoted).toBe(true);\n    expect((await promoteVerifiedManualBuy(cid,reg.order.id,v)).replayed).toBe(true);\n    await expect(promoteVerifiedManualBuy(cid,reg.order.id,{...v,feesUsd:6})).rejects.toThrow();\n    const c=await cycleRow(db,cid);\n    expect(Number(c.total_quantity)).toBeCloseTo(1.5,8);\n    expect(Number(c.capital_used_usd)).toBeCloseTo(150005,2);\n    expect(c.reconciliation_blocked_reason).toContain(\"adjustment_pending_review:prior\");\n    expect(c.reconciliation_blocked_reason).not.toContain(\"manual_registration_unverified:\"+reg.order.id);\n    await db.execute(sql`UPDATE institutional_dca_cycles SET status='closed' WHERE id=${cid}`);\n    await expect(promoteVerifiedManualBuy(cid,reg.order.id,v)).rejects.toThrow(/SCOPE/);\n  });\n\n});\n",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0ManualVerifyHttp.test.ts",
+      "blob": "2b8f6cc84808e77ecd46a88966d8cbc9c416df61",
+      "edits": [
+        {
+          "before": "getOrder:vi.fn(async (id:string)=>({id,status:venueState.statusByOrder.get(id)??\"OPEN\"})),",
+          "after": "getOrder:vi.fn(async (id:string)=>({id,status:venueState.statusByOrder.get(id)??\"OPEN\",symbol:\"BTC-USD\",side:\"buy\",\n        filledSize:id===\"ext-good\"?.5:.25,orderIdEvidence:\"venue_id\",filledSizeEvidence:\"venue_total\"})),",
+          "count": 1
+        },
+        {
+          "before": "exchangeOrderId:ext,rawExchangeResponseJson:{manualEntry:true},",
+          "after": "exchangeOrderId:ext,rawExchangeResponseJson:{manualEntry:true,exchange:\"revolut_x\"},",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0RealEngineBuyPathE2E.test.ts",
+      "blob": "dc0571a6659c34fa1a648218ef54f4a594f74557",
+      "edits": [
+        {
+          "before": "    const ordersBefore = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders`);",
+          "after": "    // Isolate from the preceding positive scenario; an early scope/cap guard\n    // must not make this negative test pass without contacting the fake venue.\n    // These are exclusively the disposable PGlite tables created by makeDb.\n    await db.execute(sql`DELETE FROM order_intents WHERE engine_owner='IDCA'`);\n    await db.execute(sql`DELETE FROM institutional_dca_orders`);\n    await db.execute(sql`DELETE FROM institutional_dca_events`);\n    await db.execute(sql`DELETE FROM institutional_dca_cycles`);\n    const ordersBefore = await db.execute(sql`SELECT COUNT(*)::int n FROM institutional_dca_orders`);",
+          "count": 1
+        },
+        {
+          "before": "    // La evidencia incierta jamás se contabiliza: ninguna orden nueva en la base de datos.",
+          "after": "    expect(venueState.placeOrderCalls).toBe(1);\n    expect(venueState.getFillsCalls).toBeGreaterThan(0);\n    const intents=await db.execute(sql`SELECT status,reason FROM order_intents WHERE engine_owner='IDCA'`);\n    expect(intents.rows).toHaveLength(1);\n    expect(intents.rows[0].status).toBe(\"uncertain\");\n    // La evidencia incierta jamás se contabiliza: ninguna orden nueva en la base de datos.",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "newFiles": [
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaP0ManualEvidence.test.ts",
+      "content": "import {describe,it,expect} from \"vitest\";\nimport {verifyManualVenueEvidence,assertManualDeltaMatches,mergeManualReasons} from \"../IdcaP0ManualEvidence\";\nimport {readStrictVenueFillId} from \"../../exchanges/RevolutXService\";\nconst order={id:\"o1\",symbol:\"BTC-USD\",side:\"buy\",status:\"FILLED\",filledSize:.5,orderIdEvidence:\"venue_id\",filledSizeEvidence:\"venue_total\"};\nconst f={fill_id:\"f1\",order_id:\"o1\",symbol:\"BTC-USD\",side:\"buy\",quantity:.5,price:100,fee:.25,fee_asset:\"USD\",fee_evidence:\"venue_amount\"};\nconst verify=(o:any=order,fs:any[]=[f])=>verifyManualVenueEvidence(\"BTC/USD\",\"o1\",.5,{order:o,fills:fs});\ndescribe(\"TANGO exact manual evidence boundary\",()=>{\n it(\"verified complete venue order\",()=>{expect(verify()).toMatchObject({grossQty:.5,netQty:.5,costUsd:50.25,feesUsd:.25,fillIds:[\"f1\"]});});\n it(\"partial or fabricated total / wrong order metadata fails\",()=>{\n   for(const o of [null,{...order,status:\"OPEN\"},{...order,filledSize:1},{...order,filledSize:null},{...order,filledSizeEvidence:\"derived_or_missing\"},{...order,orderIdEvidence:\"request_fallback\"},{...order,id:\"other\"},{...order,symbol:\"ETH-USD\"},{...order,side:\"sell\"}]) expect(()=>verify(o)).toThrow();\n });\n it(\"invalid fee cannot become zero\",()=>{\n   for(const fee of [null,undefined,\"\",\" \",NaN,Infinity,false,\"0junk\"])expect(()=>verify(order,[{...f,fee}])).toThrow();\n   expect(()=>verify(order,[{...f,fee_asset:\"EUR\"}])).toThrow();\n   expect(verify(order,[{...f,fee:0}]).feesUsd).toBe(0);\n });\n it(\"duplicate/malformed target fill invalidates all evidence\",()=>{\n   for(const fs of [[f,f],[{...f,fill_id:\" f1\"}],[{...f,fill_id:\"\"}],[{...f,fill_id:\"manualreg:x\"}],[{...f,side:\"sell\"}],[{...f,symbol:\"ETH-USD\"}],[{...f,quantity:\"0.5x\"}]])expect(()=>verify(order,fs)).toThrow();\n   expect(verify(order,[f,{...f,fill_id:\"foreign\",order_id:\"another\"}]).fillIds).toEqual([\"f1\"]);\n });\n it(\"strict adapter accepts authentic identity only\",()=>{\n   expect(readStrictVenueFillId(undefined,\"venue-123\")).toBe(\"venue-123\");\n   expect(()=>readStrictVenueFillId(undefined,null,\"\",\" \",\" manual \",\"manualreg:x\")).toThrow();\n });\n it(\"arbitrary aggregate and duplicate ids rejected\",()=>{\n   const d=verify();\n   expect(()=>assertManualDeltaMatches(d,{...d,costUsd:51})).toThrow();\n   expect(()=>assertManualDeltaMatches(d,{...d,fillIds:[\"f1\",\"f1\"]})).toThrow();\n   expect(()=>assertManualDeltaMatches(d,d)).not.toThrow();\n });\n it(\"unrelated uncertainty preserved at registration\",()=>{\n   expect(mergeManualReasons(\"adjustment_pending_review:4\",\"accounting_uncertain\",\"manual_registration_unverified:5\")).toBe(\"adjustment_pending_review:4; manual_registration_unverified:5\");\n   expect(mergeManualReasons(null,\"accounting_uncertain\",\"manual_registration_unverified:5\")).toContain(\"cycle_marked_accounting_uncertain\");\n });\n});\n"
+    }
+  ]
+}
