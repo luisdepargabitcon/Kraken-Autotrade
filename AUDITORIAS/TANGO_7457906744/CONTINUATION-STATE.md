@@ -359,3 +359,20 @@ HEAD publicado: `fe367601` (+ commits previos `51a39f2a`, `f1880c66`). Rama: can
 - Verificación checkout limpio reproducible desde cero (clonado fresco).
 
 ### Prohibiciones — todas cumplidas. NO declarado aprobado — para revisión TANGO.
+
+
+---
+
+## RONDA 4 — CERTIFICACIÓN FINAL PAQUETE CHATGPT (SHA c9f4bdf8)
+
+Completado: los siete puntos exigidos. Detalle en CERTIFICACION-FINAL-CHATGPT-P0.md.
+- Suite general --maxWorkers=4: 43/43 aserciones baseline byte-idénticas, cero no-baseline.
+- Checkout limpio reproducible en c9f4bdf8 (embedded-postgres phantom dep subsanada).
+- Migración 102 corregida a numeric(24,8) + prueba conservación/precisión en PG real.
+- E2E motor real (sin mock del motor) 2/2 + rechazo evidencia incierta.
+- Verificación posterior compras manuales implementada + 6/6.
+- Inventario de escritores actualizado.
+
+Pendiente honesto: ninguno bloqueante. La escritura de resultados finales de la suite IDCA
+en checkout limpio queda en clean-idca-suite.json (publicado si difiere del principal).
+NO declarado aprobado — certificación independiente TANGO.

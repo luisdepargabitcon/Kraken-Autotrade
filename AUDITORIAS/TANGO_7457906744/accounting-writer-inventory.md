@@ -175,3 +175,14 @@ accounting); cross-cycle scope check applies in both modes.
    buys yet; structural uncertainty does (needs_reconciliation status).
 4. updateCycle generic still permits absolute position writes in live with
    evidence — the delta paths exist but the absolute ones are not yet prohibited.
+
+## Ronda certificación final (SHA a9870dc1) — writers de registro manual
+
+| Writer | Campos contables | Modo | Identidad fill | Transaccionalidad/invariantes | Estado |
+|---|---|---|---|---|---|
+| `IdcaRepository.recordUnverifiedManualBuy` | NINGUNO — no altera posición ni coste | live | n/a (sin evidencia aún) | Una transacción: orden pendiente + flag incertidumbre ciclo + evento; scope/for-update; dedupe por registrationId y por exchangeOrderId | CORRECTO |
+| `IdcaRepository.promoteVerifiedManualBuy` | totalQuantity, capitalUsedUsd, totalCostBasisUsd, avgEntryPrice, buyCount | live | ids venue auténticos obligatorios; manualreg: rechazado; ámbito compartido locks | Una transacción: lock ciclo+orden, reclamación fills, update misma fila (nunca segunda), delta exacto, invariantes, replay no-op, ids distintos conflicto | CORRECTO |
+| `IdcaManualBuyVerification.verifyPendingManualBuys` | (orquestador — no escribe) | live | vinculación exigida por externalOrderId propio | Sin evidencia/orderId/cantidad incoherente → pendiente; coincidencia de importe ajena jamás promueve | CORRECTO |
+
+Cobertura: idcaP0ManualBuyVerification.test.ts 6/6 (pendiente perpetuo, evidencia ausente, promoción exacta única + replay no-op + fila única, coincidencia ajena, cantidad incoherente, rechazo sintético forzado).
+
