@@ -74,7 +74,7 @@ function generateBatchId(): string {
   return `batch_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
 }
 
-function hashRow(op: NormalizedOperation): string {
+export function hashRow(op: NormalizedOperation): string {
   const key = `${op.exchange}:${op.externalId}:${op.amount}:${op.executedAt.getTime()}`;
   return createHash("sha256").update(key).digest("hex");
 }
