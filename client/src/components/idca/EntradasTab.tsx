@@ -10,6 +10,7 @@
  */
 import React, { useRef } from "react";
 import { useIdcaPairDraft } from "@/hooks/useIdcaPairDraft";
+import { buildLadderAtrpPatchBody, buildTrailingBuyPatchBody } from "./entradasPatch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,32 +119,13 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       ? previewMultipliers 
       : [0.8, 1.2, 1.6, 2.0, 2.4];
 
-    const config = {
-      enabled: ladderEnabled,
-      profile,
-      sliderIntensity,
-      // Deep ladder settings
-      depthMode,
-      targetCoveragePct,
-      minStepPct: 0.5,
-      allowDeepExtension: true,
-      // Manual level settings
-      manualLevelEnabled,
-      manualMultipliers: manualLevelEnabled ? manualMultipliers : undefined,
-      manualSizeDistribution: manualLevelEnabled ? manualSizeDistribution : undefined,
-      // Use preview data if available, otherwise defaults
-      baseMultiplier: ladderPreview.data?.marketContext?.atrPct ? 0.8 : 0.8,
-      stepMultiplier: 0.4,
-      maxMultiplier: 4.0,
-      effectiveMultipliers,
-      sizeDistribution: [25, 25, 20, 15, 15],
-      minDipPct: 0.8,
-      maxDipPct: 20,
-      maxLevels: 5,
-      adaptiveScaling: true,
-      volatilityScaling: 1.0,
-      rebalanceOnVwap: true,
-    };
+    // PATCH reemplaza el objeto JSON completo: conservar los campos que la UI
+    // no edita (p.ej. baseMultiplier, sizeDistribution, minDipPct...) para no
+    // sobrescribirlos silenciosamente con defaults al guardar.
+    const config = buildLadderAtrpPatchBody({
+      persisted, ladderEnabled, profile, sliderIntensity, depthMode, targetCoveragePct,
+      manualLevelEnabled, manualMultipliers, manualSizeDistribution, effectiveMultipliers,
+    });
 
     savingLadder.current = true;
     updateLadderConfig.mutate({ pair, config }, {
@@ -155,17 +137,18 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
   // Handle trailing buy config update
   const handleSaveTrailingBuyConfig = () => {
     if (savingTrailing.current || trailingDraft.conflict) return;
-    const config = {
+    // PATCH reemplaza el objeto JSON completo: conservar los campos que la UI
+    // no edita (triggerMode, minVolumeCheck, confirmWithVwap y cualquier clave
+    // futura) para no sobrescribirlos silenciosamente con defaults.
+    const config = buildTrailingBuyPatchBody({
+      persisted: trailingBuyConfig ?? null,
       enabled: trailingBuyEnabled,
       triggerLevel,
-      triggerMode: "dip_pct" as const,
       trailingMode,
       trailingValue,
       maxWaitMinutes,
       cancelOnRecovery,
-      minVolumeCheck: false,
-      confirmWithVwap: false,
-    };
+    });
 
     savingTrailing.current = true;
     updateTrailingBuyConfig.mutate({ pair, config }, {
