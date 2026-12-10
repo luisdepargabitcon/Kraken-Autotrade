@@ -637,29 +637,36 @@ export const registerMarketRoutes: RegisterRoutes = (app, _deps) => {
 
                   // BOT ORDER ATTRIBUTION: Try to match this trade with a pending order intent
                   try {
+                    // R3 — atribución con prueba positiva de identidad, nunca por
+                    // volumen aproximado: solo intents de propiedad legacy cuyo
+                    // exchangeOrderId coincide EXACTAMENTE con la orden venue del
+                    // trade importado. Sin evidencia, la importación queda neutra.
                     const pendingIntents = await storage.getPendingOrderIntents('revolutx');
-                    
-                    // Find matching intent by pair, side, and approximate volume (within 5%)
-                    const tradeVolume = parseFloat(amountStr);
-                    const matchingIntent = pendingIntents.find(intent => {
-                      if (intent.pair !== pair || intent.side !== n.type) return false;
-                      const intentVolume = parseFloat(intent.volume);
-                      const volumeDiff = Math.abs(tradeVolume - intentVolume) / intentVolume;
-                      return volumeDiff < 0.05; // Within 5% tolerance
-                    });
-                    
+                    const legacyCandidates = pendingIntents.filter(intent =>
+                      intent.engineOwner == null || intent.engineOwner === 'LEGACY_NORMAL'
+                    );
+                    const matchingIntent = patchExtId
+                      ? legacyCandidates.find(intent =>
+                          intent.exchangeOrderId && intent.exchangeOrderId === patchExtId &&
+                          intent.pair === pair && intent.side === n.type)
+                      : undefined;
+
                     if (matchingIntent) {
-                      // Mark trade as executed by bot
-                      await storage.markTradeAsExecutedByBot(insertedTrade.id, matchingIntent.id);
-                      await storage.matchOrderIntentToTrade(matchingIntent.clientOrderId, insertedTrade.id);
-                      console.log(`[sync-revolutx] Trade ${insertedTrade.id} matched to bot order intent ${matchingIntent.clientOrderId}`);
-                      await botLogger.info("TRADE_EXECUTED" as any, `Trade matched to bot order intent`, {
-                        tradeId: insertedTrade.id,
-                        clientOrderId: matchingIntent.clientOrderId,
-                        pair,
-                        type: n.type,
-                        volume: amountStr,
-                      });
+                      // Vinculación bilateral atómica: sin estado parcial; el
+                      // resultado se consume — jamás éxito falso.
+                      const linkResult = await storage.linkTradeToLegacyIntent(matchingIntent.clientOrderId, insertedTrade.id);
+                      if (linkResult.applied) {
+                        console.log(`[sync-revolutx] Trade ${insertedTrade.id} matched to bot order intent ${matchingIntent.clientOrderId}`);
+                        await botLogger.info("TRADE_EXECUTED" as any, `Trade matched to bot order intent`, {
+                          tradeId: insertedTrade.id,
+                          clientOrderId: matchingIntent.clientOrderId,
+                          pair,
+                          type: n.type,
+                          volume: amountStr,
+                        });
+                      } else {
+                        console.log(`[sync-revolutx] Trade ${insertedTrade.id} NOT linked (guard ${linkResult.reason ?? 'rejected'}) — import remains neutral`);
+                      }
                     }
                   } catch (matchErr: any) {
                     console.error(`[sync-revolutx] Error matching trade to intent:`, matchErr.message);

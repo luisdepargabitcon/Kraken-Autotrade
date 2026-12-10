@@ -339,6 +339,7 @@ export interface IStorage {
   matchOrderIntentToTrade(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult>;
   getPendingOrderIntents(exchange: string): Promise<OrderIntent[]>;
   markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<OwnerGuardResult>;
+  linkTradeToLegacyIntent(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult>;
 
   // Hybrid Guard (re-entry) watches
   getActiveHybridReentryWatch(params: {
@@ -2682,6 +2683,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(orderIntentsTable.clientOrderId, clientOrderId),
         sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
+        // OWNER GUARD bilateral (R3): el trade debe EXISTIR y ser legacy/neutro
+        sql`EXISTS (SELECT 1 FROM trades t WHERE t.id = ${tradeId} AND (t.engine_owner IS NULL OR t.engine_owner = 'LEGACY_NORMAL'))`,
       ))
       .returning({ id: orderIntentsTable.id });
     if (rows.length === 0) {
@@ -2718,13 +2721,58 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(tradesTable.id, tradeId),
         sql`(${tradesTable.engineOwner} IS NULL OR ${tradesTable.engineOwner} = 'LEGACY_NORMAL')`,
-        sql`NOT EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${orderIntentId} AND oi.engine_owner IS NOT NULL AND oi.engine_owner <> 'LEGACY_NORMAL')`,
+        sql`EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${orderIntentId} AND (oi.engine_owner IS NULL OR oi.engine_owner = 'LEGACY_NORMAL'))`,
+        sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${orderIntentId} OR EXISTS (SELECT 1 FROM order_intents prev WHERE prev.id = ${tradesTable.orderIntentId} AND (prev.engine_owner IS NULL OR prev.engine_owner = 'LEGACY_NORMAL')))`,
       ))
       .returning({ id: tradesTable.id });
     if (rows.length === 0) {
       return ownerGuardSkip('markTradeAsExecutedByBot', tradeId, null);
     }
     return { applied: true };
+  }
+
+  /**
+   * R3 — vinculación bilateral ATÓMICA de trade e intent legacy.
+   * Ambas escrituras en una transacción: si cualquiera no aplica (entidad
+   * inexistente, ajena, o conflicto de vínculo previo), no queda estado parcial.
+   * Validaciones en la operación SQL efectiva, no en memoria.
+   */
+  async linkTradeToLegacyIntent(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult> {
+    try {
+      return await db.transaction(async (tx) => {
+        const legacyIntent = sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`;
+        const intentRows = await tx.update(orderIntentsTable)
+          .set({ matchedTradeId: tradeId, status: 'filled', updatedAt: new Date() })
+          .where(and(
+            eq(orderIntentsTable.clientOrderId, clientOrderId),
+            legacyIntent,
+            sql`EXISTS (SELECT 1 FROM trades t WHERE t.id = ${tradeId} AND (t.engine_owner IS NULL OR t.engine_owner = 'LEGACY_NORMAL'))`,
+          ))
+          .returning({ id: orderIntentsTable.id });
+        if (intentRows.length === 0) {
+          throw new Error('OWNER_GUARD_SKIP:intent');
+        }
+        const intentId = intentRows[0].id;
+        const tradeRows = await tx.update(tradesTable)
+          .set({ executedByBot: true, orderIntentId: intentId })
+          .where(and(
+            eq(tradesTable.id, tradeId),
+            sql`(${tradesTable.engineOwner} IS NULL OR ${tradesTable.engineOwner} = 'LEGACY_NORMAL')`,
+            sql`EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${intentId} AND (oi.engine_owner IS NULL OR oi.engine_owner = 'LEGACY_NORMAL'))`,
+            sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${intentId} OR EXISTS (SELECT 1 FROM order_intents prev WHERE prev.id = ${tradesTable.orderIntentId} AND (prev.engine_owner IS NULL OR prev.engine_owner = 'LEGACY_NORMAL')))`,
+          ))
+          .returning({ id: tradesTable.id });
+        if (tradeRows.length === 0) {
+          throw new Error('OWNER_GUARD_SKIP:trade');
+        }
+        return { applied: true };
+      });
+    } catch (e: any) {
+      if (typeof e?.message === 'string' && e.message.startsWith('OWNER_GUARD_SKIP')) {
+        return ownerGuardSkip('linkTradeToLegacyIntent', clientOrderId, null);
+      }
+      throw e;
+    }
   }
 
   // === HYBRID GUARD (re-entry) watches ===
@@ -2922,8 +2970,18 @@ export class DatabaseStorage implements IStorage {
         lastFillAt: fill.executedAt,
         updatedAt: new Date(),
       })
-      .where(eq(openPositionsTable.clientOrderId, clientOrderId))
+      .where(and(
+        eq(openPositionsTable.clientOrderId, clientOrderId),
+        // OWNER GUARD A (R2): la posición debe ser de propiedad legacy legítima
+        // (NULL o LEGACY_NORMAL, contrato 086/backfill) — posiciones ajenas no mutan
+        sql`(${openPositionsTable.engineOwner} IS NULL OR ${openPositionsTable.engineOwner} = 'LEGACY_NORMAL')`,
+      ))
       .returning();
+
+    if (!updated) {
+      ownerGuardSkip('updatePositionWithFill', clientOrderId, position.engineOwner ?? null);
+      return undefined;
+    }
 
     // Best-effort: when position is opened via fill, mark the order intent as filled.
     try {
@@ -2950,7 +3008,9 @@ export class DatabaseStorage implements IStorage {
       })
       .where(and(
         eq(openPositionsTable.clientOrderId, clientOrderId),
-        eq(openPositionsTable.status, 'PENDING_FILL') // IDEMPOTENT: Only if still pending
+        eq(openPositionsTable.status, 'PENDING_FILL'), // IDEMPOTENT: Only if still pending
+        // OWNER GUARD A (R2): solo posiciones legacy legítimas
+        sql`(${openPositionsTable.engineOwner} IS NULL OR ${openPositionsTable.engineOwner} = 'LEGACY_NORMAL')`,
       ))
       .returning();
     

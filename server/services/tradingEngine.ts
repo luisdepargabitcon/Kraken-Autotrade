@@ -1272,6 +1272,14 @@ export class TradingEngine {
           log(`[PENDING_FILL_RECOVERY] Skipped pending position with invalid expectedAmount=${pos.expectedAmount} for ${pair} (clientOrderId=${clientOrderId})`, "trading");
           continue;
         }
+        // R2 OWNER GUARD: la recuperación legacy solo admite posiciones de
+        // propiedad legacy (NULL/LEGACY_NORMAL). Una posición ajena no se
+        // rehidrata en exposición legacy ni reinicia watcher — se registra y omite.
+        const posOwner = (pos as any).engineOwner ?? null;
+        if (posOwner !== null && posOwner !== 'LEGACY_NORMAL') {
+          log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: posOwner, at: new Date().toISOString() }), "trading");
+          continue;
+        }
 
         // Rehydrate pending exposure so SmartGuard doesn't over-allocate after restart
         try {

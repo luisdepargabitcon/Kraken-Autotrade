@@ -340,8 +340,42 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
     return;
   }
   const orderIntentSide = typeof orderIntent?.side === 'string' ? orderIntent.side.toLowerCase() : undefined;
-  const initialPosition = await storage.getPositionByClientOrderId(clientOrderId).catch(() => undefined);
+  // R2: la lectura de posición distingue error de ausencia — el error bloquea
+  // fail-closed igual que la del intent.
+  let initialPosition: any;
+  let positionReadError: Error | undefined;
+  try {
+    initialPosition = await storage.getPositionByClientOrderId(clientOrderId);
+  } catch (posErr: any) {
+    positionReadError = posErr;
+  }
+  if (positionReadError) {
+    guardBlock('RESOLUTION_ERROR', `position read: ${positionReadError.message}`);
+    return;
+  }
   const hasPosition = Boolean(initialPosition);
+  // R2: sin intent se exige evidencia positiva verificable de operación legacy:
+  // posición propia (owner NULL/LEGACY_NORMAL) con identidad coherente.
+  // Posición ajena o de owner desconocido → bloqueado. Ausencia de ambas
+  // evidencias (sin intent ni posición) → bloqueado: la ausencia de evidencia
+  // no es autorización.
+  if (!orderIntent) {
+    if (initialPosition) {
+      const posOwner: string | null = initialPosition.engineOwner ?? null;
+      const posLegacy = posOwner === null || posOwner === 'LEGACY_NORMAL';
+      if (!posLegacy) {
+        guardBlock('FOREIGN_POSITION', `posición sin intent con owner=${posOwner}`);
+        return;
+      }
+      if (initialPosition.venueOrderId && exchangeOrderId && initialPosition.venueOrderId !== exchangeOrderId) {
+        guardBlock('IDENTIFIER_INCONSISTENCY', `venueOrderId posición=${initialPosition.venueOrderId} despachado=${exchangeOrderId}`);
+        return;
+      }
+    } else {
+      guardBlock('NO_POSITIVE_EVIDENCE', 'sin intent ni posición: ausencia de evidencia no es autorización');
+      return;
+    }
+  }
 
   // Polling function
   const pollForFills = async () => {
@@ -416,8 +450,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
 
                   if (orderIntent && persistedTradeId) {
                     try {
-                      await storage.matchOrderIntentToTrade(orderIntent.clientOrderId, persistedTradeId);
-                      await storage.markTradeAsExecutedByBot(persistedTradeId, orderIntent.id);
+                      const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, persistedTradeId);
+                      if (!linkRes.applied) {
+                        console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
+                      }
                     } catch {
                       // best-effort
                     }
@@ -502,6 +538,14 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           continue;
         }
 
+        // R1 — identidad inequívoca antes de deduplicar/procesar/escribir:
+        // jamás consumir un fill cuya orden no sea exactamente la vigilada.
+        const identity = validateFillIdentity(fill, { exchangeOrderId, clientOrderId, pair, side: orderIntentSide });
+        if (!identity.ok) {
+          console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: fill.fillId, fillOrderId: fill.orderId ?? null, watchedOrderId: exchangeOrderId ?? null, reason: identity.reason, at: new Date().toISOString() }));
+          continue;
+        }
+
         // Guard: ignore invalid fills (prevents +0 @ $0 and corrupting aggregates)
         if (!Number.isFinite(fill.price) || fill.price <= 0 || !Number.isFinite(fill.amount) || fill.amount <= 0) {
           console.warn(`[FillWatcher] Ignoring invalid fill for ${pair}: amount=${fill.amount}, price=${fill.price}, fillId=${fill.fillId}`);
@@ -549,8 +593,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
 
           if (orderIntent && persistedTradeId) {
             try {
-              await storage.matchOrderIntentToTrade(orderIntent.clientOrderId, persistedTradeId);
-              await storage.markTradeAsExecutedByBot(persistedTradeId, orderIntent.id);
+              const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, persistedTradeId);
+              if (!linkRes.applied) {
+                console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
+              }
             } catch {
               // best-effort
             }
@@ -608,8 +654,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                   } as any);
                   if (orderIntent && trade?.id) {
                     try {
-                      await storage.matchOrderIntentToTrade(orderIntent.clientOrderId, trade.id);
-                      await storage.markTradeAsExecutedByBot(trade.id, orderIntent.id);
+                      const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, trade.id);
+                      if (!linkRes.applied) {
+                        console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
+                      }
                     } catch {
                       // best-effort
                     }
@@ -706,8 +754,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                   } as any);
                   if (orderIntent && trade?.id) {
                     try {
-                      await storage.matchOrderIntentToTrade(orderIntent.clientOrderId, trade.id);
-                      await storage.markTradeAsExecutedByBot(trade.id, orderIntent.id);
+                      const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, trade.id);
+                      if (!linkRes.applied) {
+                        console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
+                      }
                     } catch {
                       // best-effort
                     }
@@ -816,6 +866,40 @@ export function getActiveWatcherCount(): number {
  * Fetch fills for a specific order from exchange
  * IMPROVED: Uses getOrder for direct order status check + getFills with symbol filtering
  */
+/**
+ * R1 — validación de identidad inequívoca de un fill contra la orden vigilada.
+ *  - Con exchangeOrderId: el fill DEBE declarar exactamente ese order_id;
+ *    sin order_id no hay prueba (no se fabrica identidad).
+ *  - Sin exchangeOrderId: solo evidencia positiva de clientOrderId coincidente.
+ *  - Par normalizado y lado coherentes cuando son determinables.
+ * Ante conflicto o identificadores ausentes: no consumir ni marcar procesado.
+ */
+function normalizePairKey(p?: string): string {
+  return (p ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function validateFillIdentity(fill: Fill & { clientOrderId?: string }, ctx: { exchangeOrderId?: string; clientOrderId: string; pair?: string; side?: string }): { ok: boolean; reason?: string } {
+  if (ctx.exchangeOrderId) {
+    if (!fill.orderId) {
+      return { ok: false, reason: 'fill sin order_id — identidad no demostrable' };
+    }
+    if (fill.orderId !== ctx.exchangeOrderId) {
+      return { ok: false, reason: `order_id ${fill.orderId} != vigilada ${ctx.exchangeOrderId}` };
+    }
+  } else {
+    if (!fill.clientOrderId || fill.clientOrderId !== ctx.clientOrderId) {
+      return { ok: false, reason: 'watcher sin exchangeOrderId y fill sin clientOrderId coincidente' };
+    }
+  }
+  if (fill.pair && ctx.pair && normalizePairKey(fill.pair) !== normalizePairKey(ctx.pair)) {
+    return { ok: false, reason: `par incompatible ${fill.pair} vs ${ctx.pair}` };
+  }
+  if (ctx.side && fill.side && fill.side.toLowerCase() !== ctx.side.toLowerCase()) {
+    return { ok: false, reason: `lado incompatible ${fill.side} vs ${ctx.side}` };
+  }
+  return { ok: true };
+}
+
 async function fetchFillsForOrder(
   exchangeService: any,
   exchange: string,
@@ -874,7 +958,7 @@ async function fetchFillsForOrder(
             })
             .map((f: any) => ({
               fillId: f.fill_id || `${exchange}-${f.created_at}-${f.price}`,
-              orderId: f.order_id || exchangeOrderId || '',
+              orderId: f.order_id || '', // R1: sin fabricación de identidad
               pair: exchangeService.normalizePairFromExchange?.(f.symbol) || f.symbol || pair || '',
               side: f.side?.toLowerCase() === 'sell' ? 'sell' : 'buy',
               price: parseFloat(f.price || '0'),
@@ -904,7 +988,7 @@ async function fetchFillsForOrder(
         })
         .map((f: any) => ({
           fillId: f.fill_id || `${exchange}-${f.created_at}-${f.price}`,
-          orderId: f.order_id || exchangeOrderId || '',
+          orderId: f.order_id || '', // R1: sin fabricación de identidad
           pair: exchangeService.normalizePairFromExchange?.(f.symbol) || f.symbol || pair || '',
           side: f.side?.toLowerCase() === 'sell' ? 'sell' : 'buy',
           price: parseFloat(f.price || '0'),
@@ -922,7 +1006,7 @@ async function fetchFillsForOrder(
 
       return Object.entries(trades).map(([txid, t]: [string, any]) => ({
         fillId: txid,
-        orderId: t.ordertxid || exchangeOrderId || '',
+        orderId: t.ordertxid || '', // R1: jamás fabricar identidad — ordertxid ausente invalida el fill
         pair: t.pair || pair || '',
         side: t.type || 'buy',
         price: parseFloat(t.price),

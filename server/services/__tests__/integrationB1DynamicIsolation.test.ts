@@ -191,11 +191,15 @@ describe("GUARD A — escrituras legacy bloqueadas sobre intents ajenos", () => 
     await seedIntent(id, null);
     const res = await storage.updateOrderIntentStatus(id, "filled");
     expect(res.applied, "escritura legacy legítima aplicada").toBe(true);
-    const res2 = await storage.matchOrderIntentToTrade(id, 555);
-    expect(res2.applied).toBe(true);
+    // R3: la vinculación exige trade real existente y de propiedad legacy — el fixture lo crea
+    const tr = await sqlText(`INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status)
+      VALUES ('tx-legit-${id}', 'revolutx', 'BTC/USD', 'buy', '100', '0.5', now(), 'engine', true, 'filled') RETURNING id`);
+    const realTradeId = tr.rows[0].id;
+    const res2 = await storage.matchOrderIntentToTrade(id, realTradeId);
+    expect(res2.applied, "vínculo bilateral con trade real legacy aplicado").toBe(true);
     const row = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
     expect(row.status).toBe("filled");
-    expect(Number(row.matched_trade_id)).toBe(555);
+    expect(Number(row.matched_trade_id)).toBe(Number(realTradeId));
   });
 
   it("comportamiento legacy legítimo conservado: intent LEGACY_NORMAL se actualiza con normalidad", async () => {
@@ -324,8 +328,12 @@ describe("GUARD B — FillWatcher fail-closed con owner ajeno", () => {
     expect(intent.status, "legacy legítimo muta normalmente").toBe("filled");
   }, 30_000);
 
-  it("watcher sin intent (inexistente — contrato best-effort legacy): no bloqueado por el guard", async () => {
+  it("watcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado", async () => {
     const id = cid("legacy_uuid_nointent");
+    // R2: la excepción de intent inexistente exige evidencia positiva de propiedad
+    // legacy de la posición — el fixture siembra esa posición (engine_owner NULL)
+    await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,client_order_id,venue_order_id,status,expected_amount,engine_owner,origin)
+      VALUES ('lot-${id}','revolutx','BTC/USD','100','0','100','${id}',NULL,'PENDING_FILL','0.5',NULL,'legacy')`);
     fakeVenue.state.orders["vo-fw-6"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     let err: Error | undefined;
     await startFillWatcher({
@@ -336,8 +344,23 @@ describe("GUARD B — FillWatcher fail-closed con owner ajeno", () => {
     await new Promise(r => setTimeout(r, 500));
     stopAllFillWatchers();
     // contrato acreditado: la creación de intents es best-effort en tradingEngine,
-    // el watcher opera sobre posiciones aunque no exista intent
+    // el watcher opera sobre posiciones legacy aunque no exista intent
     expect(err && String(err.message).includes("OWNER_GUARD"), "no bloqueado por guard de ownership").toBeFalsy();
+  }, 30_000);
+
+  it("watcher sin intent y SIN posición alguna (sin evidencia positiva): BLOQUEADO — corrección R2", async () => {
+    const id = cid("legacy_uuid_nointent_nopos");
+    fakeVenue.state.orders["vo-fw-6b"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    let err: Error | undefined;
+    await startFillWatcher({
+      clientOrderId: id, exchangeOrderId: "vo-fw-6b", exchange: "revolutx",
+      pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 1500,
+      onError: (e: Error) => { err = e; },
+    });
+    await new Promise(r => setTimeout(r, 300));
+    stopAllFillWatchers();
+    expect(err, "onError invocado — sin evidencia positiva no hay excepción").toBeDefined();
+    expect(String(err?.message)).toContain("OWNER_GUARD");
   }, 30_000);
 
   it("fallo de lectura de propietario: BLOQUEADO fail-closed (no confundido con inexistencia)", async () => {
