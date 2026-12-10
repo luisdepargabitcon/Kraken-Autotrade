@@ -1280,6 +1280,34 @@ export class TradingEngine {
           log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: posOwner, at: new Date().toISOString() }), "trading");
           continue;
         }
+        // R2 (B1-R3): coherencia completa antes de rehidratar exposición — un intent
+        // contradictorio (ajeno o con orden venue distinta de la posición) invalida
+        // la recuperación igual que una posición ajena.
+        try {
+          let intentReadFailed = false;
+          let intent: any;
+          try {
+            intent = await storage.getOrderIntentByClientOrderId(clientOrderId);
+          } catch {
+            intentReadFailed = true;
+          }
+          if (intentReadFailed) {
+            log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: null, detail: 'error de lectura de intent — fail-closed', at: new Date().toISOString() }), "trading");
+            continue;
+          }
+          if (intent) {
+            const iOwner = (intent as any).engineOwner ?? null;
+            if (iOwner !== null && iOwner !== 'LEGACY_NORMAL') {
+              log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: iOwner, detail: 'intent contradictorio ajeno', at: new Date().toISOString() }), "trading");
+              continue;
+            }
+            const posVenue = (pos as any).venueOrderId ?? null;
+            if (intent.exchangeOrderId && posVenue && intent.exchangeOrderId !== posVenue) {
+              log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: iOwner, detail: `venue intent=${intent.exchangeOrderId} posicion=${posVenue}`, at: new Date().toISOString() }), "trading");
+              continue;
+            }
+          }
+        } catch { /* best-effort: sin evidencia contradictoria no bloquea el camino legacy */ }
 
         // Rehydrate pending exposure so SmartGuard doesn't over-allocate after restart
         try {

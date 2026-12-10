@@ -226,10 +226,17 @@ describe("R2 RED — posición ajena sin intent / sin prueba positiva", () => {
     const id = uid("spotpos_r2direct");
     await seedPosition(id, "SPOT_CANONICAL", { status: "PENDING_FILL" });
     const before = await snapshot(id);
-    const res = await storage.updatePositionWithFill(id, { fillId: "f-x", price: 100, amount: 0.5, executedAt: new Date() });
+    // B1-R3: el rechazo sobre posición EXISTENTE ajena se distingue de la ausencia
+    // con error tipado OWNER_GUARD_SKIP — jamás retorno ambiguo interpretable como
+    // "sin posición" (contrato corregido exigido por TANGO comment-7597207008).
+    let thrown: any;
+    try {
+      await storage.updatePositionWithFill(id, { fillId: "f-x", price: 100, amount: 0.5, executedAt: new Date() });
+    } catch (e: any) { thrown = e; }
+    expect(thrown?.code, "rechazo tipado — no ausencia ambigua").toBe("OWNER_GUARD_SKIP");
     const after = await snapshot(id);
     expect(after.position?.amount, "sin mutación de posición ajena").toBe(before.position?.amount);
-    expect(res === undefined || res?.applied === false, "sin éxito falso").toBe(true);
+    expect(String(thrown?.message).includes('SPOT_CANONICAL') || thrown?.owner === 'SPOT_CANONICAL', "sin exito falso — el rechazo tipado es la unica senal").toBe(true);
   });
 
   it("R2.5 markPositionFailed directo sobre posición ajena: escritura SQL bloqueada", async () => {

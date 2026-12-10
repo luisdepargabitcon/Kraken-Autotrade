@@ -624,7 +624,13 @@ export const registerMarketRoutes: RegisterRoutes = (app, _deps) => {
 
                 if (!inserted && patchExtId) {
                   const existing = insertedTrade ?? await storage.getTradeByComposite('revolutx', pair, tradeIdFinal);
-                  if (existing && (!(existing as any).krakenOrderId || String((existing as any).krakenOrderId).trim().length === 0)) {
+                  // R3: jamás parchear una fila de propiedad ajena — el parcheo de
+                  // krakenOrderId solo aplica sobre trades legacy/neutros verificados.
+                  const existingOwner = (existing as any)?.engineOwner ?? null;
+                  const existingLegacy = existingOwner == null || existingOwner === 'LEGACY_NORMAL';
+                  if (existing && !existingLegacy) {
+                    console.log(`[sync-revolutx] Duplicate trade ${tradeIdFinal} owned by ${existingOwner} — no patch, import remains neutral`);
+                  } else if (existing && (!(existing as any).krakenOrderId || String((existing as any).krakenOrderId).trim().length === 0)) {
                     await storage.updateTradeByCompositeKey('revolutx', pair, tradeIdFinal, {
                       krakenOrderId: patchExtId,
                     } as any);
@@ -645,11 +651,17 @@ export const registerMarketRoutes: RegisterRoutes = (app, _deps) => {
                     const legacyCandidates = pendingIntents.filter(intent =>
                       intent.engineOwner == null || intent.engineOwner === 'LEGACY_NORMAL'
                     );
-                    const matchingIntent = patchExtId
-                      ? legacyCandidates.find(intent =>
+                    const matchingCandidates = patchExtId
+                      ? legacyCandidates.filter(intent =>
                           intent.exchangeOrderId && intent.exchangeOrderId === patchExtId &&
                           intent.pair === pair && intent.side === n.type)
-                      : undefined;
+                      : [];
+                    // R3: más de un candidato con la misma orden venue = identidad
+                    // ambigua — jamás resolver arbitrariamente; importación neutra.
+                    const matchingIntent = matchingCandidates.length === 1 ? matchingCandidates[0] : undefined;
+                    if (matchingCandidates.length > 1) {
+                      console.log(`[sync-revolutx] Ambiguous attribution: ${matchingCandidates.length} legacy intents match venue order ${patchExtId} — import remains neutral`);
+                    }
 
                     if (matchingIntent) {
                       // Vinculación bilateral atómica: sin estado parcial; el

@@ -2685,6 +2685,12 @@ export class DatabaseStorage implements IStorage {
         sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
         // OWNER GUARD bilateral (R3): el trade debe EXISTIR y ser legacy/neutro
         sql`EXISTS (SELECT 1 FROM trades t WHERE t.id = ${tradeId} AND (t.engine_owner IS NULL OR t.engine_owner = 'LEGACY_NORMAL'))`,
+        // R3: coherencia bilateral — par y lado deben coincidir con el intent,
+        // y el trade no puede estar vinculado a OTRO intent (ni siquiera legacy).
+        sql`EXISTS (SELECT 1 FROM trades t2 WHERE t2.id = ${tradeId}
+              AND regexp_replace(upper(t2.pair), '[^A-Z0-9]', '', 'g') = regexp_replace(upper(${orderIntentsTable.pair}), '[^A-Z0-9]', '', 'g')
+              AND lower(t2.type) = lower(${orderIntentsTable.side})
+              AND (t2.order_intent_id IS NULL OR t2.order_intent_id = ${orderIntentsTable.id}))`,
       ))
       .returning({ id: orderIntentsTable.id });
     if (rows.length === 0) {
@@ -2722,7 +2728,7 @@ export class DatabaseStorage implements IStorage {
         eq(tradesTable.id, tradeId),
         sql`(${tradesTable.engineOwner} IS NULL OR ${tradesTable.engineOwner} = 'LEGACY_NORMAL')`,
         sql`EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${orderIntentId} AND (oi.engine_owner IS NULL OR oi.engine_owner = 'LEGACY_NORMAL'))`,
-        sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${orderIntentId} OR EXISTS (SELECT 1 FROM order_intents prev WHERE prev.id = ${tradesTable.orderIntentId} AND (prev.engine_owner IS NULL OR prev.engine_owner = 'LEGACY_NORMAL')))`,
+        sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${orderIntentId})`,
       ))
       .returning({ id: tradesTable.id });
     if (rows.length === 0) {
@@ -2741,12 +2747,21 @@ export class DatabaseStorage implements IStorage {
     try {
       return await db.transaction(async (tx) => {
         const legacyIntent = sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`;
+        // R3: coherencia bilateral completa validada en la operación SQL efectiva:
+        // par normalizado y lado deben coincidir; el trade no puede estar
+        // vinculado a OTRO intent (ni siquiera legacy). El multi-fill legítimo
+        // se preserva: el intent sí puede apuntar secuencialmente a varios
+        // trades propios distintos; lo prohibido es mover un trade entre intents.
         const intentRows = await tx.update(orderIntentsTable)
           .set({ matchedTradeId: tradeId, status: 'filled', updatedAt: new Date() })
           .where(and(
             eq(orderIntentsTable.clientOrderId, clientOrderId),
             legacyIntent,
             sql`EXISTS (SELECT 1 FROM trades t WHERE t.id = ${tradeId} AND (t.engine_owner IS NULL OR t.engine_owner = 'LEGACY_NORMAL'))`,
+            sql`EXISTS (SELECT 1 FROM trades t2 WHERE t2.id = ${tradeId}
+                  AND regexp_replace(upper(t2.pair), '[^A-Z0-9]', '', 'g') = regexp_replace(upper(${orderIntentsTable.pair}), '[^A-Z0-9]', '', 'g')
+                  AND lower(t2.type) = lower(${orderIntentsTable.side})
+                  AND (t2.order_intent_id IS NULL OR t2.order_intent_id = ${orderIntentsTable.id}))`,
           ))
           .returning({ id: orderIntentsTable.id });
         if (intentRows.length === 0) {
@@ -2759,7 +2774,9 @@ export class DatabaseStorage implements IStorage {
             eq(tradesTable.id, tradeId),
             sql`(${tradesTable.engineOwner} IS NULL OR ${tradesTable.engineOwner} = 'LEGACY_NORMAL')`,
             sql`EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${intentId} AND (oi.engine_owner IS NULL OR oi.engine_owner = 'LEGACY_NORMAL'))`,
-            sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${intentId} OR EXISTS (SELECT 1 FROM order_intents prev WHERE prev.id = ${tradesTable.orderIntentId} AND (prev.engine_owner IS NULL OR prev.engine_owner = 'LEGACY_NORMAL')))`,
+            sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${intentId})`,
+            sql`regexp_replace(upper(${tradesTable.pair}), '[^A-Z0-9]', '', 'g') = (SELECT regexp_replace(upper(oi2.pair), '[^A-Z0-9]', '', 'g') FROM order_intents oi2 WHERE oi2.id = ${intentId})`,
+            sql`lower(${tradesTable.type}) = (SELECT lower(oi3.side) FROM order_intents oi3 WHERE oi3.id = ${intentId})`,
           ))
           .returning({ id: tradesTable.id });
         if (tradeRows.length === 0) {
@@ -2980,7 +2997,12 @@ export class DatabaseStorage implements IStorage {
 
     if (!updated) {
       ownerGuardSkip('updatePositionWithFill', clientOrderId, position.engineOwner ?? null);
-      return undefined;
+      // R2/R3: la posición EXISTE pero es ajena — no es ausencia. Error tipado
+      // para que el caller jamás lo interprete como "sin posición" y continúe.
+      const err: any = new Error(`OWNER_GUARD_SKIP: position ${clientOrderId} owned by ${position.engineOwner ?? 'unknown'}`);
+      err.code = 'OWNER_GUARD_SKIP';
+      err.owner = position.engineOwner ?? null;
+      throw err;
     }
 
     // Best-effort: when position is opened via fill, mark the order intent as filled.

@@ -86,6 +86,10 @@ beforeAll(async () => {
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
     await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
   }
+  // Fidelidad física real (migración 005): dedup por constraint, no por memoria
+  await sqlText(`ALTER TABLE trades ADD CONSTRAINT trades_exchange_pair_trade_id_key UNIQUE (exchange, pair, trade_id)`).catch((e: any) => {
+    if (!String(e?.message).includes('already exists')) throw e;
+  });
 
   const storageMod = await import("../../storage");
   storage = storageMod.storage;

@@ -227,6 +227,8 @@ interface Fill {
   cost: number;
   fee?: number;
   executedAt: Date;
+  cumulative?: boolean;
+  clientOrderId?: string;
 }
 
 // Active watchers registry
@@ -288,6 +290,22 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
 
   const startTime = Date.now();
   let totalFilledAmount = 0;
+  // R1b: acumulador CANÓNICO de fills propios realmente aplicados — toda
+  // agregación de venta (precio/fees/PnL/callbacks) se calcula exclusivamente
+  // sobre este conjunto, jamás sobre el batch crudo del venue.
+  const ownFills: Fill[] = [];
+  // R1b: tracking de representación acumulativa (getOrder reporta TOTALES) —
+  // la cantidad aplicada es el delta respecto a lo ya visto, nunca el total repetido.
+  const cumulativeSeen = new Map<string, number>();
+  // Agregación canónica de venta: numerador y denominador sobre los MISMOS
+  // fills propios aplicados (todos los polls), nunca sobre el batch crudo.
+  const ownSellAgg = () => {
+    const sellFills = ownFills.filter(f => f.side === 'sell');
+    const amt = sellFills.reduce((acc, f) => acc + f.amount, 0);
+    const quote = sellFills.reduce((acc, f) => acc + f.price * f.amount, 0);
+    const fees = sellFills.reduce((acc, f) => acc + (f.fee || 0), 0);
+    return { amt, avg: amt > 0 ? quote / amt : 0, fees };
+  };
   let pollCount = 0;
   let pnlReconciled = false;
 
@@ -339,6 +357,19 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
     guardBlock('IDENTIFIER_INCONSISTENCY', `exchange intent=${orderIntent.exchange} despachado=${exchange}`);
     return;
   }
+  // R2 (B1-R3): con intent legacy la coherencia se exige COMPLETA — la orden
+  // venue del intent debe coincidir con la vigilada cuando ambas existen, y el
+  // par del intent con el del watcher. Una identidad contradictoria bloquea.
+  if (orderIntent && isLegacyOwner) {
+    if (orderIntent.exchangeOrderId && exchangeOrderId && orderIntent.exchangeOrderId !== exchangeOrderId) {
+      guardBlock('IDENTIFIER_INCONSISTENCY', `exchangeOrderId intent=${orderIntent.exchangeOrderId} vigilado=${exchangeOrderId}`);
+      return;
+    }
+    if (orderIntent.pair && pair && normalizePairKey(orderIntent.pair) !== normalizePairKey(pair)) {
+      guardBlock('IDENTIFIER_INCONSISTENCY', `par intent=${orderIntent.pair} vigilado=${pair}`);
+      return;
+    }
+  }
   const orderIntentSide = typeof orderIntent?.side === 'string' ? orderIntent.side.toLowerCase() : undefined;
   // R2: la lectura de posición distingue error de ausencia — el error bloquea
   // fail-closed igual que la del intent.
@@ -359,22 +390,27 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
   // Posición ajena o de owner desconocido → bloqueado. Ausencia de ambas
   // evidencias (sin intent ni posición) → bloqueado: la ausencia de evidencia
   // no es autorización.
-  if (!orderIntent) {
-    if (initialPosition) {
-      const posOwner: string | null = initialPosition.engineOwner ?? null;
-      const posLegacy = posOwner === null || posOwner === 'LEGACY_NORMAL';
-      if (!posLegacy) {
-        guardBlock('FOREIGN_POSITION', `posición sin intent con owner=${posOwner}`);
-        return;
-      }
-      if (initialPosition.venueOrderId && exchangeOrderId && initialPosition.venueOrderId !== exchangeOrderId) {
-        guardBlock('IDENTIFIER_INCONSISTENCY', `venueOrderId posición=${initialPosition.venueOrderId} despachado=${exchangeOrderId}`);
-        return;
-      }
-    } else {
-      guardBlock('NO_POSITIVE_EVIDENCE', 'sin intent ni posición: ausencia de evidencia no es autorización');
+  // R2 (B1-R3): la posición —cuando existe— debe ser coherente SIEMPRE, haya
+  // intent o no: propiedad legacy, venueOrderId y par coherentes con lo vigilado.
+  if (initialPosition) {
+    const posOwner: string | null = initialPosition.engineOwner ?? null;
+    const posLegacy = posOwner === null || posOwner === 'LEGACY_NORMAL';
+    if (!posLegacy) {
+      guardBlock('FOREIGN_POSITION', `posición con owner=${posOwner}`);
       return;
     }
+    if (initialPosition.venueOrderId && exchangeOrderId && initialPosition.venueOrderId !== exchangeOrderId) {
+      guardBlock('IDENTIFIER_INCONSISTENCY', `venueOrderId posición=${initialPosition.venueOrderId} despachado=${exchangeOrderId}`);
+      return;
+    }
+    if (initialPosition.pair && pair && normalizePairKey(initialPosition.pair) !== normalizePairKey(pair)) {
+      guardBlock('IDENTIFIER_INCONSISTENCY', `par posición=${initialPosition.pair} vigilado=${pair}`);
+      return;
+    }
+  }
+  if (!orderIntent && !initialPosition) {
+    guardBlock('NO_POSITIVE_EVIDENCE', 'sin intent ni posición: ausencia de evidencia no es autorización');
+    return;
   }
 
   // Polling function
@@ -391,13 +427,34 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
       // The order may have been filled but fills not yet visible in API
       if (totalFilledAmount === 0 && exchangeOrderId) {
         console.log(`[FillWatcher] Timeout with no fills detected - verifying order status from exchange`);
+        let verificationInconclusive = false;
+        let positiveNotFilledEvidence = false;
         try {
           // Try to get order status directly from exchange
           if (typeof exchangeService.getOrder === 'function') {
             const order = await exchangeService.getOrder(exchangeOrderId);
+            // R1a: la verificación de timeout tampoco elude la identidad — un id o
+            // clientOrderId contradictorio en la respuesta invalida la evidencia.
+            if (order) {
+              if (order.id && typeof order.id === 'string' && order.id !== exchangeOrderId) {
+                console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id, watchedOrderId: exchangeOrderId, reason: 'timeout verify: orden con id distinto', at: new Date().toISOString() }));
+                onTimeout?.(clientOrderId);
+                return;
+              }
+              if (clientOrderId && order.clientOrderId && order.clientOrderId !== clientOrderId) {
+                console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id ?? null, watchedOrderId: exchangeOrderId, reason: 'timeout verify: clientOrderId conflictivo', at: new Date().toISOString() }));
+                onTimeout?.(clientOrderId);
+                return;
+              }
+            }
             if (order && order.status) {
               const normalizedStatus = typeof order.status === 'string' ? order.status.toUpperCase() : String(order.status || 'UNKNOWN');
               console.log(`[FillWatcher] Order ${exchangeOrderId} status: ${normalizedStatus}, filledSize: ${order.filledSize || 0}`);
+              // Certeza positiva de no-ejecución: la orden EXISTE, su estado es
+              // conocido y no-ejecutado, sin nada ejecutado acumulado.
+              if (normalizedStatus !== 'UNKNOWN' && normalizedStatus !== 'FILLED' && normalizedStatus !== 'CLOSED' && normalizedStatus !== 'COMPLETED' && !(order.filledSize && order.filledSize > 0)) {
+                positiveNotFilledEvidence = true;
+              }
               
               // If order was FILLED, process it now (late fill detection)
               if ((normalizedStatus === 'FILLED' || normalizedStatus === 'CLOSED' || normalizedStatus === 'COMPLETED') && 
@@ -417,13 +474,21 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                     fillId: `${exchangeOrderId}-late-fill`,
                     orderId: exchangeOrderId,
                     pair: exchangeService.normalizePairFromExchange?.(order.symbol) || order.symbol || pair,
-                    side: order.side?.toLowerCase() || 'buy',
+                    side: order.side?.toLowerCase() || '', // R1a: sin fabricación de lado
                     price,
                     amount: order.filledSize,
                     cost: price * order.filledSize,
                     fee: 0,
                     executedAt: order.createdAt || new Date(),
                   };
+                  // R1a: el syntheticFill atraviesa la MISMA validación de identidad
+                  // que cualquier fill real antes de producir efecto alguno.
+                  const lateIdentity = validateFillIdentity(syntheticFill, { exchangeOrderId, clientOrderId, pair, side: orderIntentSide });
+                  if (!lateIdentity.ok) {
+                    console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: syntheticFill.fillId, watchedOrderId: exchangeOrderId ?? null, reason: `syntheticFill: ${lateIdentity.reason}`, at: new Date().toISOString() }));
+                    onTimeout?.(clientOrderId);
+                    return;
+                  }
                   
                   // Always persist trade for late fill (even if there is no pending position, e.g. SELL pendingFill)
                   let persistedTradeId: number | undefined;
@@ -508,8 +573,21 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           }
         } catch (verifyErr: any) {
           console.error(`[FillWatcher] Error verifying order status on timeout: ${verifyErr.message}`);
+          verificationInconclusive = true;
         }
-        
+
+        // R1a: solo la certeza POSITIVA de no-ejecución permite el fallo definitivo.
+        // Respuesta ausente/ambigua (null cubre 404 y error en el adaptador),
+        // excepción de lectura o estado desconocido = INCONCLUSO: la exposición y
+        // el seguimiento se preservan — la incertidumbre nunca se convierte en fallo.
+        if (verificationInconclusive || !positiveNotFilledEvidence) {
+          console.warn(JSON.stringify({ event: 'TIMEOUT_VERIFICATION_INCONCLUSIVE', clientOrderId, exchangeOrderId: exchangeOrderId ?? null, pair, reason: 'verificación ausente o ambigua — posición/intent preservados sin mutación destructiva', at: new Date().toISOString() }));
+          await botLogger.warn('FILL_WATCHER_TIMEOUT',
+            `FillWatcher timeout (inconclusive verification, state preserved): ${pair}`, { clientOrderId });
+          onTimeout?.(clientOrderId);
+          return;
+        }
+
         // Only mark as FAILED if verification confirms no fills
         console.log(`[FillWatcher] No fills received and verification did not find filled order - marking as FAILED`);
         if (orderIntentSide === 'sell') {
@@ -530,11 +608,24 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
       const fills = await fetchFillsForOrder(exchangeService, exchange, exchangeOrderId, clientOrderId, pair);
       
       // Process new fills
-      for (const fill of fills) {
+      for (const rawFill of fills) {
+        let fill = rawFill;
+        const baseFillKey = `${exchange}:${rawFill.fillId}`;
+        // R1b: fills acumulativos (getOrder) — la cantidad aplicable es el DELTA
+        // respecto al total ya aplicado; el fillId derivado es determinista del
+        // estado acumulado, de modo que un replay produce el mismo id y dedup físico.
+        if ((rawFill as any).cumulative) {
+          const prevCum = cumulativeSeen.get(baseFillKey) ?? 0;
+          const delta = rawFill.amount - prevCum;
+          if (delta <= 1e-12) {
+            continue;
+          }
+          fill = { ...rawFill, amount: delta, cost: rawFill.price * delta, fillId: `${rawFill.fillId}-cum${rawFill.amount}` };
+        } else if (processedFills.has(baseFillKey)) {
+          continue;
+        }
         const fillKey = `${exchange}:${fill.fillId}`;
-        
-        // Skip already processed fills
-        if (processedFills.has(fillKey)) {
+        if (!(rawFill as any).cumulative && processedFills.has(fillKey)) {
           continue;
         }
 
@@ -553,17 +644,29 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
         }
 
         console.log(`[FillWatcher] New fill for ${pair}: ${fill.amount} @ ${fill.price}`);
-        processedFills.add(fillKey);
 
         // Update position with fill (only if a pending position exists)
-        const updatedPosition = hasPosition
-          ? await storage.updatePositionWithFill(clientOrderId, {
-              fillId: fill.fillId,
-              price: fill.price,
-              amount: fill.amount,
-              executedAt: fill.executedAt,
-            })
-          : undefined;
+        // R2/R3: un rechazo de guard tipado (posición ajena en carrera) jamás se
+        // interpreta como ausencia — se detiene el watcher sin efectos de éxito.
+        let updatedPosition: any;
+        try {
+          updatedPosition = hasPosition
+            ? await storage.updatePositionWithFill(clientOrderId, {
+                fillId: fill.fillId,
+                price: fill.price,
+                amount: fill.amount,
+                executedAt: fill.executedAt,
+              })
+            : undefined;
+        } catch (posErr: any) {
+          if (posErr?.code === 'OWNER_GUARD_SKIP') {
+            console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.position', key: clientOrderId, owner: posErr.owner ?? null, at: new Date().toISOString() }));
+            stopFillWatcher(clientOrderId);
+            onError?.(new Error(`OWNER_GUARD: posición ${clientOrderId} rechazada en escritura — owner=${posErr.owner ?? 'desconocido'}`));
+            return;
+          }
+          throw posErr;
+        }
 
         // Insert trade record:
         // - BUY: keep per-fill trades (used for monitoring)
@@ -603,6 +706,14 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           }
         }
 
+        // R1b/R3: solo tras la persistencia el fill entra en el acumulador
+        // canónico y en el dedup — ni dedup ni callbacks con persistencia ambigua.
+        ownFills.push(fill);
+        if ((rawFill as any).cumulative) {
+          cumulativeSeen.set(baseFillKey, (rawFill as any).amount);
+        } else {
+          processedFills.add(fillKey);
+        }
         totalFilledAmount += fill.amount;
 
         if (updatedPosition) {
@@ -631,8 +742,9 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               // Prefer lot-based accounting: create an aggregated sell fill keyed by exchangeOrderId and run fifoMatcher.
               let orderPnl: ReturnType<typeof calcSellPnl> = null;
               try {
-                const avgPrice = totalFilledAmount > 0 ? ((fills.reduce((acc, f) => acc + (f.price * f.amount), 0)) / totalFilledAmount) : fill.price;
-                const feeTotal = fills.reduce((acc, f) => acc + (f.fee || 0), 0);
+                const agg = ownSellAgg();
+                const avgPrice = agg.amt > 0 ? agg.avg : fill.price;
+                const feeTotal = agg.fees;
 
                 // Persist ORDER-LEVEL SELL trade (single row) so P&L can be updated via lot_matches.
                 orderPnl = calcSellPnl(avgPrice, totalFilledAmount);
@@ -643,7 +755,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                     pair,
                     type: 'sell',
                     price: avgPrice.toString(),
-                    amount: totalFilledAmount.toFixed(8),
+                    amount: (agg.amt > 0 ? agg.amt : totalFilledAmount).toFixed(8),
                     executedAt: fill.executedAt,
                     origin: 'engine',
                     executedByBot: true,
@@ -700,13 +812,15 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               }
             }
             if (fill.side === 'sell' && onSellCompleted) {
-              const avgPx = totalFilledAmount > 0 ? ((fills.reduce((acc, f) => acc + (f.price * f.amount), 0)) / totalFilledAmount) : fill.price;
-              const feeTot = fills.reduce((acc, f) => acc + (f.fee || 0), 0);
-              const completedPnl = calcSellPnl(avgPx, totalFilledAmount);
+              const aggCb = ownSellAgg();
+              const cbAmt = aggCb.amt > 0 ? aggCb.amt : totalFilledAmount;
+              const avgPx = aggCb.amt > 0 ? aggCb.avg : fill.price;
+              const feeTot = aggCb.fees;
+              const completedPnl = calcSellPnl(avgPx, cbAmt);
               onSellCompleted({
                 exitPrice: avgPx,
-                totalAmount: totalFilledAmount,
-                totalCostUsd: avgPx * totalFilledAmount,
+                totalAmount: cbAmt,
+                totalCostUsd: avgPx * cbAmt,
                 pnlUsd: completedPnl ? parseFloat(completedPnl.pnlUsd) : null,
                 pnlPct: completedPnl ? parseFloat(completedPnl.pnlPct) : null,
                 feeUsd: feeTot,
@@ -731,8 +845,9 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
             if (!pnlReconciled && fill.side === 'sell') {
               pnlReconciled = true;
               try {
-                const avgPrice = totalFilledAmount > 0 ? ((fills.reduce((acc, f) => acc + (f.price * f.amount), 0)) / totalFilledAmount) : fill.price;
-                const feeTotal = fills.reduce((acc, f) => acc + (f.fee || 0), 0);
+                const agg = ownSellAgg();
+                const avgPrice = agg.amt > 0 ? agg.avg : fill.price;
+                const feeTotal = agg.fees;
 
                 // Persist ORDER-LEVEL SELL trade (single row)
                 const noPosPnl = calcSellPnl(avgPrice, totalFilledAmount);
@@ -743,7 +858,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                     pair,
                     type: 'sell',
                     price: avgPrice.toString(),
-                    amount: totalFilledAmount.toFixed(8),
+                    amount: (agg.amt > 0 ? agg.amt : totalFilledAmount).toFixed(8),
                     executedAt: fill.executedAt,
                     origin: 'engine',
                     executedByBot: true,
@@ -793,13 +908,15 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               }
             }
             if (onSellCompleted) {
-              const avgPx2 = totalFilledAmount > 0 ? ((fills.reduce((acc, f) => acc + (f.price * f.amount), 0)) / totalFilledAmount) : fill.price;
-              const feeTot2 = fills.reduce((acc, f) => acc + (f.fee || 0), 0);
-              const noPosCompletedPnl = calcSellPnl(avgPx2, totalFilledAmount);
+              const aggCb2 = ownSellAgg();
+              const cbAmt2 = aggCb2.amt > 0 ? aggCb2.amt : totalFilledAmount;
+              const avgPx2 = aggCb2.amt > 0 ? aggCb2.avg : fill.price;
+              const feeTot2 = aggCb2.fees;
+              const noPosCompletedPnl = calcSellPnl(avgPx2, cbAmt2);
               onSellCompleted({
                 exitPrice: avgPx2,
-                totalAmount: totalFilledAmount,
-                totalCostUsd: avgPx2 * totalFilledAmount,
+                totalAmount: cbAmt2,
+                totalCostUsd: avgPx2 * cbAmt2,
                 pnlUsd: noPosCompletedPnl ? parseFloat(noPosCompletedPnl.pnlUsd) : null,
                 pnlPct: noPosCompletedPnl ? parseFloat(noPosCompletedPnl.pnlPct) : null,
                 feeUsd: feeTot2,
@@ -912,6 +1029,19 @@ async function fetchFillsForOrder(
       // STRATEGY 1: If we have exchangeOrderId, check order status directly
       if (exchangeOrderId && typeof exchangeService.getOrder === 'function') {
         const order = await exchangeService.getOrder(exchangeOrderId);
+        // R1a: verificar TODOS los identificadores disponibles en la respuesta.
+        // Un id de orden contradictorio o un clientOrderId contradictorio invalidan
+        // la evidencia — la consulta path-scoped solo autentica si no hay conflicto.
+        if (order) {
+          if (order.id && typeof order.id === 'string' && order.id !== exchangeOrderId) {
+            console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id, watchedOrderId: exchangeOrderId, reason: 'getOrder devolvió orden con id distinto al solicitado', at: new Date().toISOString() }));
+            return [];
+          }
+          if (clientOrderId && order.clientOrderId && order.clientOrderId !== clientOrderId) {
+            console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id ?? null, watchedOrderId: exchangeOrderId, reason: `clientOrderId respuesta=${order.clientOrderId} conflictivo`, at: new Date().toISOString() }));
+            return [];
+          }
+        }
         if (order && order.filledSize && order.filledSize > 0) {
           // CRITICAL FIX: Derive price if averagePrice not available but executedValue is
           let price = order.averagePrice || 0;
@@ -926,9 +1056,11 @@ async function fetchFillsForOrder(
               fillId: `${exchangeOrderId}-fill`,
               orderId: exchangeOrderId,
               pair: exchangeService.normalizePairFromExchange?.(order.symbol) || order.symbol || pair || '',
-              side: order.side?.toLowerCase() || 'buy',
+              side: order.side?.toLowerCase() || '', // R1a: sin fabricación de lado
               price,
               amount: order.filledSize,
+              cumulative: true, // R1b: filledSize es TOTAL acumulado — el watcher aplica delta
+              clientOrderId: order.clientOrderId,
               cost: price * order.filledSize,
               fee: 0,
               executedAt: order.createdAt || new Date(),
@@ -957,16 +1089,23 @@ async function fetchFillsForOrder(
               return fillTime > recentCutoff && (side === 'buy' || side === 'sell');
             })
             .map((f: any) => ({
-              fillId: f.fill_id || `${exchange}-${f.created_at}-${f.price}`,
+              fillId: f.fill_id || '', // R1a: fill_id ausente = sin identidad dedup-able — no fabricar
               orderId: f.order_id || '', // R1: sin fabricación de identidad
               pair: exchangeService.normalizePairFromExchange?.(f.symbol) || f.symbol || pair || '',
-              side: f.side?.toLowerCase() === 'sell' ? 'sell' : 'buy',
+              side: (f.side ?? '').toString().toLowerCase(), // R1a: sin fabricación de lado
               price: parseFloat(f.price || '0'),
               amount: parseFloat(f.quantity || '0'),
               cost: parseFloat(f.price || '0') * parseFloat(f.quantity || '0'),
               fee: f.fee || 0,
+              clientOrderId: f.client_order_id || f.clientOrderId || undefined,
               executedAt: new Date(f.created_at),
-            }));
+            })).filter((f: any) => {
+              if (!f.fillId) {
+                console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: f.orderId || null, watchedOrderId: exchangeOrderId ?? null, reason: 'fill sin fill_id — dedup falsa inaceptable', at: new Date().toISOString() }));
+                return false;
+              }
+              return true;
+            });
         }
       }
 
@@ -987,16 +1126,23 @@ async function fetchFillsForOrder(
           return fillTime > recentCutoff && matchesPair && (side === 'buy' || side === 'sell');
         })
         .map((f: any) => ({
-          fillId: f.fill_id || `${exchange}-${f.created_at}-${f.price}`,
+          fillId: f.fill_id || '', // R1a: fill_id ausente = sin identidad dedup-able — no fabricar
           orderId: f.order_id || '', // R1: sin fabricación de identidad
           pair: exchangeService.normalizePairFromExchange?.(f.symbol) || f.symbol || pair || '',
-          side: f.side?.toLowerCase() === 'sell' ? 'sell' : 'buy',
+          side: (f.side ?? '').toString().toLowerCase(), // R1a: sin fabricación de lado
           price: parseFloat(f.price || '0'),
           amount: parseFloat(f.quantity || '0'),
           cost: parseFloat(f.price || '0') * parseFloat(f.quantity || '0'),
           fee: f.fee || 0,
+          clientOrderId: f.client_order_id || f.clientOrderId || undefined,
           executedAt: new Date(f.created_at),
-        }));
+        })).filter((f: any) => {
+          if (!f.fillId) {
+            console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: f.orderId || null, watchedOrderId: exchangeOrderId ?? null, reason: 'fill sin fill_id — dedup falsa inaceptable', at: new Date().toISOString() }));
+            return false;
+          }
+          return true;
+        });
     }
 
     if (exchange === 'kraken') {
