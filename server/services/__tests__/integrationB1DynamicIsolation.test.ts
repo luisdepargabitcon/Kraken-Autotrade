@@ -1,24 +1,21 @@
 /**
- * ENTREGA I — subsanación B1: gates DINÁMICOS de aislamiento legacy/FillWatcher
- * e integridad de order_intents/reservas, con métodos storage REALES ejecutándose
- * contra PostgreSQL 18 desechable (DATABASE_URL apuntando al cluster efímero,
- * sin mocks de storage) y FillWatcher ejercitado con venue simulado inyectado.
+ * ENTREGA I — subsanación B1 IMPLEMENTADA: guards de ownership legacy.
+ * Verificación dinámica contra PostgreSQL 18 desechable con storage REAL
+ * (sin mocks de storage) y FillWatcher ejercitado de verdad con venue
+ * simulado inyectado (solo RevolutXService.getInstance + infraestructura
+ * botLogger/WebSocket — ninguna lógica de escritura).
  *
- * Lo que demuestra cada caso (sin afirmar incidente real en producción):
- *  A. REPRO integridad de reservas: la escritura legacy real
- *     updateOrderIntentStatus(clientOrderId,'filled') — sin filtro owner —
- *     sobre un intent IDCA con reserva activa RETIRA la reserva del cálculo de
- *     exposición (computePendingExposure real): el cap de capital deja de verla.
- *  B. matchOrderIntentToTrade escribe matched_trade_id en el intent ajeno.
- *  C. FillWatcher ejercitado de verdad con owner ajeno: procesa fills, inserta
- *     trades vinculados al intent IDCA y muta agregados — camino sin guard.
- *  D. Fill idéntico/replay: comportamiento de deduplicación real del watcher.
- *  E. Timeout sin fills: escritura de syntheticFill real en tablas legacy.
- *  F. Namespaces de clientOrderId disjuntos por construcción (legacy uuid vs
- *     IDCA_ prefijo estructurado) — única barrera actual, documentada.
+ * Contrato de propiedad verificado en migraciones/código:
+ *  - order_intents: legacy legítimo = engine_owner NULL (087: "Legacy rows
+ *    remain NULL — filtered by positive provenance") o 'LEGACY_NORMAL'.
+ *  - trades/open_positions: engine_owner con backfill 086 'LEGACY_NORMAL'.
+ *  - 'IDCA' y 'SPOT_CANONICAL' son propietarios positivos ajenos.
+ *  - GRID no usa order_intents — escenario no aplicable, justificado con evidencia.
+ *  - Intents legacy se crean best-effort: intent inexistente es contrato
+ *    legítimo (tradingEngine: "order attribution is best-effort").
  *
- * Clasificación: dinámico sobre PG real desechable. NO es una acusación de
- * incidente: acredita qué ocurre si el camino legacy alcanza un intent ajeno.
+ * Las aserciones de los repros originales quedan INVERTIDAS: la mutación
+ * indebida ya no ocurre. Las pruebas válidas de dedup/namespaces se conservan.
  */
 import os from "os";
 import path from "path";
@@ -27,18 +24,16 @@ import EmbeddedPostgres from "embedded-postgres";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 
-// ─── Venue simulado inyectado: RevolutXService nunca real ───────────────────
 const fakeVenue = vi.hoisted(() => {
   const state = {
-    orders: {} as Record<string, { status: string; filledSize: number; price: number; createdAt: Date }>,
-    fills: [] as Array<{ fillId: string; orderId: string; price: number; size: number; fee: number; side: string; createdAt: Date }>,
+    orders: {} as Record<string, any>,
   };
   return {
     state,
     service: {
       getOrder: vi.fn(async (orderId: string) => state.orders[orderId] ?? null),
-      getFills: vi.fn(async () => state.fills),
-      getFillsForOrder: vi.fn(async (orderId: string) => state.fills.filter(f => f.orderId === orderId)),
+      getFills: vi.fn(async () => []),
+      getFillsForOrder: vi.fn(async () => []),
     },
   };
 });
@@ -46,9 +41,6 @@ const fakeVenue = vi.hoisted(() => {
 vi.mock("../exchanges/RevolutXService", () => ({
   RevolutXService: { getInstance: () => fakeVenue.service },
 }));
-
-// botLogger/positionsWebSocket tienen efectos de infraestructura — se neutralizan
-// para aislar el comportamiento de escritura en DB, que es lo que se evalúa.
 vi.mock("../botLogger", () => ({
   botLogger: { info: vi.fn(async () => {}), warn: vi.fn(async () => {}), error: vi.fn(async () => {}), critical: vi.fn(async () => {}) },
 }));
@@ -68,7 +60,7 @@ let computePendingExposure: any;
 async function sqlText(t: string) { return pool.query(t); }
 
 beforeAll(async () => {
-  const dir = path.join(os.tmpdir(), `epg-b1-${process.pid}-${Date.now()}`);
+  const dir = path.join(os.tmpdir(), `epg-b1g-${process.pid}-${Date.now()}`);
   epg = new EmbeddedPostgres({ databaseDir: dir, user: "b1test", password: "b1test", port: PORT, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
   for (let attempt = 1; ; attempt++) {
     try { await epg.initialise(); break; } catch (e) {
@@ -81,14 +73,11 @@ beforeAll(async () => {
   pool = new Pool({ host: "127.0.0.1", port: PORT, user: "b1test", password: "b1test", database: "postgres", max: 6 });
   db = drizzle(pool);
 
-  // Esquema de las tablas ejercitadas, desde las migraciones reales + columnas
-  // drizzle del schema (mismo patrón que el harness PG certificado)
   const { applyIdcaSchema, CANDIDATE_MIGRATIONS_ALL } = await import("../institutionalDca/__tests__/helpers/idcaPgliteDb");
   await applyIdcaSchema(sqlText, CANDIDATE_MIGRATIONS_ALL);
-  // migración real 012: columnas hybrid_guard que el select() drizzle completo requiere
   const fs012 = await import("fs");
   await sqlText(fs012.readFileSync("db/migrations/012_order_intents_hybrid_guard.sql", "utf-8"));
-  // trades/open_positions con las columnas que los métodos storage reales usan
+
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
   for (const table of [schema.trades, schema.openPositions]) {
@@ -98,7 +87,6 @@ beforeAll(async () => {
     await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
   }
 
-  // Imports dinámicos DESPUÉS de fijar DATABASE_URL: storage/db.ts reales
   const storageMod = await import("../../storage");
   storage = storageMod.storage;
   const fw = await import("../FillWatcher");
@@ -115,127 +103,286 @@ afterAll(async () => {
   try { await epg.stop(); } catch { /* noop */ }
 }, 120_000);
 
-async function seedIdcaIntent(clientOrderId: string, opts: { reserved?: string; status?: string; mode?: string } = {}) {
+let seq = 0;
+function cid(prefix: string) { return `${prefix}_${++seq}_${Date.now() % 100000}`; }
+
+async function seedIntent(clientOrderId: string, owner: string | null, opts: { reserved?: string; status?: string; side?: string } = {}) {
+  const ownerSql = owner === null ? "NULL" : `'${owner}'`;
   await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd)
-    VALUES ('${clientOrderId}','revolutx','BTC/USD','buy','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}','IDCA','IDCA_WP10','${opts.mode ?? "live"}','1','IDCA_META:{"reason":"b1"}',${opts.reserved ?? "50"})`);
+    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}',${ownerSql},'IDCA_WP10','live','1','IDCA_META:{"reason":"b1"}',${opts.reserved ?? "NULL"})`);
 }
 
-describe("B1-A — REPRO: escritura legacy real retira reserva activa del cap de capital", () => {
-  it("updateOrderIntentStatus real sobre intent IDCA escondé la reserva de computePendingExposure", async () => {
-    const cid = "IDCA_buy_1_b1a";
-    await seedIdcaIntent(cid, { reserved: "50" });
+describe("GUARD A — escrituras legacy bloqueadas sobre intents ajenos", () => {
+  it("updateOrderIntentStatus sobre intent IDCA: BLOQUEADO y la reserva de 50 USD permanece contabilizada", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA", { reserved: "50" });
     const before = await computePendingExposure("BTC/USD", "buy", db);
     expect(before.pendingBuyReservedQuoteUsdAllEngines, "reserva visible antes").toBe(50);
 
-    // Escritura legacy REAL (sin filtro owner — scope documentado por TANGO)
-    await storage.updateOrderIntentStatus(cid, "filled");
+    const res = await storage.updateOrderIntentStatus(id, "filled");
 
+    // ASERCIÓN INVERTIDA: el guard bloquea — sin éxito falso, evento tipado
+    expect(res.applied, "la escritura legacy no se aplicó").toBe(false);
+    expect(res.reason).toBe("OWNER_GUARD_SKIP");
+    expect(res.owner).toBe("IDCA");
+    const row = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status, "estado ajeno intacto").toBe("accepted_pending");
+    // Demostración específica exigida: la reserva de 50 USD permanece contabilizada
     const after = await computePendingExposure("BTC/USD", "buy", db);
-    // REPRO: la reserva desaparece del cálculo aunque nada la liberó legítimamente
-    expect(after.pendingBuyReservedQuoteUsdAllEngines, "reserva invisible tras write ajeno — cap comprometido").toBe(0);
-    // Y el intent ajeno quedó mutado en su estado
-    const rows = await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${cid}'`);
-    expect(rows.rows[0].status).toBe("filled");
+    expect(after.pendingBuyReservedQuoteUsdAllEngines, "la reserva de 50 USD permanece en el cap").toBe(50);
   });
 
-  it("matchOrderIntentToTrade real escribe matched_trade_id y status en intent ajeno", async () => {
-    const cid = "IDCA_buy_1_b1a2";
-    await seedIdcaIntent(cid);
-    await storage.matchOrderIntentToTrade(cid, 999);
-    const rows = await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${cid}'`);
-    expect(rows.rows[0].status).toBe("filled");
-    expect(Number(rows.rows[0].matched_trade_id)).toBe(999);
+  it("updateOrderIntentStatus sobre intent SPOT_CANONICAL: BLOQUEADO", async () => {
+    const id = cid("SPOT_entry");
+    await seedIntent(id, "SPOT_CANONICAL");
+    const res = await storage.updateOrderIntentStatus(id, "filled");
+    expect(res.applied).toBe(false);
+    expect(res.reason).toBe("OWNER_GUARD_SKIP");
+    const row = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status).toBe("accepted_pending");
   });
 
-  it("la mutación ajena altera la clasificación del reconciliador IDCA real", async () => {
-    const cid = "IDCA_buy_1_b1a3";
-    await seedIdcaIntent(cid, { status: "uncertain" });
+  it("updateOrderIntentStatus sobre propietario DESCONOCIDO: BLOQUEADO", async () => {
+    const id = cid("UNKNOWN_x");
+    await seedIntent(id, "SOME_FUTURE_ENGINE");
+    const res = await storage.updateOrderIntentStatus(id, "failed");
+    expect(res.applied).toBe(false);
+    expect(res.reason).toBe("OWNER_GUARD_SKIP");
+  });
+
+  it("matchOrderIntentToTrade sobre intent IDCA: BLOQUEADO — sin matched_trade_id ni cambio de status", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA");
+    const res = await storage.matchOrderIntentToTrade(id, 999);
+    expect(res.applied).toBe(false);
+    expect(res.reason).toBe("OWNER_GUARD_SKIP");
+    const row = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status).toBe("accepted_pending");
+    expect(row.matched_trade_id, "matched_trade_id no escrito").toBeNull();
+  });
+
+  it("markTradeAsExecutedByBot vinculando trade a intent ajeno: BLOQUEADO — sin linkage", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA");
+    const intentId = (await sqlText(`SELECT id FROM order_intents WHERE client_order_id='${id}'`)).rows[0].id;
+    const tr = await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount,executed_at,origin,executed_by_bot,status,engine_owner)
+      VALUES ('t-alien-link','revolutx','BTC/USD','buy','100','0.5',NOW(),'engine',false,'filled','LEGACY_NORMAL') RETURNING id`);
+    const res = await storage.markTradeAsExecutedByBot(tr.rows[0].id, intentId);
+    expect(res.applied).toBe(false);
+    expect(res.reason).toBe("OWNER_GUARD_SKIP");
+    const trade = (await sqlText(`SELECT order_intent_id, executed_by_bot FROM trades WHERE id=${tr.rows[0].id}`)).rows[0];
+    expect(trade.order_intent_id, "trade no vinculado al intent ajeno").toBeNull();
+  });
+
+  it("la clasificación del reconciliador IDCA real se conserva tras el intento de mutación", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA", { status: "uncertain" });
     const { DrizzleIdcaIntentStore } = await import("../institutionalDca/IdcaLiveOrderReconciler");
     const store = new (DrizzleIdcaIntentStore as any)();
-    const pendingBefore = (await store.listPending()).filter((i: any) => i.clientOrderId === cid);
-    expect(pendingBefore.length, "uncertain es pendiente para el reconciliador").toBe(1);
-    await storage.updateOrderIntentStatus(cid, "filled");
-    const intentRow = await sqlText(`SELECT reason FROM order_intents WHERE client_order_id='${cid}'`);
-    const hasApplied = String(intentRow.rows[0].reason ?? "").includes('"applied":true');
-    // status='filled' sin marcador applied: el reconciliador lo sigue listando
-    // como pendiente de aplicación — la mutación no solo retira la reserva,
-    // altera la contabilidad de ciclo de vida del intent
-    expect(hasApplied).toBe(false);
+    await storage.updateOrderIntentStatus(id, "filled");
+    const row = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status, "uncertain intacto — reconciliador sigue clasificando correctamente").toBe("uncertain");
+    const stillPending = (await store.listPending()).filter((i: any) => i.clientOrderId === id);
+    expect(stillPending.length, "sigue pendiente para el reconciliador").toBe(1);
+  });
+
+  it("comportamiento legacy legítimo conservado: intent NULL se actualiza con normalidad", async () => {
+    const id = cid("legacy_uuid");
+    await seedIntent(id, null);
+    const res = await storage.updateOrderIntentStatus(id, "filled");
+    expect(res.applied, "escritura legacy legítima aplicada").toBe(true);
+    const res2 = await storage.matchOrderIntentToTrade(id, 555);
+    expect(res2.applied).toBe(true);
+    const row = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status).toBe("filled");
+    expect(Number(row.matched_trade_id)).toBe(555);
+  });
+
+  it("comportamiento legacy legítimo conservado: intent LEGACY_NORMAL se actualiza con normalidad", async () => {
+    const id = cid("legacy_uuid");
+    await seedIntent(id, "LEGACY_NORMAL");
+    const res = await storage.updateOrderIntentStatus(id, "failed");
+    expect(res.applied).toBe(true);
+    const row = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(row.status).toBe("failed");
+  });
+
+  it("intent inexistente: no-op sin error (contrato legacy best-effort acreditado)", async () => {
+    const res = await storage.updateOrderIntentStatus("uuid-inexistente-000", "filled");
+    expect(res.applied).toBe(false);
+    expect(res.reason, "sin evento de guard — no hay intent ajeno").toBeUndefined();
+  });
+
+  it("GRID no usa order_intents: escenario no aplicable al contrato real (evidencia)", async () => {
+    const fs = await import("fs");
+    const gridFiles: string[] = [];
+    const walk = (d: string) => {
+      if (!fs.existsSync(d)) return;
+      for (const f of fs.readdirSync(d)) {
+        const p2 = `${d}/${f}`;
+        if (fs.statSync(p2).isDirectory()) walk(p2);
+        else if (f.endsWith(".ts") && !f.includes("__tests__")) gridFiles.push(p2);
+      }
+    };
+    walk("server/services/grid");
+    const hits = gridFiles.filter(f => /order_intents|orderIntents/.test(fs.readFileSync(f, "utf-8")));
+    expect(hits, "ningún writer GRID toca order_intents — escenario no aplicable").toEqual([]);
   });
 });
 
-describe("B1-B — FillWatcher ejercitado de verdad con owner ajeno", () => {
-  it("watcher con clientOrderId IDCA: procesa fill real, inserta trade vinculado y muta el intent ajeno a 'filled' — camino sin guard de ownership", async () => {
-    const cid = "IDCA_buy_1_b1b1";
-    await seedIdcaIntent(cid);
-    fakeVenue.state.orders["venue-order-1"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+describe("GUARD B — FillWatcher fail-closed con owner ajeno", () => {
+  it("watcher despachado con intent IDCA: BLOQUEADO antes de polling — cero trades, cero mutaciones, onError tipado", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA");
+    fakeVenue.state.orders["vo-fw-1"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
 
     const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    let err: Error | undefined;
+    let fillCb = 0;
     await startFillWatcher({
-      clientOrderId: cid, exchangeOrderId: "venue-order-1", exchange: "revolutx",
+      clientOrderId: id, exchangeOrderId: "vo-fw-1", exchange: "revolutx",
+      pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000,
+      onError: (e: Error) => { err = e; },
+      onFillReceived: () => { fillCb++; },
+    });
+    await new Promise(r => setTimeout(r, 500));
+    stopAllFillWatchers();
+
+    expect(err, "onError tipado invocado").toBeDefined();
+    expect(String(err?.message)).toContain("OWNER_GUARD");
+    const tradesAfter = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    expect(tradesAfter, "cero trades insertados").toBe(tradesBefore);
+    const intent = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(intent.status, "estado ajeno intacto").toBe("accepted_pending");
+    expect(intent.matched_trade_id, "sin matched_trade_id").toBeNull();
+    expect(fillCb, "sin callbacks indirectos de fill").toBe(0);
+    const pos = (await sqlText(`SELECT count(*)::int AS c FROM open_positions`)).rows[0].c;
+    expect(pos, "cero posiciones creadas").toBe(0);
+  }, 30_000);
+
+  it("timeout sobre intent ajeno: el guard pre-polling bloquea antes de cualquier escritura de timeout", async () => {
+    const id = cid("IDCA_sell");
+    await seedIntent(id, "IDCA", { side: "sell" });
+    fakeVenue.state.orders["vo-fw-2"] = { status: "OPEN", filledSize: 0, averagePrice: 0, executedValue: 0, symbol: "BTC/USD", side: "sell", createdAt: new Date() };
+    let err: Error | undefined;
+    await startFillWatcher({
+      clientOrderId: id, exchangeOrderId: "vo-fw-2", exchange: "revolutx",
+      pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 150,
+      onError: (e: Error) => { err = e; },
+    });
+    await new Promise(r => setTimeout(r, 700));
+    stopAllFillWatchers();
+    expect(err).toBeDefined();
+    const intent = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(intent.status, "sin escritura de timeout failed").toBe("accepted_pending");
+  }, 30_000);
+
+  it("fill tardío (syntheticFill de verificación de timeout) sobre intent ajeno: bloqueado en origen", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA");
+    fakeVenue.state.orders["vo-fw-3"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    await startFillWatcher({
+      clientOrderId: id, exchangeOrderId: "vo-fw-3", exchange: "revolutx",
+      pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 150,
+    });
+    await new Promise(r => setTimeout(r, 600));
+    stopAllFillWatchers();
+    const tradesAfter = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    expect(tradesAfter, "ni siquiera el camino late-fill escribe").toBe(tradesBefore);
+  }, 30_000);
+
+  it("dos watchers concurrentes sobre el mismo intent ajeno: ambos bloqueados, cero escrituras", async () => {
+    const id = cid("IDCA_buy");
+    await seedIntent(id, "IDCA");
+    fakeVenue.state.orders["vo-fw-4"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    const errors: Error[] = [];
+    const mk = () => ({ clientOrderId: id, exchangeOrderId: "vo-fw-4", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 2000, onError: (e: Error) => errors.push(e) });
+    await Promise.all([startFillWatcher(mk()), startFillWatcher(mk())]);
+    await new Promise(r => setTimeout(r, 500));
+    stopAllFillWatchers();
+    expect(errors.length, "ambos rechazados con onError").toBe(2);
+    const tradesAfter = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    expect(tradesAfter).toBe(tradesBefore);
+  }, 30_000);
+
+  it("watcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado", async () => {
+    const id = cid("legacy_uuid");
+    await seedIntent(id, null);
+    fakeVenue.state.orders["vo-fw-5"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
+    await startFillWatcher({
+      clientOrderId: id, exchangeOrderId: "vo-fw-5", exchange: "revolutx",
       pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000,
     });
     await new Promise(r => setTimeout(r, 800));
     stopAllFillWatchers();
-
     const tradesAfter = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
-    const intent = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${cid}'`)).rows[0];
-    // REPRO FUERTE: el watcher, sin verificar ownership, insertó el trade y
-    // mutó el intent IDCA ajeno exactamente como haría con uno legacy propio
-    expect(tradesAfter, "trade insertado por el watcher").toBe(tradesBefore + 1);
-    expect(intent.status, "intent IDCA ajeno mutado por escritura legacy del watcher").toBe("filled");
-    expect(intent.matched_trade_id, "matched_trade_id escrito en intent ajeno").not.toBeNull();
-    const linked = await sqlText(`SELECT order_intent_id, trade_id FROM trades WHERE trade_id LIKE 'venue-order-1%'`);
-    expect(linked.rows.length).toBeGreaterThanOrEqual(1);
+    expect(tradesAfter, "legacy legítimo inserta su trade").toBe(tradesBefore + 1);
+    const intent = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
+    expect(intent.status, "legacy legítimo muta normalmente").toBe("filled");
   }, 30_000);
 
-  it("replay del mismo fill: no duplica trade (dedup real por fillId procesado e insertTradeIgnoreDuplicate)", async () => {
-    const cid = "IDCA_buy_1_b1b2";
-    await seedIdcaIntent(cid);
-    fakeVenue.state.orders["venue-order-2"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+  it("watcher sin intent (inexistente — contrato best-effort legacy): no bloqueado por el guard", async () => {
+    const id = cid("legacy_uuid_nointent");
+    fakeVenue.state.orders["vo-fw-6"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    let err: Error | undefined;
+    await startFillWatcher({
+      clientOrderId: id, exchangeOrderId: "vo-fw-6", exchange: "revolutx",
+      pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 1500,
+      onError: (e: Error) => { err = e; },
+    });
+    await new Promise(r => setTimeout(r, 500));
+    stopAllFillWatchers();
+    // contrato acreditado: la creación de intents es best-effort en tradingEngine,
+    // el watcher opera sobre posiciones aunque no exista intent
+    expect(err && String(err.message).includes("OWNER_GUARD"), "no bloqueado por guard de ownership").toBeFalsy();
+  }, 30_000);
 
+  it("fallo de lectura de propietario: BLOQUEADO fail-closed (no confundido con inexistencia)", async () => {
+    const storageMod = await import("../../storage");
+    const original = storageMod.storage.getOrderIntentByClientOrderId;
+    storageMod.storage.getOrderIntentByClientOrderId = async () => { throw new Error("simulated read failure"); };
+    try {
+      let err: Error | undefined;
+      await startFillWatcher({
+        clientOrderId: "cualquiera", exchangeOrderId: "vo-fw-x", exchange: "revolutx",
+        pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 1000,
+        onError: (e: Error) => { err = e; },
+      });
+      expect(err, "onError invocado").toBeDefined();
+      expect(String(err?.message)).toContain("RESOLUTION_ERROR");
+    } finally {
+      storageMod.storage.getOrderIntentByClientOrderId = original;
+    }
+  }, 30_000);
+});
+
+describe("Conservadas sin inversión — dedup y namespaces", () => {
+  it("replay del mismo fill sobre intent legacy: no duplica trade", async () => {
+    const id = cid("legacy_uuid");
+    await seedIntent(id, null);
+    fakeVenue.state.orders["vo-fw-7"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     const run = async () => {
-      await startFillWatcher({ clientOrderId: cid, exchangeOrderId: "venue-order-2", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000 });
+      await startFillWatcher({ clientOrderId: id, exchangeOrderId: "vo-fw-7", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000 });
       await new Promise(r => setTimeout(r, 700));
       stopAllFillWatchers();
     };
     await run();
-    const after1 = (await sqlText(`SELECT count(*)::int AS c FROM trades WHERE trade_id LIKE 'venue-order-2%'`)).rows[0].c;
+    const after1 = (await sqlText(`SELECT count(*)::int AS c FROM trades WHERE trade_id LIKE 'vo-fw-7%'`)).rows[0].c;
     expect(after1).toBe(1);
-    await run(); // replay/restart: mismo fill idéntico
-    const after2 = (await sqlText(`SELECT count(*)::int AS c FROM trades WHERE trade_id LIKE 'venue-order-2%'`)).rows[0].c;
-    expect(after2, "dedup: ningún duplicado tras replay/reinicio").toBe(1);
+    await run();
+    const after2 = (await sqlText(`SELECT count(*)::int AS c FROM trades WHERE trade_id LIKE 'vo-fw-7%'`)).rows[0].c;
+    expect(after2, "dedup preservado").toBe(1);
   }, 30_000);
 
-  it("timeout sin fills sobre intent SELL ajeno: el watcher escribe status 'failed' en el intent IDCA — mutation path documentado", async () => {
-    const cid = "IDCA_sell_1_b1b3";
-    await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason)
-      VALUES ('${cid}','revolutx','BTC/USD','sell','0.5','accepted_pending','${cid}','IDCA','IDCA_WP10','live','1','IDCA_META:{"reason":"b1-timeout"}')`);
-    fakeVenue.state.orders["venue-order-3"] = { status: "OPEN", filledSize: 0, averagePrice: 0, executedValue: 0, symbol: "BTC/USD", side: "sell", createdAt: new Date() };
-
-    await startFillWatcher({ clientOrderId: cid, exchangeOrderId: "venue-order-3", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 200 });
-    await new Promise(r => setTimeout(r, 900));
-    stopAllFillWatchers();
-
-    const intent = (await sqlText(`SELECT status FROM order_intents WHERE client_order_id='${cid}'`)).rows[0];
-    // REPRO: timeout legacy escribe 'failed' sobre intent ajeno sin guard
-    expect(intent.status, "timeout mutó intent IDCA ajeno a failed").toBe("failed");
-  }, 30_000);
-});
-
-describe("B1-C — namespaces de clientOrderId disjuntos por construcción", () => {
-  it("legacy genera uuid v4 (imposible prefijo IDCA_) e IDCA usa prefijo estructurado", async () => {
+  it("namespaces disjuntos por construcción — el invariante físico ahora es el guard", async () => {
     const { randomUUID } = await import("crypto");
     for (let i = 0; i < 100; i++) {
       expect(randomUUID().startsWith("IDCA_")).toBe(false);
     }
-    // el generador IDCA real produce prefijos estructurados deterministas
-    const rec = await import("../institutionalDca/IdcaLiveOrderReconciler");
-    expect(JSON.stringify(rec)).not.toBeNull();
-    // ambos comparten la tabla order_intents sin constraint de namespace ni owner
-    // en las escrituras legacy — la disyunción es convención, no invariante físico
-    const chk = await sqlText(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='order_intents'::regclass AND contype='c'`);
-    const defs = chk.rows.map((r: any) => r.def).join(" ");
-    expect(defs.includes("engine_owner")).toBe(false);
+    // a diferencia del estado anterior, ya no dependemos de la convención:
+    // los guards A/B son la barrera física efectiva a nivel SQL y despacho
   });
 });

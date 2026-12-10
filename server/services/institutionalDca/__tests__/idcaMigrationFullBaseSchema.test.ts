@@ -88,7 +88,7 @@ describe("B3 — huellas exactas de bytes git show (sin normalización)", () => 
 });
 
 describe("B3 — esquema de partida real + cadena post-base + candidatas", () => {
-  it("materializa el esquema real de partida: schema.ts del merge-base vía drizzle-kit push (mecanismo real del repo)", async () => {
+  it("materializa el esquema real de partida: schema.ts del merge-base vía drizzle-kit generate (DDL offline del mismo mecanismo drizzle del repo; push es la variante interactiva contra DB — aquí se usa generate por determinismo y se aplica el SQL manualmente)", async () => {
     // Verificación previa: el schema del merge-base NO contiene artefactos candidatos
     const mbSchema = gitShowBytes(`${MB}:shared/schema.ts`).toString("utf8");
     expect(mbSchema.includes("nexa_auth_devices")).toBe(false);
@@ -198,7 +198,7 @@ describe("B3 — esquema de partida real + cadena post-base + candidatas", () =>
     const preType = await colInfo("institutional_dca_orders", "fees_usd");
     expect(preType?.numeric_scale, "pre-102 scale 2 real").toBe(2);
 
-    // fixture sintético pre-102 para conservación bit a bit
+    // fixture sintético pre-102 para conservación numérica decimal exacta
     await q(`INSERT INTO institutional_dca_cycles (pair, mode, status, total_quantity, capital_used_usd, total_cost_basis_usd, avg_entry_price, buy_count) VALUES ('BTC/USD','live','active','1','100','100','100',1)`);
     await q(`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, quantity, price, trigger_reason, execution_status, gross_value_usd, fees_usd, slippage_usd, net_value_usd, executed_usd) VALUES (1,'BTC/USD','live','safety_buy','buy','0.225','100','safety_buy','filled','22.5','0.22','0','22.28','22.5')`);
 
@@ -218,14 +218,17 @@ describe("B3 — esquema de partida real + cadena post-base + candidatas", () =>
     // 101 — CHECK admite superseded
     const chk = await q(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='institutional_dca_accounting_adjustments'::regclass AND contype='c'`);
     expect(chk.rows.map((r: any) => r.def).join(" ").includes("superseded"), "101 CHECK superseded").toBe(true);
-    // 102 — precision/scale exactos + conservación bit a bit + capacidad post-widening
+    // 102 — precision/scale exactos + conservación numérica decimal + capacidad post-widening.
+    // NOTA: se verifica igualdad del valor decimal textual devuelto por PG
+    // (0.22→0.22000000), NO identidad binaria de bytes internos — el tipo
+    // numeric no tiene representación de bytes comparable entre precisiones.
     for (const c of ["gross_value_usd", "fees_usd", "slippage_usd", "net_value_usd", "executed_usd"]) {
       const ct = await colInfo("institutional_dca_orders", c);
       expect(ct?.numeric_precision, `102 ${c} precision`).toBe(24);
       expect(ct?.numeric_scale, `102 ${c} scale`).toBe(8);
     }
     const pre = await q(`SELECT fees_usd::text AS f FROM institutional_dca_orders WHERE cycle_id=1 AND execution_status='filled' ORDER BY id LIMIT 1`);
-    expect(pre.rows[0].f, "102 conserva importe preexistente bit a bit").toBe("0.22000000");
+    expect(pre.rows[0].f, "102 conserva el valor decimal exacto del importe preexistente").toBe("0.22000000");
     await q(`INSERT INTO institutional_dca_orders (cycle_id, pair, mode, order_type, side, quantity, price, trigger_reason, execution_status, gross_value_usd, fees_usd, slippage_usd, net_value_usd, executed_usd) VALUES (1,'BTC/USD','live','safety_buy','buy','0.225','100','safety_buy','filled','22.5','0.225','0','22.275','22.5')`);
     const post = await q(`SELECT fees_usd::text AS f FROM institutional_dca_orders WHERE cycle_id=1 ORDER BY id DESC LIMIT 1`);
     expect(post.rows[0].f, "102 almacena 0.225 exacto post-widening").toBe("0.22500000");

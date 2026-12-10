@@ -101,6 +101,26 @@ export type ExchangeSyncStateRow = {
   lastError: string | null;
 };
 
+/**
+ * OWNER GUARD — contrato de propiedad legacy (B1 TANGO).
+ * order_intents: los intents legacy legítimos tienen engine_owner NULL
+ * (migración 087: "Legacy rows remain NULL — filtered by positive provenance")
+ * o 'LEGACY_NORMAL' (convención de backfill 086). Cualquier propietario positivo
+ * distinto (IDCA, SPOT_CANONICAL, ...) o desconocido es ajeno y queda bloqueado.
+ */
+export interface OwnerGuardResult {
+  applied: boolean;
+  reason?: 'OWNER_GUARD_SKIP';
+  owner?: string | null;
+}
+
+export function ownerGuardSkip(method: string, key: string | number, owner: string | null): OwnerGuardResult {
+  // Evento tipado estructurado — auditable en logs sin comunicar éxito falso
+  console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method, key, owner: owner ?? null, at: new Date().toISOString() }));
+  return { applied: false, reason: 'OWNER_GUARD_SKIP', owner: owner ?? null };
+}
+
+
 export interface IStorage {
   getBotConfig(): Promise<BotConfig | undefined>;
   updateBotConfig(config: Partial<InsertBotConfig>): Promise<BotConfig>;
@@ -315,10 +335,10 @@ export interface IStorage {
   // Order intents (bot order attribution)
   createOrderIntent(intent: InsertOrderIntent): Promise<OrderIntent>;
   getOrderIntentByClientOrderId(clientOrderId: string): Promise<OrderIntent | undefined>;
-  updateOrderIntentStatus(clientOrderId: string, status: string, exchangeOrderId?: string): Promise<void>;
-  matchOrderIntentToTrade(clientOrderId: string, tradeId: number): Promise<void>;
+  updateOrderIntentStatus(clientOrderId: string, status: string, exchangeOrderId?: string): Promise<OwnerGuardResult>;
+  matchOrderIntentToTrade(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult>;
   getPendingOrderIntents(exchange: string): Promise<OrderIntent[]>;
-  markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<void>;
+  markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<OwnerGuardResult>;
 
   // Hybrid Guard (re-entry) watches
   getActiveHybridReentryWatch(params: {
@@ -2628,20 +2648,50 @@ export class DatabaseStorage implements IStorage {
     return Number(rows?.[0]?.count ?? 0);
   }
 
-  async updateOrderIntentStatus(clientOrderId: string, status: string, exchangeOrderId?: string): Promise<void> {
+  async updateOrderIntentStatus(clientOrderId: string, status: string, exchangeOrderId?: string): Promise<OwnerGuardResult> {
     const updates: any = { status, updatedAt: new Date() };
     if (exchangeOrderId) {
       updates.exchangeOrderId = exchangeOrderId;
     }
-    await db.update(orderIntentsTable)
+    // OWNER GUARD A: restricción en la operación SQL efectiva — solo propietario
+    // legacy legítimo (NULL o 'LEGACY_NORMAL'). Propietarios ajenos (IDCA,
+    // SPOT_CANONICAL, ...) o desconocidos no modifican ninguna fila.
+    const rows = await db.update(orderIntentsTable)
       .set(updates)
-      .where(eq(orderIntentsTable.clientOrderId, clientOrderId));
+      .where(and(
+        eq(orderIntentsTable.clientOrderId, clientOrderId),
+        sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
+      ))
+      .returning({ id: orderIntentsTable.id });
+    if (rows.length === 0) {
+      const existing = await db.select({ engineOwner: orderIntentsTable.engineOwner }).from(orderIntentsTable)
+        .where(eq(orderIntentsTable.clientOrderId, clientOrderId)).limit(1);
+      if (existing.length > 0) {
+        return ownerGuardSkip('updateOrderIntentStatus', clientOrderId, existing[0].engineOwner ?? null);
+      }
+      // intent inexistente: mismo resultado no-op que antes del guard (legacy best-effort)
+    }
+    return { applied: rows.length > 0 };
   }
 
-  async matchOrderIntentToTrade(clientOrderId: string, tradeId: number): Promise<void> {
-    await db.update(orderIntentsTable)
+  async matchOrderIntentToTrade(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult> {
+    // OWNER GUARD A: la escritura de matched_trade_id/status solo aplica sobre
+    // intents de propiedad legacy legítima — jamás sobre intents ajenos.
+    const rows = await db.update(orderIntentsTable)
       .set({ matchedTradeId: tradeId, status: 'filled', updatedAt: new Date() })
-      .where(eq(orderIntentsTable.clientOrderId, clientOrderId));
+      .where(and(
+        eq(orderIntentsTable.clientOrderId, clientOrderId),
+        sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
+      ))
+      .returning({ id: orderIntentsTable.id });
+    if (rows.length === 0) {
+      const existing = await db.select({ engineOwner: orderIntentsTable.engineOwner }).from(orderIntentsTable)
+        .where(eq(orderIntentsTable.clientOrderId, clientOrderId)).limit(1);
+      if (existing.length > 0) {
+        return ownerGuardSkip('matchOrderIntentToTrade', clientOrderId, existing[0].engineOwner ?? null);
+      }
+    }
+    return { applied: rows.length > 0 };
   }
 
   async getPendingOrderIntents(exchange: string): Promise<OrderIntent[]> {
@@ -2657,10 +2707,24 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(orderIntentsTable.createdAt));
   }
 
-  async markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<void> {
-    await db.update(tradesTable)
+  async markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<OwnerGuardResult> {
+    // OWNER GUARD A: este método modifica un TRADE y lo vincula a un intent.
+    // Protección según el esquema real: la tabla trades tiene engine_owner
+    // (backfill 086 'LEGACY_NORMAL'), y el intent vinculado debe ser también de
+    // propiedad legacy — la restricción se aplica en la operación SQL efectiva
+    // tanto sobre la propiedad del trade como sobre la del intent enlazado.
+    const rows = await db.update(tradesTable)
       .set({ executedByBot: true, orderIntentId })
-      .where(eq(tradesTable.id, tradeId));
+      .where(and(
+        eq(tradesTable.id, tradeId),
+        sql`(${tradesTable.engineOwner} IS NULL OR ${tradesTable.engineOwner} = 'LEGACY_NORMAL')`,
+        sql`NOT EXISTS (SELECT 1 FROM order_intents oi WHERE oi.id = ${orderIntentId} AND oi.engine_owner IS NOT NULL AND oi.engine_owner <> 'LEGACY_NORMAL')`,
+      ))
+      .returning({ id: tradesTable.id });
+    if (rows.length === 0) {
+      return ownerGuardSkip('markTradeAsExecutedByBot', tradeId, null);
+    }
+    return { applied: true };
   }
 
   // === HYBRID GUARD (re-entry) watches ===

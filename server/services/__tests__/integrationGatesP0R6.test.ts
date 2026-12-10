@@ -111,9 +111,17 @@ describe("GATE storage legacy — scope real sin filtro owner (documentado) y no
     const st = src("server/storage.ts");
     expect(st).toContain("updateOrderIntentStatus");
     // el scope efectivo: escrituras limitadas a la tabla order_intents
-    const fn = st.slice(st.indexOf("async updateOrderIntentStatus"), st.indexOf("async updateOrderIntentStatus") + 700);
+    const fn = st.slice(st.indexOf("async updateOrderIntentStatus"), st.indexOf("async updateOrderIntentStatus") + 1400);
     expect(fn).toContain("orderIntentsTable");
     expect(fn).not.toContain("institutionalDca");
+    // POST-GUARD B1: la operación SQL efectiva incluye restricción de ownership
+    // legacy (NULL o LEGACY_NORMAL) — ya no es una escritura sin filtro.
+    expect(fn).toContain("engineOwner");
+    expect(fn).toContain("LEGACY_NORMAL");
+    for (const m of ["async matchOrderIntentToTrade", "async markTradeAsExecutedByBot"]) {
+      const fx = st.slice(st.indexOf(m), st.indexOf(m) + 1600);
+      expect(fx, `${m} incluye guard de ownership en SQL`).toContain("LEGACY_NORMAL");
+    }
   });
 
   it("INTEGRATION PGlite: escritura legacy en order_intents de un intent IDCA no muta la contabilidad IDCA", async () => {
@@ -126,7 +134,11 @@ describe("GATE storage legacy — scope real sin filtro owner (documentado) y no
     await db.execute(sql`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason) VALUES ('idca-gate-1','revolutx','BTC/USD','buy','1','accepted_pending','idca-gate-1','IDCA','IDCA_WP10','live','1','IDCA_META:{"reason":"gate"}')`);
     const beforeOrders = await db.execute(sql`SELECT count(*)::int AS c FROM institutional_dca_orders`);
     const beforeLedger = await db.execute(sql`SELECT count(*)::int AS c FROM institutional_dca_accounting_adjustments`);
-    // Simulación de la escritura legacy EXACTA de storage.updateOrderIntentStatus/matchOrderIntentToTrade
+    // POST-GUARD B1: esto ya NO es la escritura de storage — los métodos reales
+    // están protegidos por ownership a nivel SQL (verificado dinámicamente en
+    // integrationB1DynamicIsolation.test.ts). Esta escritura SQL cruda queda
+    // como evidencia de SUELO de aislamiento: incluso una mutación directa
+    // hipotética de la fila no contamina las tablas contables IDCA.
     await db.execute(sql`UPDATE order_intents SET status='filled', updated_at=now() WHERE client_order_id='idca-gate-1'`);
     await db.execute(sql`UPDATE order_intents SET matched_trade_id=999, status='filled', updated_at=now() WHERE client_order_id='idca-gate-1'`);
     // La contabilidad IDCA queda intacta: cero mutaciones cruzadas

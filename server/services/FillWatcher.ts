@@ -299,7 +299,46 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
     return;
   }
 
-  const orderIntent = await storage.getOrderIntentByClientOrderId(clientOrderId).catch(() => undefined);
+  // ─── GUARD B — ownership fail-closed ANTES de iniciar polling o cualquier
+  // escritura derivada (B1 TANGO). Distinción explícita de casos:
+  //   1) intent existente legacy válido (owner NULL o 'LEGACY_NORMAL') → procede.
+  //   2) intent existente de otro motor (IDCA/SPOT_CANONICAL/...) → BLOQUEADO.
+  //   3) intent inexistente → contrato legacy legítimo acreditado: tradingEngine
+  //      crea intents best-effort ("Continue anyway - order attribution is
+  //      best-effort"), el watcher opera sobre posiciones sin intent → procede.
+  //   4) propietario desconocido → BLOQUEADO (es ajeno por definición).
+  //   5) error de resolución/lectura → BLOQUEADO fail-closed (no se confunde con
+  //      inexistencia: la lectura ya no se traga el error).
+  //   6) inconsistencia de identificadores (exchange del intent ≠ despachado)
+  //      → BLOQUEADO. La comparación de pair se omite por ambigüedad de formatos
+  //      de normalización de pares entre venue/legacy — documentado.
+  let orderIntent: any;
+  let ownerResolutionError: Error | undefined;
+  try {
+    orderIntent = await storage.getOrderIntentByClientOrderId(clientOrderId);
+  } catch (ownerErr: any) {
+    ownerResolutionError = ownerErr;
+  }
+  const intentOwner: string | null = orderIntent?.engineOwner ?? null;
+  const isLegacyOwner = intentOwner === null || intentOwner === 'LEGACY_NORMAL';
+  const guardBlock = (guardCase: string, detail: string): void => {
+    console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'startFillWatcher', key: clientOrderId, owner: intentOwner, case: guardCase, detail, at: new Date().toISOString() }));
+    // Rechazo total: sin polling, sin trades, sin posiciones, sin status,
+    // sin matched_trade_id, sin callbacks indirectos de fill, sin órdenes.
+    onError?.(new Error(`OWNER_GUARD: FillWatcher bloqueado (${guardCase}) para ${clientOrderId} owner=${intentOwner ?? 'ninguno'} — ${detail}`));
+  };
+  if (ownerResolutionError) {
+    guardBlock('RESOLUTION_ERROR', ownerResolutionError.message);
+    return;
+  }
+  if (orderIntent && !isLegacyOwner) {
+    guardBlock('FOREIGN_INTENT', 'intent pertenece a otro motor');
+    return;
+  }
+  if (orderIntent && isLegacyOwner && orderIntent.exchange && orderIntent.exchange !== exchange) {
+    guardBlock('IDENTIFIER_INCONSISTENCY', `exchange intent=${orderIntent.exchange} despachado=${exchange}`);
+    return;
+  }
   const orderIntentSide = typeof orderIntent?.side === 'string' ? orderIntent.side.toLowerCase() : undefined;
   const initialPosition = await storage.getPositionByClientOrderId(clientOrderId).catch(() => undefined);
   const hasPosition = Boolean(initialPosition);
