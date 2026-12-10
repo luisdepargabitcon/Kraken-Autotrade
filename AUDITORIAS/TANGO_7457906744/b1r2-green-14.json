@@ -1,1 +1,195 @@
-{"numTotalTestSuites": 9, "numPassedTestSuites": 9, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 34, "numPassedTests": 34, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "snapshot": {"added": 0, "failure": false, "filesAdded": 0, "filesRemoved": 0, "filesRemovedList": [], "filesUnmatched": 0, "filesUpdated": 0, "matched": 0, "total": 0, "unchecked": 0, "uncheckedKeysByFile": [], "unmatched": 0, "updated": 0, "didUpdate": false}, "startTime": 1796918401266, "success": true, "testResults": [{"assertionResults": [{"ancestorTitles": ["R1 RED \u2014 identidad del fill: fallback sin prueba de orden"], "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo", "status": "passed", "title": "R1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo", "duration": 803.871799999999, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R1 RED \u2014 identidad del fill: fallback sin prueba de orden"], "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher", "status": "passed", "title": "R1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher", "duration": 721.1490000000013, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R1 RED \u2014 identidad del fill: fallback sin prueba de orden"], "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.3 control positivo: fill con order_id EXACTO de la orden propia s\u00ed se procesa, una sola vez", "status": "passed", "title": "R1.3 control positivo: fill con order_id EXACTO de la orden propia s\u00ed se procesa, una sola vez", "duration": 963.7834999999995, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"], "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.1 posici\u00f3n SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada", "status": "passed", "title": "R2.1 posici\u00f3n SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada", "duration": 735.064699999999, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"], "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.2 posici\u00f3n con owner DESCONOCIDO sin intent: bloqueado igualmente", "status": "passed", "title": "R2.2 posici\u00f3n con owner DESCONOCIDO sin intent: bloqueado igualmente", "duration": 413.8009999999995, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"], "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.3 posici\u00f3n legacy NULL leg\u00edtima sin intent: evidencia positiva de propiedad \u2014 comportamiento preservado", "status": "passed", "title": "R2.3 posici\u00f3n legacy NULL leg\u00edtima sin intent: evidencia positiva de propiedad \u2014 comportamiento preservado", "duration": 833.3451000000005, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"], "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.4 updatePositionWithFill directo sobre posici\u00f3n ajena: escritura SQL bloqueada", "status": "passed", "title": "R2.4 updatePositionWithFill directo sobre posici\u00f3n ajena: escritura SQL bloqueada", "duration": 14.46599999999853, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"], "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.5 markPositionFailed directo sobre posici\u00f3n ajena: escritura SQL bloqueada", "status": "passed", "title": "R2.5 markPositionFailed directo sobre posici\u00f3n ajena: escritura SQL bloqueada", "duration": 3.926900000000387, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"], "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar", "status": "passed", "title": "R3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar", "duration": 3.7993999999998778, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"], "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar", "status": "passed", "title": "R3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar", "duration": 3.647800000000643, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"], "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar", "status": "passed", "title": "R3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar", "duration": 2.1780000000017026, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"], "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye", "status": "passed", "title": "R3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye", "duration": 5.186200000000099, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"], "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.5 control positivo: v\u00ednculo bilateral legacy v\u00e1lido s\u00ed aplica; replay idempotente", "status": "passed", "title": "R3.5 control positivo: v\u00ednculo bilateral legacy v\u00e1lido s\u00ed aplica; replay idempotente", "duration": 3.7040999999990163, "failureMessages": [], "meta": {}}, {"ancestorTitles": ["R4 \u2014 inventario GRID real no vac\u00edo"], "fullName": "R4 \u2014 inventario GRID real no vac\u00edo los directorios GRID reales existen, no est\u00e1n vac\u00edos y ninguno escribe order_intents", "status": "passed", "title": "los directorios GRID reales existen, no est\u00e1n vac\u00edos y ninguno escribe order_intents", "duration": 31.751000000000204, "failureMessages": [], "meta": {}}], "startTime": 1796918411135, "endTime": 1796918415676.751, "status": "passed", "message": "", "name": "C:/Users/JSLUI/nexa-integration-trial/server/services/__tests__/integrationB1R2IdentityAttribution.test.ts"}]}
+{
+ "numTotalTestSuites": 9,
+ "numPassedTestSuites": 9,
+ "numFailedTestSuites": 0,
+ "numPendingTestSuites": 0,
+ "numTotalTests": 14,
+ "numPassedTests": 14,
+ "numFailedTests": 0,
+ "numPendingTests": 0,
+ "numTodoTests": 0,
+ "snapshot": {
+  "added": 0,
+  "failure": false,
+  "filesAdded": 0,
+  "filesRemoved": 0,
+  "filesRemovedList": [],
+  "filesUnmatched": 0,
+  "filesUpdated": 0,
+  "matched": 0,
+  "total": 0,
+  "unchecked": 0,
+  "uncheckedKeysByFile": [],
+  "unmatched": 0,
+  "updated": 0,
+  "didUpdate": false
+ },
+ "startTime": 1796918401266,
+ "success": true,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "R1 RED \u2014 identidad del fill: fallback sin prueba de orden"
+     ],
+     "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo",
+     "status": "passed",
+     "title": "R1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo",
+     "duration": 803.871799999999,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R1 RED \u2014 identidad del fill: fallback sin prueba de orden"
+     ],
+     "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher",
+     "status": "passed",
+     "title": "R1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher",
+     "duration": 721.1490000000013,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R1 RED \u2014 identidad del fill: fallback sin prueba de orden"
+     ],
+     "fullName": "R1 RED \u2014 identidad del fill: fallback sin prueba de orden R1.3 control positivo: fill con order_id EXACTO de la orden propia s\u00ed se procesa, una sola vez",
+     "status": "passed",
+     "title": "R1.3 control positivo: fill con order_id EXACTO de la orden propia s\u00ed se procesa, una sola vez",
+     "duration": 963.7834999999995,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"
+     ],
+     "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.1 posici\u00f3n SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada",
+     "status": "passed",
+     "title": "R2.1 posici\u00f3n SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada",
+     "duration": 735.064699999999,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"
+     ],
+     "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.2 posici\u00f3n con owner DESCONOCIDO sin intent: bloqueado igualmente",
+     "status": "passed",
+     "title": "R2.2 posici\u00f3n con owner DESCONOCIDO sin intent: bloqueado igualmente",
+     "duration": 413.8009999999995,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"
+     ],
+     "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.3 posici\u00f3n legacy NULL leg\u00edtima sin intent: evidencia positiva de propiedad \u2014 comportamiento preservado",
+     "status": "passed",
+     "title": "R2.3 posici\u00f3n legacy NULL leg\u00edtima sin intent: evidencia positiva de propiedad \u2014 comportamiento preservado",
+     "duration": 833.3451000000005,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"
+     ],
+     "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.4 updatePositionWithFill directo sobre posici\u00f3n ajena: escritura SQL bloqueada",
+     "status": "passed",
+     "title": "R2.4 updatePositionWithFill directo sobre posici\u00f3n ajena: escritura SQL bloqueada",
+     "duration": 14.46599999999853,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva"
+     ],
+     "fullName": "R2 RED \u2014 posici\u00f3n ajena sin intent / sin prueba positiva R2.5 markPositionFailed directo sobre posici\u00f3n ajena: escritura SQL bloqueada",
+     "status": "passed",
+     "title": "R2.5 markPositionFailed directo sobre posici\u00f3n ajena: escritura SQL bloqueada",
+     "duration": 3.926900000000387,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"
+     ],
+     "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar",
+     "status": "passed",
+     "title": "R3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar",
+     "duration": 3.7993999999998778,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"
+     ],
+     "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar",
+     "status": "passed",
+     "title": "R3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar",
+     "duration": 3.647800000000643,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"
+     ],
+     "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar",
+     "status": "passed",
+     "title": "R3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar",
+     "duration": 2.1780000000017026,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"
+     ],
+     "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye",
+     "status": "passed",
+     "title": "R3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye",
+     "duration": 5.186200000000099,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta"
+     ],
+     "fullName": "R3 RED \u2014 vinculaci\u00f3n bilateral incompleta R3.5 control positivo: v\u00ednculo bilateral legacy v\u00e1lido s\u00ed aplica; replay idempotente",
+     "status": "passed",
+     "title": "R3.5 control positivo: v\u00ednculo bilateral legacy v\u00e1lido s\u00ed aplica; replay idempotente",
+     "duration": 3.7040999999990163,
+     "failureMessages": [],
+     "meta": {}
+    },
+    {
+     "ancestorTitles": [
+      "R4 \u2014 inventario GRID real no vac\u00edo"
+     ],
+     "fullName": "R4 \u2014 inventario GRID real no vac\u00edo los directorios GRID reales existen, no est\u00e1n vac\u00edos y ninguno escribe order_intents",
+     "status": "passed",
+     "title": "los directorios GRID reales existen, no est\u00e1n vac\u00edos y ninguno escribe order_intents",
+     "duration": 31.751000000000204,
+     "failureMessages": [],
+     "meta": {}
+    }
+   ],
+   "startTime": 1796918411135,
+   "endTime": 1796918415676.751,
+   "status": "passed",
+   "message": "",
+   "name": "C:/Users/JSLUI/nexa-integration-trial/server/services/__tests__/integrationB1R2IdentityAttribution.test.ts"
+  }
+ ],
+ "_nota": "Cabecera recalculada desde el contenido filtrado (solo assertions B1R2) a partir del reporte bruto b1r2-focused.json \u2014 correcci\u00f3n de coherencia se\u00f1alada por TANGO comment-7597207008. Los resultados de assertions no se han alterado."
+}

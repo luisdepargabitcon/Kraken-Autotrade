@@ -1,0 +1,30 @@
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[FillWatcher] No fills received and verification did not find filled order - marking as FAILED
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[storage] Marked position FAILED: leg_3_78029 - Timeout: No fills received after verification
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[FillWatcher] No fills received and verification did not find filled order - marking as FAILED
+stdout | server/services/__tests__/integrationB1R3Residuals.test.ts > R1a — vía directa getOrder y timeout no eluden identidad > R1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[storage] Marked position FAILED: leg_4_78767 - Timeout: No fills received after verification
+[FillWatcher] FIFO lot-match failed for sell BTC/USD (no position): relation "trade_fills" does not exist
+ ❯ server/services/__tests__/integrationB1R3Residuals.test.ts (19 tests | 12 failed) 16110ms
+     × R1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras 534ms
+     × R1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada 452ms
+     × R1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados 738ms
+     ✓ R1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado  729ms
+     ✓ R1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)  743ms
+     × R1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto 613ms
+     × R1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo 801ms
+     ✓ R1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez  528ms
+     × R2.1 intent legacy + posición AJENA mismo clientOrderId: bloqueado 328ms
+     × R2.2 intent legacy cuyo exchange_order_id NO coincide con el vigilado: bloqueado por inconsistencia 330ms
+     × R2.3 sin intent + posición legacy de par CONTRADICTORIO: bloqueado 327ms
+     ✓ R2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente  547ms
+     × R3.1 link sobre trade ya vinculado a OTRO intent legacy: rechazado incluso entre legacy 20ms
+     × R3.2 link con par contradictorio trade/intent: rechazado 8ms
+     × R3.3 link con lado contradictorio trade/intent: rechazado 8ms
+     ✓ R3.4 replay idempotente del MISMO vínculo: segunda invocación aplica sin error ni cambio 12ms
