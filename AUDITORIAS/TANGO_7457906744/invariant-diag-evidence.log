@@ -1,0 +1,232 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.17 [39m[90mC:/Users/JSLUI/nexa-integration-trial[39m
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mData page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-invdiag-26376-1796937966842 ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mselecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m100
+selecting default "shared_buffers" ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mEurope/Paris
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mcreating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-invdiag^-26376^-1796937966842^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m2026-12-10 22:26:23.970 CET [23284] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m2026-12-10 22:26:23.978 CET [23284] LOG:  listening on IPv6 address "::1", port 32113
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m2026-12-10 22:26:23.979 CET [23284] LOG:  listening on IPv4 address "127.0.0.1", port 32113
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m2026-12-10 22:26:24.129 CET [21164] LOG:  database system was shut down at 2026-12-10 22:26:13 CET
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts
+[22m[39m2026-12-10 22:26:24.139 CET [23284] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición
+[22m[39m[storage] Updated position BTC/USD with fill: +0.3 @ 100, avgPrice=100.00000000, total=0.3
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición
+[22m[39m[storage] Updated position BTC/USD with fill: +0.3 @ 100, avgPrice=100.00000000, total=0.6
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C2: aplicaciones concurrentes del mismo fill no deben perder ni duplicar contabilidad
+[22m[39m[storage] Updated position BTC/USD with fill: +0.2 @ 100, avgPrice=100.00000000, total=0.2
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C2: aplicaciones concurrentes del mismo fill no deben perder ni duplicar contabilidad
+[22m[39m[storage] Updated position BTC/USD with fill: +0.2 @ 100, avgPrice=100.00000000, total=0.4
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: invb1_3_85964, exchangeOrderId: V_invb1_3_85964)
+
+ [31m×[39m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición[32m 112[2mms[22m[39m
+[31m   → expected 0.6 to be close to 0.3, received difference is 0.3, but expected 5e-9[39m
+ [31m×[39m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-C2: aplicaciones concurrentes del mismo fill no deben perder ni duplicar contabilidad[32m 87[2mms[22m[39m
+[31m   → expected 0.4 to be close to 0.2, received difference is 0.2, but expected 5e-9[39m
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[22m[39m[FillWatcher] Stopped watcher for invb1_3_85964
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: invb2_4_87248, exchangeOrderId: V_invb2_4_87248)
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[22m[39m[FillWatcher] New fill for BTC/USD: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[22m[39m[storage] Updated position BTC/USD with fill: +0.5 @ 100, avgPrice=100.00000000, total=0.8
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for invb2_4_87248
+
+ [31m×[39m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse[33m 1284[2mms[22m[39m
+[31m   → expected 0.3 to be close to 0.5, received difference is 0.2, but expected 5e-9[39m
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: invc3_5_88490, exchangeOrderId: V_invc3_5_88490)
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+ [31m×[39m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real[33m 1242[2mms[22m[39m
+[31m   → expected 0.8 to be close to 0.5, received difference is 0.30000000000000004, but expected 5e-9[39m
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22m[2mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22m[2mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa
+[22m[39m[FillWatcher] Stopped watcher for invc3_5_88490
+
+ [32m✓[39m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-C3: la posición no debe mutar si la persistencia del trade asociado fracasa[33m 1212[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 4 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición
+[31m[1mAssertionError[22m: expected 0.6 to be close to 0.3, received difference is 0.3, but expected 5e-9[39m
+[36m [2m❯[22m server/services/__tests__/diagnosticInvariantViolations.test.ts:[2m116:47[22m[39m
+    [90m114| [39m    [35mawait[39m storage[33m.[39m[34mupdatePositionWithFill[39m(coid[33m,[39m fill)[33m;[39m
+    [90m115| [39m    [35mconst[39m row [33m=[39m [35mawait[39m [34mposRow[39m(coid)[33m;[39m
+    [90m116| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_amount_base))[33m.[39m[34mtoBeCloseTo[39m([34m0.3[39m[33m,[39m [34m8[39m)[33m;[39m
+    [90m   | [39m                                              [31m^[39m
+    [90m117| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_cost_quote))[33m.[39m[34mtoBeCloseTo[39m([34m30[39m[33m,[39m [34m6[39m)[33m;[39m
+    [90m118| [39m    [34mexpect[39m(row[33m.[39mfill_count)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-C2: aplicaciones concurrentes del mismo fill no deben perder ni duplicar contabilidad
+[31m[1mAssertionError[22m: expected 0.4 to be close to 0.2, received difference is 0.2, but expected 5e-9[39m
+[36m [2m❯[22m server/services/__tests__/diagnosticInvariantViolations.test.ts:[2m131:47[22m[39m
+    [90m129| [39m    ])[33m;[39m
+    [90m130| [39m    [35mconst[39m row [33m=[39m [35mawait[39m [34mposRow[39m(coid)[33m;[39m
+    [90m131| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_amount_base))[33m.[39m[34mtoBeCloseTo[39m([34m0.2[39m[33m,[39m [34m8[39m)[33m;[39m
+    [90m   | [39m                                              [31m^[39m
+    [90m132| [39m    [34mexpect[39m(row[33m.[39mfill_count)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m133| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-B1: tras reinicio, un fill ya aplicado antes del reinicio no debe re-aplicarse
+[31m[1mAssertionError[22m: expected 0.3 to be close to 0.5, received difference is 0.2, but expected 5e-9[39m
+[36m [2m❯[22m server/services/__tests__/diagnosticInvariantViolations.test.ts:[2m157:47[22m[39m
+    [90m155| [39m    [35mconst[39m row [33m=[39m [35mawait[39m [34mposRow[39m(coid)[33m;[39m
+    [90m156| [39m    // Correcto: 0.3 (pre) + 0.2 (post) = 0.5. Violación: 0.3+0.3+0.2=…
+    [90m157| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_amount_base))[33m.[39m[34mtoBeCloseTo[39m([34m0.5[39m[33m,[39m [34m8[39m)[33m;[39m
+    [90m   | [39m                                              [31m^[39m
+    [90m158| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_cost_quote))[33m.[39m[34mtoBeCloseTo[39m([34m50[39m[33m,[39m [34m6[39m)[33m;[39m
+    [90m159| [39m    fakeVenue[33m.[39mstate[33m.[39mfills [33m=[39m [][33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m server/services/__tests__/diagnosticInvariantViolations.test.ts[2m > [22mDIAGNÓSTICO INVARIANTES — violaciones residuales[2m > [22mINV-B2: representación acumulativa getOrder tras reinicio aplica solo el delta real
+[31m[1mAssertionError[22m: expected 0.8 to be close to 0.5, received difference is 0.30000000000000004, but expected 5e-9[39m
+[36m [2m❯[22m server/services/__tests__/diagnosticInvariantViolations.test.ts:[2m186:47[22m[39m
+    [90m184| [39m    [90m// Correcto: delta real respecto a lo persistido = 0.2 → total 0.5.[39m
+    [90m185| [39m    // Violación: el watcher nuevo no conoce lo aplicado pre-reinicio …
+    [90m186| [39m    [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_amount_base))[33m.[39m[34mtoBeCloseTo[39m([34m0.5[39m[33m,[39m [34m8[39m)[33m;[39m
+    [90m   | [39m                                              [31m^[39m
+    [90m187| [39m    fakeVenue[33m.[39mstate[33m.[39morders [33m=[39m {}[33m;[39m
+    [90m188| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 22:26:03
+[2m   Duration [22m 27.09s[2m (transform 917ms, setup 68ms, import 1.86s, tests 23.49s, environment 0ms)[22m
+
+EXIT:1
