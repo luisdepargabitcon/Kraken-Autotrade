@@ -1,0 +1,1482 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.17 [39m[90mC:/Users/JSLUI/nexa-integration-trial[39m
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-b1cierre-29084-1797202461370 ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mselecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m100
+selecting default "shared_buffers" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mEurope/Paris
+creating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-b1cierre^-29084^-1797202461370^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m2026-12-13 23:54:34.564 CET [45196] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m2026-12-13 23:54:34.568 CET [45196] LOG:  listening on IPv6 address "::1", port 28595
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m2026-12-13 23:54:34.569 CET [45196] LOG:  listening on IPv4 address "127.0.0.1", port 28595
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m2026-12-13 23:54:34.640 CET [35420] LOG:  database system was shut down at 2026-12-13 23:54:25 CET
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts
+[22m[39m2026-12-13 23:54:34.648 CET [45196] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: money_1_76132, exchangeOrderId: V_money_1_76132)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.3 @ 100 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.2 @ 120 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for money_1_76132
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI2/I4 exactitud monetaria: 0.3@100($30) + 0.2@120 = 0.5 total, coste 54 exacto, fees variables exactos[33m 1484[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: restart_2_77614, exchangeOrderId: V_restart_2_77614)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.3 @ 100 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Stopped watcher for restart_2_77614
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: restart_2_77614, exchangeOrderId: V_restart_2_77614)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Rehydrated 0.3 already applied for restart_2_77614 from durable ledger
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.2 @ 120 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for restart_2_77614
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI7 reinicio tras 0.3 aplicados: el nuevo watcher NO re-aplica — total exacto 0.5[33m 2147[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: cumrst_3_79762, exchangeOrderId: V_cumrst_3_79762)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.3 @ 100 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Stopped watcher for cumrst_3_79762
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: cumrst_3_79762, exchangeOrderId: V_cumrst_3_79762)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Rehydrated 0.3 already applied for cumrst_3_79762 from durable ledger
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.2 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for cumrst_3_79762
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI4 acumulativo tras reinicio: cursor persistido — delta correcto 0.2, jamás 0.5 repetido[33m 2155[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI3 rollback: fallo de escritura del trade = posición y ledger intactos; reintento aplica una vez
+[22m[39m2026-12-13 23:54:42.091 CET [10272] ERROR:  null value in column "amount" of relation "trades" violates not-null constraint
+2026-12-13 23:54:42.091 CET [10272] DETAIL:  Failing row contains (7, T_rbk_5_82068, revolutx, engine, t, null, BTC/USD, buy, 100.00000000, null, filled, null, null, null, null, 2026-12-13 23:54:42.07, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).
+2026-12-13 23:54:42.091 CET [10272] STATEMENT:  
+	          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, 'engine', true, 'filled', $8, $9, $10, $11, $12)
+	          ON CONFLICT (exchange, pair, trade_id) DO NOTHING
+	          RETURNING id
+	        
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: ident_6_82112, exchangeOrderId: V_ident_6_82112)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FA_ident_6_82112","fillOrderId":"OTRA_ORDEN","watchedOrderId":"V_ident_6_82112","reason":"order_id OTRA_ORDEN != vigilada V_ident_6_82112","at":"2026-12-13T22:54:42.121Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FB_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"clientOrderId fill=CLIENTE_AJENO contradictorio con vigilado ident_6_82112","at":"2026-12-13T22:54:42.121Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FC_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"par incompatible ETH-USD vs BTC/USD","at":"2026-12-13T22:54:42.121Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FD_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"lado incompatible sell vs buy","at":"2026-12-13T22:54:42.121Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI2/I5 replay masivo concurrente: 5 llamadas directas simultáneas del mismo fill = exactamente una aplicación[32m 151[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI3 rollback: fallo de escritura del trade = posición y ledger intactos; reintento aplica una vez[32m 44[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FA_ident_6_82112","fillOrderId":"OTRA_ORDEN","watchedOrderId":"V_ident_6_82112","reason":"order_id OTRA_ORDEN != vigilada V_ident_6_82112","at":"2026-12-13T22:54:42.435Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FB_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"clientOrderId fill=CLIENTE_AJENO contradictorio con vigilado ident_6_82112","at":"2026-12-13T22:54:42.435Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FC_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"par incompatible ETH-USD vs BTC/USD","at":"2026-12-13T22:54:42.435Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FD_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"lado incompatible sell vs buy","at":"2026-12-13T22:54:42.435Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FA_ident_6_82112","fillOrderId":"OTRA_ORDEN","watchedOrderId":"V_ident_6_82112","reason":"order_id OTRA_ORDEN != vigilada V_ident_6_82112","at":"2026-12-13T22:54:42.734Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FB_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"clientOrderId fill=CLIENTE_AJENO contradictorio con vigilado ident_6_82112","at":"2026-12-13T22:54:42.734Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FC_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"par incompatible ETH-USD vs BTC/USD","at":"2026-12-13T22:54:42.734Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FD_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"lado incompatible sell vs buy","at":"2026-12-13T22:54:42.734Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FA_ident_6_82112","fillOrderId":"OTRA_ORDEN","watchedOrderId":"V_ident_6_82112","reason":"order_id OTRA_ORDEN != vigilada V_ident_6_82112","at":"2026-12-13T22:54:43.047Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FB_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"clientOrderId fill=CLIENTE_AJENO contradictorio con vigilado ident_6_82112","at":"2026-12-13T22:54:43.047Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FC_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"par incompatible ETH-USD vs BTC/USD","at":"2026-12-13T22:54:43.047Z"}
+{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"ident_6_82112","fillId":"FD_ident_6_82112","fillOrderId":"V_ident_6_82112","watchedOrderId":"V_ident_6_82112","reason":"lado incompatible sell vs buy","at":"2026-12-13T22:54:43.047Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras
+[22m[39m[FillWatcher] Stopped watcher for ident_6_82112
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI1 mismatches de identidad bloqueados: venue/order/client/pair/side contradictorios — cero escrituras[33m 1221[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: multi_7_83333, exchangeOrderId: V_multi_7_83333)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.1 @ 100 (canonical total=0.1)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.1 @ 101 (canonical total=0.2)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.1 @ 102 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Found 4 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado
+[22m[39m[FillWatcher] Stopped watcher for multi_7_83333
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI1/I10 multi-fill legítimo y fill sin lado determinable rechazado[33m 1241[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: tinc_8_84574, exchangeOrderId: V_tinc_8_84574)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (tinc_8_84574)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m{"event":"TIMEOUT_VERIFICATION_INCONCLUSIVE","clientOrderId":"tinc_8_84574","exchangeOrderId":"V_tinc_8_84574","pair":"BTC/USD","reason":"verificación ausente o ambigua — vigilancia y exposición preservadas, re-verificación programada","at":"2026-12-13T22:54:45.202Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (tinc_8_84574)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m{"event":"TIMEOUT_VERIFICATION_INCONCLUSIVE","clientOrderId":"tinc_8_84574","exchangeOrderId":"V_tinc_8_84574","pair":"BTC/USD","reason":"verificación ausente o ambigua — vigilancia y exposición preservadas, re-verificación programada","at":"2026-12-13T22:54:45.815Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for tinc_8_84574
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI6 timeout inconcluso: exposición y vigilancia preservadas — onTimeout terminal NO se dispara, fill tardío procesado tras re-vigilancia[33m 2233[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mterminal confirmado: certeza positiva de no-ejecución sí dispara el camino terminal exactamente una vez
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: tterm_9_86807, exchangeOrderId: V_tterm_9_86807)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mterminal confirmado: certeza positiva de no-ejecución sí dispara el camino terminal exactamente una vez
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (tterm_9_86807)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mterminal confirmado: certeza positiva de no-ejecución sí dispara el camino terminal exactamente una vez
+[22m[39m[FillWatcher] Order V_tterm_9_86807 status: CANCELED, filledSize: 0
+[FillWatcher] Stopped watcher for tterm_9_86807
+[FillWatcher] No fills received and verification did not find filled order - marking as FAILED
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mterminal confirmado: certeza positiva de no-ejecución sí dispara el camino terminal exactamente una vez
+[22m[39m[storage] Marked position FAILED: tterm_9_86807 - Timeout: No fills received after verification
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mterminal confirmado: certeza positiva de no-ejecución sí dispara el camino terminal exactamente una vez[33m 1146[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI8 FIFO: el recálculo/fifoMatcher jamás consume lotes IDCA aunque compartan par
+[22m[39m[FifoMatcher] Processed SELL_idca_lot_11_87960: matched=0.50000000, lots_closed=0, pnl=9.62, fullyMatched=true
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mreserva IDCA de 50 USD permanece inalterada por la maquinaria legacy
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legother_14_87980, exchangeOrderId: V_legother_14_87980)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mreserva IDCA de 50 USD permanece inalterada por la maquinaria legacy
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mreserva IDCA de 50 USD permanece inalterada por la maquinaria legacy
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mreserva IDCA de 50 USD permanece inalterada por la maquinaria legacy
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legother_14_87980
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI2 duplicate con owner ajeno: posición IDCA bloqueada — rollback total sin ledger[32m 7[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI8 FIFO: el recálculo/fifoMatcher jamás consume lotes IDCA aunque compartan par[32m 14[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mreserva IDCA de 50 USD permanece inalterada por la maquinaria legacy[33m 1236[2mms[22m[39m
+[90mstderr[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2mI9 vínculo bilateral exige igualdad de orden venue — trade de otra orden no se vincula
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"linkTradeToLegacyIntent","key":"linkv_15_89212","owner":null,"at":"2026-12-13T22:54:49.227Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2msnapshot de efectos cruzados: sin escrituras fuera del ámbito de la orden
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: snap_16_89240, exchangeOrderId: V_snap_16_89240)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2msnapshot de efectos cruzados: sin escrituras fuera del ámbito de la orden
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2msnapshot de efectos cruzados: sin escrituras fuera del ámbito de la orden
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22m[2mB1-CIERRE — invariantes I1–I10[2m > [22m[2msnapshot de efectos cruzados: sin escrituras fuera del ámbito de la orden
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for snap_16_89240
+
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22mI9 vínculo bilateral exige igualdad de orden venue — trade de otra orden no se vincula[32m 28[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1CierreInvariantes.test.ts[2m > [22mB1-CIERRE — invariantes I1–I10[2m > [22msnapshot de efectos cruzados: sin escrituras fuera del ámbito de la orden[33m 1230[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-b1g-39164-1797202492009 ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+selecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m100
+selecting default "shared_buffers" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mEurope/Paris
+creating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-b1g^-39164^-1797202492009^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m2026-12-13 23:55:03.307 CET [9104] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m2026-12-13 23:55:03.311 CET [9104] LOG:  listening on IPv6 address "::1", port 33664
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m2026-12-13 23:55:03.312 CET [9104] LOG:  listening on IPv4 address "127.0.0.1", port 33664
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m2026-12-13 23:55:03.396 CET [42532] LOG:  database system was shut down at 2026-12-13 23:54:56 CET
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts
+[22m[39m2026-12-13 23:55:03.405 CET [9104] LOG:  database system is ready to accept connections
+
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mupdateOrderIntentStatus sobre intent IDCA: BLOQUEADO y la reserva de 50 USD permanece contabilizada
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"updateOrderIntentStatus","key":"IDCA_buy_1_4316","owner":"IDCA","at":"2026-12-13T22:55:04.397Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mupdateOrderIntentStatus sobre intent SPOT_CANONICAL: BLOQUEADO
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"updateOrderIntentStatus","key":"SPOT_entry_2_4403","owner":"SPOT_CANONICAL","at":"2026-12-13T22:55:04.407Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mupdateOrderIntentStatus sobre propietario DESCONOCIDO: BLOQUEADO
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"updateOrderIntentStatus","key":"UNKNOWN_x_3_4408","owner":"SOME_FUTURE_ENGINE","at":"2026-12-13T22:55:04.411Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mupdateOrderIntentStatus sobre intent IDCA: BLOQUEADO y la reserva de 50 USD permanece contabilizada[32m 88[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mupdateOrderIntentStatus sobre intent SPOT_CANONICAL: BLOQUEADO[32m 5[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mupdateOrderIntentStatus sobre propietario DESCONOCIDO: BLOQUEADO[32m 4[2mms[22m[39m
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mmatchOrderIntentToTrade sobre intent IDCA: BLOQUEADO — sin matched_trade_id ni cambio de status
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"matchOrderIntentToTrade","key":"IDCA_buy_4_4412","owner":"IDCA","at":"2026-12-13T22:55:04.419Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mmarkTradeAsExecutedByBot vinculando trade a intent ajeno: BLOQUEADO — sin linkage
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"markTradeAsExecutedByBot","key":1,"owner":null,"at":"2026-12-13T22:55:04.427Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mmatchOrderIntentToTrade sobre intent IDCA: BLOQUEADO — sin matched_trade_id ni cambio de status[32m 9[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mmarkTradeAsExecutedByBot vinculando trade a intent ajeno: BLOQUEADO — sin linkage[32m 7[2mms[22m[39m
+Sourcemap for "C:/Users/JSLUI/nexa-integration-trial/node_modules/node-cron/dist/esm/node-cron.js" points to missing source files
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mla clasificación del reconciliador IDCA real se conserva tras el intento de mutación
+[22m[39m[NonceManager] Initialized — padding=10000ms, initialNonce=1797202516411000 (2026-12-13T22:55:16.411Z)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22m[2mla clasificación del reconciliador IDCA real se conserva tras el intento de mutación
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"updateOrderIntentStatus","key":"IDCA_buy_6_4428","owner":"IDCA","at":"2026-12-13T22:55:06.804Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mla clasificación del reconciliador IDCA real se conserva tras el intento de mutación[33m 2380[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher despachado con intent IDCA: BLOQUEADO antes de polling — cero trades, cero mutaciones, onError tipado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: IDCA_buy_9_6826, exchangeOrderId: vo-fw-1)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher despachado con intent IDCA: BLOQUEADO antes de polling — cero trades, cero mutaciones, onError tipado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"IDCA_buy_9_6826","owner":"IDCA","case":"FOREIGN_INTENT","detail":"intent pertenece a otro motor","at":"2026-12-13T22:55:06.835Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mcomportamiento legacy legítimo conservado: intent NULL se actualiza con normalidad[32m 9[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mcomportamiento legacy legítimo conservado: intent LEGACY_NORMAL se actualiza con normalidad[32m 3[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mintent inexistente: no-op sin error (contrato legacy best-effort acreditado)[32m 3[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD A — escrituras legacy bloqueadas sobre intents ajenos[2m > [22mGRID no usa order_intents: escenario no aplicable al contrato real (evidencia)[32m 2[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mwatcher despachado con intent IDCA: BLOQUEADO antes de polling — cero trades, cero mutaciones, onError tipado[33m 514[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mtimeout sobre intent ajeno: el guard pre-polling bloquea antes de cualquier escritura de timeout
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: IDCA_sell_10_7339, exchangeOrderId: vo-fw-2)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mtimeout sobre intent ajeno: el guard pre-polling bloquea antes de cualquier escritura de timeout
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"IDCA_sell_10_7339","owner":"IDCA","case":"FOREIGN_INTENT","detail":"intent pertenece a otro motor","at":"2026-12-13T22:55:07.342Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mtimeout sobre intent ajeno: el guard pre-polling bloquea antes de cualquier escritura de timeout[33m 707[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mfill tardío (syntheticFill de verificación de timeout) sobre intent ajeno: bloqueado en origen
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: IDCA_buy_11_8047, exchangeOrderId: vo-fw-3)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mfill tardío (syntheticFill de verificación de timeout) sobre intent ajeno: bloqueado en origen
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"IDCA_buy_11_8047","owner":"IDCA","case":"FOREIGN_INTENT","detail":"intent pertenece a otro motor","at":"2026-12-13T22:55:08.051Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mfill tardío (syntheticFill de verificación de timeout) sobre intent ajeno: bloqueado en origen[33m 612[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mdos watchers concurrentes sobre el mismo intent ajeno: ambos bloqueados, cero escrituras
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: IDCA_buy_12_8659, exchangeOrderId: vo-fw-4)
+[FillWatcher] Starting watcher for BTC/USD (clientOrderId: IDCA_buy_12_8659, exchangeOrderId: vo-fw-4)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mdos watchers concurrentes sobre el mismo intent ajeno: ambos bloqueados, cero escrituras
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"IDCA_buy_12_8659","owner":"IDCA","case":"FOREIGN_INTENT","detail":"intent pertenece a otro motor","at":"2026-12-13T22:55:08.666Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mdos watchers concurrentes sobre el mismo intent ajeno: ambos bloqueados, cero escrituras
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"IDCA_buy_12_8659","owner":"IDCA","case":"FOREIGN_INTENT","detail":"intent pertenece a otro motor","at":"2026-12-13T22:55:08.712Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mdos watchers concurrentes sobre el mismo intent ajeno: ambos bloqueados, cero escrituras[33m 568[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_uuid_13_9227, exchangeOrderId: vo-fw-5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado
+[22m[39m[FillWatcher] Order fully filled for BTC/USD (no position)
+[FillWatcher] Stopped watcher for legacy_uuid_13_9227
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mwatcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado[33m 834[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_uuid_nointent_14_10061, exchangeOrderId: vo-fw-6)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legacy_uuid_nointent_14_10061
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mwatcher sin intent con posición legacy NULL (evidencia positiva — contrato best-effort): no bloqueado[33m 532[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent y SIN posición alguna (sin evidencia positiva): BLOQUEADO — corrección R2
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_uuid_nointent_nopos_15_10593, exchangeOrderId: vo-fw-6b)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mwatcher sin intent y SIN posición alguna (sin evidencia positiva): BLOQUEADO — corrección R2
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"legacy_uuid_nointent_nopos_15_10593","owner":null,"case":"NO_POSITIVE_EVIDENCE","detail":"sin intent ni posición: ausencia de evidencia no es autorización","at":"2026-12-13T22:55:10.598Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mwatcher sin intent y SIN posición alguna (sin evidencia positiva): BLOQUEADO — corrección R2[33m 314[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mfallo de lectura de propietario: BLOQUEADO fail-closed (no confundido con inexistencia)
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: cualquiera, exchangeOrderId: vo-fw-x)
+
+[90mstderr[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22m[2mfallo de lectura de propietario: BLOQUEADO fail-closed (no confundido con inexistencia)
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"cualquiera","owner":null,"case":"RESOLUTION_ERROR","detail":"simulated read failure","at":"2026-12-13T22:55:10.910Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_uuid_16_10911, exchangeOrderId: vo-fw-7)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Order fully filled for BTC/USD (no position)
+[FillWatcher] Stopped watcher for legacy_uuid_16_10911
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mGUARD B — FillWatcher fail-closed con owner ajeno[2m > [22mfallo de lectura de propietario: BLOQUEADO fail-closed (no confundido con inexistencia)[32m 3[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_uuid_16_10911, exchangeOrderId: vo-fw-7)
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Rehydrated 0.5 already applied for legacy_uuid_16_10911 from durable ledger
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Polling BTC/USD: 10 polls, 0.5/0.5 filled, 0s elapsed
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22m[2mConservadas sin inversión — dedup y namespaces[2m > [22m[2mreplay del mismo fill sobre intent legacy: no duplica trade
+[22m[39m[FillWatcher] Stopped watcher for legacy_uuid_16_10911
+
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mConservadas sin inversión — dedup y namespaces[2m > [22mreplay del mismo fill sobre intent legacy: no duplica trade[33m 1446[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1DynamicIsolation.test.ts[2m > [22mConservadas sin inversión — dedup y namespaces[2m > [22mnamespaces disjuntos por construcción — el invariante físico ahora es el guard[32m 4[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-b1r3-480-1797202513897 ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m
+creating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mselecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m100
+selecting default "shared_buffers" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mEurope/Paris
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mcreating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-b1r3^-480^-1797202513897^" -l logfile start
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m2026-12-13 23:55:27.303 CET [19512] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m2026-12-13 23:55:27.310 CET [19512] LOG:  listening on IPv6 address "::1", port 27080
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m2026-12-13 23:55:27.310 CET [19512] LOG:  listening on IPv4 address "127.0.0.1", port 27080
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m2026-12-13 23:55:27.475 CET [40408] LOG:  database system was shut down at 2026-12-13 23:55:17 CET
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts
+[22m[39m2026-12-13 23:55:27.492 CET [19512] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: leg_1_28366, exchangeOrderId: vo-correct)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.512Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.563Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.610Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.657Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.703Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.750Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.797Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.844Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_1_28366","fillOrderId":"vo-OTHER-WRONG","watchedOrderId":"vo-correct","reason":"getOrder devolvió orden con id distinto al solicitado","at":"2026-12-13T22:55:28.892Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras
+[22m[39m[FillWatcher] Stopped watcher for leg_1_28366
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22mR1a.1 getOrder devuelve orden con id DISTINTO al solicitado: rechazada, cero escrituras[33m 566[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: leg_2_28931, exchangeOrderId: vo-cc)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:28.938Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:28.986Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.034Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.081Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.128Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.175Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.222Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.269Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"leg_2_28931","fillOrderId":"vo-cc","watchedOrderId":"vo-cc","reason":"clientOrderId respuesta=otro-client-distinto conflictivo","at":"2026-12-13T22:55:29.316Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada
+[22m[39m[FillWatcher] Stopped watcher for leg_2_28931
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22mR1a.2 getOrder con clientOrderId en respuesta CONFLICTIVO: rechazada[33m 418[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: leg_3_29349, exchangeOrderId: vo-inconclusive)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (leg_3_29349)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m{"event":"TIMEOUT_VERIFICATION_INCONCLUSIVE","clientOrderId":"leg_3_29349","exchangeOrderId":"vo-inconclusive","pair":"BTC/USD","reason":"verificación ausente o ambigua — vigilancia y exposición preservadas, re-verificación programada","at":"2026-12-13T22:55:29.600Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m[FillWatcher] Polling BTC/USD: 10 polls, 0/0.5 filled, 0s elapsed
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (leg_3_29349)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m{"event":"TIMEOUT_VERIFICATION_INCONCLUSIVE","clientOrderId":"leg_3_29349","exchangeOrderId":"vo-inconclusive","pair":"BTC/USD","reason":"verificación ausente o ambigua — vigilancia y exposición preservadas, re-verificación programada","at":"2026-12-13T22:55:29.835Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados
+[22m[39m[FillWatcher] Stopped watcher for leg_3_29349
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22mR1a.3 timeout con verificación INCONCLUSA (getOrder null): NO marca failed, exposición/seguimiento preservados[33m 723[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: leg_4_30073, exchangeOrderId: vo-open)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[22m[39m[FillWatcher] Timeout reached for BTC/USD (leg_4_30073)
+[FillWatcher] Timeout with no fills detected - verifying order status from exchange
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[22m[39m[FillWatcher] Order vo-open status: OPEN, filledSize: 0
+[FillWatcher] Stopped watcher for leg_4_30073
+[FillWatcher] No fills received and verification did not find filled order - marking as FAILED
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado
+[22m[39m[storage] Marked position FAILED: leg_4_30073 - Timeout: No fills received after verification
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22mR1a.4 control: timeout con verificación POSITIVA de orden viva sin fills: failed legítimo conservado[33m 751[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: leg_5_30824, exchangeOrderId: vo-late)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22m[2mR1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for leg_5_30824
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1a — vía directa getOrder y timeout no eluden identidad[2m > [22mR1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)[33m 740[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legsell_6_31564, exchangeOrderId: vo-sell-1)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] Order fully filled for BTC/USD (no position)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m2026-12-13 23:55:31.590 CET [23000] ERROR:  relation "trade_fills" does not exist at character 140
+2026-12-13 23:55:31.590 CET [23000] STATEMENT:  select "id", "txid", "order_id", "exchange", "pair", "type", "price", "amount", "cost", "fee", "matched", "executed_at", "created_at" from "trade_fills" where "trade_fills"."txid" = $1 limit $2
+
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] FIFO lot-match failed for sell BTC/USD (no position): relation "trade_fills" does not exist
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m2026-12-13 23:55:31.747 CET [9348] ERROR:  relation "lot_matches" does not exist at character 156
+2026-12-13 23:55:31.747 CET [9348] STATEMENT:  select "id", "sell_fill_txid", "lot_id", "matched_qty", "buy_price", "sell_price", "buy_fee_allocated", "sell_fee_allocated", "pnl_net", "created_at" from "lot_matches" where "lot_matches"."sell_fill_txid" = $1 order by "lot_matches"."created_at"
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto
+[22m[39m[FillWatcher] Stopped watcher for legsell_6_31564
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22mR1b.1 batch mixto: venta propia 0.5@100 + ajena 0.5@99 mismo batch — precio exacto 100, fees exactos, callback exacto[33m 737[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legcum_7_32302, exchangeOrderId: vo-cum)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.3 @ 100 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.3 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.2 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legcum_7_32302
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22mR1b.2 acumulativo getOrder: filledSize crece 0.3→0.5 entre polls — delta correcto, sin doble cómputo[33m 801[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legrep_8_33103, exchangeOrderId: vo-rep)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.3 @ 100 (canonical total=0.3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22m[2mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez
+[22m[39m[FillWatcher] Stopped watcher for legrep_8_33103
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR1b — SELL jamás agrega fills rechazados; acumulativo sin doble cómputo[2m > [22mR1b.3 replay: mismo fill en polls consecutivos se procesa una sola vez[33m 519[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.1 intent legacy + posición AJENA mismo clientOrderId: bloqueado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legincoh_9_33622, exchangeOrderId: vo-coh1)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.1 intent legacy + posición AJENA mismo clientOrderId: bloqueado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"legincoh_9_33622","owner":null,"case":"FOREIGN_POSITION","detail":"posición con owner=IDCA","at":"2026-12-13T22:55:33.629Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR2 — coherencia completa intent/posición/propietario/orden[2m > [22mR2.1 intent legacy + posición AJENA mismo clientOrderId: bloqueado[33m 314[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.2 intent legacy cuyo exchange_order_id NO coincide con el vigilado: bloqueado por inconsistencia
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legmis_10_33936, exchangeOrderId: vo-watch)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.2 intent legacy cuyo exchange_order_id NO coincide con el vigilado: bloqueado por inconsistencia
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"legmis_10_33936","owner":null,"case":"IDENTIFIER_INCONSISTENCY","detail":"exchangeOrderId intent=vo-distinto-al-vigilado vigilado=vo-watch","at":"2026-12-13T22:55:33.939Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR2 — coherencia completa intent/posición/propietario/orden[2m > [22mR2.2 intent legacy cuyo exchange_order_id NO coincide con el vigilado: bloqueado por inconsistencia[33m 313[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.3 sin intent + posición legacy de par CONTRADICTORIO: bloqueado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legpairmis_11_34249, exchangeOrderId: vo-pairm)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.3 sin intent + posición legacy de par CONTRADICTORIO: bloqueado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"legpairmis_11_34249","owner":null,"case":"IDENTIFIER_INCONSISTENCY","detail":"par posición=ETH/USD vigilado=BTC/USD","at":"2026-12-13T22:55:34.254Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR2 — coherencia completa intent/posición/propietario/orden[2m > [22mR2.3 sin intent + posición legacy de par CONTRADICTORIO: bloqueado[33m 314[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legok_12_34563, exchangeOrderId: vo-coh-ok)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR2 — coherencia completa intent/posición/propietario/orden[2m > [22m[2mR2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legok_12_34563
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR2 — coherencia completa intent/posición/propietario/orden[2m > [22mR2.4 control: coherencia completa legacy (intent+posición+venue+par) procesa normalmente[33m 521[2mms[22m[39m
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22m[2mR3.1 link sobre trade ya vinculado a OTRO intent legacy: rechazado incluso entre legacy
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"linkTradeToLegacyIntent","key":"legB_14_35084","owner":null,"at":"2026-12-13T22:55:35.090Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22m[2mR3.2 link con par contradictorio trade/intent: rechazado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"linkTradeToLegacyIntent","key":"legpm_16_35093","owner":null,"at":"2026-12-13T22:55:35.097Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22m[2mR3.3 link con lado contradictorio trade/intent: rechazado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"linkTradeToLegacyIntent","key":"legsm_18_35098","owner":null,"at":"2026-12-13T22:55:35.102Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22m[2mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22m[2mR3.7 matchOrderIntentToTrade con trade ya vinculado a otro intent: también rechazado
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"matchOrderIntentToTrade","key":"legMB_28_35135","owner":null,"at":"2026-12-13T22:55:35.146Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.1 link sobre trade ya vinculado a OTRO intent legacy: rechazado incluso entre legacy[32m 9[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.2 link con par contradictorio trade/intent: rechazado[32m 6[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.3 link con lado contradictorio trade/intent: rechazado[32m 4[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.4 replay idempotente del MISMO vínculo: segunda invocación aplica sin error ni cambio[32m 12[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.5 multi-fill legítimo: un intent vincula SECUENCIALMENTE varios trades propios distintos[32m 13[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.6 control positivo legacy + reserva: vínculo válido bilateral completo[32m 7[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R3Residuals.test.ts[2m > [22mR3 — vinculación bilateral estricta, rollback real, multi-fill legítimo[2m > [22mR3.7 matchOrderIntentToTrade con trade ya vinculado a otro intent: también rechazado[32m 12[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-b1r2-39456-1797202536696 ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mselecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m100
+selecting default "shared_buffers" ...
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mEurope/Paris
+creating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-b1r2^-39456^-1797202536696^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m2026-12-13 23:55:48.941 CET [44064] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m2026-12-13 23:55:48.947 CET [44064] LOG:  listening on IPv6 address "::1", port 33056
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m2026-12-13 23:55:48.947 CET [44064] LOG:  listening on IPv4 address "127.0.0.1", port 33056
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m2026-12-13 23:55:49.026 CET [50036] LOG:  database system was shut down at 2026-12-13 23:55:40 CET
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts
+[22m[39m2026-12-13 23:55:49.035 CET [44064] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_r1_1_49773, exchangeOrderId: ord-propia-1)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:49.883Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:49.933Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:49.980Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.027Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.074Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.122Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.168Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.217Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.264Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Polling BTC/USD: 10 polls, 0/0.5 filled, 0s elapsed
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.311Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.358Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.407Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.453Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.500Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_1_49773","fillId":"fill-ajeno-idca-1","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-1","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-1","at":"2026-12-13T22:55:50.548Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo
+[22m[39m[FillWatcher] Stopped watcher for legacy_r1_1_49773
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22mR1.1 fallback devuelve fill con order_id DISTINTO (fill IDCA del mismo par/lado): el watcher legacy NO debe consumirlo[33m 829[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_r1_2_50601, exchangeOrderId: ord-propia-2)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.609Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.657Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.704Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.752Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.798Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.846Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.893Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.940Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:50.987Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Polling BTC/USD: 10 polls, 0/0.5 filled, 0s elapsed
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.034Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.081Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.129Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.177Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.224Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Found 1 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_2_50601","fillId":"fill-sin-orderid","fillOrderId":"","watchedOrderId":"ord-propia-2","reason":"fill sin order_id — identidad no demostrable","at":"2026-12-13T22:55:51.271Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher
+[22m[39m[FillWatcher] Stopped watcher for legacy_r1_2_50601
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22mR1.2 fallback devuelve fill SIN order_id: no se fabrica identidad con el exchangeOrderId del watcher[33m 720[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacy_r1_3_51321, exchangeOrderId: ord-propia-3)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez
+[22m[39m[FillWatcher] Found 2 fills for BTC/USD via getFills
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez
+[22m[39m{"event":"FILL_IDENTITY_REJECTED","clientOrderId":"legacy_r1_3_51321","fillId":"fill-ajeno-mezcla","fillOrderId":"ord-IDCA-ajena","watchedOrderId":"ord-propia-3","reason":"order_id ord-IDCA-ajena != vigilada ord-propia-3","at":"2026-12-13T22:55:51.326Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22m[2mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legacy_r1_3_51321
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR1 RED — identidad del fill: fallback sin prueba de orden[2m > [22mR1.3 control positivo: fill con order_id EXACTO de la orden propia sí se procesa, una sola vez[33m 928[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.1 posición SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: spotpos_r2_4_52250, exchangeOrderId: ord-spot-1)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.1 posición SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"spotpos_r2_4_52250","owner":null,"case":"FOREIGN_POSITION","detail":"posición con owner=SPOT_CANONICAL","at":"2026-12-13T22:55:52.258Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22mR2.1 posición SPOT_CANONICAL sin intent: el watcher no debe rehidratar, actualizar ni marcar nada[33m 720[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.2 posición con owner DESCONOCIDO sin intent: bloqueado igualmente
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: unkpos_r2_5_52970, exchangeOrderId: ord-unk-1)
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.2 posición con owner DESCONOCIDO sin intent: bloqueado igualmente
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"startFillWatcher","key":"unkpos_r2_5_52970","owner":null,"case":"FOREIGN_POSITION","detail":"posición con owner=FUTURE_ENGINE_X","at":"2026-12-13T22:55:52.975Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22mR2.2 posición con owner DESCONOCIDO sin intent: bloqueado igualmente[33m 407[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.3 posición legacy NULL legítima sin intent: evidencia positiva de propiedad — comportamiento preservado
+[22m[39m[FillWatcher] Starting watcher for BTC/USD (clientOrderId: legacypos_r2_6_53377, exchangeOrderId: ord-leg-1)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.3 posición legacy NULL legítima sin intent: evidencia positiva de propiedad — comportamiento preservado
+[22m[39m[FillWatcher] Found fill via getOrder: 0.5 @ 100
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.3 posición legacy NULL legítima sin intent: evidencia positiva de propiedad — comportamiento preservado
+[22m[39m[FillWatcher] New fill for BTC/USD: +0.5 @ 100 (canonical total=0.5)
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.3 posición legacy NULL legítima sin intent: evidencia positiva de propiedad — comportamiento preservado
+[22m[39m[FillWatcher] Position fully filled for BTC/USD
+[FillWatcher] Stopped watcher for legacypos_r2_6_53377
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22mR2.3 posición legacy NULL legítima sin intent: evidencia positiva de propiedad — comportamiento preservado[33m 827[2mms[22m[39m
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.4 updatePositionWithFill directo sobre posición ajena: escritura SQL bloqueada
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"updatePositionWithFill","key":"spotpos_r2direct_7_54204","owner":"SPOT_CANONICAL","at":"2026-12-13T22:55:54.218Z"}
+
+[90mstdout[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22m[2mR2.5 markPositionFailed directo sobre posición ajena: escritura SQL bloqueada
+[22m[39m[storage] markPositionFailed skipped (not PENDING_FILL or not found): idcapos_r2direct_8_54223
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR3 RED — vinculación bilateral incompleta[2m > [22m[2mR3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"matchOrderIntentToTrade","key":"legacy_r3_9_54231","owner":null,"at":"2026-12-13T22:55:54.237Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR3 RED — vinculación bilateral incompleta[2m > [22m[2mR3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"matchOrderIntentToTrade","key":"legacy_r3_10_54239","owner":null,"at":"2026-12-13T22:55:54.246Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR3 RED — vinculación bilateral incompleta[2m > [22m[2mR3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"markTradeAsExecutedByBot","key":4,"owner":null,"at":"2026-12-13T22:55:54.251Z"}
+
+[90mstderr[2m | server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22m[2mR3 RED — vinculación bilateral incompleta[2m > [22m[2mR3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye
+[22m[39m{"event":"OWNER_GUARD_SKIP","method":"markTradeAsExecutedByBot","key":5,"owner":null,"at":"2026-12-13T22:55:54.260Z"}
+
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22mR2.4 updatePositionWithFill directo sobre posición ajena: escritura SQL bloqueada[32m 19[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR2 RED — posición ajena sin intent / sin prueba positiva[2m > [22mR2.5 markPositionFailed directo sobre posición ajena: escritura SQL bloqueada[32m 8[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR3 RED — vinculación bilateral incompleta[2m > [22mR3.1 matchOrderIntentToTrade con trade INEXISTENTE: no debe aplicar[32m 8[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR3 RED — vinculación bilateral incompleta[2m > [22mR3.2 matchOrderIntentToTrade con trade AJENO (engine_owner IDCA): no debe aplicar[32m 8[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR3 RED — vinculación bilateral incompleta[2m > [22mR3.3 markTradeAsExecutedByBot con intent INEXISTENTE: no debe aplicar[32m 5[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR3 RED — vinculación bilateral incompleta[2m > [22mR3.4 markTradeAsExecutedByBot sobre trade ya vinculado a intent ajeno: no reatribuye[32m 9[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR3 RED — vinculación bilateral incompleta[2m > [22mR3.5 control positivo: vínculo bilateral legacy válido sí aplica; replay idempotente[32m 24[2mms[22m[39m
+ [32m✓[39m server/services/__tests__/integrationB1R2IdentityAttribution.test.ts[2m > [22mR4 — inventario GRID real no vacío[2m > [22mlos directorios GRID reales existen, no están vacíos y ninguno escribe order_intents[33m 304[2mms[22m[39m
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-invc3-26288-1797202557779 ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+selecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m100
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mselecting default "shared_buffers" ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m128MB
+selecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mEurope/Paris
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mcreating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m
+running bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-invc3^-26288^-1797202557779^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:56:13.604 CET [32252] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:56:13.608 CET [32252] LOG:  listening on IPv6 address "::1", port 32439
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:56:13.608 CET [32252] LOG:  listening on IPv4 address "127.0.0.1", port 32439
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:56:13.707 CET [38016] LOG:  database system was shut down at 2026-12-13 23:56:05 CET
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:56:13.717 CET [32252] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22m[2mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22m[2mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial
+[22m[39m2026-12-13 23:56:14.563 CET [14536] ERROR:  null value in column "amount" of relation "trades" violates not-null constraint
+2026-12-13 23:56:14.563 CET [14536] DETAIL:  Failing row contains (1, T_invc3r_1_74472, revolutx, engine, t, null, BTC/USD, buy, 100.00000000, null, filled, null, null, null, null, 2026-12-13 23:56:14.485, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).
+2026-12-13 23:56:14.563 CET [14536] STATEMENT:  
+	          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, 'engine', true, 'filled', $8, $9, $10, $11, $12)
+	          ON CONFLICT (exchange, pair, trade_id) DO NOTHING
+	          RETURNING id
+	        
+
+
+ [32m✓[39m server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial[32m 129[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m68 passed[39m[22m[90m (68)[39m
+[2m   Start at [22m 23:54:20
+[2m   Duration [22m 115.55s[2m (transform 1.98s, setup 62ms, import 4.33s, tests 109.09s, environment 1ms)[22m
+

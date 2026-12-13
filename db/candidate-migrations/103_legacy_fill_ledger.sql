@@ -9,7 +9,8 @@
 --  * Fills atómicos: una fila por fill_id real del venue — UNIQUE rechaza replay.
 --  * Representaciones acumulativas (getOrder reporta TOTALES): una fila cursor
 --    '__cumulative__' por orden con high-water mark; el delta aplicable se calcula
---    contra lo persistido, jamás contra memoria del proceso.
+--    contra lo persistido, jamás contra memoria del proceso. delta_seq es el
+--    ordinal durable de deltas — materializa trades por delta exactamente-una-vez.
 --  * fee NULL permitido con fee_quality explícita — prohibido fabricar fees.
 -- Aditiva pura: no altera tablas ni datos existentes. Rollback: DROP TABLE.
 
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS legacy_fill_ledger (
   fee_quote         NUMERIC(18,8),
   fee_quality       TEXT NOT NULL DEFAULT 'unknown',
   cumulative_total  NUMERIC(18,8),
+  delta_seq         INTEGER NOT NULL DEFAULT 0,
   position_id       INTEGER,
   trade_id          INTEGER,
   intent_id         INTEGER,

@@ -103,8 +103,14 @@ async function posRow(clientOrderId: string) {
   const r = await sqlText(`SELECT total_amount_base,total_cost_quote,fill_count,status,last_fill_id FROM open_positions WHERE client_order_id='${clientOrderId}'`);
   return r.rows[0];
 }
+// SUPERSEDED — evidencia diagnóstica del baseline (FASE 1, comment-7601096888).
+// Estos tests ejercitan updatePositionWithFill — método legacy NO atómico que tras
+// B1-CIERRE ya no tiene callers de producción (FillWatcher enruta todo por
+// applyFillToLegacyOrder). Los mismos invariantes quedan verificados dinámicamente
+// contra el contrato corregido en integrationB1CierreInvariantes.test.ts (14/14)
+// e invC3AtomicityRepro.test.ts. Se conservan como evidencia histórica del diagnóstico.
 
-describe("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
+describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
   it("INV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición", async () => {
     const coid = uid("invc1");
     await seedPosition(coid, { venueOrderId: `V_${coid}` });

@@ -1,0 +1,13 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+Sourcemap for "C:/Users/JSLUI/nexa-integration-trial/node_modules/node-cron/dist/esm/node-cron.js" points to missing source files
+fatal: path 'db/migrations/086_spot_canonical_fields.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/087_spot_order_intents_provenance.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/088_spot_forward_twin.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/089_spot_ai_forward_twin.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/090_spot_ai_forward_training_trades.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/093_grid_v31_adaptive_trailing.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/094_grid_protective_taker_fallback.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/095_nexa_auth_v2.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/096_nexa_idempotency.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+fatal: path 'db/migrations/098_idca_cycle_trace.sql' exists on disk, but not in 'a5ddbce188c4bdbc15f5b2880c4932d3847f3290'
+JSON report written to C:/Users/JSLUI/nexa-trial-state/general-b1cierre.json

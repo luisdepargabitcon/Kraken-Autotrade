@@ -1,0 +1,79 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.17 [39m[90mC:/Users/JSLUI/nexa-integration-trial[39m
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+ [32m✓[39m server/services/institutionalDca/__tests__/idcaP0AccountingWriters.test.ts [2m([22m[2m32 tests[22m[2m)[22m[33m 56393[2mms[22m[39m
+     [33m[2m✓[22m[39m varias compras, parciales acumulativos, ventas parciales y cierre terminal coinciden siempre con la reconstrucción canónica [33m 2441[2mms[22m[39m
+     [33m[2m✓[22m[39m fee tardío en quote, rebate, duplicados y fee en base: aplicados exactamente una vez [33m 1637[2mms[22m[39m
+     [33m[2m✓[22m[39m signos inválidos, cero y evidencia sin id se rechazan sin escribir [33m 1382[2mms[22m[39m
+     [33m[2m✓[22m[39m fee en activo sin conversión verificada queda pendiente: no se inventa tipo de cambio y el ciclo queda incierto [33m 1627[2mms[22m[39m
+     [33m[2m✓[22m[39m evento fuera de orden: el fee llega antes que su orden, queda pendiente y se aplica una sola vez al reprocesar [33m 2117[2mms[22m[39m
+     [33m[2m✓[22m[39m ciclo no derivable de sus órdenes (importado/legacy): el ajuste no se aplica a ciegas [33m 2190[2mms[22m[39m
+     [33m[2m✓[22m[39m revisión de fee de COMPRA observada por la reconciliación atómica: ledger durable, replay sin doble aplicación [33m 2220[2mms[22m[39m
+     [33m[2m✓[22m[39m revisión de fee de VENTA ya aplicada (incluso con ciclo cerrado) corrige el PnL realizado una sola vez [33m 2049[2mms[22m[39m
+     [33m[2m✓[22m[39m sin la tabla del ledger (migración candidata no aplicada) la revisión de fee falla cerrada y no altera nada [33m 1925[2mms[22m[39m
+     [33m[2m✓[22m[39m recupera con evidencia real como nueva orden vinculada, conserva la fantasma y es idempotente [33m 2042[2mms[22m[39m
+     [33m[2m✓[22m[39m no confirma posiciones sin evidencia suficiente ni fuera de alcance; rollback completo [33m 2090[2mms[22m[39m
+     [33m[2m✓[22m[39m exige revisión, coherencia cantidad/capital/coste y audita antes/después [33m 2091[2mms[22m[39m
+     [33m[2m✓[22m[39m rechaza editar contabilidad si hay fills contabilizados, intents en vuelo, ciclo cerrado o no importado [33m 2093[2mms[22m[39m
+     [33m[2m✓[22m[39m updateCycle genérico no puede escribir campos contables sin declararse escritor contable [33m 2255[2mms[22m[39m
+     [33m[2m✓[22m[39m la reconstrucción con evidencia incierta marca el ciclo y no lo declara reconciliado [33m 2080[2mms[22m[39m
+     [33m[2m✓[22m[39m órdenes de otro par o modo dentro del ciclo bloquean la reconstrucción con rollback (sin contaminación REAL/SHADOW ni de pares) [33m 2061[2mms[22m[39m
+     [33m[2m✓[22m[39m fallo intermedio de transacción: el ajuste, la orden y el ciclo se revierten juntos [33m 2043[2mms[22m[39m
+     [33m[2m✓[22m[39m la misma evidencia de venue no puede recuperarse en dos ciclos distintos [33m 2086[2mms[22m[39m
+     [33m[2m✓[22m[39m REPRO: motor contabiliza vía escritura unificada, reconciliador posterior NO debe duplicar ni lanzar spam [33m 1950[2mms[22m[39m
+     [33m[2m✓[22m[39m adopción verificada: misma cantidad con PRECIO diferente NO se adopta — evidencia contradictoria falla cerrado [33m 2036[2mms[22m[39m
+     [33m[2m✓[22m[39m adopción verificada: misma cantidad bruta con NETO/comisiones diferentes NO se adopta [33m 1952[2mms[22m[39m
+     [33m[2m✓[22m[39m adopción verificada: fila de cobertura con lado incorrecto NO se adopta [33m 1919[2mms[22m[39m
+     [33m[2m✓[22m[39m adopción verificada: cobertura coherente en cantidad, precio, neto y lado SÍ se adopta (control) [33m 1933[2mms[22m[39m
+     [33m[2m✓[22m[39m fill1 del motor + fill2 del reconciliador: residual exacto aplicado una sola vez, sin reconciliación manual [33m 2066[2mms[22m[39m
+     [33m[2m✓[22m[39m fila externa SIN procedencia durable: fallo cerrado, nada se aplica [33m 1975[2mms[22m[39m
+     [33m[2m✓[22m[39m cobertura externa contradictoria (excede el acumulado venue): fallo cerrado [33m 2072[2mms[22m[39m
+     [33m[2m✓[22m[39m un fill ya contabilizado por otro writer no puede reclamarse de nuevo — ni en el mismo ciclo ni en otro [33m 1933[2mms[22m[39m
+     [33m[2m✓[22m[39m phantom recovery: mismo fill con diferente exchangeOrderId es rechazado (apartado 6 explícito) [33m 2100[2mms[22m[39m
+Sourcemap for "C:/Users/JSLUI/nexa-integration-trial/node_modules/node-cron/dist/esm/node-cron.js" points to missing source files
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts
+[22m[39m[NonceManager] Initialized — padding=10000ms, initialNonce=1797203236408000 (2026-12-13T23:07:16.408Z)
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA_RECONCILE] [VOID] Voiding order #4 (cycle #1 BTC/USD) — test_phantom
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] backup rows selected count=2
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] backup created
+[IDCA][DUP_FINAL_SELL_CLEANUP] deleting duplicate order ids count=2
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] deleted duplicate orders count=2
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] cycle recalculated qty=0.70000000 cost=70.07
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] completed cycleId=1
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA_RECONCILE] [VOID_SKIP] Order 4 already phantom_voided — idempotent skip
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts[2m > [22m[2mrecorrido contable canónico: compra acumulada, venta parcial, arranque, cleanup, venta terminal y replay[2m > [22m[2mmantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso
+[22m[39m[IDCA][DUP_FINAL_SELL_CLEANUP] backup rows selected count=0
+[IDCA][DUP_FINAL_SELL_CLEANUP] aborted reason=backup_count_mismatch expected=2 actual=0
+
+ [32m✓[39m server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2112[2mms[22m[39m
+     [33m[2m✓[22m[39m mantiene inventario, capital, coste, precio medio, PnL, comisiones y número de órdenes en cada paso [33m 2111[2mms[22m[39m
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaP0S5Http.test.ts[2m > [22m[2mTANGO S5 actual GET consumers[2m > [22m[2mclean persisted flag cannot hide structural/monetary uncertainty in list and detail
+[22m[39m[IDCA] Routes registered under /api/institutional-dca/*
+
+[90mstdout[2m | server/services/institutionalDca/__tests__/idcaP0S5Http.test.ts[2m > [22m[2mTANGO S5 actual GET consumers[2m > [22m[2mclean persisted flag cannot hide structural/monetary uncertainty in list and detail
+[22m[39m[IDCA_FEES] Auto-injected default executionFeesJson: exchange=revolut_x maker=0% taker=0.09% source=default
+
+ [32m✓[39m server/services/institutionalDca/__tests__/idcaP0S5Http.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 2179[2mms[22m[39m
+     [33m[2m✓[22m[39m clean persisted flag cannot hide structural/monetary uncertainty in list and detail [33m 2178[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m34 passed[39m[22m[90m (34)[39m
+[2m   Start at [22m 00:06:05
+[2m   Duration [22m 67.00s[2m (transform 2.33s, setup 53ms, import 4.74s, tests 60.68s, environment 0ms)[22m
+
