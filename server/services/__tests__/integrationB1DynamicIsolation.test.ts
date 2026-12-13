@@ -77,6 +77,9 @@ beforeAll(async () => {
   await applyIdcaSchema(sqlText, CANDIDATE_MIGRATIONS_ALL);
   const fs012 = await import("fs");
   await sqlText(fs012.readFileSync("db/migrations/012_order_intents_hybrid_guard.sql", "utf-8"));
+  // B1-CIERRE: la migración candidata 103 forma parte del esquema real bajo prueba —
+  // el harness la aplica físicamente igual que el resto de la cadena.
+  await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
 
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
@@ -86,6 +89,9 @@ beforeAll(async () => {
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
     await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
   }
+  // Fidelidad física migración 005: dedup real de trades — el ON CONFLICT del camino
+  // atómico exige la constraint como en producción.
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_exchange_pair_trade_id_uq ON trades (exchange, pair, trade_id)`).catch(() => {});
   // Fidelidad física real (migración 005): dedup por constraint, no por memoria
   await sqlText(`ALTER TABLE trades ADD CONSTRAINT trades_exchange_pair_trade_id_key UNIQUE (exchange, pair, trade_id)`).catch((e: any) => {
     if (!String(e?.message).includes('already exists')) throw e;
@@ -318,7 +324,7 @@ describe("GUARD B — FillWatcher fail-closed con owner ajeno", () => {
   it("watcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado", async () => {
     const id = cid("legacy_uuid");
     await seedIntent(id, null);
-    fakeVenue.state.orders["vo-fw-5"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    fakeVenue.state.orders["vo-fw-5"] = { id: "vo-fw-5", status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
     await startFillWatcher({
       clientOrderId: id, exchangeOrderId: "vo-fw-5", exchange: "revolutx",
@@ -390,7 +396,7 @@ describe("Conservadas sin inversión — dedup y namespaces", () => {
   it("replay del mismo fill sobre intent legacy: no duplica trade", async () => {
     const id = cid("legacy_uuid");
     await seedIntent(id, null);
-    fakeVenue.state.orders["vo-fw-7"] = { status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
+    fakeVenue.state.orders["vo-fw-7"] = { id: "vo-fw-7", status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     const run = async () => {
       await startFillWatcher({ clientOrderId: id, exchangeOrderId: "vo-fw-7", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000 });
       await new Promise(r => setTimeout(r, 700));

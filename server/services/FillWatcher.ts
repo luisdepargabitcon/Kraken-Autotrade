@@ -33,6 +33,10 @@ async function tryRecalculatePnlForPairExchange(params: { pair: string; exchange
       const ex = ((t?.exchange ?? 'kraken') as string).toLowerCase();
       if (ex !== exchange) return false;
       if (String(t?.pair ?? '') !== pair) return false;
+      // I8 (B1-CIERRE): el recálculo FIFO del camino LEGACY solo considera trades
+      // de propiedad legacy — jamás mezcla fills de IDCA/SPOT/GRID aunque compartan par.
+      const tOwner = (t as any)?.engineOwner ?? null;
+      if (tOwner !== null && tOwner !== 'LEGACY_NORMAL') return false;
       if (String(t?.status ?? 'filled').toLowerCase() !== 'filled') return false;
       const ts = new Date(t.executedAt ?? t.createdAt);
       return ts.getTime() >= since.getTime();
@@ -288,8 +292,25 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
     return;
   }
 
-  const startTime = Date.now();
+  const startTimeInit = Date.now();
+  // T2/T4 (B1-CIERRE): el timeout INCONCLUSO no detiene la vigilancia — se reinicia
+  // la ventana (re-vigilancia) y la exposición/posición jamás se liberan en incertidumbre.
+  let startTime = startTimeInit;
+  // I7 (B1-CIERRE): los acumuladores se rehidratan desde el ledger durable en DB —
+  // tras reinicio NO arrancan en cero. El ledger es la única fuente canónica.
   let totalFilledAmount = 0;
+  try {
+    const rehydrated = await storage.getLegacyOrderFillAggregate(clientOrderId);
+    totalFilledAmount = rehydrated.totalAmount;
+    if (totalFilledAmount > 0) {
+      console.log(`[FillWatcher] Rehydrated ${totalFilledAmount} already applied for ${clientOrderId} from durable ledger`);
+    }
+  } catch (rehErr: any) {
+    console.warn(`[FillWatcher] ledger rehydration note for ${clientOrderId}: ${rehErr?.message ?? rehErr}`);
+  }
+  // I5: mutex local de reentrada — un poll largo jamás solapa con el siguiente.
+  // La garantía dura es el lock/unicidad en DB; esto evita el solape por construcción local.
+  let pollInFlight = false;
   // R1b: acumulador CANÓNICO de fills propios realmente aplicados — toda
   // agregación de venta (precio/fees/PnL/callbacks) se calcula exclusivamente
   // sobre este conjunto, jamás sobre el batch crudo del venue.
@@ -299,12 +320,16 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
   const cumulativeSeen = new Map<string, number>();
   // Agregación canónica de venta: numerador y denominador sobre los MISMOS
   // fills propios aplicados (todos los polls), nunca sobre el batch crudo.
-  const ownSellAgg = () => {
-    const sellFills = ownFills.filter(f => f.side === 'sell');
-    const amt = sellFills.reduce((acc, f) => acc + f.amount, 0);
-    const quote = sellFills.reduce((acc, f) => acc + f.price * f.amount, 0);
-    const fees = sellFills.reduce((acc, f) => acc + (f.fee || 0), 0);
-    return { amt, avg: amt > 0 ? quote / amt : 0, fees };
+  // B1-CIERRE: la agregación de venta se calcula desde el LEDGER DURABLE — numerador
+  // y denominador sobre el conjunto canónico persistido de fills propios aplicados,
+  // correcto incluso tras reinicio (no depende de la memoria del watcher actual).
+  const sellAggFromLedger = async () => {
+    const a = await storage.getLegacyOrderFillAggregate(clientOrderId);
+    return {
+      amt: a.totalAmount,
+      avg: a.totalAmount > 0 ? a.totalCost / a.totalAmount : 0,
+      fees: a.totalFee ?? 0,
+    };
   };
   let pollCount = 0;
   let pnlReconciled = false;
@@ -415,14 +440,26 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
 
   // Polling function
   const pollForFills = async () => {
+    if (pollInFlight) {
+      return; // I5: poll solapado descartado — la aplicación es serial por construcción
+    }
+    pollInFlight = true;
+    try {
+      await pollForFillsInner();
+    } finally {
+      pollInFlight = false;
+    }
+  };
+
+  const pollForFillsInner = async () => {
     pollCount++;
     const elapsed = Date.now() - startTime;
 
     // Check timeout
     if (elapsed > timeoutMs) {
       console.log(`[FillWatcher] Timeout reached for ${pair} (${clientOrderId})`);
-      stopFillWatcher(clientOrderId);
-      
+      // T4 (B1-CIERRE): stopFillWatcher solo tras la decisión terminal — nunca antes
+      // de verificar. La incertidumbre conserva la vigilancia.
       // CRITICAL FIX: Before marking as FAILED, verify actual order status from exchange
       // The order may have been filled but fills not yet visible in API
       if (totalFilledAmount === 0 && exchangeOrderId) {
@@ -438,12 +475,13 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
             if (order) {
               if (order.id && typeof order.id === 'string' && order.id !== exchangeOrderId) {
                 console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id, watchedOrderId: exchangeOrderId, reason: 'timeout verify: orden con id distinto', at: new Date().toISOString() }));
-                onTimeout?.(clientOrderId);
+                // T2: evidencia contradictoria no es certeza positiva de no-ejecución — re-vigilancia.
+                startTime = Date.now();
                 return;
               }
               if (clientOrderId && order.clientOrderId && order.clientOrderId !== clientOrderId) {
                 console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id ?? null, watchedOrderId: exchangeOrderId, reason: 'timeout verify: clientOrderId conflictivo', at: new Date().toISOString() }));
-                onTimeout?.(clientOrderId);
+                startTime = Date.now();
                 return;
               }
             }
@@ -478,7 +516,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                     price,
                     amount: order.filledSize,
                     cost: price * order.filledSize,
-                    fee: 0,
+                    fee: undefined, // I10: fee desconocida en evidencia agregada — no fabricar
                     executedAt: order.createdAt || new Date(),
                   };
                   // R1a: el syntheticFill atraviesa la MISMA validación de identidad
@@ -486,53 +524,45 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                   const lateIdentity = validateFillIdentity(syntheticFill, { exchangeOrderId, clientOrderId, pair, side: orderIntentSide });
                   if (!lateIdentity.ok) {
                     console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: syntheticFill.fillId, watchedOrderId: exchangeOrderId ?? null, reason: `syntheticFill: ${lateIdentity.reason}`, at: new Date().toISOString() }));
-                    onTimeout?.(clientOrderId);
+                    startTime = Date.now();
                     return;
                   }
                   
-                  // Always persist trade for late fill (even if there is no pending position, e.g. SELL pendingFill)
-                  let persistedTradeId: number | undefined;
-                  try {
-                    const latePnl = syntheticFill.side === 'sell' ? calcSellPnl(syntheticFill.price, syntheticFill.amount) : null;
-                    const { trade } = await storage.insertTradeIgnoreDuplicate({
+                  // B1-CIERRE: el late-fill atraviesa la MISMA aplicación atómica
+                  // exactly-once que cualquier fill — ledger + posición + trade +
+                  // vínculo en UNA transacción; el replay queda absorbido en DB.
+                  const lateSide: 'buy' | 'sell' = (syntheticFill.side ?? '').toLowerCase() === 'sell' ? 'sell' : 'buy';
+                  const latePnl = lateSide === 'sell' ? calcSellPnl(syntheticFill.price, syntheticFill.amount) : null;
+                  const lateApply = await storage.applyFillToLegacyOrder({
+                    clientOrderId,
+                    venueOrderId: exchangeOrderId,
+                    exchange,
+                    pair,
+                    side: lateSide,
+                    fillKind: 'atomic',
+                    fillId: syntheticFill.fillId,
+                    reportedAmount: syntheticFill.amount,
+                    price: syntheticFill.price,
+                    fee: null, // la evidencia agregada del venue no incluye fee — unknown, no fabricada
+                    feeQuality: 'unknown',
+                    executedAt: syntheticFill.executedAt,
+                    expectedAmount,
+                    trade: {
                       tradeId: syntheticFill.fillId,
-                      exchange,
-                      pair,
-                      type: syntheticFill.side === 'sell' ? 'sell' : 'buy',
+                      type: lateSide,
                       price: syntheticFill.price.toString(),
                       amount: syntheticFill.amount.toString(),
                       executedAt: syntheticFill.executedAt,
-                      origin: 'engine',
-                      executedByBot: true,
-                      status: 'filled',
                       orderIntentId: orderIntent?.id,
                       ...(latePnl ? { entryPrice: latePnl.entryPrice, realizedPnlUsd: latePnl.pnlUsd, realizedPnlPct: latePnl.pnlPct } : {}),
-                    } as any);
-                    persistedTradeId = trade?.id;
-                  } catch {
-                    // best-effort
+                    },
+                  });
+                  if (lateApply.outcome === 'already_applied' || lateApply.outcome === 'no_delta') {
+                    console.log(`[FillWatcher] Late fill already applied (durable dedup) for ${pair} — no duplicate effect`);
+                    stopFillWatcher(clientOrderId);
+                    return;
                   }
-
-                  if (orderIntent && persistedTradeId) {
-                    try {
-                      const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, persistedTradeId);
-                      if (!linkRes.applied) {
-                        console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
-                      }
-                    } catch {
-                      // best-effort
-                    }
-                  }
-
-                  // Process the fill (only if a pending position exists)
-                  const updatedPosition = hasPosition
-                    ? await storage.updatePositionWithFill(clientOrderId, {
-                        fillId: syntheticFill.fillId,
-                        price: syntheticFill.price,
-                        amount: syntheticFill.amount,
-                        executedAt: syntheticFill.executedAt,
-                      })
-                    : undefined;
+                  const updatedPosition = lateApply.position;
                   
                   if (updatedPosition) {
                     await botLogger.info('ORDER_FILLED_LATE',
@@ -547,6 +577,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                     onPositionOpen?.(updatedPosition);
 
                     console.log(`[FillWatcher] Successfully processed late fill for ${pair}`);
+                    stopFillWatcher(clientOrderId);
                     return; // Success - don't mark as failed
                   }
 
@@ -566,6 +597,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
                       console.warn(`[FillWatcher] P&L reconcile note for ${pair}: ${e?.message ?? String(e)}`);
                     }
                   }
+                  stopFillWatcher(clientOrderId);
                   return; // Success - don't mark as failed
                 }
               }
@@ -581,14 +613,18 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
         // excepción de lectura o estado desconocido = INCONCLUSO: la exposición y
         // el seguimiento se preservan — la incertidumbre nunca se convierte en fallo.
         if (verificationInconclusive || !positiveNotFilledEvidence) {
-          console.warn(JSON.stringify({ event: 'TIMEOUT_VERIFICATION_INCONCLUSIVE', clientOrderId, exchangeOrderId: exchangeOrderId ?? null, pair, reason: 'verificación ausente o ambigua — posición/intent preservados sin mutación destructiva', at: new Date().toISOString() }));
+          // T2/T3 (B1-CIERRE): la incertidumbre NO libera exposición NI abandona el
+          // seguimiento NI notifica timeout terminal. Re-vigilancia: reinicia la
+          // ventana y continúa el polling — la posición es capital vivo.
+          console.warn(JSON.stringify({ event: 'TIMEOUT_VERIFICATION_INCONCLUSIVE', clientOrderId, exchangeOrderId: exchangeOrderId ?? null, pair, reason: 'verificación ausente o ambigua — vigilancia y exposición preservadas, re-verificación programada', at: new Date().toISOString() }));
           await botLogger.warn('FILL_WATCHER_TIMEOUT',
-            `FillWatcher timeout (inconclusive verification, state preserved): ${pair}`, { clientOrderId });
-          onTimeout?.(clientOrderId);
+            `FillWatcher timeout (inconclusive verification, state preserved, re-watching): ${pair}`, { clientOrderId });
+          startTime = Date.now();
           return;
         }
 
         // Only mark as FAILED if verification confirms no fills
+        stopFillWatcher(clientOrderId); // T4: parada tras certeza POSITIVA terminal
         console.log(`[FillWatcher] No fills received and verification did not find filled order - marking as FAILED`);
         if (orderIntentSide === 'sell') {
           await storage.updateOrderIntentStatus(clientOrderId, 'failed', exchangeOrderId);
@@ -599,6 +635,14 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           `FillWatcher timeout: No fills for ${pair}`, { clientOrderId });
       }
       
+      // T2/T3 (B1-CIERRE): solo la verificación con certeza positiva llega aquí como
+      // terminal. Fills parciales (ejecución en curso) o ausencia de exchangeOrderId
+      // (verificación imposible) son INCONCLUSOS: re-vigilancia sin liberar exposición.
+      if (totalFilledAmount > 0 || !exchangeOrderId) {
+        console.warn(JSON.stringify({ event: 'TIMEOUT_VERIFICATION_INCONCLUSIVE', clientOrderId, exchangeOrderId: exchangeOrderId ?? null, pair, reason: totalFilledAmount > 0 ? 'fills parciales — ejecución en curso, capital vivo' : 'sin exchangeOrderId — verificación imposible', at: new Date().toISOString() }));
+        startTime = Date.now();
+        return;
+      }
       onTimeout?.(clientOrderId);
       return;
     }
@@ -609,112 +653,96 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
       
       // Process new fills
       for (const rawFill of fills) {
-        let fill = rawFill;
-        const baseFillKey = `${exchange}:${rawFill.fillId}`;
-        // R1b: fills acumulativos (getOrder) — la cantidad aplicable es el DELTA
-        // respecto al total ya aplicado; el fillId derivado es determinista del
-        // estado acumulado, de modo que un replay produce el mismo id y dedup físico.
-        if ((rawFill as any).cumulative) {
-          const prevCum = cumulativeSeen.get(baseFillKey) ?? 0;
-          const delta = rawFill.amount - prevCum;
-          if (delta <= 1e-12) {
-            continue;
-          }
-          fill = { ...rawFill, amount: delta, cost: rawFill.price * delta, fillId: `${rawFill.fillId}-cum${rawFill.amount}` };
-        } else if (processedFills.has(baseFillKey)) {
-          continue;
-        }
-        const fillKey = `${exchange}:${fill.fillId}`;
-        if (!(rawFill as any).cumulative && processedFills.has(fillKey)) {
-          continue;
-        }
-
-        // R1 — identidad inequívoca antes de deduplicar/procesar/escribir:
-        // jamás consumir un fill cuya orden no sea exactamente la vigilada.
-        const identity = validateFillIdentity(fill, { exchangeOrderId, clientOrderId, pair, side: orderIntentSide });
+        // I1 — identidad inequívoca antes de cualquier efecto (dedup/escritura/callbacks).
+        const identity = validateFillIdentity(rawFill, { exchangeOrderId, clientOrderId, pair, side: orderIntentSide });
         if (!identity.ok) {
-          console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: fill.fillId, fillOrderId: fill.orderId ?? null, watchedOrderId: exchangeOrderId ?? null, reason: identity.reason, at: new Date().toISOString() }));
+          console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: rawFill.fillId, fillOrderId: rawFill.orderId ?? null, watchedOrderId: exchangeOrderId ?? null, reason: identity.reason, at: new Date().toISOString() }));
           continue;
         }
 
         // Guard: ignore invalid fills (prevents +0 @ $0 and corrupting aggregates)
-        if (!Number.isFinite(fill.price) || fill.price <= 0 || !Number.isFinite(fill.amount) || fill.amount <= 0) {
-          console.warn(`[FillWatcher] Ignoring invalid fill for ${pair}: amount=${fill.amount}, price=${fill.price}, fillId=${fill.fillId}`);
+        if (!Number.isFinite(rawFill.price) || rawFill.price <= 0 || !Number.isFinite(rawFill.amount) || rawFill.amount <= 0) {
+          console.warn(`[FillWatcher] Ignoring invalid fill for ${pair}: amount=${rawFill.amount}, price=${rawFill.price}, fillId=${rawFill.fillId}`);
           continue;
         }
 
-        console.log(`[FillWatcher] New fill for ${pair}: ${fill.amount} @ ${fill.price}`);
+        // B1-CIERRE — aplicación atómica exactly-once en UNA transacción DB
+        // (ledger + posición + trade + vínculo bilateral + acumulación de intent).
+        // El delta de representaciones acumulativas se calcula contra el cursor
+        // PERSISTIDO, jamás contra memoria; el replay queda absorbido por la
+        // unicidad física aunque el proceso se reinicie entre medias (I2/I3/I4/I7).
+        // I10: un fill sin lado determinable jamás se consume — no se fabrica dirección.
+        const sideEvidence = (orderIntentSide ?? rawFill.side ?? '').toLowerCase();
+        if (sideEvidence !== 'buy' && sideEvidence !== 'sell') {
+          console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillId: rawFill.fillId, watchedOrderId: exchangeOrderId ?? null, reason: 'lado indeterminable — prohibido fabricar dirección', at: new Date().toISOString() }));
+          continue;
+        }
+        const fillKind: 'atomic' | 'cumulative' = (rawFill as any).cumulative ? 'cumulative' : 'atomic';
+        const fillSide: 'buy' | 'sell' = sideEvidence === 'sell' ? 'sell' : 'buy';
+        const feeExact = typeof rawFill.fee === 'number' && Number.isFinite(rawFill.fee) && rawFill.fee > 0;
 
-        // Update position with fill (only if a pending position exists)
-        // R2/R3: un rechazo de guard tipado (posición ajena en carrera) jamás se
-        // interpreta como ausencia — se detiene el watcher sin efectos de éxito.
-        let updatedPosition: any;
+        let applyResult: any;
         try {
-          updatedPosition = hasPosition
-            ? await storage.updatePositionWithFill(clientOrderId, {
-                fillId: fill.fillId,
-                price: fill.price,
-                amount: fill.amount,
-                executedAt: fill.executedAt,
-              })
-            : undefined;
-        } catch (posErr: any) {
-          if (posErr?.code === 'OWNER_GUARD_SKIP') {
-            console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.position', key: clientOrderId, owner: posErr.owner ?? null, at: new Date().toISOString() }));
+          applyResult = await storage.applyFillToLegacyOrder({
+            clientOrderId,
+            venueOrderId: exchangeOrderId,
+            exchange,
+            pair,
+            side: fillSide,
+            fillKind,
+            fillId: rawFill.fillId,
+            reportedAmount: rawFill.amount,
+            price: rawFill.price,
+            fee: feeExact ? (rawFill.fee as number) : null,
+            feeQuality: feeExact ? 'exact' : 'unknown',
+            executedAt: rawFill.executedAt,
+            expectedAmount,
+            // BUY atómico: trade por fill (monitorización). SELL: sin trades por fill
+            // (se persiste UN trade order-level al completar — evita contaminación FIFO).
+            // Representaciones acumulativas: sin trade por observación — el ledger y la
+            // posición llevan la contabilidad exacta; la granularidad real es desconocida.
+            trade: fillSide === 'buy' ? {
+              // atomic: trade por fill real del venue. cumulative: trade por DELTA
+              // aplicado — el ordinal durable lo materializa applyFillToLegacyOrder
+              // en la misma tx (exactamente-una-vez incluso tras reinicio/replay).
+              tradeId: rawFill.fillId,
+              type: 'buy',
+              price: rawFill.price.toString(),
+              amount: rawFill.amount.toString(),
+              executedAt: rawFill.executedAt,
+              orderIntentId: orderIntent?.id,
+            } : null,
+          });
+        } catch (applyErr: any) {
+          if (applyErr?.code === 'OWNER_GUARD_SKIP') {
+            // Rechazo tipado en carrera: rollback total ya ejecutado por la tx —
+            // se detiene el watcher sin efectos de éxito (R2/R3 preservado).
+            console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.applyFill', key: clientOrderId, owner: applyErr.owner ?? null, at: new Date().toISOString() }));
             stopFillWatcher(clientOrderId);
-            onError?.(new Error(`OWNER_GUARD: posición ${clientOrderId} rechazada en escritura — owner=${posErr.owner ?? 'desconocido'}`));
+            onError?.(new Error(`OWNER_GUARD: aplicación de fill rechazada para ${clientOrderId} — owner=${applyErr.owner ?? 'desconocido'}`));
             return;
           }
-          throw posErr;
+          throw applyErr;
         }
 
-        // Insert trade record:
-        // - BUY: keep per-fill trades (used for monitoring)
-        // - SELL: DO NOT persist per-fill trade rows (avoids FIFO contamination); we persist a single order-level SELL when fully filled.
-        if (fill.side !== 'sell') {
-          let persistedTradeId: number | undefined;
-          try {
-            const { trade } = await storage.insertTradeIgnoreDuplicate({
-              tradeId: fill.fillId,
-              exchange,
-              pair,
-              type: 'buy',
-              price: fill.price.toString(),
-              amount: fill.amount.toString(),
-              executedAt: fill.executedAt,
-              origin: 'engine',
-              executedByBot: true,
-              status: 'filled',
-              orderIntentId: orderIntent?.id,
-            } as any);
-            persistedTradeId = trade?.id;
-          } catch (err: any) {
-            if (!err.message?.includes('duplicate') && !err.message?.includes('unique')) {
-              console.error(`[FillWatcher] Error inserting trade:`, err);
-            }
-          }
-
-          if (orderIntent && persistedTradeId) {
-            try {
-              const linkRes = await storage.linkTradeToLegacyIntent(orderIntent.clientOrderId, persistedTradeId);
-              if (!linkRes.applied) {
-                console.log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.link', key: orderIntent.clientOrderId, reason: linkRes.reason ?? 'rejected', at: new Date().toISOString() })); 
-              }
-            } catch {
-              // best-effort
-            }
-          }
+        if (applyResult.outcome === 'already_applied' || applyResult.outcome === 'no_delta') {
+          // Replay/reinicio/concurrencia absorbido por la dedup durable — cero efectos.
+          continue;
         }
 
-        // R1b/R3: solo tras la persistencia el fill entra en el acumulador
-        // canónico y en el dedup — ni dedup ni callbacks con persistencia ambigua.
+        console.log(`[FillWatcher] New fill for ${pair}: +${applyResult.deltaAmount} @ ${rawFill.price} (canonical total=${applyResult.canonicalTotal})`);
+
+        // Fill efectivamente aplicado (delta) — los callbacks reflejan SOLO lo aplicado.
+        const fill = {
+          ...rawFill,
+          amount: applyResult.deltaAmount,
+          cost: rawFill.price * applyResult.deltaAmount,
+        };
         ownFills.push(fill);
-        if ((rawFill as any).cumulative) {
-          cumulativeSeen.set(baseFillKey, (rawFill as any).amount);
-        } else {
-          processedFills.add(fillKey);
-        }
-        totalFilledAmount += fill.amount;
+        totalFilledAmount = applyResult.canonicalTotal ?? (totalFilledAmount + applyResult.deltaAmount);
+        const updatedPosition = applyResult.position;
+
+
 
         if (updatedPosition) {
           // Log event
@@ -734,7 +762,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           onFillReceived?.(fill, updatedPosition);
 
           // Check if position is fully filled
-          if (totalFilledAmount >= expectedAmount * 0.99) {
+          if (applyResult.complete) {
             console.log(`[FillWatcher] Position fully filled for ${pair}`);
 
             if (!pnlReconciled && fill.side === 'sell') {
@@ -742,7 +770,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               // Prefer lot-based accounting: create an aggregated sell fill keyed by exchangeOrderId and run fifoMatcher.
               let orderPnl: ReturnType<typeof calcSellPnl> = null;
               try {
-                const agg = ownSellAgg();
+                const agg = await sellAggFromLedger();
                 const avgPrice = agg.amt > 0 ? agg.avg : fill.price;
                 const feeTotal = agg.fees;
 
@@ -812,7 +840,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               }
             }
             if (fill.side === 'sell' && onSellCompleted) {
-              const aggCb = ownSellAgg();
+              const aggCb = await sellAggFromLedger();
               const cbAmt = aggCb.amt > 0 ? aggCb.amt : totalFilledAmount;
               const avgPx = aggCb.amt > 0 ? aggCb.avg : fill.price;
               const feeTot = aggCb.fees;
@@ -839,13 +867,13 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
           onFillReceived?.(fill, null);
 
           // For SELL pendingFill we may have no position; still stop watcher once filled.
-          if (totalFilledAmount >= expectedAmount * 0.99) {
+          if (applyResult.complete) {
             console.log(`[FillWatcher] Order fully filled for ${pair} (no position)`);
 
             if (!pnlReconciled && fill.side === 'sell') {
               pnlReconciled = true;
               try {
-                const agg = ownSellAgg();
+                const agg = await sellAggFromLedger();
                 const avgPrice = agg.amt > 0 ? agg.avg : fill.price;
                 const feeTotal = agg.fees;
 
@@ -908,7 +936,7 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               }
             }
             if (onSellCompleted) {
-              const aggCb2 = ownSellAgg();
+              const aggCb2 = await sellAggFromLedger();
               const cbAmt2 = aggCb2.amt > 0 ? aggCb2.amt : totalFilledAmount;
               const avgPx2 = aggCb2.amt > 0 ? aggCb2.avg : fill.price;
               const feeTot2 = aggCb2.fees;
@@ -1003,6 +1031,11 @@ function validateFillIdentity(fill: Fill & { clientOrderId?: string }, ctx: { ex
     if (fill.orderId !== ctx.exchangeOrderId) {
       return { ok: false, reason: `order_id ${fill.orderId} != vigilada ${ctx.exchangeOrderId}` };
     }
+    // I1 (B1-CIERRE): un clientOrderId contradictorio invalida la evidencia aunque
+    // el order_id coincida — la identidad debe ser coherente en TODOS los ejes.
+    if (fill.clientOrderId && ctx.clientOrderId && fill.clientOrderId !== ctx.clientOrderId) {
+      return { ok: false, reason: `clientOrderId fill=${fill.clientOrderId} contradictorio con vigilado ${ctx.clientOrderId}` };
+    }
   } else {
     if (!fill.clientOrderId || fill.clientOrderId !== ctx.clientOrderId) {
       return { ok: false, reason: 'watcher sin exchangeOrderId y fill sin clientOrderId coincidente' };
@@ -1062,7 +1095,7 @@ async function fetchFillsForOrder(
               cumulative: true, // R1b: filledSize es TOTAL acumulado — el watcher aplica delta
               clientOrderId: order.clientOrderId,
               cost: price * order.filledSize,
-              fee: 0,
+              fee: undefined, // I10: el venue no reporta fee aquí — desconocida, jamás cero fabricado
               executedAt: order.createdAt || new Date(),
             }];
           } else {
@@ -1096,7 +1129,7 @@ async function fetchFillsForOrder(
               price: parseFloat(f.price || '0'),
               amount: parseFloat(f.quantity || '0'),
               cost: parseFloat(f.price || '0') * parseFloat(f.quantity || '0'),
-              fee: f.fee || 0,
+              fee: f.fee != null ? parseFloat(String(f.fee)) : undefined, // I10: fee real o ausente
               clientOrderId: f.client_order_id || f.clientOrderId || undefined,
               executedAt: new Date(f.created_at),
             })).filter((f: any) => {

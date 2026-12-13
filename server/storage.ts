@@ -58,6 +58,7 @@ import {
   aiConfig as aiConfigTable,
   trainingTrades as trainingTradesTable,
   orderIntents as orderIntentsTable,
+  legacyFillLedger as legacyFillLedgerTable,
   hybridReentryWatches as hybridReentryWatchesTable,
   alertThrottle as alertThrottleTable,
   // FISCO tables
@@ -340,6 +341,45 @@ export interface IStorage {
   getPendingOrderIntents(exchange: string): Promise<OrderIntent[]>;
   markTradeAsExecutedByBot(tradeId: number, orderIntentId: number): Promise<OwnerGuardResult>;
   linkTradeToLegacyIntent(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult>;
+  applyFillToLegacyOrder(params: {
+    clientOrderId: string;
+    venueOrderId?: string;
+    exchange: string;
+    pair: string;
+    side: 'buy' | 'sell';
+    fillKind: 'atomic' | 'cumulative';
+    fillId: string;
+    reportedAmount: number;
+    price: number;
+    fee: number | null;
+    feeQuality: 'exact' | 'estimated' | 'unknown';
+    executedAt: Date;
+    expectedAmount: number; // completitud calculada contra el total canonico del ledger
+    trade?: {
+      tradeId: string;
+      type: 'buy' | 'sell';
+      price: string;
+      amount: string;
+      executedAt: Date;
+      orderIntentId?: number;
+      krakenOrderId?: string;
+      entryPrice?: string;
+      realizedPnlUsd?: string;
+      realizedPnlPct?: string;
+    } | null;
+  }): Promise<{
+    outcome: 'applied' | 'already_applied' | 'no_delta' | 'owner_rejected';
+    deltaAmount: number;
+    deltaCost: number;
+    position?: any;
+    tradeId?: number;
+    ledgerCumulativeTotal?: number;
+    canonicalTotal?: number;
+    complete?: boolean;
+  }>;
+  getLegacyOrderFillAggregate(clientOrderId: string): Promise<{
+    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number;
+  }>;
 
   // Hybrid Guard (re-entry) watches
   getActiveHybridReentryWatch(params: {
@@ -2761,7 +2801,8 @@ export class DatabaseStorage implements IStorage {
             sql`EXISTS (SELECT 1 FROM trades t2 WHERE t2.id = ${tradeId}
                   AND regexp_replace(upper(t2.pair), '[^A-Z0-9]', '', 'g') = regexp_replace(upper(${orderIntentsTable.pair}), '[^A-Z0-9]', '', 'g')
                   AND lower(t2.type) = lower(${orderIntentsTable.side})
-                  AND (t2.order_intent_id IS NULL OR t2.order_intent_id = ${orderIntentsTable.id}))`,
+                  AND (t2.order_intent_id IS NULL OR t2.order_intent_id = ${orderIntentsTable.id})
+                  AND (t2.kraken_order_id IS NULL OR ${orderIntentsTable.exchangeOrderId} IS NULL OR t2.kraken_order_id = ${orderIntentsTable.exchangeOrderId}))`,
           ))
           .returning({ id: orderIntentsTable.id });
         if (intentRows.length === 0) {
@@ -2777,6 +2818,7 @@ export class DatabaseStorage implements IStorage {
             sql`(${tradesTable.orderIntentId} IS NULL OR ${tradesTable.orderIntentId} = ${intentId})`,
             sql`regexp_replace(upper(${tradesTable.pair}), '[^A-Z0-9]', '', 'g') = (SELECT regexp_replace(upper(oi2.pair), '[^A-Z0-9]', '', 'g') FROM order_intents oi2 WHERE oi2.id = ${intentId})`,
             sql`lower(${tradesTable.type}) = (SELECT lower(oi3.side) FROM order_intents oi3 WHERE oi3.id = ${intentId})`,
+            sql`(${tradesTable.krakenOrderId} IS NULL OR (SELECT oi4.exchange_order_id FROM order_intents oi4 WHERE oi4.id = ${intentId}) IS NULL OR ${tradesTable.krakenOrderId} = (SELECT oi5.exchange_order_id FROM order_intents oi5 WHERE oi5.id = ${intentId}))`,
           ))
           .returning({ id: tradesTable.id });
         if (tradeRows.length === 0) {
@@ -2790,6 +2832,303 @@ export class DatabaseStorage implements IStorage {
       }
       throw e;
     }
+  }
+
+  /**
+   * B1-CIERRE — aplicación atómica exactamente-una-vez de un fill a una orden LEGACY.
+   * Invariantes I2/I3/I4/I5/I7 en UNA transacción:
+   *  - Idempotencia durable en DB (legacy_fill_ledger UNIQUE(client_order_id, fill_id)),
+   *    jamás memoria de proceso: replay/reinicio/concurrencia no re-aplican.
+   *  - Representaciones acumulativas: cursor persistido; el delta se calcula contra
+   *    el high-water mark en DB, no contra acumuladores volátiles.
+   *  - Posición agregada con UPDATE de expresión SQL (total + delta) — correcto
+   *    incluso bajo concurrencia, sin read-modify-write. La posición permanece
+   *    PENDING_FILL hasta completar: jamás OPEN prematuro.
+   *  - Trade (dedup UNIQUE existente) + vínculo bilateral con igualdad de orden
+   *    venue + acumulación fill_price/fill_volume/fee_usd del intent — mismo commit.
+   *  - El intent jamás se marca 'filled' por un fill parcial.
+   *  - Fees: se persiste la real o NULL con fee_quality — prohibido fabricar.
+   * Los callbacks externos son responsabilidad del caller TRAS el commit
+   * (entrega at-least-once sin efecto contable duplicado).
+   */
+  async applyFillToLegacyOrder(params: {
+    clientOrderId: string;
+    venueOrderId?: string;
+    exchange: string;
+    pair: string;
+    side: 'buy' | 'sell';
+    fillKind: 'atomic' | 'cumulative';
+    fillId: string;
+    reportedAmount: number; // atomic: cantidad del fill; cumulative: TOTAL reportado
+    price: number;
+    fee: number | null;
+    feeQuality: 'exact' | 'estimated' | 'unknown';
+    executedAt: Date;
+    expectedAmount: number; // completitud calculada contra el total canonico del ledger
+    trade?: {
+      tradeId: string;
+      type: 'buy' | 'sell';
+      price: string;
+      amount: string;
+      executedAt: Date;
+      orderIntentId?: number;
+      krakenOrderId?: string;
+      entryPrice?: string;
+      realizedPnlUsd?: string;
+      realizedPnlPct?: string;
+    } | null;
+  }): Promise<{
+    outcome: 'applied' | 'already_applied' | 'no_delta' | 'owner_rejected';
+    deltaAmount: number;
+    deltaCost: number;
+    position?: any;
+    tradeId?: number;
+    ledgerCumulativeTotal?: number;
+    canonicalTotal?: number;
+    complete?: boolean;
+  }> {
+    const ledgerFillId = params.fillKind === 'cumulative' ? '__cumulative__' : params.fillId;
+    return await db.transaction(async (tx) => {
+      // Paso 1: idempotencia/cursor en ledger (punto de serialización en DB)
+      let delta = 0;
+      let cumulativeTotal: number | undefined;
+      if (params.fillKind === 'cumulative') {
+        const existing = await tx.select().from(legacyFillLedgerTable)
+          .where(and(
+            eq(legacyFillLedgerTable.clientOrderId, params.clientOrderId),
+            eq(legacyFillLedgerTable.fillId, '__cumulative__'),
+          ))
+          .for('update');
+        if (existing.length > 0) {
+          const prev = parseFloat(String(existing[0].cumulativeTotal ?? '0'));
+          delta = params.reportedAmount - prev;
+          cumulativeTotal = params.reportedAmount;
+          if (delta <= 1e-12) {
+            return { outcome: 'no_delta' as const, deltaAmount: 0, deltaCost: 0, ledgerCumulativeTotal: prev };
+          }
+        } else {
+          delta = params.reportedAmount;
+          cumulativeTotal = params.reportedAmount;
+        }
+      } else {
+        delta = params.reportedAmount;
+      }
+
+      const deltaCost = params.price * delta;
+      const feeDelta = params.fee != null
+        ? (params.fillKind === 'cumulative' && delta < params.reportedAmount - 1e-12
+            ? params.fee * (delta / params.reportedAmount)
+            : params.fee)
+        : null;
+      const feeSql = feeDelta != null ? feeDelta.toFixed(8) : null;
+      const deltaSql = delta.toFixed(8);
+      const costSql = deltaCost.toFixed(8);
+      const cumSql = (cumulativeTotal ?? params.reportedAmount).toFixed(8);
+
+      // Upsert del ledger — la unicidad física es la frontera exactly-once.
+      let cumulativeSeq: number | undefined;
+      if (params.fillKind === 'cumulative') {
+        const cumulativeUpsert = await tx.execute(sql`
+          INSERT INTO legacy_fill_ledger
+            (engine_owner, client_order_id, venue_order_id, exchange, pair, side, fill_kind, fill_id,
+             amount_base, cost_quote, fee_quote, fee_quality, cumulative_total, delta_seq, applied_at)
+          VALUES
+            ('LEGACY_NORMAL', ${params.clientOrderId}, ${params.venueOrderId ?? null}, ${params.exchange}, ${params.pair}, ${params.side}, 'cumulative', '__cumulative__',
+             ${deltaSql}, ${costSql}, ${feeSql}, ${params.feeQuality}, ${cumSql}, 1, now())
+          ON CONFLICT (client_order_id, fill_id) DO UPDATE SET
+            delta_seq = legacy_fill_ledger.delta_seq + 1,
+            amount_base = legacy_fill_ledger.amount_base + ${deltaSql}::numeric,
+            cost_quote = legacy_fill_ledger.cost_quote + ${costSql}::numeric,
+            fee_quote = CASE WHEN ${feeSql}::numeric IS NULL THEN legacy_fill_ledger.fee_quote
+                             ELSE COALESCE(legacy_fill_ledger.fee_quote, 0) + ${feeSql}::numeric END,
+            fee_quality = ${params.feeQuality},
+            cumulative_total = ${cumSql}::numeric,
+            applied_at = now()
+          RETURNING delta_seq
+        `);
+        cumulativeSeq = parseInt(String((cumulativeUpsert as any).rows?.[0]?.delta_seq ?? '1'), 10) || 1;
+      } else {
+        const ins = await tx.execute(sql`
+          INSERT INTO legacy_fill_ledger
+            (engine_owner, client_order_id, venue_order_id, exchange, pair, side, fill_kind, fill_id,
+             amount_base, cost_quote, fee_quote, fee_quality, cumulative_total, applied_at)
+          VALUES
+            ('LEGACY_NORMAL', ${params.clientOrderId}, ${params.venueOrderId ?? null}, ${params.exchange}, ${params.pair}, ${params.side}, 'atomic', ${ledgerFillId},
+             ${deltaSql}, ${costSql}, ${feeSql}, ${params.feeQuality}, NULL, now())
+          ON CONFLICT (client_order_id, fill_id) DO NOTHING
+          RETURNING id
+        `);
+        const insertedRows = (ins as any).rows?.length ?? 0;
+        if (insertedRows === 0) {
+          return { outcome: 'already_applied' as const, deltaAmount: 0, deltaCost: 0 };
+        }
+      }
+
+      // Total canónico acumulado de la orden en el ledger — la completitud se
+      // decide contra evidencia persistida, no contra memoria del proceso.
+      const canonRows = await tx.execute(sql`SELECT COALESCE(SUM(amount_base),0) AS total FROM legacy_fill_ledger WHERE client_order_id = ${params.clientOrderId}`);
+      const canonTotal = parseFloat(String((canonRows as any).rows?.[0]?.total ?? '0'));
+      const isComplete = canonTotal >= params.expectedAmount * 0.99;
+
+      // Paso 2: posición agregada atómica (si existe) — UPDATE de expresión
+      let updatedPosition: any;
+      const posRows = await tx.select().from(openPositionsTable)
+        .where(eq(openPositionsTable.clientOrderId, params.clientOrderId))
+        .for('update');
+      if (posRows.length > 0) {
+        const pos = posRows[0];
+        const posOwner: string | null = (pos as any).engineOwner ?? null;
+        if (posOwner !== null && posOwner !== 'LEGACY_NORMAL') {
+          throw Object.assign(new Error(`OWNER_GUARD_SKIP: position ${params.clientOrderId} owned by ${posOwner}`), { code: 'OWNER_GUARD_SKIP', owner: posOwner });
+        }
+        const newStatus = isComplete ? 'OPEN' : 'PENDING_FILL';
+        const upd = await tx.execute(sql`
+          UPDATE open_positions SET
+            total_amount_base = COALESCE(total_amount_base, 0) + ${deltaSql}::numeric,
+            total_cost_quote = COALESCE(total_cost_quote, 0) + ${costSql}::numeric,
+            average_entry_price = CASE WHEN (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric) > 0
+              THEN (COALESCE(total_cost_quote, 0) + ${costSql}::numeric) / (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric)
+              ELSE average_entry_price END,
+            entry_price = CASE WHEN (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric) > 0
+              THEN (COALESCE(total_cost_quote, 0) + ${costSql}::numeric) / (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric)
+              ELSE entry_price END,
+            amount = COALESCE(total_amount_base, 0) + ${deltaSql}::numeric,
+            entry_fee = CASE WHEN ${feeSql}::numeric IS NULL THEN entry_fee
+              ELSE COALESCE(entry_fee, 0) + ${feeSql}::numeric END,
+            fill_count = COALESCE(fill_count, 0) + 1,
+            last_fill_id = ${params.fillId},
+            first_fill_at = COALESCE(first_fill_at, ${params.executedAt}),
+            last_fill_at = ${params.executedAt},
+            status = ${newStatus},
+            updated_at = now()
+          WHERE client_order_id = ${params.clientOrderId}
+            AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
+          RETURNING *
+        `);
+        updatedPosition = (upd as any).rows?.[0];
+        if (!updatedPosition) {
+          throw Object.assign(new Error(`OWNER_GUARD_SKIP: position ${params.clientOrderId} update rejected`), { code: 'OWNER_GUARD_SKIP', owner: posOwner });
+        }
+      }
+
+      // Paso 3: trade con dedup físico existente.
+      // Representación acumulativa: el trade materializa el DELTA aplicado con
+      // identidad determinista por ordinal durable (exactamente-una-vez por delta;
+      // el replay ni siquiera llega aquí — no_delta retorna antes).
+      let persistedTradeId: number | undefined;
+      if (params.trade) {
+        const t = { ...params.trade };
+        if (params.fillKind === 'cumulative') {
+          const seq = cumulativeSeq ?? 1;
+          t.tradeId = `${params.fillId}-d${seq}`;
+          t.amount = deltaSql;
+        }
+        const tr = await tx.execute(sql`
+          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct)
+          VALUES (${t.tradeId}, ${params.exchange}, ${params.pair}, ${t.type}, ${t.price}, ${t.amount}, ${t.executedAt}, 'engine', true, 'filled', ${t.orderIntentId ?? null}, ${t.krakenOrderId ?? null}, ${t.entryPrice ?? null}, ${t.realizedPnlUsd ?? null}, ${t.realizedPnlPct ?? null})
+          ON CONFLICT (exchange, pair, trade_id) DO NOTHING
+          RETURNING id
+        `);
+        persistedTradeId = (tr as any).rows?.[0]?.id;
+        if (!persistedTradeId) {
+          const ex = await tx.execute(sql`SELECT id FROM trades WHERE exchange = ${params.exchange} AND pair = ${params.pair} AND trade_id = ${t.tradeId} LIMIT 1`);
+          persistedTradeId = (ex as any).rows?.[0]?.id;
+        }
+      }
+
+      // Paso 4: vínculo bilateral con igualdad de orden venue (I9) en la misma tx
+      const intentRows = await tx.select().from(orderIntentsTable)
+        .where(eq(orderIntentsTable.clientOrderId, params.clientOrderId))
+        .for('update');
+      if (intentRows.length > 0) {
+        const intent = intentRows[0];
+        const iOwner: string | null = (intent as any).engineOwner ?? null;
+        if (iOwner !== null && iOwner !== 'LEGACY_NORMAL') {
+          throw Object.assign(new Error(`OWNER_GUARD_SKIP: intent ${params.clientOrderId} owned by ${iOwner}`), { code: 'OWNER_GUARD_SKIP', owner: iOwner });
+        }
+        await tx.execute(sql`
+          UPDATE order_intents SET
+            fill_volume = COALESCE(fill_volume, 0) + ${deltaSql}::numeric,
+            fill_price = CASE WHEN (COALESCE(fill_volume, 0) + ${deltaSql}::numeric) > 0
+              THEN (COALESCE(fill_price, 0) * COALESCE(fill_volume, 0) + ${costSql}::numeric) / (COALESCE(fill_volume, 0) + ${deltaSql}::numeric)
+              ELSE fill_price END,
+            fee_usd = CASE WHEN ${feeSql}::numeric IS NULL THEN fee_usd
+              ELSE COALESCE(fee_usd, 0) + ${feeSql}::numeric END,
+            status = CASE WHEN ${isComplete} THEN 'filled' ELSE status END,
+            exchange_order_id = COALESCE(exchange_order_id, ${params.venueOrderId ?? null}),
+            updated_at = now()
+          WHERE client_order_id = ${params.clientOrderId}
+            AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
+        `);
+        if (persistedTradeId) {
+          await tx.execute(sql`
+            UPDATE order_intents SET matched_trade_id = ${persistedTradeId}, updated_at = now()
+            WHERE client_order_id = ${params.clientOrderId}
+              AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
+              AND EXISTS (SELECT 1 FROM trades t WHERE t.id = ${persistedTradeId} AND (t.engine_owner IS NULL OR t.engine_owner = 'LEGACY_NORMAL'))
+              AND EXISTS (SELECT 1 FROM trades t2 WHERE t2.id = ${persistedTradeId}
+                AND regexp_replace(upper(t2.pair), '[^A-Z0-9]', '', 'g') = regexp_replace(upper(${intent.pair}), '[^A-Z0-9]', '', 'g')
+                AND lower(t2.type) = lower(${intent.side})
+                AND (t2.order_intent_id IS NULL OR t2.order_intent_id = ${intent.id})
+                AND (t2.kraken_order_id IS NULL OR ${params.venueOrderId ?? null}::text IS NULL OR t2.kraken_order_id = ${params.venueOrderId ?? ''})
+              )
+          `);
+          await tx.execute(sql`
+            UPDATE trades SET executed_by_bot = true, order_intent_id = ${intent.id}
+            WHERE id = ${persistedTradeId}
+              AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
+              AND (order_intent_id IS NULL OR order_intent_id = ${intent.id})
+              AND (kraken_order_id IS NULL OR ${params.venueOrderId ?? null}::text IS NULL OR kraken_order_id = ${params.venueOrderId ?? ''})
+          `);
+        }
+      }
+
+      // Backfill de referencias informativas en el ledger (misma tx)
+      const intentIdVal = intentRows[0]?.id ?? null;
+      if (updatedPosition?.id || persistedTradeId || intentIdVal) {
+        await tx.execute(sql`
+          UPDATE legacy_fill_ledger SET
+            position_id = COALESCE(position_id, ${updatedPosition?.id ?? null}),
+            trade_id = COALESCE(trade_id, ${persistedTradeId ?? null}),
+            intent_id = COALESCE(intent_id, ${intentIdVal})
+          WHERE client_order_id = ${params.clientOrderId} AND fill_id = ${ledgerFillId}
+        `);
+      }
+
+      return {
+        outcome: 'applied' as const,
+        deltaAmount: delta,
+        deltaCost,
+        position: updatedPosition,
+        tradeId: persistedTradeId,
+        ledgerCumulativeTotal: cumulativeTotal,
+        canonicalTotal: canonTotal,
+        complete: isComplete,
+        cumulativeSeq,
+      };
+    });
+  }
+
+  /**
+   * Agregado durable de fills aplicados a una orden — reconstrucción exacta tras
+   * reinicio (I7): el watcher rehidrata sus acumuladores desde DB, no desde cero.
+   */
+  async getLegacyOrderFillAggregate(clientOrderId: string): Promise<{
+    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number;
+  }> {
+    const rows = await db.execute(sql`
+      SELECT COALESCE(SUM(amount_base), 0) AS amt, COALESCE(SUM(cost_quote), 0) AS cost,
+             CASE WHEN bool_and(fee_quote IS NULL) THEN NULL ELSE COALESCE(SUM(fee_quote), 0) END AS fee,
+             COUNT(*) AS cnt
+      FROM legacy_fill_ledger WHERE client_order_id = ${clientOrderId}
+    `);
+    const r = (rows as any).rows?.[0] ?? {};
+    return {
+      totalAmount: parseFloat(String(r.amt ?? '0')),
+      totalCost: parseFloat(String(r.cost ?? '0')),
+      totalFee: r.fee != null ? parseFloat(String(r.fee)) : null,
+      fillCount: parseInt(String(r.cnt ?? '0'), 10),
+    };
   }
 
   // === HYBRID GUARD (re-entry) watches ===

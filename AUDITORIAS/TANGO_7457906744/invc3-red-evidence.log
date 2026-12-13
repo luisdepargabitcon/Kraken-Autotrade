@@ -1,0 +1,136 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+
+[1m[46m RUN [49m[22m [36mv4.0.17 [39m[90mC:/Users/JSLUI/nexa-integration-trial[39m
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mThe files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mThe database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mcreating directory C:/Users/JSLUI/AppData/Local/Temp/epg-invc3-24816-1797200245774 ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mcreating subdirectories ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mselecting dynamic shared memory implementation ... windows
+selecting default "max_connections" ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m100
+selecting default "shared_buffers" ...
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m128MB
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mselecting default time zone ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mEurope/Paris
+creating configuration files ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mrunning bootstrap script ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mperforming post-bootstrap initialization ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+syncing data to disk ... 
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39mok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\epg^-invc3^-24816^-1797200245774^" -l logfile start
+
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:17:44.853 CET [47208] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:17:44.857 CET [47208] LOG:  listening on IPv6 address "::1", port 30967
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:17:44.858 CET [47208] LOG:  listening on IPv4 address "127.0.0.1", port 30967
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:17:45.005 CET [5628] LOG:  database system was shut down at 2026-12-13 23:17:34 CET
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts
+[22m[39m2026-12-13 23:17:45.016 CET [47208] LOG:  database system is ready to accept connections
+
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22m[2mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22m[2mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial
+[22m[39m[storage] Updated position BTC/USD with fill: +0.3 @ 100, avgPrice=100.00000000, total=0.3
+
+[90mstdout[2m | server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22m[2mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22m[2mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial
+[22m[39m2026-12-13 23:17:46.483 CET [7640] ERROR:  relation "trades" does not exist at character 13
+2026-12-13 23:17:46.483 CET [7640] STATEMENT:  insert into "trades" ("id", "trade_id", "exchange", "origin", "executed_by_bot", "order_intent_id", "pair", "type", "price", "amount", "status", "kraken_order_id", "entry_price", "realized_pnl_usd", "realized_pnl_pct", "executed_at", "created_at", "execution_mode", "policy_version", "engine_owner", "setup_tag", "signal_id", "market_context_id", "gross_pnl_usd", "entry_fee_usd", "exit_fee_usd", "execution_cost_usd", "net_pnl_usd", "fee_quality", "mfe", "mae", "mfe_r", "mae_r", "profit_capture_pct", "exit_reason_type", "lot_id", "hold_time_minutes") values (default, $1, $2, $3, $4, default, $5, $6, $7, $8, $9, default, default, default, default, $10, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default, default) returning "id", "trade_id", "exchange", "origin", "executed_by_bot", "order_intent_id", "pair", "type", "price", "amount", "status", "kraken_order_id", "entry_price", "realized_pnl_usd", "realized_pnl_pct", "executed_at", "created_at", "execution_mode", "policy_version", "engine_owner", "setup_tag", "signal_id", "market_context_id", "gross_pnl_usd", "entry_fee_usd", "exit_fee_usd", "execution_cost_usd", "net_pnl_usd", "fee_quality", "mfe", "mae", "mfe_r", "mae_r", "profit_capture_pct", "exit_reason_type", "lot_id", "hold_time_minutes"
+
+
+ [31m×[39m server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial[32m 146[2mms[22m[39m
+[31m   → expected 0.3 to be close to +0, received difference is 0.3, but expected 5e-9[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m server/services/__tests__/invC3AtomicityRepro.test.ts[2m > [22mINV-C3 refinado — atomicidad de la persistencia de fills[2m > [22mfallo de la escritura del trade tras mutar la posición NO debe dejar estado parcial
+[31m[1mAssertionError[22m: expected 0.3 to be close to +0, received difference is 0.3, but expected 5e-9[39m
+[36m [2m❯[22m server/services/__tests__/invC3AtomicityRepro.test.ts:[2m183:49[22m[39m
+    [90m181| [39m      // El invariante correcto exige ausencia de estado parcial — en …
+    [90m182| [39m      // posición YA mutó (0.3 contabilizados) sin trade persistido: V…
+    [90m183| [39m      [34mexpect[39m([34mparseFloat[39m(row[33m.[39mtotal_amount_base))[33m.[39m[34mtoBeCloseTo[39m([34m0[39m[33m,[39m [34m8[39m)[33m;[39m
+    [90m   | [39m                                                [31m^[39m
+    [90m184| [39m    }
+    [90m185| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m   Start at [22m 23:17:24
+[2m   Duration [22m 23.23s[2m (transform 632ms, setup 49ms, import 914ms, tests 21.77s, environment 0ms)[22m
+
+EXIT:1

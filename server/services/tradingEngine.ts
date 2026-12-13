@@ -1283,9 +1283,9 @@ export class TradingEngine {
         // R2 (B1-R3): coherencia completa antes de rehidratar exposición — un intent
         // contradictorio (ajeno o con orden venue distinta de la posición) invalida
         // la recuperación igual que una posición ajena.
+        let intentReadFailed = false;
+        let intent: any;
         try {
-          let intentReadFailed = false;
-          let intent: any;
           try {
             intent = await storage.getOrderIntentByClientOrderId(clientOrderId);
           } catch {
@@ -1309,15 +1309,26 @@ export class TradingEngine {
           }
         } catch { /* best-effort: sin evidencia contradictoria no bloquea el camino legacy */ }
 
-        // Rehydrate pending exposure so SmartGuard doesn't over-allocate after restart
+        // I6 (B1-CIERRE): la exposición se rehidrata desde la reserva COMPROMETIDA
+        // persistida (intent reserved_quote_usd / requested_price), nunca desde el
+        // ticker actual — un movimiento de mercado no corrompe el capital reservado
+        // y la recuperación no depende de la red. Fallback: precio de entrada
+        // comprometido en la propia posición pending.
         try {
-          const krakenPair = this.formatKrakenPair(pair);
-          // Direct call justified: one-time startup rehydration, no cache benefit
-          const ticker = await this.getDataExchange().getTicker(krakenPair);
-          const currentPrice = Number((ticker as any)?.last ?? 0);
-          if (Number.isFinite(currentPrice) && currentPrice > 0) {
-            const expectedUsd = expectedAmount * currentPrice;
-            this.addPendingExposure(lotId, pair, expectedUsd);
+          let committedUsd: number | null = null;
+          const reservedRaw = (intent as any)?.reservedQuoteUsd ?? (intent as any)?.reserved_quote_usd;
+          if (reservedRaw != null && Number.isFinite(parseFloat(String(reservedRaw))) && parseFloat(String(reservedRaw)) > 0) {
+            committedUsd = parseFloat(String(reservedRaw));
+          } else {
+            const committedPrice = parseFloat(String((intent as any)?.requestedPrice ?? (intent as any)?.requested_price ?? (pos as any)?.entryPrice ?? '0'));
+            if (Number.isFinite(committedPrice) && committedPrice > 0) {
+              committedUsd = expectedAmount * committedPrice;
+            }
+          }
+          if (committedUsd != null && committedUsd > 0) {
+            this.addPendingExposure(lotId, pair, committedUsd);
+          } else {
+            log(`[PENDING_FILL_RECOVERY] Warning: no committed price evidence for ${pair} — exposure not rehydrated rather than estimated`, "trading");
           }
         } catch (e: any) {
           log(`[PENDING_FILL_RECOVERY] Warning: could not rehydrate pending exposure for ${pair}: ${e.message}`, "trading");
@@ -6762,6 +6773,10 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
       // PERSIST ORDER INTENT: Store intent BEFORE sending to exchange for attribution
       try {
         const hg = (executionMeta as any)?.hybridGuard as { watchId: number; reason: string } | undefined;
+        // I6 (B1-CIERRE): la reserva de capital y el precio comprometido se persisten
+        // en el propio intent (campos existentes reserved_quote_usd/requested_price) —
+        // la exposición es reconstruible exactamente sin depender del ticker actual.
+        const committedQuoteUsd = type === 'buy' ? parseFloat(volume) * price : 0;
         await storage.createOrderIntent({
           clientOrderId,
           exchange,
@@ -6771,7 +6786,9 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
           hybridGuardWatchId: hg?.watchId,
           hybridGuardReason: hg?.reason,
           status: 'pending',
-        });
+          requestedPrice: price.toString(),
+          reservedQuoteUsd: committedQuoteUsd > 0 ? committedQuoteUsd.toString() : undefined,
+        } as any);
         log(`[ORDER_INTENT_CREATED] ${correlationId} | clientOrderId=${clientOrderId}`, "trading");
       } catch (intentErr: any) {
         log(`[ORDER_INTENT_ERROR] ${correlationId} | Failed to persist order intent: ${intentErr.message}`, "trading");

@@ -70,6 +70,9 @@ beforeAll(async () => {
   await applyIdcaSchema(sqlText, CANDIDATE_MIGRATIONS_ALL);
   const fs012 = await import("fs");
   await sqlText(fs012.readFileSync("db/migrations/012_order_intents_hybrid_guard.sql", "utf-8"));
+  // B1-CIERRE: la migración candidata 103 forma parte del esquema real bajo prueba —
+  // el harness la aplica físicamente igual que el resto de la cadena.
+  await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
   for (const table of [schema.trades, schema.openPositions]) {
@@ -78,6 +81,9 @@ beforeAll(async () => {
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
     await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
   }
+  // Fidelidad física migración 005: dedup real de trades — el ON CONFLICT del camino
+  // atómico exige la constraint como en producción.
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_exchange_pair_trade_id_uq ON trades (exchange, pair, trade_id)`).catch(() => {});
 
   const storageMod = await import("../../storage");
   storage = storageMod.storage;
@@ -191,7 +197,10 @@ describe("R1a — vía directa getOrder y timeout no eluden identidad", () => {
     });
     await new Promise(r => setTimeout(r, 700));
     stopAllFillWatchers();
-    expect(timeoutFired, "timeout disparado").toBe(true);
+    // Contrato corregido B1-CIERRE (T2): la verificación inconclusa NO dispara el
+    // callback terminal — la incertidumbre jamás se convierte en fallo definitivo.
+    // La aserción se ENDURCE respecto al contrato anterior (que sí lo disparaba).
+    expect(timeoutFired, "callback terminal NO disparado ante inconclusión").toBe(false);
     const pos = (await sqlText(`SELECT status FROM open_positions WHERE client_order_id='${id}'`)).rows[0];
     expect(pos.status, "posición NO marcada failed ante incertidumbre").toBe("PENDING_FILL");
     const intent = await intentRow(id);

@@ -743,6 +743,33 @@ export const lotMatches = pgTable("lot_matches", {
   sellLotUnique: unique().on(table.sellFillTxid, table.lotId), // UNIQUE(sellFillTxid, lotId) para idempotencia
 }));
 
+// Legacy fill ledger: registro durable de aplicación de fills por ORDEN (no por
+// posición) — idempotencia exactamente-una-vez tras reinicio/concurrencia (I2/I4/I7).
+// Migración candidata 103. Aditivo: no altera semánticas existentes.
+export const legacyFillLedger = pgTable("legacy_fill_ledger", {
+  id: serial("id").primaryKey(),
+  engineOwner: text("engine_owner").notNull().default("LEGACY_NORMAL"),
+  clientOrderId: text("client_order_id").notNull(),
+  venueOrderId: text("venue_order_id"),
+  exchange: text("exchange").notNull(),
+  pair: text("pair").notNull(),
+  side: text("side").notNull(), // buy | sell
+  fillKind: text("fill_kind").notNull().default("atomic"), // atomic | cumulative
+  fillId: text("fill_id").notNull(), // id venue real; cumulative usa '__cumulative__'
+  amountBase: decimal("amount_base", { precision: 18, scale: 8 }).notNull(), // delta aplicado en esta fila
+  costQuote: decimal("cost_quote", { precision: 18, scale: 8 }).notNull(), // bruto price*amount del delta
+  feeQuote: decimal("fee_quote", { precision: 18, scale: 8 }), // NULL si desconocida — jamás fabricada
+  feeQuality: text("fee_quality").notNull().default("unknown"), // exact | estimated | unknown
+  cumulativeTotal: decimal("cumulative_total", { precision: 18, scale: 8 }), // high-water mark (cumulative)
+  deltaSeq: integer("delta_seq").notNull().default(0), // ordinal durable de deltas acumulativos
+  positionId: integer("position_id"), // referencia informativa — SIN FK cascade
+  tradeId: integer("trade_id"), // referencia informativa — SIN FK cascade
+  intentId: integer("intent_id"), // referencia informativa — SIN FK cascade
+  appliedAt: timestamp("applied_at").notNull().defaultNow(),
+}, (table) => ({
+  clientOrderFillUnique: unique().on(table.clientOrderId, table.fillId), // exactly-once por orden/fill
+}));
+
 export const aiTradeSamples = pgTable("ai_trade_samples", {
   id: serial("id").primaryKey(),
   tradeId: text("trade_id").unique().notNull(),

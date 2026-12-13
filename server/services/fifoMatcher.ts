@@ -48,6 +48,7 @@ export class FifoMatcher {
         .where(sql`${openPositionsTable.pair} = ${sellFill.pair}
           AND ${openPositionsTable.exchange} = ${sellFill.exchange}
           AND ${openPositionsTable.entryMode} = 'SMART_GUARD'
+          AND (${openPositionsTable.engineOwner} IS NULL OR ${openPositionsTable.engineOwner} = 'LEGACY_NORMAL')
           AND ${openPositionsTable.configSnapshotJson} IS NOT NULL
           AND ${openPositionsTable.lotId} NOT LIKE 'reconcile-%'
           AND ${openPositionsTable.lotId} NOT LIKE 'sync-%'
