@@ -155,7 +155,7 @@ function observation(id: string, vo: string, patch: any = {}) {
     clientOrderId: id, venueOrderId: vo, exchange: 'revolutx', pair: 'BTC/USD', side: 'buy',
     fillKind: 'cumulative', fillId: `${vo}-fill`, reportedAmount: 0.3, price: 100,
     fee: 0.12, feeQuality: 'exact', executedAt: new Date('2026-12-14T00:00:00Z'), expectedAmount: 0.5,
-    trade: { tradeId: `${vo}-fill`, type: 'buy', price: '100', amount: '0.3', executedAt: new Date('2026-12-14T00:00:00Z') },
+    trade: { tradeId: patch.fillId ?? `${vo}-fill`, type: 'buy', price: '100', amount: '0.3', executedAt: new Date('2026-12-14T00:00:00Z') },
     ...patch,
   };
 }
@@ -251,6 +251,8 @@ describe('B1 contractual A — money, identity, concurrency and adoption', () =>
     await storage.applyFillToLegacyOrder(observation(id, vo, { fillKind: 'atomic', fillId: `known_${id}`, reportedAmount: 0.1 }));
     await storage.applyFillToLegacyOrder(observation(id, vo, { fillKind: 'atomic', fillId: `unknown_${id}`, reportedAmount: 0.1, fee: null, feeQuality: 'unknown' }));
     expect((await storage.getLegacyOrderFillAggregate(id)).totalFee).toBeNull();
+    expect((await snap(id)).trades).toHaveLength(2);
+    expect((await posRow(id)).entry_fee).toBeNull();
   });
 });
 

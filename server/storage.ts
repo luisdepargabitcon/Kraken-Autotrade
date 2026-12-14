@@ -2910,7 +2910,7 @@ export class DatabaseStorage implements IStorage {
         const historical = await tx.select().from(tradesTable).where(and(eq(tradesTable.orderIntentId, lockedIntent?.id ?? -1), eq(tradesTable.exchange, params.exchange))).for('update');
         if (Number(lockedPosition?.totalAmountBase ?? lockedPosition?.amount ?? 0) > 0 || Number(lockedIntent?.fillVolume ?? 0) > 0 || historical.length) {
           if (!lockedIntent || !executionMode) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
-          const evidence = await tx.execute(sql`SELECT f.*, t.id AS trade_pk FROM trade_fills f JOIN trades t
+          const evidence = await tx.execute(sql`SELECT f.*, t.id AS trade_pk, CASE WHEN t.fee_quality='exact' THEN f.fee END AS verified_fee FROM trade_fills f JOIN trades t
             ON t.trade_id=f.txid AND t.exchange=f.exchange AND t.pair=f.pair AND lower(t.type)=lower(f.type)
             AND t.amount=f.amount AND t.price*f.amount=f.cost
             WHERE t.order_intent_id=${lockedIntent.id} AND t.executed_by_bot=true AND t.origin='engine'
@@ -2923,22 +2923,22 @@ export class DatabaseStorage implements IStorage {
           const proof = (evidence as any).rows as any[];
           const qty = proof.reduce((a,r) => a+Number(r.amount),0);
           const cost = proof.reduce((a,r) => a+Number(r.cost),0);
-          const fee = proof.reduce((a,r) => a+Number(r.fee),0);
+          const fee = proof.every(r=>r.verified_fee!=null) ? proof.reduce((a,r) => a+Number(r.verified_fee),0) : null;
           if (!proof.length || proof.length !== historical.length || new Set(proof.map(r=>r.txid)).size !== proof.length ||
-              proof.some(r=>r.fee==null || !Number.isFinite(Number(r.fee)) || Number(r.amount)<=0 || Number(r.cost)<=0) ||
+              proof.some(r=>r.fee!=null && !Number.isFinite(Number(r.fee)) || Number(r.amount)<=0 || Number(r.cost)<=0) ||
               (lockedPosition && (!exact(Number(lockedPosition.totalAmountBase ?? lockedPosition.amount),qty) || !exact(Number(lockedPosition.totalCostQuote),cost))) ||
               (lockedIntent.fillVolume != null && !exact(Number(lockedIntent.fillVolume),qty)) ||
               (lockedIntent.fillPrice != null && !exact(Number(lockedIntent.fillPrice)*qty,cost))) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
-          const adopted = params.fillKind === 'atomic' ? proof : [{ txid:'__cumulative__', amount:qty, cost, fee, trade_pk:proof[0].trade_pk }];
+          const adopted = params.fillKind === 'atomic' ? proof : [{ txid:'__cumulative__', amount:qty, cost, verified_fee:fee, trade_pk:proof[0].trade_pk }];
           for (const f of adopted) {
             await tx.insert(legacyFillLedgerTable).values({ engineOwner:'LEGACY_NORMAL', clientOrderId:params.clientOrderId,
               venueOrderId:params.venueOrderId, exchange:params.exchange, pair:params.pair, side:params.side, fillKind:params.fillKind,
-              fillId:f.txid, amountBase:Number(f.amount).toFixed(8), costQuote:Number(f.cost).toFixed(8), feeQuote:Number(f.fee).toFixed(8),
-              feeQuality:'exact', executionMode, cumulativeTotal:params.fillKind==='cumulative'?qty.toFixed(8):null,
+              fillId:f.txid, amountBase:Number(f.amount).toFixed(8), costQuote:Number(f.cost).toFixed(8), feeQuote:f.verified_fee==null?null:Number(f.verified_fee).toFixed(8),
+              feeQuality:f.verified_fee==null?'unknown':'exact', executionMode, cumulativeTotal:params.fillKind==='cumulative'?qty.toFixed(8):null,
               intentId:lockedIntent.id, positionId:lockedPosition?.id, tradeId:f.trade_pk });
           }
-          await tx.update(orderIntentsTable).set({ fillVolume:qty.toFixed(8), fillPrice:(cost/qty).toFixed(8), feeUsd:fee.toFixed(8) }).where(eq(orderIntentsTable.id,lockedIntent.id));
-          if (lockedPosition) await tx.update(openPositionsTable).set({ entryFee:fee.toFixed(8) }).where(eq(openPositionsTable.id,lockedPosition.id));
+          await tx.update(orderIntentsTable).set({ fillVolume:qty.toFixed(8), fillPrice:(cost/qty).toFixed(8), feeUsd:fee==null?null:fee.toFixed(8) }).where(eq(orderIntentsTable.id,lockedIntent.id));
+          if (lockedPosition) await tx.update(openPositionsTable).set({ entryFee:fee==null?null:fee.toFixed(8) }).where(eq(openPositionsTable.id,lockedPosition.id));
           rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,params.clientOrderId)).for('update');
         }
       }
