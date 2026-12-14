@@ -235,6 +235,10 @@ interface Fill {
 
 // Active watchers registry
 const activeWatchers = new Map<string, NodeJS.Timeout>();
+const pendingWatcherStarts = new Map<string, Promise<void>>();
+const pendingWatcherPolls = new Set<Promise<void>>();
+let watcherEpoch = 0;
+
 
 // Processed fills cache (to avoid duplicates)
 const processedFills = new Set<string>();
@@ -242,7 +246,16 @@ const processedFills = new Set<string>();
 /**
  * Start watching for fills on a specific order
  */
-export async function startFillWatcher(config: WatcherConfig): Promise<void> {
+export function startFillWatcher(config: WatcherConfig): Promise<void> {
+  const existing = pendingWatcherStarts.get(config.clientOrderId);
+  if (existing) return existing;
+  const task = startFillWatcherInner(config, watcherEpoch);
+  pendingWatcherStarts.set(config.clientOrderId, task);
+  void task.then(() => pendingWatcherStarts.delete(config.clientOrderId), () => pendingWatcherStarts.delete(config.clientOrderId));
+  return task;
+}
+
+async function startFillWatcherInner(config: WatcherConfig, epoch: number): Promise<void> {
   const {
     clientOrderId,
     exchangeOrderId,
@@ -448,16 +461,17 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
   };
 
   // Polling function
-  const pollForFills = async () => {
-    if (pollInFlight) {
-      return; // I5: poll solapado descartado — la aplicación es serial por construcción
+  const pollForFills = (): Promise<void> => {
+    if (pollInFlight || epoch !== watcherEpoch || !activeWatchers.has(clientOrderId)) {
+      return Promise.resolve(); // I5: poll solapado descartado — la aplicación es serial por construcción
     }
     pollInFlight = true;
-    try {
-      await pollForFillsInner();
-    } finally {
+    const task = pollForFillsInner().finally(() => {
       pollInFlight = false;
-    }
+      pendingWatcherPolls.delete(task);
+    });
+    pendingWatcherPolls.add(task);
+    return task;
   };
 
   const pollForFillsInner = async () => {
@@ -991,7 +1005,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
   };
 
   // Start polling
-  const intervalId = setInterval(pollForFills, pollIntervalMs);
+  if (epoch !== watcherEpoch) return;
+  const intervalId = setInterval(() => {
+    void pollForFills().catch(error => console.error('[FillWatcher] Poll failed:', error));
+  }, pollIntervalMs);
   activeWatchers.set(clientOrderId, intervalId);
 
   // Run first poll immediately
@@ -1014,6 +1031,7 @@ export function stopFillWatcher(clientOrderId: string): void {
  * Stop all active watchers (for shutdown)
  */
 export function stopAllFillWatchers(): void {
+  watcherEpoch++;
   for (const [clientOrderId, intervalId] of activeWatchers) {
     clearInterval(intervalId);
     console.log(`[FillWatcher] Stopped watcher for ${clientOrderId}`);
@@ -1024,6 +1042,16 @@ export function stopAllFillWatchers(): void {
 /**
  * Get count of active watchers
  */
+export async function drainFillWatchers(): Promise<void> {
+  stopAllFillWatchers();
+  const errors: unknown[] = [];
+  while (pendingWatcherStarts.size || pendingWatcherPolls.size) {
+    const results = await Promise.allSettled([...pendingWatcherStarts.values(), ...pendingWatcherPolls]);
+    errors.push(...results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map(r => r.reason));
+  }
+  if (errors.length) throw new AggregateError(errors, 'FillWatcher shutdown failed');
+}
+
 export function getActiveWatcherCount(): number {
   return activeWatchers.size;
 }

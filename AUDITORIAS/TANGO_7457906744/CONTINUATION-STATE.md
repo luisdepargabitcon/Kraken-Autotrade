@@ -508,3 +508,8 @@ Bloques pendientes conjuntos: A exactitud monetaria acumulativa, locks antes de 
 - Después: conectar confirmLegacyOrderTerminal con watcher; corregir late-fill (todavía usa atomic con identidad distinta), estados parciales cancelados y callbacks de recuperación real. Completar guardas de incertidumbre y transferencia exposición pendiente a posición abierta. Confirmar adopción histórica positiva inequívoca (actualmente solo ambigua bloqueada), modo/proveniencia de lotes; sustituir rutas antiguas de PnL todavía presentes por delegación durable sin estimaciones ni NaN-sentinel. No confundir implementación parcial con cierre.
 - Pendiente: gates B1 previos+diagnósticos activos equivalentes, siete fallos generales, baseline/candidato completo (tsc/build/general/comparador), reporte definitivo Issue29. No trabajo certificado repetido. P0 y migraciones099–102 sin cambios, no deployment.
 - Publicación de checkpoint previa: Issue29 comment-7711899356. No HARD_BLOCKER contractual declarado: límite local no invalida mecanismo remoto.
+
+
+## CONTINUACIÓN AUTÓNOMA — drenaje de watchers
+
+NEXT_ACTION: validar gate24 con drenaje explícito de starts/polls antes de cerrar pools. El cierre previo solo cancelaba intervalos; las consultas pendientes no se esperaban. Candidato de teardown publicado vía API en la rama exclusiva, sin escribir C: ni tocar NAS. Se conservan errores de cleanup como fallos del gate, no se ignoran. No extrapolar éxito antes del run. Tras exit0 real, continuar contratos C/D/adopción/reserva y siete fallos generales. Base documental protegida feef88ec; runtime previo6765d3e2 preservado. DONE:false, HARD_BLOCKER:none, DEPLOY:none.

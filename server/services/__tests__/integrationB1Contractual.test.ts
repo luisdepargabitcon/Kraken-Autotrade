@@ -34,6 +34,7 @@ let pool: Pool;
 let storage: any;
 let startFillWatcher: any;
 let stopAllFillWatchers: any;
+let drainFillWatchers: any;
 
 async function sqlText(t: string, params?: any[]) { return pool.query(t, params); }
 
@@ -78,13 +79,22 @@ beforeAll(async () => {
   const fw = await import("../FillWatcher");
   startFillWatcher = fw.startFillWatcher;
   stopAllFillWatchers = fw.stopAllFillWatchers;
+  drainFillWatchers = fw.drainFillWatchers;
 }, 240_000);
 
 afterAll(async () => {
-  try { stopAllFillWatchers?.(); } catch { /* noop */ }
-  try { await pool.end(); } catch { /* noop */ }
-  try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
-  try { await epg.stop(); } catch { /* noop */ }
+  const failures: unknown[] = [];
+  try { await drainFillWatchers?.(); } catch (e) { failures.push(e); /* noop */ }
+  try { await pool.end(); } catch (e) { failures.push(e); /* noop */ }
+  try {
+    const dbmod = await import("../../db");
+    console.log('B1_POOL_BEFORE_END', { total: dbmod.pool.totalCount, idle: dbmod.pool.idleCount, waiting: dbmod.pool.waitingCount });
+    await dbmod.pool.end();
+    console.log('B1_POOL_AFTER_END', { total: dbmod.pool.totalCount, idle: dbmod.pool.idleCount, waiting: dbmod.pool.waitingCount });
+    expect(dbmod.pool.totalCount).toBe(0);
+  } catch (e) { failures.push(e); /* noop */ }
+  try { await epg.stop(); } catch (e) { failures.push(e); /* noop */ }
+  if (failures.length) throw new AggregateError(failures, 'B1 teardown failed');
 }, 120_000);
 
 let seq = 0;
