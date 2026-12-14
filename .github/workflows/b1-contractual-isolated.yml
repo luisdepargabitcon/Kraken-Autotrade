@@ -22,7 +22,7 @@ jobs:
       max-parallel: 1
       matrix:
         revision:
-          - 0308de2f9ab0598d2cc0c7addada1abc6ecd5f1e
+          - ${{ github.sha }}
     services:
       postgres:
         image: postgres:18
@@ -64,7 +64,7 @@ jobs:
           cp ../overlay/server/services/__tests__/integrationB1Contractual.test.ts server/services/__tests__/
           sha256sum -c /tmp/b1-runtime-before.sha256
           git diff --exit-code
-          test "$(git ls-files --others --exclude-standard)" = 'server/services/__tests__/integrationB1Contractual.test.ts'
+          test -z "$(git ls-files --others --exclude-standard)"
           git status --short
           echo "WORKFLOW_SHA=${{ github.sha }} RUNTIME_SHA=${{ matrix.revision }}"
       - uses: actions/setup-node@v4
@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: RED contractual A-D on protected runtime
+      - name: Contractual A-D on candidate runtime
         run: |
           set -uo pipefail
           set +e
@@ -95,6 +95,9 @@ jobs:
             cat b1-contractual-red.json
           fi
           exit "$result"
+      - name: TypeScript check
+        if: always()
+        run: npm run check
       - name: Record resource state
         if: always()
         run: |

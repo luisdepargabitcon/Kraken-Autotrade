@@ -762,6 +762,10 @@ export const legacyFillLedger = pgTable("legacy_fill_ledger", {
   feeQuality: text("fee_quality").notNull().default("unknown"), // exact | estimated | unknown
   cumulativeTotal: decimal("cumulative_total", { precision: 18, scale: 8 }), // high-water mark (cumulative)
   deltaSeq: integer("delta_seq").notNull().default(0), // ordinal durable de deltas acumulativos
+  finalizationState: text("finalization_state"),
+  callbackDeliveredAt: timestamp("callback_delivered_at"),
+  terminalStatus: text("terminal_status"),
+  executionMode: text("execution_mode"),
   positionId: integer("position_id"), // referencia informativa — SIN FK cascade
   tradeId: integer("trade_id"), // referencia informativa — SIN FK cascade
   intentId: integer("intent_id"), // referencia informativa — SIN FK cascade

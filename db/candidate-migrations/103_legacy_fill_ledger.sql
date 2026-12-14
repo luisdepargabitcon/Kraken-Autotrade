@@ -12,7 +12,8 @@
 --    contra lo persistido, jamás contra memoria del proceso. delta_seq es el
 --    ordinal durable de deltas — materializa trades por delta exactamente-una-vez.
 --  * fee NULL permitido con fee_quality explícita — prohibido fabricar fees.
--- Aditiva pura: no altera tablas ni datos existentes. Rollback: DROP TABLE.
+-- Aditiva pura: no altera tablas ni datos existentes. Tras uso, preservar ledger:
+-- suspender consumidores y reconciliar hacia delante; jamás DROP TABLE ni replay ciego.
 
 CREATE TABLE IF NOT EXISTS legacy_fill_ledger (
   id                SERIAL PRIMARY KEY,
@@ -30,12 +31,19 @@ CREATE TABLE IF NOT EXISTS legacy_fill_ledger (
   fee_quality       TEXT NOT NULL DEFAULT 'unknown',
   cumulative_total  NUMERIC(18,8),
   delta_seq         INTEGER NOT NULL DEFAULT 0,
+  finalization_state TEXT,
+  callback_delivered_at TIMESTAMP,
+  terminal_status   TEXT,
+  execution_mode    TEXT,
   position_id       INTEGER,
   trade_id          INTEGER,
   intent_id         INTEGER,
   applied_at        TIMESTAMP NOT NULL DEFAULT now(),
   CONSTRAINT legacy_fill_ledger_uq UNIQUE (client_order_id, fill_id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS legacy_fill_ledger_venue_execution_uq
+  ON legacy_fill_ledger (exchange, fill_id) WHERE fill_kind = 'atomic';
 
 CREATE INDEX IF NOT EXISTS legacy_fill_ledger_owner_idx
   ON legacy_fill_ledger (engine_owner, exchange, pair);

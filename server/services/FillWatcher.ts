@@ -490,7 +490,10 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
               console.log(`[FillWatcher] Order ${exchangeOrderId} status: ${normalizedStatus}, filledSize: ${order.filledSize || 0}`);
               // Certeza positiva de no-ejecución: la orden EXISTE, su estado es
               // conocido y no-ejecutado, sin nada ejecutado acumulado.
-              if (normalizedStatus !== 'UNKNOWN' && normalizedStatus !== 'FILLED' && normalizedStatus !== 'CLOSED' && normalizedStatus !== 'COMPLETED' && !(order.filledSize && order.filledSize > 0)) {
+              if (['CANCELED', 'CANCELLED', 'REJECTED', 'EXPIRED'].includes(normalizedStatus) &&
+                  order.id === exchangeOrderId && typeof order.filledSize === 'number' && order.filledSize === 0 &&
+                  normalizePairKey(order.symbol ?? '') === normalizePairKey(pair) &&
+                  order.side?.toLowerCase() === orderIntentSide) {
                 positiveNotFilledEvidence = true;
               }
               

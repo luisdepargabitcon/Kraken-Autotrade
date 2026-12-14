@@ -4,7 +4,9 @@ import { sql, eq, and } from "drizzle-orm";
 import { 
   openPositions as openPositionsTable,
   lotMatches as lotMatchesTable,
-  tradeFills as tradeFillsTable
+  tradeFills as tradeFillsTable,
+  trades as tradesTable,
+  orderIntents as orderIntentsTable
 } from "@shared/schema";
 import type { TradeFill, OpenPosition, LotMatch } from "@shared/schema";
 
@@ -43,6 +45,36 @@ export class FifoMatcher {
 
     // Use transaction with row-level locking - ALL operations inside tx
     await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${sellFill.exchange}:${sellFill.pair}`}, 0))`);
+      const sources = await tx.select().from(tradesTable).where(and(
+        eq(tradesTable.exchange, sellFill.exchange), eq(tradesTable.pair, sellFill.pair),
+        eq(tradesTable.krakenOrderId, sellFill.orderId), eq(tradesTable.type, 'sell'),
+      )).for('update');
+      const source = sources[0];
+      if (!source || source.executedByBot !== true || source.origin !== 'engine' ||
+          (source.engineOwner != null && source.engineOwner !== 'LEGACY_NORMAL') ||
+          Number(source.amount) !== Number(sellFill.amount) || Number(source.price) !== Number(sellFill.price)) {
+        throw new Error('FIFO_SELL_PROVENANCE_REQUIRED');
+      }
+      const mode = (v: string | null | undefined) => ['live', 'real'].includes((v ?? '').toLowerCase()) ? 'REAL' : (v ?? '').toUpperCase();
+      let sellMode = mode(source.executionMode);
+      if (source.orderIntentId != null) {
+        const intents = await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.id, source.orderIntentId)).for('update');
+        const intent = intents[0];
+        if (!intent || (intent.engineOwner != null && intent.engineOwner !== 'LEGACY_NORMAL') ||
+            intent.exchange !== sellFill.exchange || intent.exchangeOrderId !== sellFill.orderId ||
+            intent.side !== 'sell' || intent.pair.replace(/[^a-z0-9]/gi, '').toUpperCase() !== sellFill.pair.replace(/[^a-z0-9]/gi, '').toUpperCase()) throw new Error('FIFO_INTENT_CONFLICT');
+        if (sellMode && sellMode !== mode(intent.executionMode)) throw new Error('FIFO_MODE_CONFLICT');
+        sellMode = mode(intent.executionMode);
+      }
+      if (!sellMode || !Number.isFinite(sellFeeTotal)) throw new Error('FIFO_SCOPE_OR_FEE_UNKNOWN');
+      const previous = await tx.select().from(lotMatchesTable).where(eq(lotMatchesTable.sellFillTxid, sellFill.txid));
+      for (const match of previous) {
+        sellRemaining -= Number(match.matchedQty);
+        result.totalMatched += Number(match.matchedQty);
+        result.pnlNet += Number(match.pnlNet);
+      }
+      if (sellRemaining < -0.00000001) throw new Error('FIFO_MATCH_QUANTITY_CONFLICT');
       // SELECT FOR UPDATE to lock lots for this pair
       const openLots = await tx.select().from(openPositionsTable)
         .where(sql`${openPositionsTable.pair} = ${sellFill.pair}
