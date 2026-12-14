@@ -2905,10 +2905,42 @@ export class DatabaseStorage implements IStorage {
         if (r === lockedIntent && r.side?.toLowerCase() !== params.side) reject('SIDE');
       }
       if (!(lockedIntent?.exchangeOrderId === params.venueOrderId || lockedPosition?.venueOrderId === params.venueOrderId)) reject('VENUE_PROVENANCE_REQUIRED');
-      const rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId, params.clientOrderId)).for('update');
+      let rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId, params.clientOrderId)).for('update');
       if (!rows.length) {
-        const historical = await tx.select().from(tradesTable).where(and(eq(tradesTable.orderIntentId, lockedIntent?.id ?? -1), eq(tradesTable.exchange, params.exchange)));
-        if (Number(lockedPosition?.totalAmountBase ?? lockedPosition?.amount ?? 0) > 0 || Number(lockedIntent?.fillVolume ?? 0) > 0 || historical.length) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
+        const historical = await tx.select().from(tradesTable).where(and(eq(tradesTable.orderIntentId, lockedIntent?.id ?? -1), eq(tradesTable.exchange, params.exchange))).for('update');
+        if (Number(lockedPosition?.totalAmountBase ?? lockedPosition?.amount ?? 0) > 0 || Number(lockedIntent?.fillVolume ?? 0) > 0 || historical.length) {
+          if (!lockedIntent || !executionMode) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
+          const evidence = await tx.execute(sql`SELECT f.*, t.id AS trade_pk FROM trade_fills f JOIN trades t
+            ON t.trade_id=f.txid AND t.exchange=f.exchange AND t.pair=f.pair AND lower(t.type)=lower(f.type)
+            AND t.amount=f.amount AND t.price*f.amount=f.cost
+            WHERE t.order_intent_id=${lockedIntent.id} AND t.executed_by_bot=true AND t.origin='engine'
+              AND (t.engine_owner IS NULL OR t.engine_owner='LEGACY_NORMAL')
+              AND (t.kraken_order_id IS NULL OR t.kraken_order_id=${params.venueOrderId})
+              AND CASE WHEN lower(t.execution_mode) IN ('live','real') THEN 'REAL' ELSE upper(t.execution_mode) END=${executionMode}
+              AND f.order_id=${params.venueOrderId} AND f.exchange=${params.exchange} AND f.pair=${params.pair}
+              AND lower(f.type)=${params.side} AND f.txid<>f.order_id
+            ORDER BY f.txid FOR UPDATE OF f,t`);
+          const proof = (evidence as any).rows as any[];
+          const qty = proof.reduce((a,r) => a+Number(r.amount),0);
+          const cost = proof.reduce((a,r) => a+Number(r.cost),0);
+          const fee = proof.reduce((a,r) => a+Number(r.fee),0);
+          if (!proof.length || proof.length !== historical.length || new Set(proof.map(r=>r.txid)).size !== proof.length ||
+              proof.some(r=>!Number.isFinite(Number(r.fee)) || Number(r.amount)<=0 || Number(r.cost)<=0) ||
+              (lockedPosition && (!exact(Number(lockedPosition.totalAmountBase ?? lockedPosition.amount),qty) || !exact(Number(lockedPosition.totalCostQuote),cost))) ||
+              (lockedIntent.fillVolume != null && !exact(Number(lockedIntent.fillVolume),qty)) ||
+              (lockedIntent.fillPrice != null && !exact(Number(lockedIntent.fillPrice)*qty,cost))) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
+          const adopted = params.fillKind === 'atomic' ? proof : [{ txid:'__cumulative__', amount:qty, cost, fee, trade_pk:proof[0].trade_pk }];
+          for (const f of adopted) {
+            await tx.insert(legacyFillLedgerTable).values({ engineOwner:'LEGACY_NORMAL', clientOrderId:params.clientOrderId,
+              venueOrderId:params.venueOrderId, exchange:params.exchange, pair:params.pair, side:params.side, fillKind:params.fillKind,
+              fillId:f.txid, amountBase:Number(f.amount).toFixed(8), costQuote:Number(f.cost).toFixed(8), feeQuote:Number(f.fee).toFixed(8),
+              feeQuality:'exact', executionMode, cumulativeTotal:params.fillKind==='cumulative'?qty.toFixed(8):null,
+              intentId:lockedIntent.id, positionId:lockedPosition?.id, tradeId:f.trade_pk });
+          }
+          await tx.update(orderIntentsTable).set({ fillVolume:qty.toFixed(8), fillPrice:(cost/qty).toFixed(8), feeUsd:fee.toFixed(8) }).where(eq(orderIntentsTable.id,lockedIntent.id));
+          if (lockedPosition) await tx.update(openPositionsTable).set({ entryFee:fee.toFixed(8) }).where(eq(openPositionsTable.id,lockedPosition.id));
+          rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,params.clientOrderId)).for('update');
+        }
       }
       for (const r of rows) {
         if (r.venueOrderId !== params.venueOrderId || r.exchange !== params.exchange || key(r.pair) !== key(params.pair) || r.side !== params.side) reject('PERSISTED_IDENTITY');
