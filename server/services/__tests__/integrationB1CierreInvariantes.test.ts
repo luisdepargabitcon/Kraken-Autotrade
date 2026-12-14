@@ -380,11 +380,19 @@ describe("B1-CIERRE — invariantes I1–I10", () => {
     const legacyLot = uid("legacy_lot");
     await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,status,engine_owner,origin,entry_mode,config_snapshot_json,qty_remaining)
       VALUES ('${legacyLot}','revolutx','BTC/USD','90','1.0','100','OPEN',NULL,'legacy','SMART_GUARD','{}'::jsonb,'1.0')`);
+    await sqlText(`UPDATE open_positions SET execution_mode='REAL',entry_fee=0.1,origin='engine' WHERE lot_id IN ($1,$2)`,[lotId,legacyLot]);
     const { fifoMatcher } = await import("../fifoMatcher");
-    const result = await fifoMatcher.processSellFill({
+    const sellFill = {
       txid: `SELL_${lotId}`, orderId: `O_${lotId}`, exchange: 'revolutx', pair: 'BTC/USD', type: 'sell',
       price: '110', amount: '0.5', cost: '55', fee: '0.2', matched: false, executedAt: new Date(),
-    } as any);
+    } as any;
+    await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id)
+      VALUES ($1,'revolutx','BTC/USD','sell',0.5,'filled',$1,'LEGACY_NORMAL','LEGACY','REAL',1,'legacy',$2)`,[`sell-${lotId}`,sellFill.orderId]);
+    await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount,status,origin,executed_by_bot,engine_owner,execution_mode,kraken_order_id,order_intent_id)
+      SELECT $1,'revolutx','BTC/USD','sell',110,0.5,'filled','engine',true,'LEGACY_NORMAL','REAL',$2,id FROM order_intents WHERE client_order_id=$3`,[sellFill.txid,sellFill.orderId,`sell-${lotId}`]);
+    await sqlText(`INSERT INTO trade_fills (txid,order_id,exchange,pair,type,price,amount,cost,fee,matched,executed_at) VALUES ($1,$2,'revolutx','BTC/USD','sell',110,0.5,55,0.2,false,now())`,[sellFill.txid,sellFill.orderId]);
+    const result = await fifoMatcher.processSellFill(sellFill);
+    expect(result.pnlNet).toBeCloseTo(9.75,8);
     const idcaRow = await sqlText(`SELECT qty_remaining FROM open_positions WHERE lot_id='${lotId}'`);
     expect(parseFloat(idcaRow.rows[0].qty_remaining)).toBeCloseTo(1.0, 8); // IDCA intacto
     const legacyRow = await sqlText(`SELECT qty_remaining FROM open_positions WHERE lot_id='${legacyLot}'`);

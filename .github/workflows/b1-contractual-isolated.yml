@@ -99,8 +99,10 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
+          set +e
           npx vitest run server/services/__tests__/integrationB1DynamicIsolation.test.ts server/services/__tests__/integrationB1R2IdentityAttribution.test.ts server/services/__tests__/integrationB1R3Residuals.test.ts server/services/__tests__/integrationB1CierreInvariantes.test.ts server/services/__tests__/invC3AtomicityRepro.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-focal.json 2>&1 | tee b1-focal.log
           result=${PIPESTATUS[0]}
+          set -e
           echo "B1_FOCAL_EXIT_CODE=$result"
           if test -f b1-focal.json; then sha256sum b1-focal.json; cat b1-focal.json; fi
           exit "$result"
