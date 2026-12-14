@@ -382,3 +382,47 @@ describe('B1 contractual D — only authenticated explicit terminal evidence rel
   });
 });
 
+
+
+describe('B1 contractual — historical evidence and real exposure consumer', () => {
+  it('A9 proven pre-ledger fill is adopted atomically without applying its quantity or cost twice', async () => {
+    const {id,vo}=await setup();
+    const fillId=`historical_${id}`;
+    await sqlText(`UPDATE open_positions SET total_amount_base=0.3,total_cost_quote=30,amount=0.3,entry_fee=0.12,fill_count=1 WHERE client_order_id=$1`,[id]);
+    await sqlText(`UPDATE order_intents SET fill_volume=0.3,fill_price=100,fee_usd=0.12 WHERE client_order_id=$1`,[id]);
+    await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount,status,origin,executed_by_bot,engine_owner,execution_mode,order_intent_id) SELECT $2,'revolutx','BTC/USD','buy',100,0.3,'filled','engine',true,'LEGACY_NORMAL','REAL',id FROM order_intents WHERE client_order_id=$1`,[id,fillId]);
+    await sqlText(`INSERT INTO trade_fills (txid,order_id,exchange,pair,type,price,amount,cost,fee,matched,executed_at) VALUES ($1,$2,'revolutx','BTC/USD','buy',100,0.3,30,0.12,false,now())`,[fillId,vo]);
+    const p=observation(id,vo,{reportedAmount:0.5,price:108,fee:0.21});
+    await storage.applyFillToLegacyOrder(p);
+    const before=await snap(id);
+    expect(Number(before.position.total_amount_base)).toBe(0.5);
+    expect(Number(before.position.total_cost_quote)).toBe(54);
+    expect(Number(before.position.entry_fee)).toBe(0.21);
+    await storage.applyFillToLegacyOrder(p);
+    expect(await snap(id)).toEqual(before);
+  });
+
+  it('D3 partial cancellation transfers committed reserve through the real TradingEngine consumer and recovers idempotently', async () => {
+    const {id,vo}=await setup();
+    await sqlText(`UPDATE open_positions SET execution_mode='REAL',entry_strategy_id='momentum_cycle',entry_signal_tf='cycle',opened_at=now(),config_snapshot_json='{}',entry_mode='SMART_GUARD' WHERE client_order_id=$1`,[id]);
+    await storage.applyFillToLegacyOrder(observation(id,vo,{fillKind:'atomic',fillId:`partial_${id}`,reportedAmount:0.3,fee:0.12}));
+    const {TradingEngine}=await import('../tradingEngine');
+    const engine:any=Object.create(TradingEngine.prototype);
+    engine.openPositions=new Map();engine.pendingFillExposure=new Map();engine.pendingFillRecoveryUncertain=new Set();engine.dryRunMode=false;
+    engine.addPendingExposure(id,'BTC/USD',50);
+    fakeVenue.state.orders[vo]={id:vo,status:'CANCELED',filledSize:0.3,averagePrice:100,executedValue:30,side:'buy',symbol:'BTC/USD'};
+    let delivered=0;
+    const cfg={clientOrderId:id,exchangeOrderId:vo,exchange:'revolutx',pair:'BTC/USD',expectedAmount:0.5,pollIntervalMs:40,timeoutMs:120,
+      onPositionOpen:async(position:any)=>{await engine.settlePendingFillExposure(id,id,position);delivered++;}};
+    await watchAndWait(cfg,400);
+    expect(delivered).toBe(1);
+    expect(engine.pendingFillExposure.size).toBe(0);
+    expect(engine.pendingFillRecoveryUncertain.size).toBe(0);
+    expect(engine.calculateTotalExposure()).toBe(30);
+    expect(engine.openPositions.get(id).amount).toBe(0.3);
+    expect(Number((await sqlText(`SELECT reserved_quote_usd FROM order_intents WHERE client_order_id=$1`,[id])).rows[0].reserved_quote_usd)).toBe(0);
+    await watchAndWait(cfg,150);
+    expect(delivered).toBe(1);
+    expect(engine.calculateTotalExposure()).toBe(30);
+  });
+});

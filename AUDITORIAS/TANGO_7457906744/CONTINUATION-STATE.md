@@ -520,3 +520,13 @@ NEXT_ACTION: validar gate24 con drenaje explícito de starts/polls antes de cerr
 - Runtime3f03d003282471d5402cd1a42ca93c04f8e990cc, run49400543124 SUCCESS, **24/24, Vitest exit0 y tsc exit0**. Sin unhandled errors. Watchers drenan starts/polls antes de pool.end y epg.stop; limpieza propaga fallos, no los oculta.
 - Evidencia íntegra b1-contractual-shutdown-green-49400543124.log SHA256 41814f84300cba29183445e5bca3acd27c9d4b5bd51733b86fe61a215485d45d. Preservación vía API sin escribir C: ni tocar archivos incompletos locales.
 - NEXT_ACTION: terminalidad exacta parcial/cancelada y late-fill común, callback durable BUY y transferencia exposición; adopción histórica positiva, fees/FIFO/procedencia, luego gates completos y siete fallos generales. No repetir RED/teardown aceptados salvo cambios relacionados. DONE:false, HARD_BLOCKER:none, DEPLOY:none.
+
+
+## INTEGRACIÓN CONTRACTUAL EN CURSO — tras teardown GREEN
+
+- Base teardown3f03d003 validada24/24+exit0, evidencia2599ffd5. NO repetir RED anteriores.
+- Commits posteriores dba6ad98/f3ddcb93/94af831d/4f486c31/1e043dcd/e9dfc52d implementan fees NULL canónicas, modo/expected amount y rowcounts, adopción positiva via trade_fills+trades+intent exactos, confirmación BUY durable, late-fill acumulativo común, parcial cancelado contra ledger y consumidor real settlePendingFillExposure. AÚN NO VALIDADOS; no declararlos subsanados.
+- NEXT_ACTION INMEDIATO: run del mismo workflow con26 tests (24 anteriores+A9 adopción+D3 consumidor TradingEngine real) y tsc; diagnosticar y corregir fallos ordinarios sin bajar guardas ni ocultar unhandled. El nuevo test importa la clase real sin constructor ni llamadas de exchange.
+- Pendiente crítico: eliminar NaN-sentinel en tryRecalculatePnlForPairExchange (Strategy1 antiguo aún puede intentar NaN; no asumir muerto); fortalecer writers PnL con owner/identidad, FIFO procedencia/mode, transición atómico/acumulativo con incertidumbre explícita y eventual prueba común (hoy se bloquea ambigüedad), completar coste/fee source getOrder/getFills y casos terminales/reserva/restauración. Guardar tests diagnósticos activos equivalentes.
+- Después: gates B1 previos y7 fallos generales comparados baseline8f591713/candidato en runnerPG18, tsc/build/general/multiconjunto, evidencia e informe definitivo. No se ha ejecutado suite general de esta integración.
+- C: permanece fuera de uso operativo (ENOSPC). Todos estos commits se editan vía API sobre rama exclusiva; local queda detrás con log vacío no utilizar. No force-push/reset/stash ni cambiar NAS/P0/099–102/ORIÓN. DONE:false, HARD_BLOCKER:none, DEPLOY:none.
