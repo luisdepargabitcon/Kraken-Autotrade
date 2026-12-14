@@ -202,10 +202,10 @@ interface WatcherConfig {
   // Sell context: entry price and fee for accurate P&L calculation (prevents FIFO contamination)
   sellEntryPrice?: number;
   sellEntryFee?: number;
-  onFillReceived?: (fill: Fill, position: any) => void;
-  onPositionOpen?: (position: any) => void;
-  onTimeout?: (clientOrderId: string) => void;
-  onError?: (error: Error) => void;
+  onFillReceived?: (fill: Fill, position: any) => void | Promise<void>;
+  onPositionOpen?: (position: any) => void | Promise<void>;
+  onTimeout?: (clientOrderId: string) => void | Promise<void>;
+  onError?: (error: Error) => void | Promise<void>;
   /** Called once when a SELL order is fully filled. Use this to send the final SELL Telegram snapshot. */
   onSellCompleted?: (summary: {
     exitPrice: number;
@@ -216,7 +216,7 @@ interface WatcherConfig {
     feeUsd: number;
     entryPrice: number | null;
     executedAt: Date;
-  }) => void;
+  }) => void | Promise<void>;
 }
 
 interface Fill {
@@ -274,13 +274,13 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
   } = config;
 
   // Helper: calculate PnL for a sell given fill price and amount
-  const calcSellPnl = (fillPrice: number, fillAmount: number): { entryPrice: string; pnlUsd: string; pnlPct: string } | null => {
+  const calcSellPnl = (fillPrice: number, fillAmount: number, actualExitFee: number | null = null): { entryPrice: string; pnlUsd: string; pnlPct: string } | null => {
     if (!sellEntryPrice || sellEntryPrice <= 0) return null;
     const entryValue = sellEntryPrice * fillAmount;
     const exitValue = fillPrice * fillAmount;
-    const feePct = exchange === 'revolutx' ? 0.09 : 0.40;
-    const entryFeeUsd = sellEntryFee ?? (entryValue * feePct / 100);
-    const exitFeeUsd = exitValue * feePct / 100;
+    if (sellEntryFee == null || actualExitFee == null) return null;
+    const entryFeeUsd = sellEntryFee;
+    const exitFeeUsd = actualExitFee;
     const pnlUsd = (exitValue - entryValue) - entryFeeUsd - exitFeeUsd;
     const pnlPct = entryValue > 0 ? (pnlUsd / entryValue) * 100 : 0;
     return {
@@ -449,9 +449,20 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
     return;
   }
 
+  const finishBuy = async (): Promise<boolean> => {
+    const result = await storage.getLegacyBuyCompletion(clientOrderId);
+    if (!result.ready || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return false;
+    if (!result.callbackDelivered && onPositionOpen) {
+      await onPositionOpen(result.position);
+      await storage.acknowledgeLegacyBuyCallback(clientOrderId);
+    }
+    stopFillWatcher(clientOrderId);
+    return true;
+  };
+
   const finishSell = async (): Promise<boolean> => {
     const result = await storage.finalizeLegacySell(clientOrderId);
-    if (!result.ready) return false;
+    if (!result.ready || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return false;
     if (!result.callbackDelivered && onSellCompleted) {
       await onSellCompleted(result.summary);
       await storage.acknowledgeLegacySellCallback(clientOrderId);
@@ -462,7 +473,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
 
   // Polling function
   const pollForFills = (): Promise<void> => {
-    if (pollInFlight || epoch !== watcherEpoch || !activeWatchers.has(clientOrderId)) {
+    if (pollInFlight || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) {
       return Promise.resolve(); // I5: poll solapado descartado — la aplicación es serial por construcción
     }
     pollInFlight = true;
@@ -475,8 +486,8 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
   };
 
   const pollForFillsInner = async () => {
-    if (orderIntentSide === 'sell') {
-      try { if (await finishSell()) return; } catch (e: any) { onError?.(e); }
+    if (orderIntentSide === 'sell' || orderIntentSide === 'buy') {
+      try { if (await (orderIntentSide === 'sell' ? finishSell() : finishBuy())) return; } catch (e: any) { await onError?.(e); }
     }
     pollCount++;
     const elapsed = Date.now() - startTime;
@@ -488,7 +499,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
       // de verificar. La incertidumbre conserva la vigilancia.
       // CRITICAL FIX: Before marking as FAILED, verify actual order status from exchange
       // The order may have been filled but fills not yet visible in API
-      if (totalFilledAmount === 0 && exchangeOrderId) {
+      if (exchangeOrderId) {
         console.log(`[FillWatcher] Timeout with no fills detected - verifying order status from exchange`);
         let verificationInconclusive = false;
         let positiveNotFilledEvidence = false;
@@ -511,6 +522,8 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                 return;
               }
             }
+            if (order && (order.id !== exchangeOrderId || normalizePairKey(order.symbol) !== normalizePairKey(pair) ||
+                order.side?.toLowerCase() !== orderIntentSide)) { startTime = Date.now(); return; }
             if (order && order.status) {
               const normalizedStatus = typeof order.status === 'string' ? order.status.toUpperCase() : String(order.status || 'UNKNOWN');
               console.log(`[FillWatcher] Order ${exchangeOrderId} status: ${normalizedStatus}, filledSize: ${order.filledSize || 0}`);
@@ -520,11 +533,12 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                   order.id === exchangeOrderId && typeof order.filledSize === 'number' && order.filledSize === 0 &&
                   normalizePairKey(order.symbol ?? '') === normalizePairKey(pair) &&
                   order.side?.toLowerCase() === orderIntentSide) {
+                await storage.confirmLegacyOrderTerminal({ clientOrderId,venueOrderId:exchangeOrderId,exchange,pair,side:orderIntentSide!,status:normalizedStatus,filledAmount:0 });
                 positiveNotFilledEvidence = true;
               }
               
               // If order was FILLED, process it now (late fill detection)
-              if ((normalizedStatus === 'FILLED' || normalizedStatus === 'CLOSED' || normalizedStatus === 'COMPLETED') && 
+              if (['FILLED','CLOSED','COMPLETED','CANCELED','CANCELLED','EXPIRED'].includes(normalizedStatus) && 
                   order.filledSize && order.filledSize > 0) {
                 console.log(`[FillWatcher] LATE FILL DETECTED: Order was filled but fills not captured. Processing now.`);
                 
@@ -538,7 +552,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                 if (price > 0) {
                   // Create synthetic fill from order data
                   const syntheticFill: Fill = {
-                    fillId: `${exchangeOrderId}-late-fill`,
+                    fillId: `${exchangeOrderId}-fill`,
                     orderId: exchangeOrderId,
                     pair: exchangeService.normalizePairFromExchange?.(order.symbol) || order.symbol || pair,
                     side: order.side?.toLowerCase() || '', // R1a: sin fabricación de lado
@@ -568,7 +582,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                     exchange,
                     pair,
                     side: lateSide,
-                    fillKind: 'atomic',
+                    fillKind: 'cumulative',
                     fillId: syntheticFill.fillId,
                     reportedAmount: syntheticFill.amount,
                     price: syntheticFill.price,
@@ -576,7 +590,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                     feeQuality: 'unknown',
                     executedAt: syntheticFill.executedAt,
                     expectedAmount,
-                    trade: {
+                    trade: lateSide === 'buy' ? {
                       tradeId: syntheticFill.fillId,
                       type: lateSide,
                       price: syntheticFill.price.toString(),
@@ -584,11 +598,17 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                       executedAt: syntheticFill.executedAt,
                       orderIntentId: orderIntent?.id,
                       ...(latePnl ? { entryPrice: latePnl.entryPrice, realizedPnlUsd: latePnl.pnlUsd, realizedPnlPct: latePnl.pnlPct } : {}),
-                    },
+                    } : null,
                   });
+                  totalFilledAmount = lateApply.canonicalTotal ?? (await storage.getLegacyOrderFillAggregate(clientOrderId)).totalAmount;
+                  const terminal = await storage.confirmLegacyOrderTerminal({ clientOrderId,venueOrderId:exchangeOrderId,exchange,pair,side:lateSide,status:normalizedStatus,filledAmount:order.filledSize });
+                  lateApply.complete = terminal.complete;
+                  lateApply.position = terminal.position;
+                  if (lateSide === 'sell') { await finishSell(); startTime=Date.now(); return; }
                   if (lateApply.outcome === 'already_applied' || lateApply.outcome === 'no_delta') {
                     console.log(`[FillWatcher] Late fill already applied (durable dedup) for ${pair} — no duplicate effect`);
-                    stopFillWatcher(clientOrderId);
+                    await finishBuy();
+                    startTime=Date.now();
                     return;
                   }
                   const updatedPosition = lateApply.position;
@@ -602,8 +622,8 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                     positionsWs.emitFillReceived(clientOrderId, syntheticFill, parseFloat(updatedPosition.averageEntryPrice || '0'));
                     positionsWs.emitPositionUpdated(updatedPosition);
 
-                    onFillReceived?.(syntheticFill, updatedPosition);
-                    onPositionOpen?.(updatedPosition);
+                    await onFillReceived?.(syntheticFill, updatedPosition);
+                    await finishBuy();
 
                     console.log(`[FillWatcher] Successfully processed late fill for ${pair}`);
                     stopFillWatcher(clientOrderId);
@@ -672,13 +692,14 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
         startTime = Date.now();
         return;
       }
-      onTimeout?.(clientOrderId);
+      await onTimeout?.(clientOrderId);
       return;
     }
 
     try {
       // Get recent fills from exchange
       const fills = await fetchFillsForOrder(exchangeService, exchange, exchangeOrderId, clientOrderId, pair);
+      if (epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return;
       
       // Process new fills
       for (const rawFill of fills) {
@@ -708,7 +729,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
         }
         const fillKind: 'atomic' | 'cumulative' = (rawFill as any).cumulative ? 'cumulative' : 'atomic';
         const fillSide: 'buy' | 'sell' = sideEvidence === 'sell' ? 'sell' : 'buy';
-        const feeExact = typeof rawFill.fee === 'number' && Number.isFinite(rawFill.fee) && rawFill.fee > 0;
+        const feeExact = typeof rawFill.fee === 'number' && Number.isFinite(rawFill.fee);
 
         let applyResult: any;
         try {
@@ -721,6 +742,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
             fillKind,
             fillId: rawFill.fillId,
             reportedAmount: rawFill.amount,
+            reportedCost: rawFill.cost,
             price: rawFill.price,
             fee: feeExact ? (rawFill.fee as number) : null,
             feeQuality: feeExact ? 'exact' : 'unknown',
@@ -754,6 +776,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
           throw applyErr;
         }
 
+        if (epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return;
         if (fillSide === 'sell') {
           if (applyResult.deltaAmount > 0) onFillReceived?.({ ...rawFill, amount: applyResult.deltaAmount, cost: applyResult.deltaCost }, null);
           if (await finishSell()) return;
@@ -892,7 +915,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
               });
             }
             stopFillWatcher(clientOrderId);
-            onPositionOpen?.(updatedPosition);
+            await finishBuy();
             return;
           }
         } else {
@@ -1215,7 +1238,7 @@ async function fetchFillsForOrder(
           price: parseFloat(f.price || '0'),
           amount: parseFloat(f.quantity || '0'),
           cost: parseFloat(f.price || '0') * parseFloat(f.quantity || '0'),
-          fee: f.fee || 0,
+          fee: f.fee != null ? Number(f.fee) : undefined,
           clientOrderId: f.client_order_id || f.clientOrderId || undefined,
           executedAt: new Date(f.created_at),
         })).filter((f: any) => {
@@ -1236,11 +1259,11 @@ async function fetchFillsForOrder(
         fillId: txid,
         orderId: t.ordertxid || '', // R1: jamás fabricar identidad — ordertxid ausente invalida el fill
         pair: t.pair || pair || '',
-        side: t.type || 'buy',
+        side: t.type || '',
         price: parseFloat(t.price),
         amount: parseFloat(t.vol),
         cost: parseFloat(t.cost),
-        fee: parseFloat(t.fee || '0'),
+        fee: t.fee != null ? Number(t.fee) : undefined,
         executedAt: new Date(t.time * 1000),
       }));
     }
