@@ -537,6 +537,17 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                 positiveNotFilledEvidence = true;
               }
               
+              if (['FILLED','CLOSED','COMPLETED','CANCELED','CANCELLED','EXPIRED'].includes(normalizedStatus) && typeof order.filledSize==='number' && order.filledSize>0) {
+                const durable = await storage.getLegacyOrderFillAggregate(clientOrderId);
+                const actualCost = order.executedValue ?? (order.averagePrice != null ? order.averagePrice*order.filledSize : null);
+                if (Math.abs(durable.totalAmount-order.filledSize)<0.000000005 && actualCost!=null && Math.abs(durable.totalCost-actualCost)<0.000000005) {
+                  await storage.confirmLegacyOrderTerminal({ clientOrderId,venueOrderId:exchangeOrderId,exchange,pair,side:orderIntentSide!,status:normalizedStatus,filledAmount:order.filledSize });
+                  await (orderIntentSide==='sell' ? finishSell() : finishBuy());
+                  startTime=Date.now();
+                  return;
+                }
+              }
+
               // If order was FILLED, process it now (late fill detection)
               if (['FILLED','CLOSED','COMPLETED','CANCELED','CANCELLED','EXPIRED'].includes(normalizedStatus) && 
                   order.filledSize && order.filledSize > 0) {
@@ -623,10 +634,10 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                     positionsWs.emitPositionUpdated(updatedPosition);
 
                     await onFillReceived?.(syntheticFill, updatedPosition);
-                    await finishBuy();
+                    const completed = await finishBuy();
 
                     console.log(`[FillWatcher] Successfully processed late fill for ${pair}`);
-                    stopFillWatcher(clientOrderId);
+                    if (!completed) startTime=Date.now();
                     return; // Success - don't mark as failed
                   }
 
@@ -646,7 +657,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                       console.warn(`[FillWatcher] P&L reconcile note for ${pair}: ${e?.message ?? String(e)}`);
                     }
                   }
-                  stopFillWatcher(clientOrderId);
+                  startTime=Date.now();
                   return; // Success - don't mark as failed
                 }
               }
@@ -788,13 +799,16 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
           continue;
         }
 
+        if (applyResult.deltaAmount <= 0) { if (applyResult.complete) await finishBuy(); continue; }
+
         console.log(`[FillWatcher] New fill for ${pair}: +${applyResult.deltaAmount} @ ${rawFill.price} (canonical total=${applyResult.canonicalTotal})`);
 
         // Fill efectivamente aplicado (delta) — los callbacks reflejan SOLO lo aplicado.
         const fill = {
           ...rawFill,
           amount: applyResult.deltaAmount,
-          cost: rawFill.price * applyResult.deltaAmount,
+          cost: applyResult.deltaCost,
+          price: applyResult.deltaCost / applyResult.deltaAmount,
         };
         ownFills.push(fill);
         totalFilledAmount = applyResult.canonicalTotal ?? (totalFilledAmount + applyResult.deltaAmount);
@@ -817,7 +831,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
           }
 
           // Callback
-          onFillReceived?.(fill, updatedPosition);
+          await onFillReceived?.(fill, updatedPosition);
 
           // Check if position is fully filled
           if (applyResult.complete) {
@@ -914,7 +928,6 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
                 executedAt: fill.executedAt,
               });
             }
-            stopFillWatcher(clientOrderId);
             await finishBuy();
             return;
           }

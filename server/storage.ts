@@ -3005,7 +3005,7 @@ export class DatabaseStorage implements IStorage {
             ('LEGACY_NORMAL', ${params.clientOrderId}, ${params.venueOrderId ?? null}, ${params.exchange}, ${params.pair}, ${params.side}, 'cumulative', '__cumulative__',
              ${deltaSql}, ${costSql}, ${feeSql}, ${params.feeQuality}, ${cumSql}, 1, now())
           ON CONFLICT (client_order_id, fill_id) DO UPDATE SET
-            delta_seq = legacy_fill_ledger.delta_seq + 1,
+            delta_seq = legacy_fill_ledger.delta_seq + CASE WHEN ${deltaSql}::numeric > 0 THEN 1 ELSE 0 END,
             amount_base = legacy_fill_ledger.amount_base + ${deltaSql}::numeric,
             cost_quote = legacy_fill_ledger.cost_quote + ${costSql}::numeric,
             fee_quote = CASE WHEN ${feeSql}::numeric IS NULL AND ${deltaSql}::numeric > 0 THEN NULL
@@ -3306,7 +3306,7 @@ export class DatabaseStorage implements IStorage {
       const p = positions[0];
       if (p && ((p.engineOwner != null && p.engineOwner !== 'LEGACY_NORMAL') || p.exchange !== params.exchange ||
           (p.venueOrderId != null && p.venueOrderId !== params.venueOrderId) || p.pair.replace(/[^a-z0-9]/gi,'').toUpperCase() !== params.pair.replace(/[^a-z0-9]/gi,'').toUpperCase())) throw new Error('LEGACY_TERMINAL_POSITION_CONFLICT');
-      await tx.update(orderIntentsTable).set({ status: full ? 'filled' : qty > 0 ? 'cancelled' : 'failed', reservedQuoteUsd: '0', updatedAt: new Date() }).where(eq(orderIntentsTable.id, i.id));
+      await tx.update(orderIntentsTable).set({ status: full ? 'filled' : qty > 0 ? 'cancelled' : 'failed', reservedQuoteUsd: qty===0 ? '0' : i.reservedQuoteUsd, updatedAt: new Date() }).where(eq(orderIntentsTable.id, i.id));
       await tx.update(legacyFillLedgerTable).set({ terminalStatus: params.status }).where(eq(legacyFillLedgerTable.clientOrderId, params.clientOrderId));
       let position = p;
       if (p && params.side === 'buy') {
