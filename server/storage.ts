@@ -349,6 +349,7 @@ export interface IStorage {
     side: 'buy' | 'sell';
     fillKind: 'atomic' | 'cumulative';
     fillId: string;
+    reportedCost?: number;
     reportedAmount: number;
     price: number;
     fee: number | null;
@@ -2847,6 +2848,7 @@ export class DatabaseStorage implements IStorage {
     side: 'buy' | 'sell';
     fillKind: 'atomic' | 'cumulative';
     fillId: string;
+    reportedCost?: number;
     reportedAmount: number; // atomic: cantidad del fill; cumulative: TOTAL reportado
     price: number;
     fee: number | null;
@@ -2890,6 +2892,11 @@ export class DatabaseStorage implements IStorage {
       const lockedIntent = lockedIntents[0];
       const lockedPosition = lockedPositions[0];
       if (!lockedIntent && !lockedPosition) reject('NO_POSITIVE_EVIDENCE');
+      if ((lockedIntent && !exact(Number(lockedIntent.volume), params.expectedAmount)) ||
+          (lockedPosition?.expectedAmount != null && !exact(Number(lockedPosition.expectedAmount), params.expectedAmount))) reject('EXPECTED_AMOUNT_CONFLICT');
+      const normalizeMode = (value: string | null | undefined) => ['live','real'].includes((value ?? '').toLowerCase()) ? 'REAL' : (value ?? '').toUpperCase();
+      const executionMode = normalizeMode(lockedIntent?.executionMode ?? lockedPosition?.executionMode);
+      if (lockedIntent?.executionMode && lockedPosition?.executionMode && normalizeMode(lockedIntent.executionMode) !== normalizeMode(lockedPosition.executionMode)) reject('EXECUTION_MODE_CONFLICT');
       for (const r of [lockedIntent, lockedPosition].filter(Boolean) as any[]) {
         if (r.engineOwner != null && r.engineOwner !== 'LEGACY_NORMAL') throw Object.assign(new Error('OWNER_GUARD_SKIP'), { code: 'OWNER_GUARD_SKIP', owner: r.engineOwner });
         if (r.exchange !== params.exchange || key(r.pair ?? '') !== key(params.pair)) reject('EXCHANGE_PAIR');
@@ -2906,9 +2913,11 @@ export class DatabaseStorage implements IStorage {
       for (const r of rows) {
         if (r.venueOrderId !== params.venueOrderId || r.exchange !== params.exchange || key(r.pair) !== key(params.pair) || r.side !== params.side) reject('PERSISTED_IDENTITY');
         if (r.fillKind !== params.fillKind) reject('REPRESENTATION_RECONCILIATION_REQUIRED');
+        if (r.executionMode && r.executionMode !== executionMode) reject('PERSISTED_EXECUTION_MODE');
       }
       const previous = rows.find(r => r.fillId === ledgerFillId);
-      const reportedCost = Number((params.reportedAmount * params.price).toFixed(8));
+      const reportedCost = params.reportedCost ?? Number((params.reportedAmount * params.price).toFixed(8));
+      if (!Number.isFinite(reportedCost) || reportedCost <= 0) reject('INVALID_COST');
       const priorAmount = Number(previous?.amountBase ?? 0);
       const priorCost = Number(previous?.costQuote ?? 0);
       const priorFee = previous?.feeQuote == null ? null : Number(previous.feeQuote);
@@ -2967,7 +2976,8 @@ export class DatabaseStorage implements IStorage {
             delta_seq = legacy_fill_ledger.delta_seq + 1,
             amount_base = legacy_fill_ledger.amount_base + ${deltaSql}::numeric,
             cost_quote = legacy_fill_ledger.cost_quote + ${costSql}::numeric,
-            fee_quote = CASE WHEN ${feeSql}::numeric IS NULL THEN legacy_fill_ledger.fee_quote
+            fee_quote = CASE WHEN ${feeSql}::numeric IS NULL AND ${deltaSql}::numeric > 0 THEN NULL
+                             WHEN ${feeSql}::numeric IS NULL THEN legacy_fill_ledger.fee_quote
                              ELSE COALESCE(legacy_fill_ledger.fee_quote, 0) + ${feeSql}::numeric END,
             fee_quality = ${params.feeQuality},
             cumulative_total = ${cumSql}::numeric,
@@ -2999,6 +3009,10 @@ export class DatabaseStorage implements IStorage {
       // decide contra evidencia persistida, no contra memoria del proceso.
       const canonRows = await tx.execute(sql`SELECT COALESCE(SUM(amount_base),0) AS total FROM legacy_fill_ledger WHERE client_order_id = ${params.clientOrderId}`);
       const canonTotal = parseFloat(String((canonRows as any).rows?.[0]?.total ?? '0'));
+      if (canonTotal > params.expectedAmount + 0.000000005) reject('OVERFILL_RECONCILIATION_REQUIRED');
+      const canonicalFeeRows = await tx.execute(sql`SELECT CASE WHEN bool_and(fee_quote IS NOT NULL AND fee_quality='exact') THEN SUM(fee_quote) END AS fee FROM legacy_fill_ledger WHERE client_order_id=${params.clientOrderId}`);
+      const canonicalFee = (canonicalFeeRows as any).rows[0].fee;
+      await tx.update(legacyFillLedgerTable).set({ executionMode: executionMode || null }).where(eq(legacyFillLedgerTable.clientOrderId, params.clientOrderId));
       const isComplete = canonTotal >= params.expectedAmount;
 
       // Paso 2: posición agregada atómica (si existe) — UPDATE de expresión
@@ -3022,8 +3036,7 @@ export class DatabaseStorage implements IStorage {
               THEN (COALESCE(total_cost_quote, 0) + ${costSql}::numeric) / (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric)
               ELSE entry_price END,
             amount = COALESCE(total_amount_base, 0) + ${deltaSql}::numeric,
-            entry_fee = CASE WHEN ${feeSql}::numeric IS NULL THEN entry_fee
-              ELSE COALESCE(entry_fee, 0) + ${feeSql}::numeric END,
+            entry_fee = ${canonicalFee}::numeric,
             fill_count = COALESCE(fill_count, 0) + CASE WHEN ${deltaSql}::numeric > 0 THEN 1 ELSE 0 END,
             last_fill_id = ${params.fillId},
             first_fill_at = COALESCE(first_fill_at, ${params.executedAt}),
@@ -3034,6 +3047,7 @@ export class DatabaseStorage implements IStorage {
             AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
           RETURNING *
         `);
+        if ((upd as any).rows?.length !== 1) reject('POSITION_UPDATE_REJECTED');
         updatedPosition = (await tx.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId, params.clientOrderId)))[0];
         if (!updatedPosition) {
           throw Object.assign(new Error(`OWNER_GUARD_SKIP: position ${params.clientOrderId} update rejected`), { code: 'OWNER_GUARD_SKIP', owner: posOwner });
@@ -3058,8 +3072,8 @@ export class DatabaseStorage implements IStorage {
           t.amount = deltaSql;
         }
         const tr = await tx.execute(sql`
-          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct)
-          VALUES (${t.tradeId}, ${params.exchange}, ${params.pair}, ${t.type}, ${t.price}, ${t.amount}, ${t.executedAt}, 'engine', true, 'filled', ${t.orderIntentId ?? null}, ${t.krakenOrderId ?? null}, ${t.entryPrice ?? null}, ${t.realizedPnlUsd ?? null}, ${t.realizedPnlPct ?? null})
+          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct, engine_owner, execution_mode)
+          VALUES (${t.tradeId}, ${params.exchange}, ${params.pair}, ${t.type}, ${t.price}, ${t.amount}, ${t.executedAt}, 'engine', true, 'filled', ${t.orderIntentId ?? null}, ${t.krakenOrderId ?? null}, ${t.entryPrice ?? null}, ${t.realizedPnlUsd ?? null}, ${t.realizedPnlPct ?? null}, 'LEGACY_NORMAL', ${executionMode || null})
           ON CONFLICT (exchange, pair, trade_id) DO NOTHING
           RETURNING id
         `);
@@ -3067,7 +3081,7 @@ export class DatabaseStorage implements IStorage {
         if (!persistedTradeId) {
           const ex = await tx.select().from(tradesTable).where(and(eq(tradesTable.exchange, params.exchange), eq(tradesTable.pair, params.pair), eq(tradesTable.tradeId, t.tradeId))).for('update');
           const existingTrade = ex[0];
-          if (!existingTrade || (existingTrade.engineOwner != null && existingTrade.engineOwner !== 'LEGACY_NORMAL') ||
+          if (!previous || previous.tradeId !== existingTrade?.id || !existingTrade || (existingTrade.engineOwner != null && existingTrade.engineOwner !== 'LEGACY_NORMAL') ||
               existingTrade.orderIntentId !== lockedIntent?.id || existingTrade.type !== params.side ||
               !exact(Number(existingTrade.amount), delta) || !exact(Number(existingTrade.price), deltaCost / delta)) reject('DUPLICATE_TRADE_CONFLICT');
           persistedTradeId = existingTrade.id;
@@ -3082,20 +3096,21 @@ export class DatabaseStorage implements IStorage {
         if (iOwner !== null && iOwner !== 'LEGACY_NORMAL') {
           throw Object.assign(new Error(`OWNER_GUARD_SKIP: intent ${params.clientOrderId} owned by ${iOwner}`), { code: 'OWNER_GUARD_SKIP', owner: iOwner });
         }
-        await tx.execute(sql`
+        const updatedIntent = await tx.execute(sql`
           UPDATE order_intents SET
             fill_volume = COALESCE(fill_volume, 0) + ${deltaSql}::numeric,
             fill_price = CASE WHEN (COALESCE(fill_volume, 0) + ${deltaSql}::numeric) > 0
               THEN (COALESCE(fill_price, 0) * COALESCE(fill_volume, 0) + ${costSql}::numeric) / (COALESCE(fill_volume, 0) + ${deltaSql}::numeric)
               ELSE fill_price END,
-            fee_usd = CASE WHEN ${feeSql}::numeric IS NULL THEN fee_usd
-              ELSE COALESCE(fee_usd, 0) + ${feeSql}::numeric END,
+            fee_usd = ${canonicalFee}::numeric,
             status = CASE WHEN ${isComplete} THEN 'filled' ELSE status END,
             exchange_order_id = COALESCE(exchange_order_id, ${params.venueOrderId ?? null}),
             updated_at = now()
           WHERE client_order_id = ${params.clientOrderId}
             AND (engine_owner IS NULL OR engine_owner = 'LEGACY_NORMAL')
+          RETURNING id
         `);
+        if ((updatedIntent as any).rows?.length !== 1) reject('INTENT_UPDATE_REJECTED');
         if (persistedTradeId) {
           const linkedIntent = await tx.execute(sql`
             UPDATE order_intents SET matched_trade_id = ${persistedTradeId}, updated_at = now()
