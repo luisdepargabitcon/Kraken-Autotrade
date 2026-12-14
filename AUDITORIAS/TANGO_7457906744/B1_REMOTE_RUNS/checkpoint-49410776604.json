@@ -1,0 +1,134 @@
+{
+  "tested_candidate": "7da2eca285f3198681900472f2c76d321dc499f7",
+  "runs": [
+    {
+      "run_id": 49404836710,
+      "head_sha": "e5f5f7b0f0ee25bf3e6a8568002673299b0df94f",
+      "conclusion": "success",
+      "files": [
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49404836710/full.log",
+          "sha256": "15b8f2ef9e044b54d0dba3d588a2661aed9d9b31ceda880333bdefdc47893ecc",
+          "bytes": 399707
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49404836710/contractual.json",
+          "sha256": "765ea0985899f9651edf8f08ff1c50e2e4fdc6a38c2de82b5acf86e3f8e1440e",
+          "bytes": 11536
+        }
+      ],
+      "reports": [
+        {
+          "numTotalTests": 26,
+          "numPassedTests": 26,
+          "numFailedTests": 0,
+          "numPendingTests": 0,
+          "success": true
+        }
+      ]
+    },
+    {
+      "run_id": 49405682999,
+      "head_sha": "202ea2c120095086f22cc5adc6f2a59908a9c9b1",
+      "conclusion": "failure",
+      "files": [
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49405682999/full.log",
+          "sha256": "2093d17ceed1615a8a1dd7b930a2c7d17811e9b362df91637f84c7f2874f7579",
+          "bytes": 1017614
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49405682999/contractual.json",
+          "sha256": "8acdfc50b2d81a6cbdcb5884da355209781f4b27354f090b2ed5920b0e69ed1c",
+          "bytes": 11525
+        }
+      ],
+      "reports": [
+        {
+          "numTotalTests": 26,
+          "numPassedTests": 26,
+          "numFailedTests": 0,
+          "numPendingTests": 0,
+          "success": true
+        }
+      ]
+    },
+    {
+      "run_id": 49409003878,
+      "head_sha": "7da62fde9cf24cbba2eb9140ce2234daaa95d23f",
+      "conclusion": "failure",
+      "files": [
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49409003878/full.log",
+          "sha256": "2c8fe0acfa1dfe21b6177049b809db198bdd37af72fcda9c1791cfa810a02139",
+          "bytes": 967815
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49409003878/contractual.json",
+          "sha256": "06324ebab467dbde5bf24d22fea73bf9f4018fd6d1e0cca15408da6f5d0d2d98",
+          "bytes": 11511
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49409003878/focal.json",
+          "sha256": "7a420f5945d67081278a0608221c14561998b86c57f07a0121b52e1073f16b68",
+          "bytes": 30857
+        }
+      ],
+      "reports": [
+        {
+          "numTotalTests": 26,
+          "numPassedTests": 26,
+          "numFailedTests": 0,
+          "numPendingTests": 0,
+          "success": true
+        },
+        {
+          "numTotalTests": 68,
+          "numPassedTests": 65,
+          "numFailedTests": 3,
+          "numPendingTests": 0,
+          "success": false
+        }
+      ]
+    },
+    {
+      "run_id": 49410776604,
+      "head_sha": "7da2eca285f3198681900472f2c76d321dc499f7",
+      "conclusion": "success",
+      "files": [
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49410776604/full.log",
+          "sha256": "6d437ada5618ede567f8690a8ecfa739f20dcb8a9f99ddf123ec7500e80bcdbf",
+          "bytes": 905999
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49410776604/contractual.json",
+          "sha256": "094b43a519a7a9d22f597fec9aa34ad4edd4c1c5bfac73a3cd133c30db324fe7",
+          "bytes": 11517
+        },
+        {
+          "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49410776604/focal.json",
+          "sha256": "6edeccf460cd2f3ee6492febac8617221895793c4bae000bde0b51e9cfd18000",
+          "bytes": 29618
+        }
+      ],
+      "reports": [
+        {
+          "numTotalTests": 26,
+          "numPassedTests": 26,
+          "numFailedTests": 0,
+          "numPendingTests": 0,
+          "success": true
+        },
+        {
+          "numTotalTests": 68,
+          "numPassedTests": 68,
+          "numFailedTests": 0,
+          "numPendingTests": 0,
+          "success": true
+        }
+      ]
+    }
+  ],
+  "scope": "focal only; general/build/full comparison pending"
+}
