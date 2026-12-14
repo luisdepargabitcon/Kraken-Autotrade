@@ -22,7 +22,7 @@ jobs:
       max-parallel: 1
       matrix:
         revision:
-          - ${{ github.sha }}
+          - 7da2eca285f3198681900472f2c76d321dc499f7
     services:
       postgres:
         image: postgres:18
@@ -60,10 +60,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
           git diff --exit-code
-          git ls-files server shared db | xargs sha256sum > /tmp/b1-runtime-before.sha256
+          git ls-files server shared db ":!server/services/__tests__/integrationB1Contractual.test.ts" | xargs sha256sum > /tmp/b1-runtime-before.sha256
           cp ../overlay/server/services/__tests__/integrationB1Contractual.test.ts server/services/__tests__/
           sha256sum -c /tmp/b1-runtime-before.sha256
-          git diff --exit-code
+          git diff --exit-code -- . ":!server/services/__tests__/integrationB1Contractual.test.ts"
           test -z "$(git ls-files --others --exclude-standard)"
           git status --short
           echo "WORKFLOW_SHA=${{ github.sha }} RUNTIME_SHA=${{ matrix.revision }}"
@@ -82,11 +82,11 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Contractual A-D with distinct execution trades and actual fee evidence
+      - name: RED TANGO cycle overlay on accepted runtime7da2
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/integrationB1Contractual.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-contractual-red.json 2>&1 | tee b1-contractual-red.log
+          npx vitest run server/services/__tests__/integrationB1Contractual.test.ts -t "TANGO ciclo" --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-contractual-red.json 2>&1 | tee b1-contractual-red.log
           result=${PIPESTATUS[0]}
           set -e
           echo "VITEST_EXIT_CODE=$result"
@@ -94,17 +94,6 @@ jobs:
             sha256sum b1-contractual-red.json
             cat b1-contractual-red.json
           fi
-          exit "$result"
-      - name: Previous B1 gates with persisted actual entry fee
-        if: always()
-        run: |
-          set -uo pipefail
-          set +e
-          npx vitest run server/services/__tests__/integrationB1DynamicIsolation.test.ts server/services/__tests__/integrationB1R2IdentityAttribution.test.ts server/services/__tests__/integrationB1R3Residuals.test.ts server/services/__tests__/integrationB1CierreInvariantes.test.ts server/services/__tests__/invC3AtomicityRepro.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-focal.json 2>&1 | tee b1-focal.log
-          result=${PIPESTATUS[0]}
-          set -e
-          echo "B1_FOCAL_EXIT_CODE=$result"
-          if test -f b1-focal.json; then sha256sum b1-focal.json; cat b1-focal.json; fi
           exit "$result"
       - name: TypeScript check
         if: always()
