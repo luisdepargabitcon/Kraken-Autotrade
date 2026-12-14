@@ -2925,7 +2925,7 @@ export class DatabaseStorage implements IStorage {
           const cost = proof.reduce((a,r) => a+Number(r.cost),0);
           const fee = proof.reduce((a,r) => a+Number(r.fee),0);
           if (!proof.length || proof.length !== historical.length || new Set(proof.map(r=>r.txid)).size !== proof.length ||
-              proof.some(r=>!Number.isFinite(Number(r.fee)) || Number(r.amount)<=0 || Number(r.cost)<=0) ||
+              proof.some(r=>r.fee==null || !Number.isFinite(Number(r.fee)) || Number(r.amount)<=0 || Number(r.cost)<=0) ||
               (lockedPosition && (!exact(Number(lockedPosition.totalAmountBase ?? lockedPosition.amount),qty) || !exact(Number(lockedPosition.totalCostQuote),cost))) ||
               (lockedIntent.fillVolume != null && !exact(Number(lockedIntent.fillVolume),qty)) ||
               (lockedIntent.fillPrice != null && !exact(Number(lockedIntent.fillPrice)*qty,cost))) reject('PRE_LEDGER_RECONCILIATION_REQUIRED');
@@ -3316,14 +3316,44 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  async getLegacyBuyCompletion(clientOrderId: string) {
+    return db.transaction(async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
+      const intent = (await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId,clientOrderId)).for('update'))[0];
+      const position = (await tx.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId,clientOrderId)).for('update'))[0];
+      const rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,clientOrderId)).for('update');
+      if (!rows.length || !position || position.status !== 'OPEN') return { ready:false as const };
+      const venue = intent?.exchangeOrderId ?? position.venueOrderId;
+      const qty = rows.reduce((n,r)=>n+Number(r.amountBase),0);
+      const cost = rows.reduce((n,r)=>n+Number(r.costQuote),0);
+      if ((intent && (intent.side !== 'buy' || (intent.engineOwner != null && intent.engineOwner !== 'LEGACY_NORMAL'))) ||
+          (position.engineOwner != null && position.engineOwner !== 'LEGACY_NORMAL') ||
+          rows.some(r=>r.side !== 'buy' || r.exchange !== position.exchange || r.venueOrderId !== venue || r.pair !== position.pair) ||
+          (intent && (intent.exchange !== position.exchange || intent.pair.replace(/[^a-z0-9]/gi,'').toUpperCase() !== position.pair.replace(/[^a-z0-9]/gi,'').toUpperCase())) ||
+          Math.abs(qty-Number(position.totalAmountBase))>0.000000005 || Math.abs(cost-Number(position.totalCostQuote))>0.000000005) throw new Error('LEGACY_BUY_COMPLETION_CONFLICT');
+      const complete = qty >= Number(intent?.volume ?? position.expectedAmount) || rows.some(r=>['CANCELED','CANCELLED','EXPIRED'].includes(r.terminalStatus ?? ''));
+      if (!complete || rows.some(r=>r.feeQuote==null || r.feeQuality!=='exact')) return { ready:false as const };
+      return { ready:true as const, position, callbackDelivered:rows.some(r=>r.callbackDeliveredAt!=null) };
+    });
+  }
+
+  async acknowledgeLegacyBuyCallback(clientOrderId: string): Promise<void> {
+    await db.transaction(async tx=>{
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
+      await tx.update(legacyFillLedgerTable).set({ callbackDeliveredAt:new Date() }).where(and(
+        eq(legacyFillLedgerTable.clientOrderId,clientOrderId),eq(legacyFillLedgerTable.engineOwner,'LEGACY_NORMAL'),eq(legacyFillLedgerTable.side,'buy')));
+      await tx.update(orderIntentsTable).set({ reservedQuoteUsd:'0' }).where(and(eq(orderIntentsTable.clientOrderId,clientOrderId),sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner}='LEGACY_NORMAL')`));
+    });
+  }
+
   async getLegacyOrdersForFillRecovery(exchange: string): Promise<OrderIntent[]> {
     return db.select().from(orderIntentsTable).where(and(
       eq(orderIntentsTable.exchange, exchange),
       sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
       sql`(${orderIntentsTable.status} IN ('pending','accepted','partial','uncertain') OR EXISTS (
         SELECT 1 FROM legacy_fill_ledger l WHERE l.client_order_id = ${orderIntentsTable.clientOrderId}
-          AND l.engine_owner = 'LEGACY_NORMAL' AND l.side = 'sell'
-          AND (l.finalization_state <> 'ready' OR l.callback_delivered_at IS NULL)))`,
+          AND l.engine_owner = 'LEGACY_NORMAL'
+          AND ((l.side='sell' AND l.finalization_state <> 'ready') OR l.callback_delivered_at IS NULL)))`,
     ));
   }
 
