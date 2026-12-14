@@ -1,0 +1,324 @@
+import os from "os";
+import path from "path";
+import { describe, expect, it, afterAll, beforeAll, vi } from "vitest";
+import EmbeddedPostgres from "embedded-postgres";
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+
+const fakeVenue = vi.hoisted(() => {
+  const state = { orders: {} as Record<string, any>, fills: [] as any[] };
+  return {
+    state,
+    service: {
+      getOrder: vi.fn(async (orderId: string) => state.orders[orderId] ?? null),
+      getFills: vi.fn(async (_q?: any) => state.fills),
+      getFillsForOrder: vi.fn(async () => []),
+      normalizePairFromExchange: (s: string) => s,
+    },
+  };
+});
+
+vi.mock("../exchanges/RevolutXService", () => ({
+  RevolutXService: { getInstance: () => fakeVenue.service },
+}));
+vi.mock("../botLogger", () => ({
+  botLogger: { info: vi.fn(async () => {}), warn: vi.fn(async () => {}), error: vi.fn(async () => {}), critical: vi.fn(async () => {}) },
+}));
+vi.mock("../positionsWebSocket", () => ({
+  positionsWs: { broadcastPositionUpdate: vi.fn(), broadcast: vi.fn(), emitFillReceived: vi.fn(), emitPositionUpdated: vi.fn() },
+}));
+
+const PORT = 26000 + ((process.pid + 127) % 7000);
+let epg: EmbeddedPostgres;
+let pool: Pool;
+let storage: any;
+let startFillWatcher: any;
+let stopAllFillWatchers: any;
+
+async function sqlText(t: string, params?: any[]) { return pool.query(t, params); }
+
+beforeAll(async () => {
+  const dir = path.join(os.tmpdir(), `epg-b1contract-${process.pid}-${Date.now()}`);
+  epg = new EmbeddedPostgres({ databaseDir: dir, user: "b1cierre", password: "b1cierre", port: PORT, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
+  for (let attempt = 1; ; attempt++) {
+    try { await epg.initialise(); break; } catch (e) {
+      if (attempt >= 5) throw e;
+      await new Promise(r => setTimeout(r, 1500 * attempt));
+    }
+  }
+  await epg.start();
+  process.env.DATABASE_URL = `postgresql://b1cierre:b1cierre@127.0.0.1:${PORT}/postgres`;
+  pool = new Pool({ host: "127.0.0.1", port: PORT, user: "b1cierre", password: "b1cierre", database: "postgres", max: 6 });
+  const version = await pool.query("SHOW server_version_num");
+  if (Number(version.rows[0].server_version_num) < 180000) throw new Error("PG18_REQUIRED");
+  if (!process.env.DATABASE_URL.includes("127.0.0.1:") || !dir.includes("epg-b1contract-")) throw new Error("DISPOSABLE_TARGET_REQUIRED");
+  const db = drizzle(pool);
+  void db;
+
+  const { applyIdcaSchema, CANDIDATE_MIGRATIONS_ALL } = await import("../institutionalDca/__tests__/helpers/idcaPgliteDb");
+  await applyIdcaSchema(sqlText, CANDIDATE_MIGRATIONS_ALL);
+  const fs012 = await import("fs");
+  await sqlText(fs012.readFileSync("db/migrations/012_order_intents_hybrid_guard.sql", "utf-8"));
+  await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
+  const { getTableColumns, getTableName } = await import("drizzle-orm");
+  const schema = await import("@shared/schema");
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches]) {
+    const cols = Object.values(getTableColumns(table)) as any[];
+    const name = getTableName(table);
+    const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
+    await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
+  }
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_exchange_pair_trade_id_uq ON trades (exchange, pair, trade_id)`).catch(() => {});
+  await sqlText(`ALTER TABLE trades ALTER COLUMN price SET NOT NULL`).catch(() => {});
+  await sqlText(`ALTER TABLE trades ALTER COLUMN amount SET NOT NULL`).catch(() => {});
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS lot_matches_sell_lot_uq ON lot_matches (sell_fill_txid,lot_id)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trade_fills_txid_uq ON trade_fills (txid)`);
+  const storageMod = await import("../../storage");
+  storage = storageMod.storage;
+  const fw = await import("../FillWatcher");
+  startFillWatcher = fw.startFillWatcher;
+  stopAllFillWatchers = fw.stopAllFillWatchers;
+}, 240_000);
+
+afterAll(async () => {
+  try { stopAllFillWatchers?.(); } catch { /* noop */ }
+  try { await pool.end(); } catch { /* noop */ }
+  try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
+  try { await epg.stop(); } catch { /* noop */ }
+}, 120_000);
+
+let seq = 0;
+function uid(p: string) { return `${p}_${++seq}_${Date.now() % 100000}`; }
+function resetVenue() { fakeVenue.state.orders = {}; fakeVenue.state.fills = []; }
+
+function vf(o: { fillId: string; orderId: string; pair?: string; side: string; price: number; amount: number; fee?: number; clientOrderId?: string }) {
+  return {
+    fill_id: o.fillId,
+    order_id: o.orderId,
+    symbol: (o.pair ?? "BTC/USD").replace("/", "-"),
+    side: o.side,
+    price: String(o.price),
+    quantity: String(o.amount),
+    fee: o.fee != null ? o.fee : undefined,
+    client_order_id: o.clientOrderId,
+    created_at: new Date().toISOString(),
+  };
+}
+
+async function seedOrder(clientOrderId: string, venueOrderId: string, opts: { side?: string; volume?: string; owner?: string | null; reserved?: string; reqPrice?: string } = {}) {
+  const ownerSql = opts.owner === undefined || opts.owner === null ? "NULL" : `'${opts.owner}'`;
+  await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id,requested_price,reserved_quote_usd)
+    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','${opts.volume ?? "0.5"}','pending','${clientOrderId}',${ownerSql},'LEGACY','live','1','legacy','${venueOrderId}',${opts.reqPrice ? `'${opts.reqPrice}'` : "NULL"},${opts.reserved ? `'${opts.reserved}'` : "NULL"})`);
+  await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,client_order_id,venue_order_id,status,expected_amount,engine_owner,origin,total_amount_base,total_cost_quote,fill_count)
+    VALUES ('${clientOrderId}','revolutx','BTC/USD','100','0','100','${clientOrderId}','${venueOrderId}','PENDING_FILL','${opts.volume ?? "0.5"}',NULL,'legacy','0','0',0)`);
+}
+
+async function posRow(clientOrderId: string) {
+  const r = await sqlText(`SELECT total_amount_base,total_cost_quote,fill_count,status,entry_fee FROM open_positions WHERE client_order_id='${clientOrderId}'`);
+  return r.rows[0];
+}
+async function intentRow(clientOrderId: string) {
+  const r = await sqlText(`SELECT status,fill_volume,fill_price,fee_usd,matched_trade_id FROM order_intents WHERE client_order_id='${clientOrderId}'`);
+  return r.rows[0];
+}
+async function ledgerRows(clientOrderId: string) {
+  const r = await sqlText(`SELECT fill_id,fill_kind,amount_base,cost_quote,fee_quote,fee_quality,cumulative_total FROM legacy_fill_ledger WHERE client_order_id='${clientOrderId}' ORDER BY id`);
+  return r.rows;
+}
+
+async function watchAndWait(cfg: any, ms = 1200) {
+  await startFillWatcher(cfg);
+  await new Promise(r => setTimeout(r, ms));
+  stopAllFillWatchers();
+}
+
+async function setup(side = 'buy') {
+  resetVenue();
+  const id = uid('contract');
+  const vo = `venue_${id}`;
+  await seedOrder(id, vo, { side, reserved: '50', reqPrice: '100' });
+  return { id, vo };
+}
+
+function observation(id: string, vo: string, patch: any = {}) {
+  return {
+    clientOrderId: id, venueOrderId: vo, exchange: 'revolutx', pair: 'BTC/USD', side: 'buy',
+    fillKind: 'cumulative', fillId: `${vo}-fill`, reportedAmount: 0.3, price: 100,
+    fee: 0.12, feeQuality: 'exact', executedAt: new Date('2026-12-14T00:00:00Z'), expectedAmount: 0.5,
+    trade: { tradeId: `${vo}-fill`, type: 'buy', price: '100', amount: '0.3', executedAt: new Date('2026-12-14T00:00:00Z') },
+    ...patch,
+  };
+}
+
+async function rejectedWithoutMutation(id: string, params: any) {
+  const before = await posRow(id);
+  let rejected = false;
+  try {
+    const r = await storage.applyFillToLegacyOrder(params);
+    rejected = !['applied', 'already_applied', 'no_delta'].includes(r.outcome);
+  } catch { rejected = true; }
+  expect(rejected, 'conflicting evidence must not report applied or replay success').toBe(true);
+  expect(await posRow(id)).toEqual(before);
+}
+
+async function snap(id: string) {
+  return {
+    position: await posRow(id), intent: await intentRow(id), ledger: await ledgerRows(id),
+    trades: (await sqlText(`SELECT trade_id,order_intent_id,price,amount,engine_owner FROM trades WHERE order_intent_id=(SELECT id FROM order_intents WHERE client_order_id=$1) ORDER BY trade_id`, [id])).rows,
+  };
+}
+
+describe('B1 contractual A — money, identity, concurrency and adoption', () => {
+  it('A1 cumulative money 0.3/30 -> 0.5/54 and variable fees: delta trade is 0.2 @ 120', async () => {
+    const { id, vo } = await setup();
+    await storage.applyFillToLegacyOrder(observation(id, vo));
+    await storage.applyFillToLegacyOrder(observation(id, vo, { reportedAmount: 0.5, price: 108, fee: 0.21 }));
+    const row = await posRow(id);
+    expect(Number(row.total_amount_base)).toBeCloseTo(0.5, 8);
+    expect(Number(row.total_cost_quote)).toBeCloseTo(54, 8);
+    expect(Number(row.entry_fee)).toBeCloseTo(0.21, 8);
+    const tr = (await sqlText(`SELECT price,amount FROM trades WHERE trade_id LIKE $1 ORDER BY id`, [`${vo}-fill%`])).rows;
+    expect(tr).toHaveLength(2);
+    expect(Number(tr[1].amount)).toBeCloseTo(0.2, 8);
+    expect(Number(tr[1].price)).toBeCloseTo(120, 8);
+  });
+
+  it('A2 late fee with unchanged amount adjusts once, including exact zero', async () => {
+    const { id, vo } = await setup();
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fee: null, feeQuality: 'unknown' }));
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fee: 0, feeQuality: 'exact' }));
+    expect((await storage.getLegacyOrderFillAggregate(id)).totalFee).toBe(0);
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fee: 0.25 }));
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fee: 0.25 }));
+    const row = await posRow(id);
+    expect(Number(row.total_amount_base)).toBeCloseTo(0.3, 8);
+    expect(Number(row.entry_fee)).toBeCloseTo(0.25, 8);
+    expect(row.fill_count).toBe(1);
+  });
+
+  it('A3 first cumulative observations concurrent: no nonexistent-row lock gap', async () => {
+    const { id, vo } = await setup();
+    await Promise.all(Array.from({ length: 6 }, () => storage.applyFillToLegacyOrder(observation(id, vo))));
+    expect(Number((await posRow(id)).total_amount_base)).toBeCloseTo(0.3, 8);
+    expect(Number((await posRow(id)).total_cost_quote)).toBeCloseTo(30, 8);
+    expect((await posRow(id)).fill_count).toBe(1);
+  });
+
+  it.each(['atomic-to-cumulative', 'cumulative-to-atomic'])('A4 %s cannot add overlapping executions without common identity evidence', async (direction) => {
+    const { id, vo } = await setup();
+    const atomic = observation(id, vo, { fillKind: 'atomic', fillId: `real_${id}` });
+    const cumulative = observation(id, vo);
+    const [first, second] = direction === 'atomic-to-cumulative' ? [atomic, cumulative] : [cumulative, atomic];
+    await storage.applyFillToLegacyOrder(first);
+    await rejectedWithoutMutation(id, second);
+  });
+
+  it('A5 global venue execution claim cannot be assigned to a second intent', async () => {
+    const a = await setup();
+    const b = await setup();
+    const fillId = `global_${a.id}`;
+    await storage.applyFillToLegacyOrder(observation(a.id, a.vo, { fillKind: 'atomic', fillId, trade: null }));
+    await rejectedWithoutMutation(b.id, observation(b.id, b.vo, { fillKind: 'atomic', fillId, trade: null }));
+  });
+
+  it('A6 same atomic fill ID with changed payload is not a successful replay', async () => {
+    const { id, vo } = await setup();
+    const p = observation(id, vo, { fillKind: 'atomic', fillId: `payload_${id}` });
+    await storage.applyFillToLegacyOrder(p);
+    await rejectedWithoutMutation(id, { ...p, price: 120 });
+  });
+
+  it('A7 pre-ledger partial position with ambiguous historical provenance blocks consumption and preserves reserve', async () => {
+    const { id, vo } = await setup();
+    await sqlText(`UPDATE open_positions SET total_amount_base=0.3,total_cost_quote=30,amount=0.3,fill_count=1 WHERE client_order_id=$1`, [id]);
+    await rejectedWithoutMutation(id, observation(id, vo, { reportedAmount: 0.5, price: 108 }));
+    expect((await ledgerRows(id)).length).toBe(0);
+    expect(Number((await sqlText(`SELECT reserved_quote_usd FROM order_intents WHERE client_order_id=$1`, [id])).rows[0].reserved_quote_usd)).toBe(50);
+  });
+
+  it('A8 unknown fee in one execution must not be exposed as a known aggregate fee', async () => {
+    const { id, vo } = await setup();
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fillKind: 'atomic', fillId: `known_${id}`, reportedAmount: 0.1 }));
+    await storage.applyFillToLegacyOrder(observation(id, vo, { fillKind: 'atomic', fillId: `unknown_${id}`, reportedAmount: 0.1, fee: null, feeQuality: 'unknown' }));
+    expect((await storage.getLegacyOrderFillAggregate(id)).totalFee).toBeNull();
+  });
+});
+
+describe('B1 contractual B — persisted identity, atomic bilateral attribution', () => {
+  it.each(['exchange', 'pair', 'side', 'venueOrderId'])('B1 %s contradiction in direct writer rolls back every effect', async (field) => {
+    const { id, vo } = await setup();
+    const values: any = { exchange: 'kraken', pair: 'ETH/USD', side: 'sell', venueOrderId: 'foreign-order' };
+    const before = await snap(id);
+    await rejectedWithoutMutation(id, observation(id, vo, { [field]: values[field] }));
+    expect(await snap(id)).toEqual(before);
+  });
+
+  it('B2 foreign duplicate trade rejects and rolls back ledger, position and both links', async () => {
+    const { id, vo } = await setup();
+    const tradeId = `foreign_${id}`;
+    await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount,engine_owner) VALUES ($1,'revolutx','BTC/USD','buy',100,0.3,'IDCA')`, [tradeId]);
+    const before = await snap(id);
+    await rejectedWithoutMutation(id, observation(id, vo, { fillKind: 'atomic', fillId: tradeId, trade: { tradeId, type: 'buy', price: '100', amount: '0.3', executedAt: new Date() } }));
+    expect(await snap(id)).toEqual(before);
+    expect((await sqlText(`SELECT engine_owner,order_intent_id FROM trades WHERE trade_id=$1`, [tradeId])).rows[0]).toEqual({ engine_owner: 'IDCA', order_intent_id: null });
+  });
+
+  it('B3 committed result preserves typed position shape required by real consumers', async () => {
+    const { id, vo } = await setup();
+    const r = await storage.applyFillToLegacyOrder(observation(id, vo));
+    expect(Number(r.position.averageEntryPrice)).toBeCloseTo(100, 8);
+    expect(r.position.clientOrderId).toBe(id);
+    expect(Number(r.position.totalAmountBase)).toBeCloseTo(0.3, 8);
+  });
+
+  it('B4 direct bilateral link without venue evidence must remain neutral', async () => {
+    const { id } = await setup();
+    const t = (await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount) VALUES ($1,'revolutx','BTC/USD','buy',100,0.3) RETURNING id`, [`neutral_${id}`])).rows[0];
+    const before = await snap(id);
+    expect((await storage.linkTradeToLegacyIntent(id, t.id)).applied).toBe(false);
+    expect(await snap(id)).toEqual(before);
+  });
+});
+
+describe('B1 contractual C — durable sales and FIFO provenance', () => {
+  it('C1 committed SELL ingestion already persists trade or a durable resumable finalization state', async () => {
+    const { id, vo } = await setup('sell');
+    await sqlText(`DELETE FROM open_positions WHERE client_order_id=$1`, [id]);
+    await storage.applyFillToLegacyOrder(observation(id, vo, { side: 'sell', fillKind: 'atomic', fillId: `sell_${id}`, reportedAmount: 0.5, trade: null }));
+    const trades = (await sqlText(`SELECT id FROM trades WHERE order_intent_id=(SELECT id FROM order_intents WHERE client_order_id=$1)`, [id])).rows;
+    const ledger = (await sqlText(`SELECT * FROM legacy_fill_ledger WHERE client_order_id=$1`, [id])).rows;
+    expect(trades.length > 0 || ledger.some((r: any) => r.finalization_state === 'pending'), 'a crash at commit must not silently lose SELL finalization').toBe(true);
+  });
+
+  it('C2 unauthenticated sell cannot consume any legacy lot', async () => {
+    const lot = uid('lot');
+    await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,status,engine_owner,origin,entry_mode,config_snapshot_json,qty_remaining) VALUES ($1,'revolutx','BTC/USD',90,1,100,'OPEN','LEGACY_NORMAL','engine','SMART_GUARD','{}',1)`, [lot]);
+    const { fifoMatcher } = await import('../fifoMatcher');
+    try {
+      await fifoMatcher.processSellFill({ txid: `unauth_${lot}`, orderId: `foreign_${lot}`, exchange: 'revolutx', pair: 'BTC/USD', type: 'sell', price: '110', amount: '0.5', cost: '55', fee: '0.2', matched: false, executedAt: new Date() } as any);
+    } catch {}
+    const r = (await sqlText(`SELECT qty_remaining FROM open_positions WHERE lot_id=$1`, [lot])).rows[0];
+    expect(Number(r.qty_remaining)).toBe(1);
+  });
+});
+
+describe('B1 contractual D — only authenticated explicit terminal evidence releases reserve', () => {
+  it.each(['OPEN', 'ARBITRARY', 'CANCELED-without-amount'])('D1 %s is not authenticated zero-execution terminal proof', async (state) => {
+    const { id, vo } = await setup();
+    const status = state === 'CANCELED-without-amount' ? 'CANCELED' : state;
+    fakeVenue.state.orders[vo] = { id: vo, status, ...(state === 'CANCELED-without-amount' ? {} : { filledSize: 0 }), side: 'buy', symbol: 'BTC/USD' };
+    let terminalCallbacks = 0;
+    await watchAndWait({ clientOrderId: id, exchangeOrderId: vo, exchange: 'revolutx', pair: 'BTC/USD', expectedAmount: 0.5, pollIntervalMs: 30, timeoutMs: 100, onTimeout: () => { terminalCallbacks++; } }, 350);
+    expect(terminalCallbacks).toBe(0);
+    expect((await posRow(id)).status).toBe('PENDING_FILL');
+  });
+
+  it('D2 99% execution without terminal evidence cannot close the live order', async () => {
+    const { id, vo } = await setup();
+    const r = await storage.applyFillToLegacyOrder(observation(id, vo, { reportedAmount: 0.495 }));
+    expect(r.complete).toBe(false);
+    expect((await posRow(id)).status).toBe('PENDING_FILL');
+    expect((await intentRow(id)).status).not.toBe('filled');
+  });
+});
+
