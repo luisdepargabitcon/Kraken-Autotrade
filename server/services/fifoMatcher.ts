@@ -140,7 +140,7 @@ export class FifoMatcher {
           const f = (fees as any).rows?.[0]?.fee;
           if (f != null) buyFeeTotal = Number(f);
         }
-        if (!Number.isFinite(buyFeeTotal)) continue;
+        if (buyFeeTotal == null || !Number.isFinite(buyFeeTotal)) continue;
         const buyFeeAllocated = (matchQty / parseFloat(lot.amount)) * buyFeeTotal;
         const sellFeeAllocated = (matchQty / sellQty) * sellFeeTotal;
 
@@ -261,7 +261,8 @@ export class FifoMatcher {
     return result;
   }
 
-  private getBuyFee(lot: OpenPosition): number {
+  private getBuyFee(lot: OpenPosition): number | null {
+    if (lot.entryFee != null && Number.isFinite(Number(lot.entryFee))) return Number(lot.entryFee);
     // Try to get actual fee from config snapshot
     if (lot.configSnapshotJson) {
       const snapshot = lot.configSnapshotJson as any;
@@ -270,10 +271,7 @@ export class FifoMatcher {
       }
     }
     // Sin evidencia de comisión real, conservar el lote pendiente de reconciliación.
-    const amount = parseFloat(lot.amount);
-    const price = parseFloat(lot.entryPrice);
-    const cost = amount * price;
-    return Number.NaN;
+    return null;
   }
 
   async processAllUnmatchedSells(): Promise<{ processed: number; errors: string[] }> {

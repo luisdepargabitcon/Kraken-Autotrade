@@ -57,7 +57,7 @@ let startFillWatcher: any;
 let stopAllFillWatchers: any;
 let computePendingExposure: any;
 
-async function sqlText(t: string) { return pool.query(t); }
+async function sqlText(t: string, params?: any[]) { return pool.query(t, params); }
 
 beforeAll(async () => {
   const dir = path.join(os.tmpdir(), `epg-b1g-${process.pid}-${Date.now()}`);

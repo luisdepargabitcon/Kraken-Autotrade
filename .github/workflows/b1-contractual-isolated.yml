@@ -95,7 +95,7 @@ jobs:
             cat b1-contractual-red.json
           fi
           exit "$result"
-      - name: Previous B1 gates with drained real PostgreSQL
+      - name: Previous B1 gates with persisted actual entry fee
         if: always()
         run: |
           set -uo pipefail
