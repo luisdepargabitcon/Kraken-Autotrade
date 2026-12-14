@@ -302,6 +302,56 @@ describe('B1 contractual C — durable sales and FIFO provenance', () => {
   });
 });
 
+describe('B1 contractual C — crash recovery and late fee', () => {
+  async function ownedLot() {
+    const buy = await setup();
+    await storage.applyFillToLegacyOrder(observation(buy.id, buy.vo, { fillKind: 'atomic', fillId: `buy_${buy.id}`, reportedAmount: 0.5, price: 90, fee: 0.1 }));
+    await sqlText(`UPDATE open_positions SET entry_mode='SMART_GUARD',execution_mode='REAL',origin='engine',config_snapshot_json='{"entryFee":0.1}',qty_remaining=0.5,qty_filled=0 WHERE client_order_id=$1`, [buy.id]);
+    return buy;
+  }
+
+  it('C3 restart after SELL ledger commit finalizes once, including replay after lot deletion and callbacks', async () => {
+    const lot = await ownedLot();
+    const { id, vo } = await setup('sell');
+    await sqlText(`DELETE FROM open_positions WHERE client_order_id=$1`, [id]);
+    const p = observation(id, vo, { side: 'sell', fillKind: 'atomic', fillId: `crash_${id}`, reportedAmount: 0.5, price: 110, fee: 0.2, trade: null });
+    await storage.applyFillToLegacyOrder(p);
+    expect((await sqlText(`SELECT finalization_state FROM legacy_fill_ledger WHERE client_order_id=$1`, [id])).rows[0].finalization_state).toBe('pending');
+    let callbacks = 0;
+    const cfg = { clientOrderId: id, exchangeOrderId: vo, exchange: 'revolutx', pair: 'BTC/USD', expectedAmount: 0.5, pollIntervalMs: 50, timeoutMs: 500, onSellCompleted: (summary: any) => {
+      expect(summary.totalAmount).toBe(0.5);
+      expect(summary.feeUsd).toBe(0.2);
+      expect(summary.pnlUsd).toBeCloseTo(9.7, 8);
+      callbacks++;
+    } };
+    await watchAndWait(cfg, 150);
+    expect(callbacks).toBe(1);
+    expect((await sqlText(`SELECT * FROM open_positions WHERE client_order_id=$1`, [lot.id])).rows).toHaveLength(0);
+    expect((await sqlText(`SELECT * FROM lot_matches WHERE sell_fill_txid=$1`, [vo])).rows).toHaveLength(1);
+    await storage.applyFillToLegacyOrder(p);
+    await watchAndWait(cfg, 150);
+    expect(callbacks).toBe(1);
+    expect((await sqlText(`SELECT * FROM trades WHERE kraken_order_id=$1`, [vo])).rows).toHaveLength(1);
+    expect((await sqlText(`SELECT SUM(matched_qty) AS qty FROM lot_matches WHERE sell_fill_txid=$1`, [vo])).rows[0].qty).toBe('0.50000000');
+  });
+
+  it('C4 unknown fee prevents finalization; late actual fee and revision change PnL without consuming again', async () => {
+    await ownedLot();
+    const { id, vo } = await setup('sell');
+    await sqlText(`DELETE FROM open_positions WHERE client_order_id=$1`, [id]);
+    const p = observation(id, vo, { side: 'sell', reportedAmount: 0.5, price: 110, fee: null, feeQuality: 'unknown', trade: null });
+    await storage.applyFillToLegacyOrder(p);
+    expect((await storage.finalizeLegacySell(id)).ready).toBe(false);
+    await storage.applyFillToLegacyOrder({ ...p, fee: 0.2, feeQuality: 'exact' });
+    expect((await storage.finalizeLegacySell(id)).ready).toBe(true);
+    await storage.applyFillToLegacyOrder({ ...p, fee: 0.4, feeQuality: 'exact' });
+    const revised = await storage.finalizeLegacySell(id);
+    expect(revised.ready).toBe(true);
+    expect(revised.summary.pnlUsd).toBeCloseTo(9.5, 8);
+    expect((await sqlText(`SELECT COUNT(*)::int AS n,SUM(matched_qty) AS qty FROM lot_matches WHERE sell_fill_txid=$1`, [vo])).rows[0]).toEqual({ n: 1, qty: '0.50000000' });
+  });
+});
+
 describe('B1 contractual D — only authenticated explicit terminal evidence releases reserve', () => {
   it.each(['OPEN', 'ARBITRARY', 'CANCELED-without-amount'])('D1 %s is not authenticated zero-execution terminal proof', async (state) => {
     const { id, vo } = await setup();

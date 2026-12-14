@@ -68,11 +68,19 @@ export class FifoMatcher {
         sellMode = mode(intent.executionMode);
       }
       if (!sellMode || !Number.isFinite(sellFeeTotal)) throw new Error('FIFO_SCOPE_OR_FEE_UNKNOWN');
+      const persistedFill = (await tx.select().from(tradeFillsTable).where(eq(tradeFillsTable.txid, sellFill.txid)).for('update'))[0];
+      if (!persistedFill || persistedFill.exchange !== sellFill.exchange || persistedFill.orderId !== sellFill.orderId ||
+          persistedFill.pair !== sellFill.pair || persistedFill.type !== 'sell' || Number(persistedFill.fee) !== sellFeeTotal ||
+          Number(persistedFill.amount) !== sellQty || Number(persistedFill.price) !== sellPrice) throw new Error('FIFO_FILL_EVIDENCE_CONFLICT');
       const previous = await tx.select().from(lotMatchesTable).where(eq(lotMatchesTable.sellFillTxid, sellFill.txid));
       for (const match of previous) {
-        sellRemaining -= Number(match.matchedQty);
-        result.totalMatched += Number(match.matchedQty);
-        result.pnlNet += Number(match.pnlNet);
+        const q = Number(match.matchedQty);
+        const fee = sellFeeTotal * q / sellQty;
+        const pnl = q * (sellPrice - Number(match.buyPrice)) - Number(match.buyFeeAllocated) - fee;
+        await tx.update(lotMatchesTable).set({ sellFeeAllocated: fee.toFixed(8), sellPrice: sellPrice.toFixed(8), pnlNet: pnl.toFixed(8) }).where(eq(lotMatchesTable.id, match.id));
+        sellRemaining -= q;
+        result.totalMatched += q;
+        result.pnlNet += pnl;
       }
       if (sellRemaining < -0.00000001) throw new Error('FIFO_MATCH_QUANTITY_CONFLICT');
       // SELECT FOR UPDATE to lock lots for this pair
@@ -81,6 +89,8 @@ export class FifoMatcher {
           AND ${openPositionsTable.exchange} = ${sellFill.exchange}
           AND ${openPositionsTable.entryMode} = 'SMART_GUARD'
           AND (${openPositionsTable.engineOwner} IS NULL OR ${openPositionsTable.engineOwner} = 'LEGACY_NORMAL')
+          AND ${openPositionsTable.origin} = 'engine'
+          AND CASE WHEN lower(${openPositionsTable.executionMode}) IN ('live','real') THEN 'REAL' ELSE upper(${openPositionsTable.executionMode}) END = ${sellMode}
           AND ${openPositionsTable.configSnapshotJson} IS NOT NULL
           AND ${openPositionsTable.lotId} NOT LIKE 'reconcile-%'
           AND ${openPositionsTable.lotId} NOT LIKE 'sync-%'
@@ -89,6 +99,11 @@ export class FifoMatcher {
         .orderBy(openPositionsTable.openedAt)
         .for("update");
       
+      if (sellRemaining <= 0.00000001) {
+        await tx.update(tradeFillsTable).set({ matched: true }).where(and(eq(tradeFillsTable.txid, sellFill.txid), eq(tradeFillsTable.exchange, sellFill.exchange), eq(tradeFillsTable.orderId, sellFill.orderId)));
+        result.fullyMatched = true;
+        return;
+      }
       if (openLots.length === 0) {
         console.log(`[FifoMatcher] No open lots for ${sellFill.pair}, orphan qty=${sellRemaining.toFixed(8)}`);
         result.orphanQty = sellRemaining;
@@ -114,14 +129,18 @@ export class FifoMatcher {
         if (existingMatches.length > 0) {
           const existingMatch = existingMatches[0];
           console.log(`[FifoMatcher] Match already exists for ${sellFill.txid} + ${lot.lotId}, adjusting sellRemaining`);
-          sellRemaining -= parseFloat(existingMatch.matchedQty);
-          result.totalMatched += parseFloat(existingMatch.matchedQty);
-          result.pnlNet += parseFloat(existingMatch.pnlNet);
           continue;
         }
 
         const buyPrice = parseFloat(lot.entryPrice);
-        const buyFeeTotal = this.getBuyFee(lot);
+        let buyFeeTotal = this.getBuyFee(lot);
+        if (!Number.isFinite(buyFeeTotal) && lot.clientOrderId) {
+          const fees = await tx.execute(sql`SELECT CASE WHEN bool_and(fee_quote IS NOT NULL AND fee_quality='exact') THEN SUM(fee_quote) END AS fee
+            FROM legacy_fill_ledger WHERE client_order_id=${lot.clientOrderId} AND exchange=${sellFill.exchange} AND side='buy' AND engine_owner='LEGACY_NORMAL'`);
+          const f = (fees as any).rows?.[0]?.fee;
+          if (f != null) buyFeeTotal = Number(f);
+        }
+        if (!Number.isFinite(buyFeeTotal)) continue;
         const buyFeeAllocated = (matchQty / parseFloat(lot.amount)) * buyFeeTotal;
         const sellFeeAllocated = (matchQty / sellQty) * sellFeeTotal;
 
@@ -246,15 +265,15 @@ export class FifoMatcher {
     // Try to get actual fee from config snapshot
     if (lot.configSnapshotJson) {
       const snapshot = lot.configSnapshotJson as any;
-      if (snapshot.entryFee) {
+      if (snapshot.entryFee != null && Number.isFinite(Number(snapshot.entryFee))) {
         return parseFloat(snapshot.entryFee);
       }
     }
-    // Fallback: estimate from cost at Kraken rate (0.4% taker)
+    // Sin evidencia de comisión real, conservar el lote pendiente de reconciliación.
     const amount = parseFloat(lot.amount);
     const price = parseFloat(lot.entryPrice);
     const cost = amount * price;
-    return cost * 0.004;
+    return Number.NaN;
   }
 
   async processAllUnmatchedSells(): Promise<{ processed: number; errors: string[] }> {

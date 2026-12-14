@@ -21,10 +21,7 @@ async function tryRecalculatePnlForPairExchange(params: { pair: string; exchange
 
   if (exchange !== 'kraken' && exchange !== 'revolutx') return;
 
-  const feePctByExchange = (ex: string) => {
-    if (ex === 'revolutx') return 0.09;
-    return 0.40;
-  };
+  const feePctByExchange = (_ex: string) => Number.NaN;
 
   const since = new Date(Date.now() - sinceMs);
   const allTrades = await storage.getTrades(1000);
@@ -182,6 +179,7 @@ async function tryRecalculatePnlForPairExchange(params: { pair: string; exchange
       const exitFee = revenue * (feePct / 100);
       const pnlNet = pnlGross - entryFee - exitFee;
       const pnlPct = totalCost > 0 ? (pnlNet / totalCost) * 100 : 0;
+      if (!Number.isFinite(pnlNet) || !Number.isFinite(pnlPct)) continue;
 
       await storage.updateTradePnl(
         sell.id,
@@ -438,6 +436,17 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
     return;
   }
 
+  const finishSell = async (): Promise<boolean> => {
+    const result = await storage.finalizeLegacySell(clientOrderId);
+    if (!result.ready) return false;
+    if (!result.callbackDelivered && onSellCompleted) {
+      await onSellCompleted(result.summary);
+      await storage.acknowledgeLegacySellCallback(clientOrderId);
+    }
+    stopFillWatcher(clientOrderId);
+    return true;
+  };
+
   // Polling function
   const pollForFills = async () => {
     if (pollInFlight) {
@@ -452,6 +461,9 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
   };
 
   const pollForFillsInner = async () => {
+    if (orderIntentSide === 'sell') {
+      try { if (await finishSell()) return; } catch (e: any) { onError?.(e); }
+    }
     pollCount++;
     const elapsed = Date.now() - startTime;
 
@@ -726,6 +738,12 @@ export async function startFillWatcher(config: WatcherConfig): Promise<void> {
             return;
           }
           throw applyErr;
+        }
+
+        if (fillSide === 'sell') {
+          if (applyResult.deltaAmount > 0) onFillReceived?.({ ...rawFill, amount: applyResult.deltaAmount, cost: applyResult.deltaCost }, null);
+          if (await finishSell()) return;
+          continue;
         }
 
         if (applyResult.outcome === 'already_applied' || applyResult.outcome === 'no_delta') {

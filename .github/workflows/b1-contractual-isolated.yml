@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Contractual A-D on candidate runtime
+      - name: Contractual A-D and durable SELL on candidate runtime
         run: |
           set -uo pipefail
           set +e

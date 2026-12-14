@@ -479,6 +479,7 @@ export class TradingEngine {
   // Track PENDING_FILL exposure to prevent over-allocation
   // Key: lotId, Value: { pair, expectedUsd }
   private pendingFillExposure: Map<string, { pair: string; expectedUsd: number }> = new Map();
+  private pendingFillRecoveryUncertain = new Set<string>();
   private readonly COOLDOWN_DURATION_MS = 15 * 60 * 1000;
   private readonly EXPOSURE_ALERT_INTERVAL_MS = 30 * 60 * 1000;
   
@@ -1246,8 +1247,15 @@ export class TradingEngine {
   private async recoverPendingFillPositionsFromDB() {
     try {
       const exchange = (this.getTradingExchangeType() ?? "none");
-      const pendingPositions = await storage.getPendingFillPositions(exchange);
-      if (!pendingPositions || pendingPositions.length === 0) return;
+      const pendingPositions: any[] = await storage.getPendingFillPositions(exchange);
+      const pendingIntents = await storage.getLegacyOrdersForFillRecovery(exchange);
+      for (const intent of pendingIntents) {
+        if (!pendingPositions.some(p => p.clientOrderId === intent.clientOrderId)) pendingPositions.push({
+          clientOrderId: intent.clientOrderId, venueOrderId: intent.exchangeOrderId, pair: intent.pair, exchange: intent.exchange,
+          expectedAmount: intent.volume, lotId: intent.lotId ?? intent.clientOrderId, engineOwner: intent.engineOwner, side: intent.side,
+        });
+      }
+      if (pendingPositions.length === 0) return;
 
       log(`[PENDING_FILL_RECOVERY] Found ${pendingPositions.length} pending fill positions to recover`, "trading");
 
@@ -1296,6 +1304,12 @@ export class TradingEngine {
             continue;
           }
           if (intent) {
+            const normalizePair = (v: string) => v.replace(/[^a-z0-9]/gi, '').toUpperCase();
+            if (intent.exchange !== exchange || pos.exchange !== exchange || normalizePair(intent.pair ?? '') !== normalizePair(pair) ||
+                Number(intent.volume) !== expectedAmount) {
+              this.pendingFillRecoveryUncertain.add(clientOrderId);
+              continue;
+            }
             const iOwner = (intent as any).engineOwner ?? null;
             if (iOwner !== null && iOwner !== 'LEGACY_NORMAL') {
               log(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'recoverPendingFillPositionsFromDB', key: clientOrderId, owner: iOwner, detail: 'intent contradictorio ajeno', at: new Date().toISOString() }), "trading");
@@ -1320,15 +1334,19 @@ export class TradingEngine {
           if (reservedRaw != null && Number.isFinite(parseFloat(String(reservedRaw))) && parseFloat(String(reservedRaw)) > 0) {
             committedUsd = parseFloat(String(reservedRaw));
           } else {
-            const committedPrice = parseFloat(String((intent as any)?.requestedPrice ?? (intent as any)?.requested_price ?? (pos as any)?.entryPrice ?? '0'));
+            const committedPrice = parseFloat(String((intent as any)?.requestedPrice ?? (intent as any)?.requested_price ?? '0'));
             if (Number.isFinite(committedPrice) && committedPrice > 0) {
               committedUsd = expectedAmount * committedPrice;
             }
           }
-          if (committedUsd != null && committedUsd > 0) {
+          if (intent?.side === 'sell') {
+            this.pendingFillRecoveryUncertain.delete(clientOrderId);
+          } else if (committedUsd != null && committedUsd > 0) {
             this.addPendingExposure(lotId, pair, committedUsd);
+            this.pendingFillRecoveryUncertain.delete(clientOrderId);
           } else {
-            log(`[PENDING_FILL_RECOVERY] Warning: no committed price evidence for ${pair} — exposure not rehydrated rather than estimated`, "trading");
+            this.pendingFillRecoveryUncertain.add(clientOrderId);
+            log(`[PENDING_FILL_RECOVERY] No committed budget for ${pair} — new exposure blocked pending reconciliation`, "trading");
           }
         } catch (e: any) {
           log(`[PENDING_FILL_RECOVERY] Warning: could not rehydrate pending exposure for ${pair}: ${e.message}`, "trading");
@@ -1560,6 +1578,9 @@ export class TradingEngine {
     const currentTotalExposure = this.calculateTotalExposure();
 
     const usdBalance = freshUsdBalance ?? this.currentUsdBalance;
+    if (this.pendingFillRecoveryUncertain.size > 0) {
+      return { maxPairAvailable: 0, maxTotalAvailable: 0, maxAllowed: 0, exposureBaseUsed: 'pending_reconciliation', baseValueUsd: usdBalance };
+    }
     
     // Calculate base value depending on exposureBase setting
     // "cash" = solo USD disponible, "portfolio" = cash + posiciones abiertas
