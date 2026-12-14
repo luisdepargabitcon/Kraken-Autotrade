@@ -93,6 +93,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
+  await (await import("../FillWatcher")).drainFillWatchers();
   try { stopAllFillWatchers?.(); } catch { /* noop */ }
   try { await pool.end(); } catch { /* noop */ }
   try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
@@ -221,7 +222,7 @@ describe("R1a — vía directa getOrder y timeout no eluden identidad", () => {
     await new Promise(r => setTimeout(r, 700));
     stopAllFillWatchers();
     const pos = (await sqlText(`SELECT status FROM open_positions WHERE client_order_id='${id}'`)).rows[0];
-    expect(pos.status, "certeza positiva de no-ejecución permite failed").toBe("FAILED");
+    expect(pos.status, "OPEN no acredita terminalidad: posición y reserva se preservan").toBe("PENDING_FILL");
   }, 30_000);
 
   it("R1a.5 timeout syntheticFill con orden correcta FILLED: procesado (control positivo)", async () => {

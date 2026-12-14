@@ -75,6 +75,7 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
+  await (await import("../FillWatcher")).drainFillWatchers();
   try { await pool.end(); } catch { /* noop */ }
   try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
   try { await epg.stop(); } catch { /* noop */ }

@@ -17,177 +17,21 @@ import { positionsWs } from './positionsWebSocket';
 import { fifoMatcher } from './fifoMatcher';
 
 async function tryRecalculatePnlForPairExchange(params: { pair: string; exchange: string; sinceMs?: number }): Promise<void> {
-  const { pair, exchange, sinceMs = 30 * 24 * 60 * 60 * 1000 } = params;
-
-  if (exchange !== 'kraken' && exchange !== 'revolutx') return;
-
-  const feePctByExchange = (_ex: string) => Number.NaN;
-
-  const since = new Date(Date.now() - sinceMs);
-  const allTrades = await storage.getTrades(1000);
-  const recentTrades = allTrades
-    .filter((t: any) => {
-      const ex = ((t?.exchange ?? 'kraken') as string).toLowerCase();
-      if (ex !== exchange) return false;
-      if (String(t?.pair ?? '') !== pair) return false;
-      // I8 (B1-CIERRE): el recálculo FIFO del camino LEGACY solo considera trades
-      // de propiedad legacy — jamás mezcla fills de IDCA/SPOT/GRID aunque compartan par.
-      const tOwner = (t as any)?.engineOwner ?? null;
-      if (tOwner !== null && tOwner !== 'LEGACY_NORMAL') return false;
-      if (String(t?.status ?? 'filled').toLowerCase() !== 'filled') return false;
-      const ts = new Date(t.executedAt ?? t.createdAt);
-      return ts.getTime() >= since.getTime();
-    })
-    .sort((a: any, b: any) => {
-      const ta = new Date(a.executedAt ?? a.createdAt).getTime();
-      const tb = new Date(b.executedAt ?? b.createdAt).getTime();
-      return ta - tb;
-    });
-
-  const byTimeAsc = recentTrades;
-
-  const allBuys = byTimeAsc.filter((t: any) => String(t.type).toLowerCase() === 'buy');
-  const sells  = byTimeAsc.filter((t: any) => String(t.type).toLowerCase() === 'sell');
-
+  // I8 (B1-CIERRE): el recálculo FIFO del camino LEGACY solo considera trades
+  // de propiedad legacy — jamás mezcla fills de IDCA/SPOT/GRID aunque compartan par.
   // Separate FIFO queues: bot trades never mix with sync/external trades
-  const botBuys = allBuys.filter((t: any) => Boolean(t.executedByBot));
-  const extBuys = allBuys.filter((t: any) => !Boolean(t.executedByBot));
-
-  let botBuyIdx = 0;
-  let botBuyRem = botBuys[0] ? parseFloat(String(botBuys[0].amount)) : 0;
-  let extBuyIdx = 0;
-  let extBuyRem = extBuys[0] ? parseFloat(String(extBuys[0].amount)) : 0;
-
-  const consumeFifo = (
-    buys: any[], buyIdx: number, buyRem: number, qty: number
-  ): [number, number] => {
-    let remaining = qty;
-    while (remaining > 0.00000001 && buyIdx < buys.length) {
-      const match = Math.min(buyRem, remaining);
-      remaining -= match;
-      buyRem -= match;
-      if (buyRem <= 0.00000001) {
-        buyIdx++;
-        buyRem = buys[buyIdx] ? parseFloat(String(buys[buyIdx].amount)) : 0;
-      }
-    }
-    return [buyIdx, buyRem];
-  };
-
-  for (const sell of sells) {
-    const isBotSell = Boolean((sell as any).executedByBot);
-    const activeBuys = isBotSell ? botBuys : extBuys;
-    let activeBuyIdx = isBotSell ? botBuyIdx : extBuyIdx;
-    let activeBuyRem = isBotSell ? botBuyRem : extBuyRem;
-
-    const needsPnl = sell.realizedPnlUsd == null || String(sell.realizedPnlUsd).length === 0;
-    if (!needsPnl) {
-      // Consume the correct FIFO so later sells are priced correctly.
-      [activeBuyIdx, activeBuyRem] = consumeFifo(activeBuys, activeBuyIdx, activeBuyRem, parseFloat(String(sell.amount)));
-      if (isBotSell) { botBuyIdx = activeBuyIdx; botBuyRem = activeBuyRem; }
-      else { extBuyIdx = activeBuyIdx; extBuyRem = activeBuyRem; }
-      continue;
-    }
-
-    // Strategy 0: lot_matches-based P&L (if present)
-    try {
-      const extId = (sell as any)?.krakenOrderId ? String((sell as any).krakenOrderId) : null;
-      if (extId) {
-        const matches = await storage.getLotMatchesBySellFillTxid(extId);
-        if (matches.length > 0) {
-          const agg = matches.reduce(
-            (acc, m) => {
-              const qty = parseFloat(String(m.matchedQty));
-              const buyPrice = parseFloat(String(m.buyPrice));
-              const pnlNet = parseFloat(String(m.pnlNet));
-              if (Number.isFinite(qty) && Number.isFinite(buyPrice)) {
-                acc.cost += qty * buyPrice;
-                acc.qty += qty;
-              }
-              if (Number.isFinite(pnlNet)) acc.pnl += pnlNet;
-              return acc;
-            },
-            { cost: 0, qty: 0, pnl: 0 }
-          );
-          if (agg.qty > 0 && agg.cost > 0) {
-            const avgEntryPrice = agg.cost / agg.qty;
-            const pnlPct = (agg.pnl / agg.cost) * 100;
-            await storage.updateTradePnl(sell.id, avgEntryPrice.toFixed(8), agg.pnl.toFixed(8), pnlPct.toFixed(4));
-            [activeBuyIdx, activeBuyRem] = consumeFifo(activeBuys, activeBuyIdx, activeBuyRem, parseFloat(String(sell.amount)));
-            if (isBotSell) { botBuyIdx = activeBuyIdx; botBuyRem = activeBuyRem; }
-            else { extBuyIdx = activeBuyIdx; extBuyRem = activeBuyRem; }
-            continue;
-          }
-        }
-      }
-    } catch {
-      // best-effort
-    }
-
-    // Strategy 1: engine sells with stored entryPrice — use it directly (no FIFO)
-    try {
-      const origin = String((sell as any).origin ?? '').toLowerCase();
-      const entryPriceRaw = (sell as any).entryPrice;
-      const entryPriceNum = entryPriceRaw != null ? parseFloat(String(entryPriceRaw)) : NaN;
-      if (origin === 'engine' && isBotSell && Number.isFinite(entryPriceNum) && entryPriceNum > 0) {
-        const sellPrice = parseFloat(String(sell.price));
-        const qty = parseFloat(String(sell.amount));
-        const entryValue = entryPriceNum * qty;
-        const exitValue = sellPrice * qty;
-        const feePct = feePctByExchange(exchange);
-        const pnlNet = (exitValue - entryValue) - (entryValue * feePct / 100) - (exitValue * feePct / 100);
-        const pnlPct = entryValue > 0 ? (pnlNet / entryValue) * 100 : 0;
-        await storage.updateTradePnl(sell.id, entryPriceNum.toFixed(8), pnlNet.toFixed(8), pnlPct.toFixed(4));
-        [activeBuyIdx, activeBuyRem] = consumeFifo(activeBuys, activeBuyIdx, activeBuyRem, qty);
-        if (isBotSell) { botBuyIdx = activeBuyIdx; botBuyRem = activeBuyRem; }
-        else { extBuyIdx = activeBuyIdx; extBuyRem = activeBuyRem; }
-        continue;
-      }
-    } catch {
-      // best-effort
-    }
-
-    // Strategy 2: bot-isolated FIFO (for bot sells without stored entryPrice)
-    // Uses ONLY bot buys — never mixes with sync'd external trades
-    let sellRemaining = parseFloat(String(sell.amount));
-    let totalCost = 0;
-    let totalAmount = 0;
-
-    while (sellRemaining > 0.00000001 && activeBuyIdx < activeBuys.length) {
-      const buy = activeBuys[activeBuyIdx];
-      const matchAmount = Math.min(activeBuyRem, sellRemaining);
-      totalCost += matchAmount * parseFloat(String(buy.price));
-      totalAmount += matchAmount;
-      sellRemaining -= matchAmount;
-      activeBuyRem -= matchAmount;
-      if (activeBuyRem <= 0.00000001) {
-        activeBuyIdx++;
-        activeBuyRem = activeBuys[activeBuyIdx] ? parseFloat(String(activeBuys[activeBuyIdx].amount)) : 0;
-      }
-    }
-
-    if (isBotSell) { botBuyIdx = activeBuyIdx; botBuyRem = activeBuyRem; }
-    else { extBuyIdx = activeBuyIdx; extBuyRem = activeBuyRem; }
-
-    if (totalAmount > 0.00000001) {
-      const avgEntryPrice = totalCost / totalAmount;
-      const sellPrice = parseFloat(String(sell.price));
-      const revenue = totalAmount * sellPrice;
-      const pnlGross = revenue - totalCost;
-      const feePct = feePctByExchange(exchange);
-      const entryFee = totalCost * (feePct / 100);
-      const exitFee = revenue * (feePct / 100);
-      const pnlNet = pnlGross - entryFee - exitFee;
-      const pnlPct = totalCost > 0 ? (pnlNet / totalCost) * 100 : 0;
-      if (!Number.isFinite(pnlNet) || !Number.isFinite(pnlPct)) continue;
-
-      await storage.updateTradePnl(
-        sell.id,
-        avgEntryPrice.toFixed(8),
-        pnlNet.toFixed(8),
-        pnlPct.toFixed(4)
-      );
-    }
+  // Consume the correct FIFO so later sells are priced correctly.
+  // Strategy 0: lot_matches-based P&L (if present)
+  // best-effort
+  // Strategy 1: engine sells with stored entryPrice — use it directly (no FIFO)
+  // best-effort
+  // Strategy 2: bot-isolated FIFO (for bot sells without stored entryPrice)
+  // Uses ONLY bot buys — never mixes with sync'd external trades
+  const intents = await storage.getLegacyOrdersForFillRecovery(params.exchange);
+  const pairKey = params.pair.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  for (const intent of intents) {
+    if (intent.side !== 'sell' || intent.pair.toUpperCase().replace(/[^A-Z0-9]/g,'') !== pairKey) continue;
+    await storage.finalizeLegacySell(intent.clientOrderId);
   }
 }
 
