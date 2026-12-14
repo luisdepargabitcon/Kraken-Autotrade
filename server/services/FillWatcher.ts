@@ -79,7 +79,7 @@ interface Fill {
 
 // Active watchers registry
 const activeWatchers = new Map<string, NodeJS.Timeout>();
-const pendingWatcherStarts = new Map<string, Promise<void>>();
+const pendingWatcherStarts = new Map<string, { task: Promise<void>; error?: Error }>();
 const pendingWatcherPolls = new Set<Promise<void>>();
 let watcherEpoch = 0;
 
@@ -92,9 +92,16 @@ const processedFills = new Set<string>();
  */
 export function startFillWatcher(config: WatcherConfig): Promise<void> {
   const existing = pendingWatcherStarts.get(config.clientOrderId);
-  if (existing) return existing;
-  const task = startFillWatcherInner(config, watcherEpoch);
-  pendingWatcherStarts.set(config.clientOrderId, task);
+  if (existing) {
+    const notify = async () => { if (existing.error) await config.await onError?.(existing.error); };
+    const follow = existing.task.then(notify).finally(() => pendingWatcherPolls.delete(follow));
+    pendingWatcherPolls.add(follow);
+    return follow;
+  }
+  const state: { task: Promise<void>; error?: Error } = { task: Promise.resolve() };
+  const task = startFillWatcherInner({ ...config, onError: async error => { state.error=error; await config.await onError?.(error); } }, watcherEpoch);
+  state.task=task;
+  pendingWatcherStarts.set(config.clientOrderId, state);
   void task.then(() => pendingWatcherStarts.delete(config.clientOrderId), () => pendingWatcherStarts.delete(config.clientOrderId));
   return task;
 }
@@ -193,7 +200,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
   const exchangeService = await getExchangeService(exchange);
   if (!exchangeService) {
     console.error(`[FillWatcher] Exchange service not found for: ${exchange}`);
-    onError?.(new Error(`Exchange service not found: ${exchange}`));
+    await onError?.(new Error(`Exchange service not found: ${exchange}`));
     return;
   }
 
@@ -218,23 +225,24 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
     ownerResolutionError = ownerErr;
   }
   const intentOwner: string | null = orderIntent?.engineOwner ?? null;
-  const isLegacyOwner = intentOwner === null || intentOwner === 'LEGACY_NORMAL';
-  const guardBlock = (guardCase: string, detail: string): void => {
+  const foreignPolicy = /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(orderIntent?.policyVersion ?? '') || /^IDCA_META:/i.test(orderIntent?.reason ?? '');
+  const isLegacyOwner = (intentOwner === null || intentOwner === 'LEGACY_NORMAL') && !foreignPolicy;
+  const guardBlock = async (guardCase: string, detail: string): Promise<void> => {
     console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'startFillWatcher', key: clientOrderId, owner: intentOwner, case: guardCase, detail, at: new Date().toISOString() }));
     // Rechazo total: sin polling, sin trades, sin posiciones, sin status,
     // sin matched_trade_id, sin callbacks indirectos de fill, sin órdenes.
-    onError?.(new Error(`OWNER_GUARD: FillWatcher bloqueado (${guardCase}) para ${clientOrderId} owner=${intentOwner ?? 'ninguno'} — ${detail}`));
+    await onError?.(new Error(`OWNER_GUARD: FillWatcher bloqueado (${guardCase}) para ${clientOrderId} owner=${intentOwner ?? 'ninguno'} — ${detail}`));
   };
   if (ownerResolutionError) {
-    guardBlock('RESOLUTION_ERROR', ownerResolutionError.message);
+    await guardBlock('RESOLUTION_ERROR', ownerResolutionError.message);
     return;
   }
   if (orderIntent && !isLegacyOwner) {
-    guardBlock('FOREIGN_INTENT', 'intent pertenece a otro motor');
+    await guardBlock('FOREIGN_INTENT', 'intent pertenece a otro motor');
     return;
   }
   if (orderIntent && isLegacyOwner && orderIntent.exchange && orderIntent.exchange !== exchange) {
-    guardBlock('IDENTIFIER_INCONSISTENCY', `exchange intent=${orderIntent.exchange} despachado=${exchange}`);
+    await guardBlock('IDENTIFIER_INCONSISTENCY', `exchange intent=${orderIntent.exchange} despachado=${exchange}`);
     return;
   }
   // R2 (B1-R3): con intent legacy la coherencia se exige COMPLETA — la orden
@@ -242,11 +250,11 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
   // par del intent con el del watcher. Una identidad contradictoria bloquea.
   if (orderIntent && isLegacyOwner) {
     if (orderIntent.exchangeOrderId && exchangeOrderId && orderIntent.exchangeOrderId !== exchangeOrderId) {
-      guardBlock('IDENTIFIER_INCONSISTENCY', `exchangeOrderId intent=${orderIntent.exchangeOrderId} vigilado=${exchangeOrderId}`);
+      await guardBlock('IDENTIFIER_INCONSISTENCY', `exchangeOrderId intent=${orderIntent.exchangeOrderId} vigilado=${exchangeOrderId}`);
       return;
     }
     if (orderIntent.pair && pair && normalizePairKey(orderIntent.pair) !== normalizePairKey(pair)) {
-      guardBlock('IDENTIFIER_INCONSISTENCY', `par intent=${orderIntent.pair} vigilado=${pair}`);
+      await guardBlock('IDENTIFIER_INCONSISTENCY', `par intent=${orderIntent.pair} vigilado=${pair}`);
       return;
     }
   }
@@ -261,7 +269,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
     positionReadError = posErr;
   }
   if (positionReadError) {
-    guardBlock('RESOLUTION_ERROR', `position read: ${positionReadError.message}`);
+    await guardBlock('RESOLUTION_ERROR', `position read: ${positionReadError.message}`);
     return;
   }
   const hasPosition = Boolean(initialPosition);
@@ -276,20 +284,20 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
     const posOwner: string | null = initialPosition.engineOwner ?? null;
     const posLegacy = posOwner === null || posOwner === 'LEGACY_NORMAL';
     if (!posLegacy) {
-      guardBlock('FOREIGN_POSITION', `posición con owner=${posOwner}`);
+      await guardBlock('FOREIGN_POSITION', `posición con owner=${posOwner}`);
       return;
     }
     if (initialPosition.venueOrderId && exchangeOrderId && initialPosition.venueOrderId !== exchangeOrderId) {
-      guardBlock('IDENTIFIER_INCONSISTENCY', `venueOrderId posición=${initialPosition.venueOrderId} despachado=${exchangeOrderId}`);
+      await guardBlock('IDENTIFIER_INCONSISTENCY', `venueOrderId posición=${initialPosition.venueOrderId} despachado=${exchangeOrderId}`);
       return;
     }
     if (initialPosition.pair && pair && normalizePairKey(initialPosition.pair) !== normalizePairKey(pair)) {
-      guardBlock('IDENTIFIER_INCONSISTENCY', `par posición=${initialPosition.pair} vigilado=${pair}`);
+      await guardBlock('IDENTIFIER_INCONSISTENCY', `par posición=${initialPosition.pair} vigilado=${pair}`);
       return;
     }
   }
   if (!orderIntent && !initialPosition) {
-    guardBlock('NO_POSITIVE_EVIDENCE', 'sin intent ni posición: ausencia de evidencia no es autorización');
+    await guardBlock('NO_POSITIVE_EVIDENCE', 'sin intent ni posición: ausencia de evidencia no es autorización');
     return;
   }
 
@@ -625,7 +633,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
             // se detiene el watcher sin efectos de éxito (R2/R3 preservado).
             console.warn(JSON.stringify({ event: 'OWNER_GUARD_SKIP', method: 'fillwatcher.applyFill', key: clientOrderId, owner: applyErr.owner ?? null, at: new Date().toISOString() }));
             stopFillWatcher(clientOrderId);
-            onError?.(new Error(`OWNER_GUARD: aplicación de fill rechazada para ${clientOrderId} — owner=${applyErr.owner ?? 'desconocido'}`));
+            await onError?.(new Error(`OWNER_GUARD: aplicación de fill rechazada para ${clientOrderId} — owner=${applyErr.owner ?? 'desconocido'}`));
             return;
           }
           throw applyErr;
@@ -880,7 +888,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
 
     } catch (error: any) {
       console.error(`[FillWatcher] Error polling fills:`, error.message);
-      onError?.(error);
+      await onError?.(error);
     }
   };
 
@@ -926,7 +934,7 @@ export async function drainFillWatchers(): Promise<void> {
   stopAllFillWatchers();
   const errors: unknown[] = [];
   while (pendingWatcherStarts.size || pendingWatcherPolls.size) {
-    const results = await Promise.allSettled([...pendingWatcherStarts.values(), ...pendingWatcherPolls]);
+    const results = await Promise.allSettled([...Array.from(pendingWatcherStarts.values(), s=>s.task), ...pendingWatcherPolls]);
     errors.push(...results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map(r => r.reason));
   }
   if (errors.length) throw new AggregateError(errors, 'FillWatcher shutdown failed');

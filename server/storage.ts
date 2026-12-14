@@ -2703,6 +2703,8 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(orderIntentsTable.clientOrderId, clientOrderId),
         sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`,
+        sql`COALESCE(${orderIntentsTable.policyVersion},'') !~* '^(IDCA|SPOT_CANONICAL|GRID)(_|:|$)' AND COALESCE(${orderIntentsTable.reason},'') !~* '^IDCA_META:'`,
+        sql`(${exchangeOrderId == null} OR ${orderIntentsTable.exchangeOrderId} IS NULL OR ${orderIntentsTable.exchangeOrderId} = ${exchangeOrderId ?? null})`,
       ))
       .returning({ id: orderIntentsTable.id });
     if (rows.length === 0) {
@@ -2763,10 +2765,12 @@ export class DatabaseStorage implements IStorage {
         const i = intents[0];
         const t = trades[0];
         const normalize = (p: string) => p.replace(/[^a-z0-9]/gi, '').toUpperCase();
+        const mode = (v: string | null) => ['live','real'].includes((v ?? '').toLowerCase()) ? 'REAL' : (v ?? '').toUpperCase();
         if (!i || !t || !i.exchangeOrderId || (i.engineOwner != null && i.engineOwner !== 'LEGACY_NORMAL') ||
             (t.engineOwner != null && t.engineOwner !== 'LEGACY_NORMAL') || i.exchange !== t.exchange ||
             normalize(i.pair) !== normalize(t.pair) || i.side.toLowerCase() !== t.type.toLowerCase() ||
-            (t.orderIntentId != null && t.orderIntentId !== i.id)) throw new Error('OWNER_GUARD_SKIP:identity');
+            (t.orderIntentId != null && t.orderIntentId !== i.id) || !mode(i.executionMode) || mode(i.executionMode)!==mode(t.executionMode) ||
+            /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(i.policyVersion ?? '') || /^IDCA_META:/i.test(i.reason ?? '')) throw new Error('OWNER_GUARD_SKIP:identity');
         if (t.krakenOrderId !== i.exchangeOrderId) {
           const evidence = await tx.select().from(legacyFillLedgerTable).where(and(
             eq(legacyFillLedgerTable.clientOrderId, clientOrderId), eq(legacyFillLedgerTable.tradeId, tradeId),
@@ -2892,6 +2896,7 @@ export class DatabaseStorage implements IStorage {
       const lockedIntent = lockedIntents[0];
       const lockedPosition = lockedPositions[0];
       if (!lockedIntent && !lockedPosition) reject('NO_POSITIVE_EVIDENCE');
+      if (/^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(lockedIntent?.policyVersion ?? '') || /^IDCA_META:/i.test(lockedIntent?.reason ?? '')) reject('FOREIGN_PROVENANCE');
       if ((lockedIntent && !exact(Number(lockedIntent.volume), params.expectedAmount)) ||
           (lockedPosition?.expectedAmount != null && !exact(Number(lockedPosition.expectedAmount), params.expectedAmount))) reject('EXPECTED_AMOUNT_CONFLICT');
       const normalizeMode = (value: string | null | undefined) => ['live','real'].includes((value ?? '').toLowerCase()) ? 'REAL' : (value ?? '').toUpperCase();
