@@ -513,3 +513,10 @@ Bloques pendientes conjuntos: A exactitud monetaria acumulativa, locks antes de 
 ## CONTINUACIÓN AUTÓNOMA — drenaje de watchers
 
 NEXT_ACTION: validar gate24 con drenaje explícito de starts/polls antes de cerrar pools. El cierre previo solo cancelaba intervalos; las consultas pendientes no se esperaban. Candidato de teardown publicado vía API en la rama exclusiva, sin escribir C: ni tocar NAS. Se conservan errores de cleanup como fallos del gate, no se ignoran. No extrapolar éxito antes del run. Tras exit0 real, continuar contratos C/D/adopción/reserva y siete fallos generales. Base documental protegida feef88ec; runtime previo6765d3e2 preservado. DONE:false, HARD_BLOCKER:none, DEPLOY:none.
+
+
+## HITO TEARDOWN GREEN — 2026-12-15
+
+- Runtime3f03d003282471d5402cd1a42ca93c04f8e990cc, run49400543124 SUCCESS, **24/24, Vitest exit0 y tsc exit0**. Sin unhandled errors. Watchers drenan starts/polls antes de pool.end y epg.stop; limpieza propaga fallos, no los oculta.
+- Evidencia íntegra b1-contractual-shutdown-green-49400543124.log SHA256 41814f84300cba29183445e5bca3acd27c9d4b5bd51733b86fe61a215485d45d. Preservación vía API sin escribir C: ni tocar archivos incompletos locales.
+- NEXT_ACTION: terminalidad exacta parcial/cancelada y late-fill común, callback durable BUY y transferencia exposición; adopción histórica positiva, fees/FIFO/procedencia, luego gates completos y siete fallos generales. No repetir RED/teardown aceptados salvo cambios relacionados. DONE:false, HARD_BLOCKER:none, DEPLOY:none.
