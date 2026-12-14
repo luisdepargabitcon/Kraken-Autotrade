@@ -1,4 +1,4 @@
-﻿import { KrakenService } from "./kraken";
+import { KrakenService } from "./kraken";
 import { TelegramService } from "./telegram";
 import { krakenRateLimiter } from "../utils/krakenRateLimiter";
 import { botLogger } from "./botLogger";
@@ -1261,7 +1261,11 @@ export class TradingEngine {
 
       const { startFillWatcher } = await import('./FillWatcher');
 
+      this.pendingFillRecoveryUncertain.delete('legacy-pending-read-error');
       for (const pos of pendingPositions) {
+        const recoveryOwner = pos.engineOwner ?? null;
+        if (recoveryOwner !== null && recoveryOwner !== 'LEGACY_NORMAL') continue;
+        this.pendingFillRecoveryUncertain.add(pos.clientOrderId ?? `unattributed:${pos.id}`);
         const clientOrderId = pos.clientOrderId;
         const venueOrderId = pos.venueOrderId;
         const pair = pos.pair;
@@ -1363,17 +1367,19 @@ export class TradingEngine {
           expectedAmount,
           pollIntervalMs: 3000,
           timeoutMs: 120000,
-          onPositionOpen: () => {
-            this.removePendingExposure(lotId);
+          onPositionOpen: async (position) => {
+            await this.settlePendingFillExposure(lotId, clientOrderId, position);
           },
           onTimeout: () => {
             this.removePendingExposure(lotId);
+            this.pendingFillRecoveryUncertain.delete(clientOrderId);
           },
         }).catch((err: any) => {
           log(`[PENDING_FILL_RECOVERY] Failed to start FillWatcher for ${pair} (${clientOrderId}): ${err.message}`, "trading");
         });
       }
     } catch (error: any) {
+      this.pendingFillRecoveryUncertain.add('legacy-pending-read-error');
       log(`[PENDING_FILL_RECOVERY] Error recovering pending fill positions: ${error.message}`, "trading");
     }
   }
@@ -1524,6 +1530,29 @@ export class TradingEngine {
   }
   
   // Track pending exposure when order is sent
+  private async settlePendingFillExposure(lotId: string, clientOrderId: string, confirmed: any): Promise<void> {
+    this.pendingFillRecoveryUncertain.add(clientOrderId);
+    const pos = await storage.getPositionByClientOrderId(clientOrderId);
+    const mode = (v: string | null | undefined) => ['live','real'].includes((v ?? '').toLowerCase()) ? 'REAL' : (v ?? '').toUpperCase();
+    if (!pos || pos.status !== 'OPEN' || pos.clientOrderId !== clientOrderId || pos.lotId !== lotId ||
+        (pos.engineOwner != null && pos.engineOwner !== 'LEGACY_NORMAL') || pos.exchange !== confirmed.exchange ||
+        pos.pair !== confirmed.pair || pos.venueOrderId !== confirmed.venueOrderId || mode(pos.executionMode) !== 'REAL' || this.dryRunMode ||
+        pos.entryFee == null || !pos.entryStrategyId || !pos.entrySignalTf || !pos.openedAt ||
+        Math.abs(Number(pos.totalAmountBase)-Number(confirmed.totalAmountBase))>0.000000005 ||
+        Math.abs(Number(pos.totalCostQuote)-Number(confirmed.totalCostQuote))>0.000000005) throw new Error('PENDING_EXPOSURE_TRANSFER_UNPROVEN');
+    const previous = this.openPositions.get(lotId);
+    this.openPositions.set(lotId, {
+      ...previous, lotId, pair:pos.pair, amount:Number(pos.totalAmountBase), entryPrice:Number(pos.averageEntryPrice ?? pos.entryPrice),
+      entryFee:Number(pos.entryFee), highestPrice:Number(pos.highestPrice), openedAt:new Date(pos.openedAt).getTime(),
+      entryStrategyId:pos.entryStrategyId, entrySignalTf:pos.entrySignalTf, entryMode:pos.entryMode ?? undefined,
+      configSnapshot:pos.configSnapshotJson as ConfigSnapshot ?? undefined,
+      sgBreakEvenActivated:pos.sgBreakEvenActivated ?? false, sgCurrentStopPrice:pos.sgCurrentStopPrice != null ? Number(pos.sgCurrentStopPrice) : undefined,
+      sgTrailingActivated:pos.sgTrailingActivated ?? false, sgScaleOutDone:pos.sgScaleOutDone ?? false, executionProvenance:'REAL',
+    });
+    this.removePendingExposure(lotId);
+    this.pendingFillRecoveryUncertain.delete(clientOrderId);
+  }
+
   private addPendingExposure(lotId: string, pair: string, expectedUsd: number): void {
     this.pendingFillExposure.set(lotId, { pair, expectedUsd });
     log(`[PENDING_EXPOSURE] Added: ${pair} $${expectedUsd.toFixed(2)} (lotId=${lotId}, total pending=${this.pendingFillExposure.size})`, "trading");
@@ -2610,7 +2639,7 @@ El motor de trading ha sido desactivado.
         await this.loadDryRunPositionsFromDB();
         return;
       }
-      const positions = await storage.getOpenPositions();
+      const positions = (await storage.getOpenPositions()).filter(p=>(p.engineOwner==null || p.engineOwner==='LEGACY_NORMAL') && p.status==='OPEN');
       const currentConfig = await storage.getBotConfig();
       this.openPositions.clear();
       
@@ -2657,9 +2686,8 @@ El motor de trading ha sido desactivado.
         
         // Calculate entryFee for legacy positions that don't have it stored
         const storedEntryFee = (pos as any).entryFee ? parseFloat((pos as any).entryFee) : 0;
-        const calculatedEntryFee = storedEntryFee > 0 
-          ? storedEntryFee 
-          : parseFloat(pos.amount) * parseFloat(pos.entryPrice) * (getTakerFeePct() / 100);
+        if (pos.entryFee==null) { this.pendingFillRecoveryUncertain.add(pos.clientOrderId ?? lotId); continue; }
+        const calculatedEntryFee = storedEntryFee;
         
         const openPosition: OpenPosition = {
           lotId,
@@ -2688,7 +2716,10 @@ El motor de trading ha sido desactivado.
         this.openPositions.set(lotId, openPosition);
         
         // Clean up any pending exposure for this position (now it's OPEN)
-        this.removePendingExposure(lotId);
+        if (pos.clientOrderId) {
+          const completion = await storage.getLegacyBuyCompletion(pos.clientOrderId);
+          if (completion.ready && completion.callbackDelivered) this.removePendingExposure(lotId);
+        }
         
         // If position lacked lotId or snapshot, update DB
         if (!pos.lotId || needsBackfill) {
@@ -6807,6 +6838,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
           hybridGuardWatchId: hg?.watchId,
           hybridGuardReason: hg?.reason,
           status: 'pending',
+          engineOwner:'LEGACY_NORMAL', executionMode:this.dryRunMode ? 'DRY_RUN' : 'REAL', policyVersion:'LEGACY', reason,
           requestedPrice: price.toString(),
           reservedQuoteUsd: committedQuoteUsd > 0 ? committedQuoteUsd.toString() : undefined,
         } as any);
@@ -6971,10 +7003,10 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
                 onFillReceived: (fill, position) => {
                   log(`[FILL_RECEIVED] ${pair}: +${fill.amount} @ $${fill.price}`, "trading");
                 },
-                onPositionOpen: (position) => {
+                onPositionOpen: async (position) => {
                   log(`[POSITION_OPEN] ${pair}: Position fully filled, avgPrice=${position.averageEntryPrice}`, "trading");
                   // Remove pending exposure now that position is OPEN
-                  this.removePendingExposure(lotId);
+                  await this.settlePendingFillExposure(lotId, clientOrderId, position);
                 },
                 onTimeout: (coid) => {
                   log(`[FILL_WATCHER_TIMEOUT] ${pair}: No fills after 2 minutes (clientOrderId=${coid})`, "trading");
