@@ -93,13 +93,13 @@ const processedFills = new Set<string>();
 export function startFillWatcher(config: WatcherConfig): Promise<void> {
   const existing = pendingWatcherStarts.get(config.clientOrderId);
   if (existing) {
-    const notify = async () => { if (existing.error) await config.await onError?.(existing.error); };
+    const notify = async () => { if (existing.error) await config.onError?.(existing.error); };
     const follow = existing.task.then(notify).finally(() => pendingWatcherPolls.delete(follow));
     pendingWatcherPolls.add(follow);
     return follow;
   }
   const state: { task: Promise<void>; error?: Error } = { task: Promise.resolve() };
-  const task = startFillWatcherInner({ ...config, onError: async error => { state.error=error; await config.await onError?.(error); } }, watcherEpoch);
+  const task = startFillWatcherInner({ ...config, onError: async error => { state.error=error; await config.onError?.(error); } }, watcherEpoch);
   state.task=task;
   pendingWatcherStarts.set(config.clientOrderId, state);
   void task.then(() => pendingWatcherStarts.delete(config.clientOrderId), () => pendingWatcherStarts.delete(config.clientOrderId));

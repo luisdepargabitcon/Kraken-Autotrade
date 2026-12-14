@@ -58,7 +58,7 @@ beforeAll(async () => {
   } catch { /* baseline sin candidata — el GREEN la requiere */ }
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
-  for (const table of [schema.trades, schema.openPositions]) {
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches]) {
     const cols = Object.values(getTableColumns(table)) as any[];
     const name = getTableName(table);
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
@@ -72,6 +72,11 @@ beforeAll(async () => {
   await sqlText(`ALTER TABLE trades ALTER COLUMN amount SET NOT NULL`).catch(() => {});
   const storageMod = await import("../../storage");
   storage = storageMod.storage;
+  await sqlText(`ALTER TABLE trades ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`ALTER TABLE open_positions ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_kraken_order_id_b1_uq ON trades (kraken_order_id)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trade_fills_txid_b1_uq ON trade_fills (txid)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS lot_matches_sell_lot_b1_uq ON lot_matches (sell_fill_txid,lot_id)`);
 }, 240_000);
 
 afterAll(async () => {

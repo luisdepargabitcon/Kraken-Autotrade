@@ -75,7 +75,7 @@ beforeAll(async () => {
   await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
-  for (const table of [schema.trades, schema.openPositions]) {
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches]) {
     const cols = Object.values(getTableColumns(table)) as any[];
     const name = getTableName(table);
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
@@ -90,6 +90,11 @@ beforeAll(async () => {
   const fw = await import("../FillWatcher");
   startFillWatcher = fw.startFillWatcher;
   stopAllFillWatchers = fw.stopAllFillWatchers;
+  await sqlText(`ALTER TABLE trades ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`ALTER TABLE open_positions ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_kraken_order_id_b1_uq ON trades (kraken_order_id)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trade_fills_txid_b1_uq ON trade_fills (txid)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS lot_matches_sell_lot_b1_uq ON lot_matches (sell_fill_txid,lot_id)`);
 }, 240_000);
 
 afterAll(async () => {
@@ -307,6 +312,8 @@ describe("R3 RED — vinculación bilateral incompleta", () => {
     const intentId = (await sqlText(`SELECT id FROM order_intents WHERE client_order_id=$1`, [id])).rows[0].id;
     const tr = await sqlText(`INSERT INTO trades (trade_id,exchange,pair,type,price,amount,executed_at,origin,executed_by_bot,status,engine_owner)
       VALUES ('t-ok-r3','revolutx','BTC/USD','buy','100','0.5',NOW(),'engine',false,'filled','LEGACY_NORMAL') RETURNING id`);
+    await storage.updateOrderIntentStatus(id,'pending',`venue-${id}`);
+    await sqlText(`UPDATE trades SET kraken_order_id=$1 WHERE id=$2`,[`venue-${id}`,tr.rows[0].id]);
     const r1 = await storage.matchOrderIntentToTrade(id, tr.rows[0].id);
     expect(r1.applied, "vínculo válido aplicado").toBe(true);
     const r2 = await storage.markTradeAsExecutedByBot(tr.rows[0].id, intentId);

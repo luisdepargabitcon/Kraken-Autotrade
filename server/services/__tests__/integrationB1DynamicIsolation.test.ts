@@ -83,7 +83,7 @@ beforeAll(async () => {
 
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
-  for (const table of [schema.trades, schema.openPositions]) {
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches]) {
     const cols = Object.values(getTableColumns(table)) as any[];
     const name = getTableName(table);
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
@@ -104,6 +104,11 @@ beforeAll(async () => {
   stopAllFillWatchers = fw.stopAllFillWatchers;
   const resv = await import("../institutionalDca/IdcaLiveReservations");
   computePendingExposure = resv.computePendingExposure;
+  await sqlText(`ALTER TABLE trades ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`ALTER TABLE open_positions ALTER COLUMN execution_mode SET DEFAULT 'REAL'`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_kraken_order_id_b1_uq ON trades (kraken_order_id)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trade_fills_txid_b1_uq ON trade_fills (txid)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS lot_matches_sell_lot_b1_uq ON lot_matches (sell_fill_txid,lot_id)`);
 }, 240_000);
 
 afterAll(async () => {
@@ -120,7 +125,7 @@ function cid(prefix: string) { return `${prefix}_${++seq}_${Date.now() % 100000}
 async function seedIntent(clientOrderId: string, owner: string | null, opts: { reserved?: string; status?: string; side?: string } = {}) {
   const ownerSql = owner === null ? "NULL" : `'${owner}'`;
   await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd)
-    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}',${ownerSql},'IDCA_WP10','live','1','IDCA_META:{"reason":"b1"}',${opts.reserved ?? "NULL"})`);
+    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}',${ownerSql},'${owner===null || owner==="LEGACY_NORMAL" ? "LEGACY" : "IDCA_WP10"}','live','1','${owner===null || owner==="LEGACY_NORMAL" ? "legacy" : "IDCA_META:{"reason":"b1"}"}',${opts.reserved ?? "NULL"})`);
 }
 
 describe("GUARD A — escrituras legacy bloqueadas sobre intents ajenos", () => {
@@ -200,12 +205,13 @@ describe("GUARD A — escrituras legacy bloqueadas sobre intents ajenos", () => 
   it("comportamiento legacy legítimo conservado: intent NULL se actualiza con normalidad", async () => {
     const id = cid("legacy_uuid");
     await seedIntent(id, null);
-    const res = await storage.updateOrderIntentStatus(id, "filled");
+    const res = await storage.updateOrderIntentStatus(id, "filled", `venue-${id}`);
     expect(res.applied, "escritura legacy legítima aplicada").toBe(true);
     // R3: la vinculación exige trade real existente y de propiedad legacy — el fixture lo crea
     const tr = await sqlText(`INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status)
       VALUES ('tx-legit-${id}', 'revolutx', 'BTC/USD', 'buy', '100', '0.5', now(), 'engine', true, 'filled') RETURNING id`);
     const realTradeId = tr.rows[0].id;
+    await sqlText(`UPDATE trades SET kraken_order_id=$1 WHERE id=$2`,[`venue-${id}`,realTradeId]);
     const res2 = await storage.matchOrderIntentToTrade(id, realTradeId);
     expect(res2.applied, "vínculo bilateral con trade real legacy aplicado").toBe(true);
     const row = (await sqlText(`SELECT status, matched_trade_id FROM order_intents WHERE client_order_id='${id}'`)).rows[0];
@@ -325,6 +331,7 @@ describe("GUARD B — FillWatcher fail-closed con owner ajeno", () => {
   it("watcher con intent legacy legítimo (NULL): procesa el fill con normalidad — comportamiento conservado", async () => {
     const id = cid("legacy_uuid");
     await seedIntent(id, null);
+    await storage.updateOrderIntentStatus(id,"accepted","vo-fw-5");
     fakeVenue.state.orders["vo-fw-5"] = { id: "vo-fw-5", status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     const tradesBefore = (await sqlText(`SELECT count(*)::int AS c FROM trades`)).rows[0].c;
     await startFillWatcher({
@@ -397,6 +404,7 @@ describe("Conservadas sin inversión — dedup y namespaces", () => {
   it("replay del mismo fill sobre intent legacy: no duplica trade", async () => {
     const id = cid("legacy_uuid");
     await seedIntent(id, null);
+    await storage.updateOrderIntentStatus(id,"accepted","vo-fw-7");
     fakeVenue.state.orders["vo-fw-7"] = { id: "vo-fw-7", status: "FILLED", filledSize: 0.5, averagePrice: 100, executedValue: 50, symbol: "BTC/USD", side: "buy", createdAt: new Date() };
     const run = async () => {
       await startFillWatcher({ clientOrderId: id, exchangeOrderId: "vo-fw-7", exchange: "revolutx", pair: "BTC/USD", expectedAmount: 0.5, pollIntervalMs: 40, timeoutMs: 3000 });
