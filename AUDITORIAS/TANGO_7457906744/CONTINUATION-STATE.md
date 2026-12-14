@@ -464,3 +464,31 @@ Checkout limpio real (sin junction) en 3d791b60: **npm ci exit 0, tsc exit 0, bu
 
 ### FASE 3 — publicación
 Commit documental con evidencias. Código funcional congelado intacto: cero modificaciones desde 3d791b60. Prohibiciones cumplidas (sin VPS/NAS/producción/merge/despliegue). NO APROBADO — para certificación final TANGO.
+
+## REANUDACIÓN VIGENTE — B1-CIERRE CONTRACTUAL — 2026-12-14
+
+Esta sección prevalece como NEXT_ACTION sobre los checkpoints históricos anteriores; no reiniciar P0 ni las auditorías aceptadas.
+
+- DONE: false.
+- TASK_STATUS: contexto recuperado; orden 7691734948 y adenda leídas íntegramente; preparación de runner aislado autorizado, NO CERTIFICADO.
+- HARD_BLOCKER: ninguno confirmado para Actions; Codespaces no disponible con la autorización actual (403, falta scope codespace); esto NO significa que GitHub esté desconectado.
+- CURRENT_HEAD: 0308de2f9ab0598d2cc0c7addada1abc6ecd5f1e, antes del checkpoint documental/CI de reanudación; consultar git log para su sucesor.
+- ORIGIN_HEAD: 0308de2f9ab0598d2cc0c7addada1abc6ecd5f1e, verificado mediante git ls-remote origin refs/heads/integration/idca-p0-r6-20261210.
+- EXPECTED_DEPLOY_HASH: no autorizado.
+- DEPLOYED_HASH: no consultado.
+- UPDATED_AT: 2026-12-14T15:23:06+01:00.
+- LAST_COMPLETED_ACTION: /reanudar-tarea aplicado; AGENTS, reglas 01/02, workflow de reanudación, BITACORA pertinente, checkpoints históricos y conversación recuperada revisados; acceso remoto Git/API verificado sin mostrar secretos; workflows AMA inspeccionados, no ejecutados.
+- LAST_VALIDATION: worktree inicialmente limpio, SHA local/remoto idénticos; origin/main local 47d79db3f7065e0e54481447129f2f88e9225fe2. No pruebas pesadas locales en esta reanudación.
+- NEXT_ACTION: publicar checkpoint selectivo de este archivo y del único workflow .github/workflows/b1-contractual-isolated.yml; verificar run real, PostgreSQL 18 y resultados brutos de los tres archivos IDCA sobre 8f591713 y 0308de2f en condiciones iguales. Después reproducir A–D sobre 0308de2f antes de corregir runtime. No sustituir suite general por esta prueba de infraestructura.
+
+### Autenticación: distinciones y continuidad
+
+Git origin usa SSH y funciona. El helper Git configurado es manager (Git Credential Manager); la autorización existente permite API como luisdepargabitcon y publicaciones anteriores. gh sin entorno de autorización indica no autenticado: solo describe su sesión propia, no Git ni GCM. Las publicaciones de la conversación anterior usaron autorización de GCM limitada al proceso gh, sin valores impresos. No leer almacenes, claves, cookies ni archivos de secretos; no persistir tokens ni copiarlos a configuraciones. No pedir login ni ampliar scopes automáticamente. GH_CONFIG_DIR/GH_TOKEN/GITHUB_TOKEN no estaban presentes en esta sesión. No hay servidores MCP configurados ni pestañas de navegador abiertas; ello no demuestra que Windsurf carezca de otras sesiones.
+
+API del repositorio: public, admin/push/pull true; Actions enabled. Listado de Codespaces: 403, requiere scope codespace. Cuota Codespaces NO consultada con éxito. Devin Cloud documenta --cloud y /handoff; no se inició sesión remota ni se acreditó cuota gratuita, por lo que no se generó consumo. Alternativa seleccionada: runner estándar ubuntu-24.04 para repositorio público (cómputo gratuito según documentación oficial GitHub Actions billing), sin larger runners, cachés ni upload-artifact (almacenamiento separado puede facturarse). Workflow solo push de su propia ruta en la rama exclusiva, contents:read, checkout sin persistir credenciales, PG18 sintético, sin secretos ni deploy. Ejecución/viabilidad práctica pendiente de run real, no confundir API enabled con prueba ejecutada.
+
+### Estado contable real, no repetir la conclusión errónea anterior
+
+0308de2f es avance estructural aceptado, integración NO certificada. General bruto 7776/7690/50/36: tres regresiones IDCA y cuatro fallos diagnósticos pendientes. Aislado 34/34 NO prueba causa ambiental. Comparación requerida por multiconjunto ruta+fullName+status frente a 8f591713 y certificado, sin nuevos failed/skips/ausentes. Los diagnósticos no pueden quedar silenciados por describe.skip; portar escenarios y assertions equivalentes activos conservando RED original.
+
+Bloques pendientes conjuntos: A exactitud monetaria acumulativa, locks antes de lectura, representación común, claims/payload, adopción pre-103; B identidad SQL bajo lock, atribución bilateral efectiva y forma tipada; C finalización SELL durable recuperable, FIFO por procedencia/owner/modo y fees reales/unknown; D terminalidad explícita, reserva real y recuperación de intents/ventas sin posición. Preservar arquitectura 103 y checkpoints; 099–102/escritores P0/estrategias/ORIÓN intocables. Rollback debe preservar ledger, no DROP TABLE tras uso. Gates completos en orden 7691734948. C: 1,9 GB en comprobación previa: sin suites pesadas/instalaciones locales ni borrados protegidos.
