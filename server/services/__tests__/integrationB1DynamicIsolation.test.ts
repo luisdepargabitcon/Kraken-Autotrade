@@ -125,7 +125,7 @@ function cid(prefix: string) { return `${prefix}_${++seq}_${Date.now() % 100000}
 async function seedIntent(clientOrderId: string, owner: string | null, opts: { reserved?: string; status?: string; side?: string } = {}) {
   const ownerSql = owner === null ? "NULL" : `'${owner}'`;
   await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,reserved_quote_usd)
-    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}',${ownerSql},'${owner===null || owner==="LEGACY_NORMAL" ? "LEGACY" : "IDCA_WP10"}','live','1','${owner===null || owner==="LEGACY_NORMAL" ? "legacy" : "IDCA_META:{"reason":"b1"}"}',${opts.reserved ?? "NULL"})`);
+    VALUES ('${clientOrderId}','revolutx','BTC/USD','${opts.side ?? "buy"}','0.5','${opts.status ?? "accepted_pending"}','${clientOrderId}',${ownerSql},'${owner===null || owner==="LEGACY_NORMAL" ? "LEGACY" : "IDCA_WP10"}','live','1','${owner===null || owner==="LEGACY_NORMAL" ? "legacy" : ("IDCA_META:"+JSON.stringify({reason:"b1"}))}',${opts.reserved ?? "NULL"})`);
 }
 
 describe("GUARD A — escrituras legacy bloqueadas sobre intents ajenos", () => {

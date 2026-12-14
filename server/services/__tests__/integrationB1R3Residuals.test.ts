@@ -132,6 +132,15 @@ async function seedTrade(owner: string | null, opts: { pair?: string; type?: str
   return r.rows[0].id as number;
 }
 
+async function provenTrade(clientOrderId: string, amount: number): Promise<number> {
+  const intent=await storage.getOrderIntentByClientOrderId(clientOrderId);
+  const fillId=uid('physical_fill');
+  const result=await storage.applyFillToLegacyOrder({ clientOrderId,venueOrderId:intent.exchangeOrderId,exchange:'revolutx',pair:'BTC/USD',side:'buy',fillKind:'atomic',fillId,
+    reportedAmount:amount,price:100,fee:0.01,feeQuality:'exact',executedAt:new Date(),expectedAmount:0.5,
+    trade:{tradeId:fillId,type:'buy',price:'100',amount:String(amount),executedAt:new Date()} });
+  return result.tradeId;
+}
+
 async function intentRow(clientOrderId: string) {
   return (await sqlText(`SELECT * FROM order_intents WHERE client_order_id='${clientOrderId}'`)).rows[0];
 }
@@ -253,6 +262,8 @@ describe("R1b — SELL jamás agrega fills rechazados; acumulativo sin doble có
     resetVenue();
     const id = uid("legsell");
     await seedIntent(id, null, { side: "sell", exchangeOrderId: "vo-sell-1" });
+    await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,entry_fee,status,engine_owner,origin,entry_mode,config_snapshot_json,qty_remaining,execution_mode,opened_at)
+      VALUES ($1,'revolutx','BTC/USD',90,0.5,90,0.1,'OPEN','LEGACY_NORMAL','engine','SMART_GUARD','{}',0.5,'REAL',now())`,[`buy-${id}`]);
     const now = new Date().toISOString();
     fakeVenue.state.fills = [
       { fill_id: "f-own-1", order_id: "vo-sell-1", symbol: "BTC/USD", side: "sell", price: "100", quantity: "0.5", fee: 0.1, created_at: now },
@@ -430,8 +441,8 @@ describe("R3 — vinculación bilateral estricta, rollback real, multi-fill leg�
 
   it("R3.4 replay idempotente del MISMO vínculo: segunda invocación aplica sin error ni cambio", async () => {
     const id = uid("legrep3");
-    await seedIntent(id, null);
-    const tradeId = await seedTrade(null);
+    await seedIntent(id, null, { exchangeOrderId:`venue-${id}` });
+    const tradeId = await provenTrade(id,0.5);
     const r1 = await storage.linkTradeToLegacyIntent(id, tradeId);
     expect(r1.applied, "primer vínculo válido aplica").toBe(true);
     const r2 = await storage.linkTradeToLegacyIntent(id, tradeId);
@@ -444,9 +455,9 @@ describe("R3 — vinculación bilateral estricta, rollback real, multi-fill leg�
 
   it("R3.5 multi-fill legítimo: un intent vincula SECUENCIALMENTE varios trades propios distintos", async () => {
     const id = uid("legmf");
-    await seedIntent(id, null);
-    const t1 = await seedTrade(null);
-    const t2 = await seedTrade(null);
+    await seedIntent(id, null, { exchangeOrderId:`venue-${id}` });
+    const t1 = await provenTrade(id,0.2);
+    const t2 = await provenTrade(id,0.3);
     const r1 = await storage.linkTradeToLegacyIntent(id, t1);
     expect(r1.applied).toBe(true);
     const r2 = await storage.linkTradeToLegacyIntent(id, t2);
@@ -461,8 +472,8 @@ describe("R3 — vinculación bilateral estricta, rollback real, multi-fill leg�
 
   it("R3.6 control positivo legacy + reserva: vínculo válido bilateral completo", async () => {
     const id = uid("legok3");
-    await seedIntent(id, null);
-    const tradeId = await seedTrade(null);
+    await seedIntent(id, null, { exchangeOrderId:`venue-${id}` });
+    const tradeId = await provenTrade(id,0.5);
     const res = await storage.linkTradeToLegacyIntent(id, tradeId);
     expect(res.applied).toBe(true);
     const intent = await intentRow(id);
