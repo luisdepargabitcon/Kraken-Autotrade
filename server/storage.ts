@@ -2790,7 +2790,8 @@ export class DatabaseStorage implements IStorage {
         const t = trades[0];
         const normalize = (p: string) => p.replace(/[^a-z0-9]/gi, '').toUpperCase();
         const mode = (v: string | null) => ['live','real'].includes((v ?? '').toLowerCase()) ? 'REAL' : (v ?? '').toUpperCase();
-        if (!i || !t || !i.exchangeOrderId || (i.engineOwner != null && i.engineOwner !== 'LEGACY_NORMAL') ||
+        if (!i || !t || !i.exchangeOrderId || i.exchange!==hint.exchange || normalize(i.pair)!==normalize(hint.pair) ||
+            /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(t.policyVersion??'') || (i.engineOwner != null && i.engineOwner !== 'LEGACY_NORMAL') ||
             (t.engineOwner != null && t.engineOwner !== 'LEGACY_NORMAL') || i.exchange !== t.exchange ||
             normalize(i.pair) !== normalize(t.pair) || i.side.toLowerCase() !== t.type.toLowerCase() ||
             (t.orderIntentId != null && t.orderIntentId !== i.id) || !mode(i.executionMode) || mode(i.executionMode)!==mode(t.executionMode) ||
@@ -2800,7 +2801,11 @@ export class DatabaseStorage implements IStorage {
             eq(legacyFillLedgerTable.clientOrderId, clientOrderId), eq(legacyFillLedgerTable.tradeId, tradeId),
             eq(legacyFillLedgerTable.venueOrderId, i.exchangeOrderId), eq(legacyFillLedgerTable.exchange, i.exchange),
             eq(legacyFillLedgerTable.side, i.side.toLowerCase()),
-          ));
+            eq(legacyFillLedgerTable.engineOwner,'LEGACY_NORMAL'),
+            eq(legacyFillLedgerTable.executionMode,mode(i.executionMode)),
+            sql`regexp_replace(upper(${legacyFillLedgerTable.pair}),'[^A-Z0-9]','','g')=${normalize(i.pair)}`,
+            sql`(${legacyFillLedgerTable.intentId} IS NULL OR ${legacyFillLedgerTable.intentId}=${i.id})`,
+          )).for('update');
           if (t.krakenOrderId || !evidence.length) throw new Error('OWNER_GUARD_SKIP:venue');
         }
         const legacyIntent = sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner} = 'LEGACY_NORMAL')`;
@@ -2945,6 +2950,7 @@ export class DatabaseStorage implements IStorage {
             AND t.amount=f.amount AND t.price*f.amount=f.cost
             WHERE t.order_intent_id=${lockedIntent.id} AND t.executed_by_bot=true AND t.origin='engine'
               AND (t.engine_owner IS NULL OR t.engine_owner='LEGACY_NORMAL')
+              AND COALESCE(t.policy_version,'') !~* '^(IDCA|SPOT_CANONICAL|GRID)(_|:|$)'
               AND (t.kraken_order_id IS NULL OR t.kraken_order_id=${params.venueOrderId})
               AND CASE WHEN lower(t.execution_mode) IN ('live','real') THEN 'REAL' ELSE upper(t.execution_mode) END=${executionMode}
               AND f.order_id=${params.venueOrderId} AND f.exchange=${params.exchange} AND f.pair=${params.pair}
@@ -3268,7 +3274,7 @@ export class DatabaseStorage implements IStorage {
     if (!scope || ledger.some((r:any)=>r.side!=='buy'||r.engineOwner!=='LEGACY_NORMAL')) fail('SOURCE_REQUIRED');
     const references=await tx.select().from(tradesTable).where(sql`${tradesTable.id} IN (SELECT trade_id FROM legacy_fill_ledger WHERE client_order_id=${clientOrderId})`).for('update');
     if (references.some((t:any)=>t.type!=='buy'||t.exchange!==scope.exchange||key(t.pair)!==key(scope.pair)||
-        (t.engineOwner!=null&&t.engineOwner!=='LEGACY_NORMAL')||t.origin!=='engine'||t.executedByBot!==true||
+        (t.engineOwner!=null&&t.engineOwner!=='LEGACY_NORMAL')||/^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(t.policyVersion??'')||t.origin!=='engine'||t.executedByBot!==true||
         mode(t.executionMode)!==mode(scope.executionMode)||t.orderIntentId!==scope.intentId)) fail('TRADE_PROVENANCE');
     const lots=Array.from(new Set(references.map((t:any)=>t.lotId).filter(Boolean))) as string[];
     let lot=position?.lotId as string|undefined;
@@ -3287,7 +3293,7 @@ export class DatabaseStorage implements IStorage {
       if (!fill||fill.type!=='sell'||fill.exchange!==scope.exchange||key(fill.pair)!==key(scope.pair)) fail('SELL_FILL');
       const sale=(await tx.select().from(tradesTable).where(eq(tradesTable.krakenOrderId,fill.orderId)).for('update'))[0];
       if (!sale||sale.type!=='sell'||sale.exchange!==scope.exchange||key(sale.pair)!==key(scope.pair)||sale.origin!=='engine'||sale.executedByBot!==true||
-          (sale.engineOwner!=null&&sale.engineOwner!=='LEGACY_NORMAL')||mode(sale.executionMode)!==mode(scope.executionMode)||
+          (sale.engineOwner!=null&&sale.engineOwner!=='LEGACY_NORMAL')||/^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(sale.policyVersion??'')||mode(sale.executionMode)!==mode(scope.executionMode)||
           Number(sale.amount)!==Number(fill.amount)||Number(sale.price)!==Number(fill.price)) fail('SELL_PROVENANCE');
       if (sale.orderIntentId!=null) {
         const intent=(await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.id,sale.orderIntentId)).for('update'))[0];
@@ -3342,7 +3348,9 @@ export class DatabaseStorage implements IStorage {
       const price = cost / amount;
       const existing = await tx.select().from(tradesTable).where(eq(tradesTable.krakenOrderId, venue)).for('update');
       if (existing.length && (existing[0].exchange !== intent.exchange || existing[0].pair !== intent.pair || existing[0].type !== 'sell' ||
-          existing[0].orderIntentId !== intent.id || existing[0].executedByBot !== true ||
+          existing[0].orderIntentId !== intent.id || existing[0].executedByBot !== true || existing[0].origin!=='engine' ||
+          /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(existing[0].policyVersion??'') ||
+          (existing[0].executionMode!=null && (['real','live'].includes(existing[0].executionMode.toLowerCase())?'REAL':existing[0].executionMode.toUpperCase())!==mode) ||
           (existing[0].engineOwner != null && existing[0].engineOwner !== 'LEGACY_NORMAL'))) throw new Error('LEGACY_SELL_TRADE_CONFLICT');
       const values = { price: price.toFixed(8), amount: amount.toFixed(8), executionMode: mode, status: 'filled', engineOwner: 'LEGACY_NORMAL' };
       let tradeId = existing[0]?.id;

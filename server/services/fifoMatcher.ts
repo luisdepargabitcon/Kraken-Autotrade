@@ -51,7 +51,7 @@ export class FifoMatcher {
         eq(tradesTable.krakenOrderId, sellFill.orderId), eq(tradesTable.type, 'sell'),
       )).for('update');
       const source = sources[0];
-      if (!source || source.executedByBot !== true || source.origin !== 'engine' ||
+      if (!source || /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(source.policyVersion??'') || source.executedByBot !== true || source.origin !== 'engine' ||
           (source.engineOwner != null && source.engineOwner !== 'LEGACY_NORMAL') ||
           Number(source.amount) !== Number(sellFill.amount) || Number(source.price) !== Number(sellFill.price)) {
         throw new Error('FIFO_SELL_PROVENANCE_REQUIRED');
@@ -154,7 +154,7 @@ export class FifoMatcher {
             buyFeeTotal=basis.fee==null?null:Number(basis.fee)-Number(basis.allocated);
             const refs=await tx.select().from(tradesTable).where(sql`${tradesTable.id} IN (SELECT trade_id FROM legacy_fill_ledger WHERE client_order_id=${lot.clientOrderId})`).for('update');
             if (refs.some(t=>t.type!=='buy'||t.exchange!==sellFill.exchange||t.pair!==sellFill.pair||(t.engineOwner!=null&&t.engineOwner!=='LEGACY_NORMAL')||
-                t.executedByBot!==true||t.origin!=='engine'||mode(t.executionMode)!==sellMode||(t.lotId!=null&&t.lotId!==lot.lotId))) throw new Error('FIFO_BUY_TRADE_CONFLICT');
+                t.executedByBot!==true||/^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(t.policyVersion??'')||t.origin!=='engine'||mode(t.executionMode)!==sellMode||(t.lotId!=null&&t.lotId!==lot.lotId))) throw new Error('FIFO_BUY_TRADE_CONFLICT');
             for (const t of refs) if (t.lotId==null) await tx.update(tradesTable).set({lotId:lot.lotId}).where(eq(tradesTable.id,t.id));
           }
         }
