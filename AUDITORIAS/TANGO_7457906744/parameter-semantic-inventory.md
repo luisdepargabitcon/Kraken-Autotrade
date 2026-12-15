@@ -1,3 +1,31 @@
+# P1 — diferencias verificadas respecto del inventario estático
+
+No nuevo censo91. El inventario histórico inferior conserva su fecha y límites heurísticos. La evidencia P1 prevalece en estas diferencias; ninguna referencia estática sola certifica operación REAL.
+
+Global: `/config` y `/config/effective`; assets: `/asset-configs/:pair`, compartidos entre modos. Shadow/replay no son IdcaMode nuevos. HTTP/PG/hooks/resolver reales + SSR, no campaña de navegador ni órdenes. General49519873601:109/109 del ámbito P1, sin regresiones nuevas; TS/build0. Captions finales de fees se verifican aparte en focal49521068775, sin cambiar comportamiento.
+
+|Grupo|Ámbito|Contrato/unidad|Prueba P1|Consumidor real|Estado/límite|
+|---|---|---|---|---|---|
+|Capital/riesgo|Global /config|Capital USD; exposiciones y drawdown %|PATCH→GET real; no capital operativo consultado|Engine2662/3641/4728/5570|Persistido, consumidor protegido; no nueva certificación de riesgo|
+|Modos/entradas/sliders|Global y asset por par|IdcaMode disabled/simulation/live; entry assisted/dynamic/legacy;4sliders0-100|HTTP18:formas/límites/JSON parcial/GET efectivo; hook real|IdcaDistanceResolver44/80; Engine1897/2232|Efectivo condicionado al modo de entrada; GETderivado no es plan/orden final|
+|Smart adjustment|entryUiJson|Boolean persistido, no ajuste adicional|UI dos switches deshabilitados y aviso; SSR5|Engine5382/5457 fuerza false; DistanceResolver83|Diagnóstico/no activo, no activar desde UI|
+|Referencia/VWAP|Mercado/lecturas|Ref revisada24h visual; ancla antigua72h separada|MC44 + UI5; fuentes ausentes/fronteras/prioridad|Engine1774/2226 conserva ancla; helper visual|UI verificada, no cambio del ancla ni TTL económico|
+|Trailing Buy|Asset JSON /asset-configs/:pair|L1+VWAP; snapshot/pending/expiración|PATCH parcial real+8builders+15canonical|Engine2168/2232→TrailingBuyManager|Configuración persistida; señal memoria, no restauración productiva acreditada|
+|Ladder ATRP|Asset ladderAtrpConfigJson|Pesos/distancias existentes; no porcentajes cambiados|Builders8 preservan desconocidas; HTTP JSON/pares; general reutiliza suites existentes|Engine1614/2175/2388/3210|Persistido y consumidor; legacy safetyOrdersJson no manda con ATRP activo|
+|Distancia/rebote/confluencia|Asset+global|dynamicDistanceConfigJson/dynamicReboundConfigJson/smartModeEnabled|GETbase+resolvercompartido; suitegeneral, sin evaluación económica nueva|DistanceResolver44; Engine2232/5281/5346|Condicionado por modo/contexto; V2 candidato sigue OFF REAL según guard protegido|
+|Break-even|Asset breakevenEnabled|Boolean; protección/buffer canónicos|PATCH asset genérico; suitegeneral, no nuevo trade|ExitManager97/121→Engine3417|Consumido indirectamente: ausencia de nombre en Engine no significa flag muerto|
+|Take Profit|Asset takeProfitPct/dynamicTakeProfit + globaladaptive|Porcentaje TP y TP dinámico|Persistencia existente+suitegeneral; no nueva estrategia|ExitManager105/107→Engine3417; Engine2683/3888|Consumido; distinguir adaptive global de dynamicTakeProfit por par|
+|Trailing Sell|Asset trailingActivationPct/trailingMarginPct|Umbral y margen %, no trailingPct legado como fuente universal|Ruta PATCH existente+suitegeneral; sin modificar propagación a ciclos|Engine2702/3430/4064; ExitManager102/103|Consumido; ciclo almacenado puede prevalecer al cambiar configuración|
+|Volatility trailing|GlobalvolatilityTrailingEnabled/minmax|Boolean y límites canónicos existentes|Lectura de consumidor+suitegeneral reutilizada|Engine2704/3517/4066/7422|Efectivo condicionado a flag/volatilidad; sin tocar fórmula|
+|Fees|Global executionFeesJson|Taker % estimación; maker fallback/preview; includeExit PnL estimado|HTTPpartial/readback+SSR+hook; desconocidas preservadas|PnlCalculator49/143; Engine5626|Preset no cambia venue; defaultFeeMode preview, useReal metadata no controla ledger; reales por B1|
+|Cooldown|Asset cooldownMinutesBetweenBuys|Minutos1-1440 UI/validación PATCH|HTTP paresBTC30/ETH60 y payload inválido; no afterClose inventado|AvanzadoTab; Engine3609/6894|Persistido y consumido entre compras, ámbito por par|
+|Ejecución avanzada|Local EjecucionTab|Simple; child_orders/TWAP/adaptive son preview|UI5+HTTP readback; callbackfakeéxito ya no usado|Panel no tiene mutación avanzada separada|Solo visual/no activo: ni venue/orderType/slippage/retries ni fraccionamiento activados|
+
+Los18 campos sin consumidor del inventario antiguo no se activaron ni se convirtieron por inferencia en controles operativos. Varios ya no se exponen en la página actual. Fail-safe/OCO: distinguir mecanismos programados de controles editables o de órdenes OCO nativas; no habilitados ni reimplementados en P1. Fees reales nunca se sustituyen por las preferencias de estimación.
+
+---
+## Instantánea histórica original preservada
+
 # IDCA Semantic Parameter Inventory
 
 Generated: 2026-12-07T00:20:15.606Z

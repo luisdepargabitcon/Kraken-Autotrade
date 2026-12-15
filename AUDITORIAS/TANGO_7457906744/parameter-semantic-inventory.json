@@ -2657,5 +2657,129 @@
         }
       ]
     }
-  ]
+  ],
+  "p1Delta": {
+    "authority": "issue29/comment7729771519",
+    "productionGeneralSnapshot": "4dafd6251a5bf7dc65656cbda96f2b58252d2548",
+    "generalRun": 49519873601,
+    "focalScopePassed": 109,
+    "original91FieldsPreserved": true,
+    "globalModeScope": "Single global mode; asset rows keyed by pair, not separate configs per mode. Shadow/replay are validation environments, not new persisted IdcaMode.",
+    "evidence": "P1_REMOTE_RUNS/49519873601/comparison.json;49518560490;latest presentation focal49521068775",
+    "method": "HTTP real+PostgreSQL+real hooks/resolvers+SSR. Not a mouse-driven browser campaign, not production operational validation. Existing protected suites reused in one general pass.",
+    "rows": [
+      {
+        "group": "Capital/riesgo",
+        "scopeEndpoint": "Global /config",
+        "unitsContract": "Capital USD; exposiciones y drawdown %",
+        "P1Evidence": "PATCH→GET real; no capital operativo consultado",
+        "actualConsumer": "Engine2662/3641/4728/5570",
+        "stateLimit": "Persistido, consumidor protegido; no nueva certificación de riesgo"
+      },
+      {
+        "group": "Modos/entradas/sliders",
+        "scopeEndpoint": "Global y asset por par",
+        "unitsContract": "IdcaMode disabled/simulation/live; entry assisted/dynamic/legacy;4sliders0-100",
+        "P1Evidence": "HTTP18:formas/límites/JSON parcial/GET efectivo; hook real",
+        "actualConsumer": "IdcaDistanceResolver44/80; Engine1897/2232",
+        "stateLimit": "Efectivo condicionado al modo de entrada; GETderivado no es plan/orden final"
+      },
+      {
+        "group": "Smart adjustment",
+        "scopeEndpoint": "entryUiJson",
+        "unitsContract": "Boolean persistido, no ajuste adicional",
+        "P1Evidence": "UI dos switches deshabilitados y aviso; SSR5",
+        "actualConsumer": "Engine5382/5457 fuerza false; DistanceResolver83",
+        "stateLimit": "Diagnóstico/no activo, no activar desde UI"
+      },
+      {
+        "group": "Referencia/VWAP",
+        "scopeEndpoint": "Mercado/lecturas",
+        "unitsContract": "Ref revisada24h visual; ancla antigua72h separada",
+        "P1Evidence": "MC44 + UI5; fuentes ausentes/fronteras/prioridad",
+        "actualConsumer": "Engine1774/2226 conserva ancla; helper visual",
+        "stateLimit": "UI verificada, no cambio del ancla ni TTL económico"
+      },
+      {
+        "group": "Trailing Buy",
+        "scopeEndpoint": "Asset JSON /asset-configs/:pair",
+        "unitsContract": "L1+VWAP; snapshot/pending/expiración",
+        "P1Evidence": "PATCH parcial real+8builders+15canonical",
+        "actualConsumer": "Engine2168/2232→TrailingBuyManager",
+        "stateLimit": "Configuración persistida; señal memoria, no restauración productiva acreditada"
+      },
+      {
+        "group": "Ladder ATRP",
+        "scopeEndpoint": "Asset ladderAtrpConfigJson",
+        "unitsContract": "Pesos/distancias existentes; no porcentajes cambiados",
+        "P1Evidence": "Builders8 preservan desconocidas; HTTP JSON/pares; general reutiliza suites existentes",
+        "actualConsumer": "Engine1614/2175/2388/3210",
+        "stateLimit": "Persistido y consumidor; legacy safetyOrdersJson no manda con ATRP activo"
+      },
+      {
+        "group": "Distancia/rebote/confluencia",
+        "scopeEndpoint": "Asset+global",
+        "unitsContract": "dynamicDistanceConfigJson/dynamicReboundConfigJson/smartModeEnabled",
+        "P1Evidence": "GETbase+resolvercompartido; suitegeneral, sin evaluación económica nueva",
+        "actualConsumer": "DistanceResolver44; Engine2232/5281/5346",
+        "stateLimit": "Condicionado por modo/contexto; V2 candidato sigue OFF REAL según guard protegido"
+      },
+      {
+        "group": "Break-even",
+        "scopeEndpoint": "Asset breakevenEnabled",
+        "unitsContract": "Boolean; protección/buffer canónicos",
+        "P1Evidence": "PATCH asset genérico; suitegeneral, no nuevo trade",
+        "actualConsumer": "ExitManager97/121→Engine3417",
+        "stateLimit": "Consumido indirectamente: ausencia de nombre en Engine no significa flag muerto"
+      },
+      {
+        "group": "Take Profit",
+        "scopeEndpoint": "Asset takeProfitPct/dynamicTakeProfit + globaladaptive",
+        "unitsContract": "Porcentaje TP y TP dinámico",
+        "P1Evidence": "Persistencia existente+suitegeneral; no nueva estrategia",
+        "actualConsumer": "ExitManager105/107→Engine3417; Engine2683/3888",
+        "stateLimit": "Consumido; distinguir adaptive global de dynamicTakeProfit por par"
+      },
+      {
+        "group": "Trailing Sell",
+        "scopeEndpoint": "Asset trailingActivationPct/trailingMarginPct",
+        "unitsContract": "Umbral y margen %, no trailingPct legado como fuente universal",
+        "P1Evidence": "Ruta PATCH existente+suitegeneral; sin modificar propagación a ciclos",
+        "actualConsumer": "Engine2702/3430/4064; ExitManager102/103",
+        "stateLimit": "Consumido; ciclo almacenado puede prevalecer al cambiar configuración"
+      },
+      {
+        "group": "Volatility trailing",
+        "scopeEndpoint": "GlobalvolatilityTrailingEnabled/minmax",
+        "unitsContract": "Boolean y límites canónicos existentes",
+        "P1Evidence": "Lectura de consumidor+suitegeneral reutilizada",
+        "actualConsumer": "Engine2704/3517/4066/7422",
+        "stateLimit": "Efectivo condicionado a flag/volatilidad; sin tocar fórmula"
+      },
+      {
+        "group": "Fees",
+        "scopeEndpoint": "Global executionFeesJson",
+        "unitsContract": "Taker % estimación; maker fallback/preview; includeExit PnL estimado",
+        "P1Evidence": "HTTPpartial/readback+SSR+hook; desconocidas preservadas",
+        "actualConsumer": "PnlCalculator49/143; Engine5626",
+        "stateLimit": "Preset no cambia venue; defaultFeeMode preview, useReal metadata no controla ledger; reales por B1"
+      },
+      {
+        "group": "Cooldown",
+        "scopeEndpoint": "Asset cooldownMinutesBetweenBuys",
+        "unitsContract": "Minutos1-1440 UI/validación PATCH",
+        "P1Evidence": "HTTP paresBTC30/ETH60 y payload inválido; no afterClose inventado",
+        "actualConsumer": "AvanzadoTab; Engine3609/6894",
+        "stateLimit": "Persistido y consumido entre compras, ámbito por par"
+      },
+      {
+        "group": "Ejecución avanzada",
+        "scopeEndpoint": "Local EjecucionTab",
+        "unitsContract": "Simple; child_orders/TWAP/adaptive son preview",
+        "P1Evidence": "UI5+HTTP readback; callbackfakeéxito ya no usado",
+        "actualConsumer": "Panel no tiene mutación avanzada separada",
+        "stateLimit": "Solo visual/no activo: ni venue/orderType/slippage/retries ni fraccionamiento activados"
+      }
+    ]
+  }
 }
