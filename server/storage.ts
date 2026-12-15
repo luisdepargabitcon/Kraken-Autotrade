@@ -3265,7 +3265,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  private async reconcileLegacyBuyFees(tx: any, clientOrderId: string, position: any, quantity: number, fee: string | null, delta: number): Promise<void> {
+  private async reconcileLegacyBuyFees(tx: any, clientOrderId: string, position: any, quantity: number, fee: string | null, delta: number, verifyOnly=false): Promise<void> {
     const fail=(reason:string):never=>{throw new Error(`LEGACY_BUY_RECONCILIATION:${reason}`);};
     const key=(v:string)=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
     const mode=(v:string|null)=>['live','real'].includes((v??'').toLowerCase())?'REAL':(v??'').toUpperCase();
@@ -3280,8 +3280,8 @@ export class DatabaseStorage implements IStorage {
     let lot=position?.lotId as string|undefined;
     if (lots.length>1 || (lot && lots.some(id=>id!==lot))) fail('LOT_IDENTITY');
     lot=lot??lots[0];
-    if (!lot) { if (ledger.some((r:any)=>r.positionId!=null)) fail('MISSING_LOT_PROVENANCE'); return; }
-    for (const t of references) if (t.lotId==null) await tx.update(tradesTable).set({lotId:lot}).where(eq(tradesTable.id,t.id));
+    if (!lot) { if (verifyOnly || ledger.some((r:any)=>r.positionId!=null)) fail('MISSING_LOT_PROVENANCE'); return; }
+    for (const t of references) if (!verifyOnly && t.lotId==null) await tx.update(tradesTable).set({lotId:lot}).where(eq(tradesTable.id,t.id));
     const matches=await tx.select().from(lotMatchesTable).where(eq(lotMatchesTable.lotId,lot)).orderBy(lotMatchesTable.id).for('update');
     const sold=matches.reduce((n:number,m:any)=>n+Number(m.matchedQty),0);
     if (sold>quantity+0.000000005 || (sold>0&&delta>0.000000005)) fail('QUANTITY_REQUIRES_RECONCILIATION');
@@ -3302,6 +3302,7 @@ export class DatabaseStorage implements IStorage {
       }
       affected.push({sale,fill});
     }
+    if (verifyOnly) return;
     if (matches.length) await tx.execute(sql`WITH allocation AS (
       SELECT id, ROUND(${fee}::numeric*SUM(matched_qty) OVER (ORDER BY id)/${quantity}::numeric,8)
         -ROUND(${fee}::numeric*(SUM(matched_qty) OVER (ORDER BY id)-matched_qty)/${quantity}::numeric,8) AS fee
@@ -3424,23 +3425,37 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getLegacyBuyCompletion(clientOrderId: string) {
+    const hint=await this.getOrderIntentByClientOrderId(clientOrderId)??(await db.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId,clientOrderId)).limit(1))[0];
+    if(!hint?.exchange||!hint.pair)return {ready:false as const};
+    const key=(v:string)=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    const mode=(v:string|null|undefined)=>['live','real'].includes((v??'').toLowerCase())?'REAL':(v??'').toUpperCase();
+    const fifoKey=`legacy-fifo:${hint.exchange}:${key(hint.pair)}`;
     return db.transaction(async tx => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
-      const intent = (await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId,clientOrderId)).for('update'))[0];
-      const position = (await tx.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId,clientOrderId)).for('update'))[0];
-      const rows = await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,clientOrderId)).for('update');
-      if (!rows.length || !position || position.status !== 'OPEN') return { ready:false as const };
-      const venue = intent?.exchangeOrderId ?? position.venueOrderId;
-      const qty = rows.reduce((n,r)=>n+Number(r.amountBase),0);
-      const cost = rows.reduce((n,r)=>n+Number(r.costQuote),0);
-      if ((intent && (intent.side !== 'buy' || (intent.engineOwner != null && intent.engineOwner !== 'LEGACY_NORMAL'))) ||
-          (position.engineOwner != null && position.engineOwner !== 'LEGACY_NORMAL') ||
-          rows.some(r=>r.side !== 'buy' || r.exchange !== position.exchange || r.venueOrderId !== venue || r.pair !== position.pair) ||
-          (intent && (intent.exchange !== position.exchange || intent.pair.replace(/[^a-z0-9]/gi,'').toUpperCase() !== position.pair.replace(/[^a-z0-9]/gi,'').toUpperCase())) ||
-          Math.abs(qty-Number(position.totalAmountBase))>0.000000005 || Math.abs(cost-Number(position.totalCostQuote))>0.000000005) throw new Error('LEGACY_BUY_COMPLETION_CONFLICT');
-      const complete = qty >= Number(intent?.volume ?? position.expectedAmount) || rows.some(r=>['CANCELED','CANCELLED','EXPIRED'].includes(r.terminalStatus ?? ''));
-      if (!complete || rows.some(r=>r.feeQuote==null || r.feeQuality!=='exact')) return { ready:false as const };
-      return { ready:true as const, position, callbackDelivered:rows.some(r=>r.callbackDeliveredAt!=null) };
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${fifoKey},0))`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`},0))`);
+      const intent=(await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId,clientOrderId)).for('update'))[0];
+      const position=(await tx.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId,clientOrderId)).for('update'))[0];
+      const rows=await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,clientOrderId)).for('update');
+      if(!rows.length)return {ready:false as const};
+      const scope=intent??position,venue=intent?.exchangeOrderId??position?.venueOrderId;
+      const scopeMode=mode(intent?.executionMode??position?.executionMode??rows[0].executionMode);
+      if(!scope||scope.exchange!==hint.exchange||key(scope.pair)!==key(hint.pair)||!venue||!scopeMode||
+        (intent&&(intent.side!=='buy'||(intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||/^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(intent.policyVersion??'')))||
+        (position&&(position.engineOwner!=null&&position.engineOwner!=='LEGACY_NORMAL'))||
+        rows.some(r=>r.side!=='buy'||r.engineOwner!=='LEGACY_NORMAL'||r.exchange!==scope.exchange||r.venueOrderId!==venue||key(r.pair)!==key(scope.pair)||mode(r.executionMode)!==scopeMode)||
+        (intent&&position&&(intent.exchange!==position.exchange||key(intent.pair)!==key(position.pair))))throw new Error('LEGACY_BUY_COMPLETION_CONFLICT');
+      if(position&&position.status!=='OPEN')return {ready:false as const};
+      const qty=rows.reduce((n,r)=>n+Number(r.amountBase),0),cost=rows.reduce((n,r)=>n+Number(r.costQuote),0);
+      if(position&&(Math.abs(qty-Number(position.totalAmountBase))>0.000000005||Math.abs(cost-Number(position.totalCostQuote))>0.000000005))throw new Error('LEGACY_BUY_COMPLETION_CONFLICT');
+      const complete=qty>=Number(intent?.volume??position?.expectedAmount)||rows.some(r=>['CANCELED','CANCELLED','EXPIRED'].includes(r.terminalStatus??''));
+      if(!complete||rows.some(r=>r.feeQuote==null||r.feeQuality!=='exact'))return {ready:false as const};
+      const callbackDelivered=rows.some(r=>r.callbackDeliveredAt!=null);
+      if(!position){
+        if(!callbackDelivered)return {ready:false as const};
+        await this.reconcileLegacyBuyFees(tx,clientOrderId,undefined,qty,String(rows.reduce((n,r)=>n+Number(r.feeQuote),0)),0,true);
+        return {ready:true as const,callbackDelivered:true as const,position:undefined};
+      }
+      return {ready:true as const,position,callbackDelivered};
     });
   }
 

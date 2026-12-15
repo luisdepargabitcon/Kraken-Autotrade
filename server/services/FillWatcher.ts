@@ -301,9 +301,9 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
     return;
   }
 
-  const finishBuy = async (): Promise<boolean> => {
+  const finishBuy = async (observeDelivered=false): Promise<boolean> => {
     const result = await storage.getLegacyBuyCompletion(clientOrderId);
-    if (!result.ready || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return false;
+    if (!result.ready || (observeDelivered && result.callbackDelivered) || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return false;
     if (!result.callbackDelivered && onPositionOpen) {
       await onPositionOpen(result.position);
       await storage.acknowledgeLegacyBuyCallback(clientOrderId);
@@ -339,7 +339,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
 
   const pollForFillsInner = async () => {
     if (orderIntentSide === 'sell' || orderIntentSide === 'buy') {
-      try { if (await (orderIntentSide === 'sell' ? finishSell() : finishBuy())) return; } catch (e: any) { await onError?.(e); }
+      try { if (await (orderIntentSide === 'sell' ? finishSell() : finishBuy(pollCount===0))) return; } catch (e: any) { await onError?.(e); }
     }
     pollCount++;
     const elapsed = Date.now() - startTime;
