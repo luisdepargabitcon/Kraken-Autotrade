@@ -24,7 +24,7 @@ import path from "node:path";
 import * as smart from "../server/services/institutionalDca/IdcaSmartLayer";
 import { getEffectiveEntryConfig, ENTRY_SLIDER_DEFAULTS } from "../server/services/institutionalDca/IdcaSliderConfig";
 import { resolveIdcaRequiredDistance } from "../server/services/institutionalDca/IdcaDistanceResolver";
-import { replayMarketScore } from "./idca_replay_ports";
+import { replayMarketScore, replayIdcaRegime } from "./idca_replay_ports";
 
 
 
@@ -155,6 +155,24 @@ export function buildReplayFrames(pair: string, E: Candle[], B: Candle[]): (Repl
     frames[i] = { time: E[i].time, availableAt: nowOf(i), reference, distancePct: distance.requiredDistancePct, legacyScore: old, qualityScore: quality.score, qualityStatus: quality.status, rebounds, pass: { A0_PROXY: legacyOk && rebounds.legacy, A1a_wick: legacyOk && rebounds.a1a_wick_geometry, A1b_slowing: legacyOk && rebounds.a1b_slowing_real_fall, A1c_combined: legacyOk && rebounds.a1c_combined, A2_score: qualityOk && rebounds.legacy, A1c_plus_A2: qualityOk && rebounds.a1c_combined } };
   }
   return frames;
+}
+
+export function buildReplayRegimeFrames(pair: string, candles: Candle[]) {
+  return candles.map((c, i) => {
+    if (i < 200) return { regime: "insufficient_data", confidence: 0, reason: "warmup" };
+    const history = candles.slice(i - 200, i);
+    if (history.some((c, n) => n > 0 && c.time !== history[n - 1].time + HOUR) || history.at(-1)!.time + HOUR !== c.time) return { regime: "unknown", confidence: 0, reason: "gap" };
+    const price = history.at(-1)!.close;
+    try {
+      const vwap = smart.computeVwapAnchored(history, c.time - 24 * HOUR);
+      const atrPct = smart.computeATRPct(history, 14);
+      const valid = Number.isFinite(vwap.vwap) && vwap.vwap > 0 && Number.isFinite(atrPct) && atrPct > 0;
+      const context = { currentPrice: price, vwap, atrPct, vwapZone: smart.getVwapBandPosition(price, vwap).zone, dataQuality: valid ? "public_replay_reconstructed" : "insufficient", qualityDetail: { status: valid ? "ok" : "poor", reason: valid ? "public_closed_ohlcv" : "missing_vwap_atr" } };
+      return replayIdcaRegime({ pair, candles: history, context, nowMs: c.time });
+    } catch (error) {
+      return { regime: "unknown", confidence: 0, reason: "public_context_unavailable:" + String(error) };
+    }
+  });
 }
 
 async function main() {

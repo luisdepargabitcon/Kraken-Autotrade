@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import http from "node:http";
-import { replayMarketScore, createReplayExitPort, offlineReplay } from "../../../scripts/idca_replay_ports";
-import { buildReplayFrames } from "../../../scripts/idca_signal_replay";
+import { replayMarketScore, createReplayExitPort, replayIdcaRegime, offlineReplay } from "../../../scripts/idca_replay_ports";
+import { buildReplayFrames, buildReplayRegimeFrames } from "../../../scripts/idca_signal_replay";
 import { HOUR, validateCandles } from "../../../scripts/idca_replay_data";
 
 const START = 1_700_002_800_000;
@@ -72,5 +72,14 @@ describe("P2 source ports and closed data", () => {
     port.evaluate(cycle, asset, 100, START);
     const state = port.state(9); state.breakEvenArmed = true; state.breakEvenPrice = 101;
     expect(port.evaluate(cycle, asset, 100, START + 1)[0].exitType).toBe("break_even");
+  }));
+  it.each([[100, 1, "lateral"], [105, 1, "bullish"], [95, 1, "bearish"], [100, 5, "high_volatility"]] as const)("uses unchanged IDCA regime classifier at price%s ATR%s", (price, atrPct, expected) => offlineReplay(() => {
+    const result = replayIdcaRegime({ pair: "BTC/USD", candles: candles(200), nowMs: START, context: { currentPrice: price, vwap: { vwap: 100 }, atrPct, vwapZone: "between_bands", dataQuality: "public_replay_reconstructed", qualityDetail: { status: "ok" } } });
+    expect(result.regime).toBe(expected);
+  }));
+  it("regime context is reconstructed only from earlier closed data", () => offlineReplay(() => {
+    const a = candles(245), b = a.map((c, i) => i < 240 ? c : { ...c, open: c.open * 2, high: c.high * 2, low: c.low * 2, close: c.close * 2 });
+    expect(buildReplayRegimeFrames("BTC/USD", a).slice(0, 240)).toEqual(buildReplayRegimeFrames("BTC/USD", b).slice(0, 240));
+    expect(buildReplayRegimeFrames("BTC/USD", a)[230].regime).not.toBe("insufficient_data");
   }));
 });

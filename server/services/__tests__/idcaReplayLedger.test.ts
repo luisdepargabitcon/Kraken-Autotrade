@@ -113,4 +113,17 @@ describe("P2 offline ledger financial invariants", () => {
     expect(r.summary.reservedAtEndUsd).toBe(0);
     expect(r.summary.cashAtEndUsd).toBe(90);
   });
+  it("partial safety remains one triggered venue order and replay cannot duplicate it", () => {
+    const conf = { ...cfg, maxLevels: 3, sizeWeightsPct: [50, 30, 20], safetyDipStepsPct: [3, 3] };
+    const d = { "BTC/USD": [c(0, 100), c(1, 100, 101, 89, 90), c(2, 100, 101, 98, 100), c(3, 96, 100, 95, 99)] };
+    const b = new CycleReplayLedger(conf, ["BTC/USD"], { ...options, stopAfterBar: 2 }); b.run(d);
+    b.options.fillFraction = 0.5; delete b.options.stopAfterBar;
+    const result = b.run(d);
+    const order = result.orders.find(o => o.side === "BUY" && o.level === 1);
+    expect(result.events.filter(e => e.type === "fill" && e.orderId === order.id)).toHaveLength(2);
+    expect(order.remaining).toBe(0);
+    expect(result.summary.costExposureAtEndUsd).toBe(80);
+    expect(result.summary.reservedAtEndUsd).toBe(20);
+    expect(b.run(d).stateHash).toBe(result.stateHash);
+  });
 });
