@@ -1367,6 +1367,7 @@ export class TradingEngine {
           expectedAmount,
           pollIntervalMs: 3000,
           timeoutMs: 120000,
+          onBuyConsumed: async () => {await this.settleConsumedLegacyBuy(lotId,clientOrderId);},
           onPositionOpen: async (position) => {
             await this.settlePendingFillExposure(lotId, clientOrderId, position);
           },
@@ -1531,6 +1532,15 @@ export class TradingEngine {
   }
   
   // Track pending exposure when order is sent
+  private async settleConsumedLegacyBuy(lotId:string,clientOrderId:string):Promise<void>{
+    const result=await storage.getLegacyBuyCompletion(clientOrderId);
+    if(!result.ready||!result.consumed||result.executionMode!=='REAL'||result.exchange!==this.getTradingExchangeType()||(lotId!==result.lotId&&lotId!==clientOrderId))throw new Error('BUY_CONSUMED_SCOPE');
+    const cached=this.openPositions.get(result.lotId);
+    if(cached&&(cached.executionProvenance!=='REAL'||cached.venueOrderId!==result.venueOrderId||cached.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')!==result.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')))throw new Error('BUY_CONSUMED_CACHE_SCOPE');
+    if(cached)this.openPositions.delete(result.lotId);
+    this.removePendingExposure(lotId);this.pendingFillRecoveryUncertain.delete(clientOrderId);
+  }
+
   private async settlePendingFillExposure(lotId: string, clientOrderId: string, confirmed: any): Promise<void> {
     this.pendingFillRecoveryUncertain.add(clientOrderId);
     const pos = await storage.getPositionByClientOrderId(clientOrderId);
@@ -7030,6 +7040,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
                 onFillReceived: (fill, position) => {
                   log(`[FILL_RECEIVED] ${pair}: +${fill.amount} @ $${fill.price}`, "trading");
                 },
+                onBuyConsumed: async () => {await this.settleConsumedLegacyBuy(lotId,clientOrderId);},
                 onPositionOpen: async (position) => {
                   log(`[POSITION_OPEN] ${pair}: Position fully filled, avgPrice=${position.averageEntryPrice}`, "trading");
                   // Remove pending exposure now that position is OPEN

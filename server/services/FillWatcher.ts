@@ -48,6 +48,7 @@ interface WatcherConfig {
   sellEntryFee?: number;
   onFillReceived?: (fill: Fill, position: any) => void | Promise<void>;
   onPositionOpen?: (position: any) => void | Promise<void>;
+  onBuyConsumed?: () => void | Promise<void>;
   onTimeout?: (clientOrderId: string) => void | Promise<void>;
   onError?: (error: Error) => void | Promise<void>;
   /** Called once when a SELL order is fully filled. Use this to send the final SELL Telegram snapshot. */
@@ -304,8 +305,12 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
   const finishBuy = async (observeDelivered=false): Promise<boolean> => {
     const result = await storage.getLegacyBuyCompletion(clientOrderId);
     if (!result.ready || (observeDelivered && result.callbackDelivered) || epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return false;
-    if (!result.callbackDelivered && onPositionOpen) {
-      await onPositionOpen(result.position);
+    if (!result.callbackDelivered) {
+      if(result.consumed){
+        if(!config.onBuyConsumed)return false;
+        await config.onBuyConsumed();
+      }else if(onPositionOpen)await onPositionOpen(result.position);
+      else {stopFillWatcher(clientOrderId);return true;}
       await storage.acknowledgeLegacyBuyCallback(clientOrderId);
     }
     stopFillWatcher(clientOrderId);

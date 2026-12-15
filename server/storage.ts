@@ -3266,7 +3266,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  private async reconcileLegacyBuyFees(tx: any, clientOrderId: string, position: any, quantity: number, fee: string | null, delta: number, verifyOnly=false): Promise<void> {
+  private async reconcileLegacyBuyFees(tx: any, clientOrderId: string, position: any, quantity: number, fee: string | null, delta: number, verifyOnly=false): Promise<string | void> {
     const fail=(reason:string):never=>{throw new Error(`LEGACY_BUY_RECONCILIATION:${reason}`);};
     const key=(v:string)=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
     const mode=(v:string|null)=>['live','real'].includes((v??'').toLowerCase())?'REAL':(v??'').toUpperCase();
@@ -3303,7 +3303,7 @@ export class DatabaseStorage implements IStorage {
       }
       affected.push({sale,fill});
     }
-    if (verifyOnly) return;
+    if (verifyOnly) return lot;
     if (matches.length) await tx.execute(sql`WITH allocation AS (
       SELECT id, ROUND(${fee}::numeric*SUM(matched_qty) OVER (ORDER BY id)/${quantity}::numeric,8)
         -ROUND(${fee}::numeric*(SUM(matched_qty) OVER (ORDER BY id)-matched_qty)/${quantity}::numeric,8) AS fee
@@ -3452,11 +3452,11 @@ export class DatabaseStorage implements IStorage {
       if(!complete||rows.some(r=>r.feeQuote==null||r.feeQuality!=='exact'))return {ready:false as const};
       const callbackDelivered=rows.some(r=>r.callbackDeliveredAt!=null);
       if(!position){
-        if(!callbackDelivered)return {ready:false as const};
-        await this.reconcileLegacyBuyFees(tx,clientOrderId,undefined,qty,String(rows.reduce((n,r)=>n+Number(r.feeQuote),0)),0,true);
-        return {ready:true as const,callbackDelivered:true as const,position:undefined};
+        const lotId=await this.reconcileLegacyBuyFees(tx,clientOrderId,undefined,qty,String(rows.reduce((n,r)=>n+Number(r.feeQuote),0)),0,true);
+        if(!lotId)throw new Error('LEGACY_BUY_CONSUMED_PROOF_REQUIRED');
+        return {ready:true as const,consumed:true as const,callbackDelivered,position:undefined,lotId,exchange:scope.exchange,pair:scope.pair,venueOrderId:venue,executionMode:scopeMode};
       }
-      return {ready:true as const,position,callbackDelivered};
+      return {ready:true as const,consumed:false as const,position,callbackDelivered};
     });
   }
 
