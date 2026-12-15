@@ -228,6 +228,12 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     renderToString(React.createElement(QueryClientProvider, { client }, React.createElement(HookDriver)));
     const nativeFetch = globalThis.fetch.bind(globalThis);
     const origin = new URL(base).origin;
+    const storage = new Map<string, string>([["nexa.authv2.session", JSON.stringify({ token: "p1-only-synthetic-session", csrf: "p1-only-synthetic-csrf", roles: ["owner"], expiresAt: Date.now() + 3600000 })]]);
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    });
     vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input), origin);
       if (url.origin !== origin) throw new Error("P1_OUTBOUND_FORBIDDEN");
