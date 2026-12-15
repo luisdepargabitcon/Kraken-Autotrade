@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 2,
+  "kind": "P2_PREREGISTERED_PUBLIC_PROXY_PROTOCOL",
+  "status": "FROZEN_BEFORE_PUBLIC_ECONOMIC_RESULTS",
+  "authority": "issue29/comment7733290782",
+  "protectedBase": "5de659fd4c3c2a19ffad6b285bf675ca5c0ed1b6",
+  "A0_REAL": "BLOQUEADO_DATOS",
+  "A0_PROXY": "composite public code-default control plus old signal replay legacy score wiring; NOT a reconstruction of real history/current config",
+  "inputs": [
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/XBTUSD_60.json",
+      "gitBlob": "2a13c2132c9748e81baaaf34017cc1313b7abc8c",
+      "bytes": 116501,
+      "sha256": "2b64cce9dffa786729c44c4f8f612259a84dc054f0fe0e5c8bd9bd679a99399a",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false,
+      "declaredSha256": "96e2e1517719e6e660beb085d70c9216480537ae4c18673e3f0b60c192e521e2",
+      "declarationMatches": false,
+      "candlesDeclared": 720,
+      "rangeDeclared": [
+        "2026-10-28T21:00:00.000Z",
+        "2026-11-27T20:00:00.000Z"
+      ]
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/ETHUSD_60.json",
+      "gitBlob": "eed9554396b50e47f0e44ed4c479bc43f1e075fe",
+      "bytes": 117405,
+      "sha256": "3e7865291cc79d6ca0f6f639dcd23ba2f12c9a7868cea7ae6a8703d236efe781",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false,
+      "declaredSha256": "c7c67cd8f8779425b9ae86c0c986381ecd90927e15ea18122671b07ad51f6664",
+      "declarationMatches": false,
+      "candlesDeclared": 720,
+      "rangeDeclared": [
+        "2026-10-28T21:00:00.000Z",
+        "2026-11-27T20:00:00.000Z"
+      ]
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/replay/BTC_bitstamp_1h.json",
+      "gitBlob": "238fb3d58a5fb41d1fdfb395be8811f43569dbde",
+      "bytes": 626452,
+      "sha256": "60cc4d0a2e06000a40e9e567a736d3b4b09599bc6ca1ef00e88b9bf9066af669",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/replay/ETH_bitstamp_1h.json",
+      "gitBlob": "f9d94c085c25dca46fba6dc83218bc24323eb302",
+      "bytes": 613949,
+      "sha256": "959643f7aaf2eba49d8b0d0083cd9f40616d14ce20f3622bbcfbc02251577cd4",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false
+    }
+  ],
+  "arms": [
+    "A0_PROXY",
+    "A1a_wick",
+    "A1b_slowing",
+    "A1c_combined",
+    "A2_score",
+    "A1c_plus_A2"
+  ],
+  "armContract": "existing detectReboundDetailed variants; A2 only substitutes existing real quality/EMA/volume score function; combination exploratory orthogonal correction preregistered, not selected using test",
+  "entryContract": {
+    "referenceWindowCandles": 72,
+    "reference": "prior closed rolling high PROXY, not actual historical anchor",
+    "warmupCandles": 200,
+    "thresholds": "same public ENTRY_SLIDER_DEFAULTS through getEffectiveEntryConfig/resolveIdcaRequiredDistance for every arm/pair",
+    "cooldownHours": 24,
+    "source": "existing signal clock/cooldown, cycle lookback and public code-default sliders; not private snapshot"
+  },
+  "capitalContract": {
+    "initialCashSinglePairUsd": 100,
+    "initialCashTwoPairUsd": 200,
+    "maxCostAndReservedPerPairUsd": 100,
+    "maxCostAndReservedModuleUsd": "initialCash",
+    "weightsPct": [
+      50,
+      30,
+      20
+    ],
+    "safetyAdditionalDipPct": [
+      3,
+      3
+    ],
+    "source": "existing VARIANTS.A0_legacy public budget/weights/safety; not operational config",
+    "pendingRisk": "reserve only existing orders; hold remaining partial/unknown on missing data"
+  },
+  "exitContract": {
+    "policy": "protected IdcaExitManager source price-tick rules through synchronous offline context adapter",
+    "fixedTakeProfitPct": 4,
+    "dynamicTakeProfit": false,
+    "protectionActivationPct": 1,
+    "trailingActivationPct": 3.5,
+    "trailingMarginPct": 1.5,
+    "source": "public createExitConfig defaults, dynamicTP frozen OFF for clean entry ablation",
+    "limits": [
+      "not complete Engine fallback/hybrid lifecycle",
+      "BE already-armed contract; automatic fallback BE propagation not reproduced",
+      "cost-basis input refreshed after safety; no claim of exact live lifecycle fidelity"
+    ]
+  },
+  "executionContract": {
+    "initialMarket": "closed signal i; earliest next open i+1, adverse slippage",
+    "intrabar": "open-low-high-close and open-high-low-close hypothetical orderings, only previously armed orders; no favorable retrospect using close after low",
+    "marketExit": "earliest following event for policy market signal; previously known protective stop can gap-fill at open adversely",
+    "fee": "quote notional times assumed rate; entry budget inclusive fee; unknown not zero",
+    "partialRejected": "same venue-order remaining/cursor, no strategy child orders",
+    "gaps": "no interpolation; suspend affected trading and retain orders/reservations, censored",
+    "realism": "USD public reference, not actual executable venue bid/ask"
+  },
+  "scenarios": [
+    {
+      "name": "old_cost_optimistic",
+      "feePct": 0.09,
+      "slippageBps": 0
+    },
+    {
+      "name": "slippage_5bps",
+      "feePct": 0.09,
+      "slippageBps": 5
+    },
+    {
+      "name": "stress_cost",
+      "feePct": 0.18,
+      "slippageBps": 20
+    },
+    {
+      "name": "zero_cost_lower_bound_synthetic",
+      "feePct": 0,
+      "slippageBps": 0
+    }
+  ],
+  "validation": {
+    "chronologicalFractions": [
+      0.6,
+      0.2,
+      0.2
+    ],
+    "noOptimization": true,
+    "seed": 12345,
+    "portfolio": "BTC,ETH and combined, common closed timeline; BTC then ETH stable tie-break",
+    "regimes": "descriptive offline return buckets/contiguous windows only, not new detector/filter",
+    "metrics": [
+      "realized/unrealized/liquidation net MTM",
+      "peak-to-trough equity DD with opens",
+      "paid fees vs estimated open exit fees",
+      "cash/reserved/cost and mark exposure/utilization",
+      "duration MAE MFE turnover trades missed/blocked entries",
+      "exclude best1/best3 cycle concentration",
+      "chronological windows and cost/path sensitivities"
+    ]
+  },
+  "coverageLimits": [
+    "A0 historical/current REAL missing authorized inputs",
+    "dynamicTP/hybrid/ATRP/PLUS/recovery/imported paths not reconstructed",
+    "confluence/canonical TB economics only where real contracts and data suffice, otherwise explicitly not-covered and P3 request",
+    "public references cannot establish private fills/portfolio/config"
+  ],
+  "privateRequest": "owner-authorized sanitized snapshot/timeline, starting cash/reservations/open cycles, verified fills/fee currency, historical code IDs; private isolated channel only, never public Actions/repository",
+  "forbidden": [
+    "runtime/UI/schema/SQL changes",
+    "private clients/scheduler/DB",
+    "P3/P4 optimization, REAL, operational Shadow"
+  ]
+}
