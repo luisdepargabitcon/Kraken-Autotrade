@@ -1,0 +1,353 @@
+{
+  "reviewedHead": "294a9b3cf3ccd22fbc34b15a0db568b0735b8591",
+  "base": "448aca5f6d4b02f13bb86823dbe43f944347a5c1",
+  "protectedBlobs": 64,
+  "allProtectedMatch": true,
+  "allDbBlobsUnchanged": 109,
+  "schemaUnchanged": true,
+  "productionChangedPaths": [
+    "client/src/components/idca/EjecucionTab.tsx",
+    "client/src/components/idca/IdcaMarketContextCard.tsx",
+    "client/src/components/idca/idcaMarketContextHelpers.ts",
+    "client/src/pages/InstitutionalDca.tsx",
+    "server/routes/idcaConfigPatch.ts",
+    "server/routes/institutionalDca.routes.ts"
+  ],
+  "routesOutsideTwoConfigPatchHandlersSha256": "f0df57fcae9acd6197bdc9091de029b7dd88d292cc6c660b133ccfabff2dff77",
+  "routesOutsideConfigPatchHandlersUnchanged": true,
+  "existing91FieldRowsUnchanged": true,
+  "generalSnapshot": "4dafd6251a5bf7dc65656cbda96f2b58252d2548",
+  "postGeneralChanges": "assertions plus presentation-only JSX texts; fee function bodies identical; focused23PASS covers final labels and consumer",
+  "files": [
+    {
+      "path": ".github/workflows/b1-contractual-isolated.yml",
+      "status": "modified",
+      "additions": 21,
+      "deletions": 42
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_CAUSAL_MANIFEST_P1.json",
+      "status": "added",
+      "additions": 106,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49512722802/manifest.json",
+      "status": "added",
+      "additions": 152,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49512722802/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49512722802/p1-focal.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/CONTINUATION-STATE.md",
+      "status": "modified",
+      "additions": 39,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/CONVERGENCIA.md",
+      "status": "modified",
+      "additions": 39,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514082774/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514082774/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514082774/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514832090/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514832090/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49514832090/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515389917/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515389917/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515389917/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515928190/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515928190/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49515928190/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49516427700/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49516427700/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49516427700/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517205000/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517205000/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517205000/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517806206/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517806206/manifest.json",
+      "status": "added",
+      "additions": 151,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49517806206/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49518560490/job.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49518560490/manifest.json",
+      "status": "added",
+      "additions": 150,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49518560490/p1-focal.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/baselineDF-manifest.json",
+      "status": "added",
+      "additions": 160,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/baselineDF.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/baselineDF.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/candidate-manifest.json",
+      "status": "added",
+      "additions": 160,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/candidate.json.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/candidate.log.gz",
+      "status": "added",
+      "additions": 0,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/49519873601/comparison.json",
+      "status": "added",
+      "additions": 436,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/P1_REMOTE_RUNS/protected-checkpoint.json",
+      "status": "added",
+      "additions": 13,
+      "deletions": 0
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/parameter-semantic-inventory.json",
+      "status": "modified",
+      "additions": 125,
+      "deletions": 1
+    },
+    {
+      "path": "AUDITORIAS/TANGO_7457906744/parameter-semantic-inventory.md",
+      "status": "modified",
+      "additions": 28,
+      "deletions": 0
+    },
+    {
+      "path": "BITACORA.md",
+      "status": "modified",
+      "additions": 31,
+      "deletions": 0
+    },
+    {
+      "path": "client/src/components/idca/EjecucionTab.tsx",
+      "status": "modified",
+      "additions": 12,
+      "deletions": 12
+    },
+    {
+      "path": "client/src/components/idca/IdcaMarketContextCard.tsx",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "path": "client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx",
+      "status": "modified",
+      "additions": 31,
+      "deletions": 1
+    },
+    {
+      "path": "client/src/components/idca/idcaMarketContextHelpers.ts",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1
+    },
+    {
+      "path": "client/src/pages/InstitutionalDca.tsx",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 4
+    },
+    {
+      "path": "server/routes/idcaConfigPatch.ts",
+      "status": "added",
+      "additions": 34,
+      "deletions": 0
+    },
+    {
+      "path": "server/routes/institutionalDca.routes.ts",
+      "status": "modified",
+      "additions": 13,
+      "deletions": 7
+    },
+    {
+      "path": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "status": "modified",
+      "additions": 159,
+      "deletions": 1
+    },
+    {
+      "path": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "status": "modified",
+      "additions": 20,
+      "deletions": 6
+    },
+    {
+      "path": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 1
+    },
+    {
+      "path": "server/services/__tests__/p1IsolatedPostgres.ts",
+      "status": "added",
+      "additions": 43,
+      "deletions": 0
+    },
+    {
+      "path": "server/services/__tests__/smartExitStateManager.test.ts",
+      "status": "modified",
+      "additions": 29,
+      "deletions": 9
+    },
+    {
+      "path": "server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts",
+      "status": "modified",
+      "additions": 39,
+      "deletions": 0
+    }
+  ]
+}
