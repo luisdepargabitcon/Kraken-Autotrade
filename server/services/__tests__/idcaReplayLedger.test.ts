@@ -105,4 +105,12 @@ describe("P2 offline ledger financial invariants", () => {
     const right = new CycleReplayLedger(cfg, ["BTC/USD"], options).run(b);
     expect(left.events.filter(e => e.sequence < 16)).toEqual(right.events.filter(e => e.sequence < 16));
   });
+  it("an old protective gap stop wins before completing an unfinished BUY", () => {
+    const d = { "BTC/USD": [c(0, 100), c(1, 100, 101, 89, 90), c(2, 100), c(3, 80)] };
+    const r = new CycleReplayLedger(cfg, ["BTC/USD"], { ...options, fillFraction: 0.5 }).run(d);
+    expect(r.events.filter(e => e.type === "fill" && e.side === "BUY")).toHaveLength(1);
+    expect(r.summary.openCyclesAtEnd).toBe(0);
+    expect(r.summary.reservedAtEndUsd).toBe(0);
+    expect(r.summary.cashAtEndUsd).toBe(90);
+  });
 });

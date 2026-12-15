@@ -184,6 +184,11 @@ export class CycleReplayLedger {
     const previous = this.prices[pair] ?? price;
     this.prices[pair] = price; this.clock = phase === "open" ? c.time : c.time + HOUR;
     if (this.censored[pair]) return;
+    const held = this.positions[pair];
+    if (phase === "open" && held && held.createdSeq < this.sequence && !this.orders.some(o => o.pair === pair && o.side === "SELL" && this.active(o))) {
+      const protection = this.stop(held);
+      if (price <= protection.price) this.sell(pair, protection.reason, true, price);
+    }
     for (const o of this.orders.filter(o => o.pair === pair && this.active(o) && o.createdSeq < this.sequence)) {
       if (o.side === "SELL" || (o.trigger == null && phase === "open" && this.bar >= o.earliestBar)) this.fill(o, price);
     }
