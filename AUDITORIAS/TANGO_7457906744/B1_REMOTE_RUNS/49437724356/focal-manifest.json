@@ -1,0 +1,100 @@
+{
+  "run": 49437724356,
+  "sha": "8083250cd5bb401b238a4cd72bf6e46e03f74a5e",
+  "conclusion": "failure",
+  "job": 152178914947,
+  "sha256_log": "7f2185d5d414b2936426365c2fa925ff2b82a87f97073c762374705f6654211c",
+  "unhandled": [],
+  "reports": [
+    {
+      "name": "contractual",
+      "source": "b1-contractual-red.json",
+      "sha256": "5afe8887d930eedfdbd143f64a238d372c333d7d84e65cba6d04ea8a2e5244dc",
+      "statistics": {
+        "numTotalTests": 28,
+        "numPassedTests": 0,
+        "numFailedTests": 1,
+        "numPendingTests": 27
+      }
+    }
+  ],
+  "selection": "only C5;27 excluded by CLI, not source skips",
+  "steps": [
+    {
+      "name": "Set up job",
+      "conclusion": "success"
+    },
+    {
+      "name": "Initialize containers",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify protected runtime and overlay only contractual tests",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify isolated resources and PostgreSQL 18",
+      "conclusion": "success"
+    },
+    {
+      "name": "Install locked dependencies",
+      "conclusion": "success"
+    },
+    {
+      "name": "TANGO cycle with complete configuration harness and real consumer",
+      "conclusion": "failure"
+    },
+    {
+      "name": "Previous B1 gates with persisted actual entry fee",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Active diagnostic equivalents preserving original assertions",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Adjacent provenance and durable persistence gates",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "TypeScript check",
+      "conclusion": "success"
+    },
+    {
+      "name": "Record resource state",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "conclusion": "skipped"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Stop containers",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "conclusion": "success"
+    }
+  ]
+}

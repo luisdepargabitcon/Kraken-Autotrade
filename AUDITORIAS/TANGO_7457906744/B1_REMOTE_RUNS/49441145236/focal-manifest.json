@@ -1,0 +1,133 @@
+{
+  "run": 49441145236,
+  "sha": "33f5ec406069d7ecab3f6ee75eb3cbfb17363ad5",
+  "conclusion": "success",
+  "job": 152190596082,
+  "sha256_log": "641c184309a07885ed4ee22e257258e9df386955ca6d9dab1cc9985a052f07cb",
+  "unhandled": [],
+  "reports": [
+    {
+      "name": "contractual",
+      "source": "b1-contractual-red.json",
+      "sha256": "c7e40e1adf9faae4b92a54f47697b1bef864384b765173fd20b0ae901997fdcb",
+      "statistics": {
+        "numTotalTests": 28,
+        "numPassedTests": 28,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    {
+      "name": "previous-b1",
+      "source": "b1-focal.json",
+      "sha256": "dafb35d3a7fb09de63fb23c2f225a008b264db0dde52e49b167956aadc3a59aa",
+      "statistics": {
+        "numTotalTests": 68,
+        "numPassedTests": 68,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    {
+      "name": "diagnostic",
+      "source": "b1-diagnostic-active.json",
+      "sha256": "e80157f1078691c03077023e91e4d5e7fcbc5bb2c00848f226a99fcb75f88a9c",
+      "statistics": {
+        "numTotalTests": 5,
+        "numPassedTests": 5,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    {
+      "name": "adjacent",
+      "source": "b1-adjacent-gates.json",
+      "sha256": "89a2903377bcb9cfd7c0ae20d63c0896987a1eb060aac68dde953f341a082914",
+      "statistics": {
+        "numTotalTests": 24,
+        "numPassedTests": 24,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    }
+  ],
+  "selection": "all 125 focal assertions",
+  "steps": [
+    {
+      "name": "Set up job",
+      "conclusion": "success"
+    },
+    {
+      "name": "Initialize containers",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify protected runtime and overlay only contractual tests",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Verify isolated resources and PostgreSQL 18",
+      "conclusion": "success"
+    },
+    {
+      "name": "Install locked dependencies",
+      "conclusion": "success"
+    },
+    {
+      "name": "TANGO cycle with complete configuration harness and real consumer",
+      "conclusion": "success"
+    },
+    {
+      "name": "Previous B1 gates with persisted actual entry fee",
+      "conclusion": "success"
+    },
+    {
+      "name": "Active diagnostic equivalents preserving original assertions",
+      "conclusion": "success"
+    },
+    {
+      "name": "Adjacent provenance and durable persistence gates",
+      "conclusion": "success"
+    },
+    {
+      "name": "TypeScript check after venue fee replay with durable representation and mandatory side",
+      "conclusion": "success"
+    },
+    {
+      "name": "Record resource state",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Stop containers",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "conclusion": "success"
+    }
+  ]
+}
