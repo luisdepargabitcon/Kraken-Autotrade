@@ -1,3 +1,30 @@
+# ESTADO VIGENTE — P1 PENDIENTE TANGO
+
+
+## ESTADO VIGENTE P1 — VALIDACIÓN Y DOCUMENTACIÓN CERRADAS, PUBLICACIÓN FINAL
+
+P1 IDCA — CONVERGENCIA, COBERTURA Y CONFIGURACIÓN EFECTIVA — PENDIENTE DE CERTIFICACIÓN TANGO.
+
+Orden7729771519 ejecutada en integración, sin reapertura de P0/R6/B1. No equivale a IDCA integral terminado ni a permiso de producción. Runtime financiero certificado df67043c; baseP1448aca5f conservada. Migración103 sigue candidata/no aplicada en producción. #23/#27 no re-portados ni operaciones PR.
+
+General válida49519873601 (source4dafd625): baselineDF7805/7725/45/35 → candidato7821/7763/42/16(total/pass/fail/pending). Counter(file+fullName+status) conserva multiplicidad:0ausentes,0regresiones,0nuevos skips,0archivos fallidos nuevos;26→24archivosfallidos. Cambios:19recuperadas de pending a PASS,3MC failed→PASS,16assertions nuevasPASS;38diferencias de estado y total+16. General SIGUE ROJA por42fallos y16pendientes heredados; nada se oculta/skippea/repara fuera de alcance.0unhandled en ambos. TS/build0ambos. Brutos gzip/SHA256/CRC/comparison en P1_REMOTE_RUNS/49519873601.
+
+ÁmbitoP1109/109PASS en general:11exitInstructions+8SMART+44contexto+15TB+18effectiveEndpoint+5UIhealth+8entradasPatch. Gates reales SQL sin mockrepo ni skips, esquemas/migraciones auténticas necesarias, ciclos sintéticos. SMART código operativo intacto y sin unión aIDCA. MC08/10/24 sustentados en contrato visual24h original, separadoTTL72h decisión. Calidad distingueVWAP ausente de zona ausente.
+
+49519378439 NO ejecutó jobs por2backspace en YAML; no fue comparación general, se corrigió serialización.49519873601 es la única pasada general ejecutada. Último focal49521068775/source4dccd2c:23/23+tsc/build0; además de HTTP real prueba hook real con sesión browser sintética/cache/SSR y assertions agregadas al mismo caso para resolvedor real usado en initial_entry/trailing_buy_entry/reentry enBTC/ETH. Sin salida de loopback ni mocks hook/repo/AuthV2; no certificación Auth/navegador/REAL. No repetir general tras estas assertions y textos puros: funciones productivas idénticas al snapshot general; hashes en final-protection-and-scope.json.
+
+Solo6archivos productivos cambiados:3UIidca(componentEjecucion/card/helper)+páginaIDCA+fronteraPATCH+helperZod. Preservar JSONpartial/futuras, rechazar forma/slidersfuera0-100/cooldownfuera1-1440 y no inventar modoShadow. Config global y assets por par, no aislamiento de configuración por modo. Root fees guardables/readback contenido; preset no cambia venue; maker/defaultFeeMode preview, taker prioritario estimador; metadatauseReal no cambia ledger. Avanzadas claramente Solo visual/noactivo y sin éxito falso; smartAdjustment en diagnóstico/deshabilitado puesEngine fuerza false. Ningún capital, porcentaje, default, writer ni política modificados.
+
+Revisión final167426ed:64/64blobs manifiesto protegido idénticos;109blobsDB incluidosSQL099–103 y shared/schema sin cambios; fuera de los2PATCHconfig las rutas son idénticas;91filas inventario históricas preservadas. Matriz existente parameter-semantic-inventory.md/json actualizada solo14grupos delta, con endpoints/evidencias/consumidor/estado y límites. Convergencia conserva índice/precedencia y referencias sin importar43commits.
+
+TB15 caracteriza copia/reinicio/expiry/pending/idempotencia/pares. Búsqueda estática general solo encuentra definiciones serialize/restore, no consumidores productivos. Clave porpar, sin aislamientointrínseco modo/ruta/instancia. Telegram sí persiste(mode,pair)antispam; NO señal/presupuesto. CONVERGENCIA define delta posterior mínimo de conectar serialización existente a almacenamiento/intent/reserva con scope y reconciliación/expiry, sin implementarlo ni autorizar escritor/Engine/migración.
+
+Manifest REPLAY_CAUSAL_MANIFEST_P1.json preparado y económicoNOejecutado/no listo para ejecución hasta inputs/procedencia.4fixtures públicas congeladas porSHA/blob;2SHAprimarios no igualan declaración antigua; no se reemplazaron originales ni se afirmó corrupción. Resolver semántica/cortevelascerradas antes de replay. A0histórico requiere código/configcronológica reales,no valores actuales reconstruidos. Datos privados NOaccedidos/verificados. Sin rentabilidad declarada ni Shadow económico.
+
+NEXT_ACTION:publicar informe final enIssue29 y guardar permalink; luego revisión independienteTANGO. No iniciar paquete estratégico/entrada/salida/replay sin nueva orden. Sin VPS,producción,NAS,staging,ORIÓN,merge,deploy,órdenesreales ni recursos de pago nuevos. Solo workflow estándar público existente; sin caches/artifacts añadidos. No autenticación nueva ni prueba pesada local; worktrees/WIP ajenos preservados. Implementado,validado,commiteado y subido;NOdesplegado. Los estados EN CURSO inferiores son historia superada.
+
+---
+## HISTORIAL PRESERVADO
 # ESTADO VIGENTE — P1 GENERAL EN CURSO
 
 

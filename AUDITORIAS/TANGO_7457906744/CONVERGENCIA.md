@@ -1,3 +1,8 @@
+# P1 — ENTREGA VALIDADA, PENDIENTE CERTIFICACIÓN TANGO
+
+General49519873601 y focal49521068775 cerrados.109/109ámbitoP1,23/23focalfinal,TS/build0. General histórica42failed/16pending, sin nuevas regresiones/skips/ausentes. Matriz delta existente y manifest causal preparados; recuperación productivaTB y economía no se declaran completadas. Estado técnico completo en CONTINUATION-STATE vigente; historial inferior preservado.
+
+---
 # P1 — cierre de caracterización de Trailing Buy y preparación causal
 
 La evidencia actual prevalece sobre las instantáneas EN CURSO conservadas debajo. Matriz de deltas en parameter-semantic-inventory.md/json existentes; no se recrea el censo91.
