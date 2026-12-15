@@ -1,0 +1,75 @@
+{
+  "candidate_run": 49444311110,
+  "references_run": 49443765763,
+  "comparisons": {
+    "baseline8f": {
+      "new_failed_suites_all_including_hooks": [],
+      "new_skipped_suites": [],
+      "candidate_failed_suite_count": 26,
+      "reference_failed_suite_count": 26
+    },
+    "certified3d": {
+      "new_failed_suites_all_including_hooks": [],
+      "new_skipped_suites": [],
+      "candidate_failed_suite_count": 26,
+      "reference_failed_suite_count": 26
+    }
+  },
+  "p0_files": [
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0AccountingWriters.test.ts",
+      "status": "passed",
+      "assertions": 32
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0BuyPathE2E.test.ts",
+      "status": "passed",
+      "assertions": 2
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0FillCoverage.test.ts",
+      "status": "passed",
+      "assertions": 5
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0ManualBuyVerification.test.ts",
+      "status": "passed",
+      "assertions": 9
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0ManualEvidence.test.ts",
+      "status": "passed",
+      "assertions": 9
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0ManualVerifyHttp.test.ts",
+      "status": "passed",
+      "assertions": 1
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0RealEngineBuyPathE2E.test.ts",
+      "status": "passed",
+      "assertions": 2
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts",
+      "status": "passed",
+      "assertions": 17
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0S5Http.test.ts",
+      "status": "passed",
+      "assertions": 1
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts",
+      "status": "passed",
+      "assertions": 14
+    },
+    {
+      "name": "server/services/institutionalDca/__tests__/idcaP0VerifiedEvidence.test.ts",
+      "status": "passed",
+      "assertions": 7
+    }
+  ]
+}
