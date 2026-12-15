@@ -1,3 +1,26 @@
+# P1 — cierre de caracterización de Trailing Buy y preparación causal
+
+La evidencia actual prevalece sobre las instantáneas EN CURSO conservadas debajo. Matriz de deltas en parameter-semantic-inventory.md/json existentes; no se recrea el censo91.
+
+## Trailing Buy: resultado y límite explícitos
+
+15/15 canonical PASS dentro de general49519873601 y brutos en P1_REMOTE_RUNS. Se reutilizan12tests y añaden3: reinicio real de módulo/copia profunda/pending idempotente, pares independientes y caracterización de la clave de ruta. El gestor conserva expiración y release/confirm de trigger existente; no se reimplementó nada.
+
+Búsqueda estática única de consumidor productivo en el candidato, sobre server/client/shared excluyendo tests: solo aparecen las definiciones serializeState y restoreState en TrailingBuyManager426/431, no sus consumidores. El método de restauración probado no equivale a recuperación automática desde almacenamiento. Clave del gestor: par; L1 y VWAP comparten ese namespace, sin modo/ruta/instancia en su API. El test lo demuestra, NO certifica aislamiento inexistente.
+
+La persistencia Telegram sí existe: getStateKey=mode:pair:trailing_buy, DBONCONFLICT(pair,mode), cooldown30min tras cancelación por price_recovered. Es notificación/antispam, no recuperación de señal ni presupuesto. No se tocó código Telegram, gestor, Engine o escritores.
+
+Delta mínimo para paquete posterior, pendiente autorización: conectar serialización/restauración existentes a almacenamiento autorizado; definir identidad completa par/modo/ruta/instancia y versión/configuración congelada; en startup reconciliar pending contra intent/reserva/orden autoritativos existentes antes de confirmar/liberar o rearmar. Respetar expiración y descarte de otra procedencia; reutilizar manager/ledger y sus guardas, no motor ni estrategia nuevos. Cualquier cambio de Engine/escritor/esquema/migración necesita orden específica; nada de eso se implementa ni queda autorizado por este documento.
+
+## Paquete causal preparado, NO ejecutado
+
+REPLAY_CAUSAL_MANIFEST_P1.json bajo AUDITORIAS/NEXA_INTEGRAL_2026-11-27 reutiliza REPLAY_SENALES/REPLAY_CICLOS y scripts ya presentes,4fixtures públicas con blob/bytes/SHA actuales. Los dos SHA primarios no coinciden con los SHA declarados antiguos, ni con JSON.stringify del objeto entero: semántica/procedencia del productor por resolver antes de usarlos económicamente; no se presume corrupción ni se sustituyen originales. Fijar corte de velas cerradas y disponibilidad temporal; no dar por cerrada la última vela de una descarga intrahora.
+
+A0histórico exige código/configuración histórica exactos y su cronología, no valores actuales reconstruidos. A0actual exige snapshot autorizado. Cartera/reservas/ciclosabiertos/fees/slippage/mark-to-market y out-of-sample son entradas y obligaciones del siguiente paquete, no datos privados ya disponibles. No se extrajeron históricos operativos ni se ejecutó replay/Shadow económico; rentabilidad NO_CONCLUYENTE. Resolver gaps de procedencia y conseguir exportación privada saneada solo tras autorización del paquete siguiente, no publicar secretos/historias operativas en GitHub.
+
+---
+## HISTORIAL E ÍNDICE PRESERVADOS
+
 # P1 — índice vigente de convergencia y precedencia
 
 Orden ejecutiva vigente: issue29/comment7729771519. Inventario7727982651 aceptado; los estados previos se conservan debajo como instantáneas, no órdenes para ejecutar.

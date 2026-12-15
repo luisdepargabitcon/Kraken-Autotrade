@@ -95,5 +95,12 @@
     "acceptanceThresholds": "not invented by P1; must come from authorized protocol",
     "rentabilityConclusion": "NO_CONCLUYENTE"
   },
-  "nextOwnerAction": "Only after replay phase authorization: provide sanitized private export/config timeline through approved isolated transfer, not chat/public repository. No credential request in P1."
+  "nextOwnerAction": "Only after replay phase authorization: provide sanitized private export/config timeline through approved isolated transfer, not chat/public repository. No credential request in P1.",
+  "economicReplayReady": false,
+  "preReplayGaps": [
+    "Establish producer SHA semantics/provenance for primary declared hashes; preserve originals and current byte hashes",
+    "Apply closed-candle availability cutoff, not intrabar/future observations",
+    "Obtain authorized historical code/config timeline and sanitized portfolio/fees/reservations/open cycles only after next package authorization"
+  ],
+  "P1PreparationComplete": true
 }
