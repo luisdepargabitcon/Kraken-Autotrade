@@ -1251,9 +1251,20 @@ export class TradingEngine {
       const pendingPositions: any[] = await storage.getPendingFillPositions(exchange);
       const pendingIntents = await storage.getLegacyOrdersForFillRecovery(exchange);
       for (const intent of pendingIntents) {
-        if (!pendingPositions.some(p => p.clientOrderId === intent.clientOrderId)) pendingPositions.push({
+        if(pendingPositions.some(p=>p.clientOrderId===intent.clientOrderId))continue;
+        let lotId=intent.side==='buy'?intent.clientOrderId:intent.lotId??intent.clientOrderId;
+        if(intent.side==='buy'){
+          try{
+            const completion=await storage.getLegacyBuyCompletion(intent.clientOrderId);
+            if(completion.ready)lotId=(completion.consumed?completion.lotId:completion.position?.lotId)??intent.clientOrderId;
+          }catch(error:any){
+            this.pendingFillRecoveryUncertain.add(intent.clientOrderId);
+            log(`[PENDING_FILL_RECOVERY] BUY identity not yet reconciled (${intent.clientOrderId}): ${error.message}`,"trading");
+          }
+        }
+        pendingPositions.push({
           clientOrderId: intent.clientOrderId, venueOrderId: intent.exchangeOrderId, pair: intent.pair, exchange: intent.exchange,
-          expectedAmount: intent.volume, lotId: intent.lotId ?? intent.clientOrderId, engineOwner: intent.engineOwner, side: intent.side,
+          expectedAmount: intent.volume, lotId, engineOwner: intent.engineOwner, side: intent.side,
         });
       }
       if (pendingPositions.length === 0) return;
