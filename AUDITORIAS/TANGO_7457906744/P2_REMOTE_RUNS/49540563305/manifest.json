@@ -1,0 +1,180 @@
+{
+  "run": 49540563305,
+  "source": "d10d936d921adfe4aa0d8ad529d07b4ec5d50c13",
+  "job": 152528310920,
+  "conclusion": "success",
+  "counts": {
+    "numTotalTests": 26,
+    "numPassedTests": 26,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "reportSha256": "b303668a2665f13ba7a90dd7b2e3c51b9bff1464ab1d54a765474cd40d4887ee",
+  "logSha256": "e3e95e8debd95e3fb651600cd6380eeb22e874ba91ea4c127f24fcacbe3c3be6",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1,
+      "started_at": "2026-12-15T12:31:32Z",
+      "completed_at": "2026-12-15T12:31:33Z"
+    },
+    {
+      "name": "Initialize containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2,
+      "started_at": "2026-12-15T12:31:33Z",
+      "completed_at": "2026-12-15T12:31:47Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3,
+      "started_at": "2026-12-15T12:31:47Z",
+      "completed_at": "2026-12-15T12:31:53Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4,
+      "started_at": "2026-12-15T12:31:53Z",
+      "completed_at": "2026-12-15T12:31:54Z"
+    },
+    {
+      "name": "Verify protected runtime and overlay only contractual tests",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5,
+      "started_at": "2026-12-15T12:31:54Z",
+      "completed_at": "2026-12-15T12:31:55Z"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6,
+      "started_at": "2026-12-15T12:31:55Z",
+      "completed_at": "2026-12-15T12:32:02Z"
+    },
+    {
+      "name": "Verify isolated resources and PostgreSQL 18",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7,
+      "started_at": "2026-12-15T12:32:02Z",
+      "completed_at": "2026-12-15T12:32:02Z"
+    },
+    {
+      "name": "Install locked dependencies",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 8,
+      "started_at": "2026-12-15T12:32:02Z",
+      "completed_at": "2026-12-15T12:32:09Z"
+    },
+    {
+      "name": "P2 economic gate after source invariants and TypeScript",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 9,
+      "started_at": "2026-12-15T12:32:09Z",
+      "completed_at": "2026-12-15T12:32:11Z"
+    },
+    {
+      "name": "P2 replay scoped TypeScript",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 10,
+      "started_at": "2026-12-15T12:32:11Z",
+      "completed_at": "2026-12-15T12:32:13Z"
+    },
+    {
+      "name": "P2 root TypeScript and build without deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 11,
+      "started_at": "2026-12-15T12:32:13Z",
+      "completed_at": "2026-12-15T12:32:44Z"
+    },
+    {
+      "name": "P1 TypeScript",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 12,
+      "started_at": "2026-12-15T12:32:44Z",
+      "completed_at": "2026-12-15T12:32:44Z"
+    },
+    {
+      "name": "P1 production build without deployment",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 13,
+      "started_at": "2026-12-15T12:32:44Z",
+      "completed_at": "2026-12-15T12:32:44Z"
+    },
+    {
+      "name": "P2 execute frozen public reference replay only",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 14,
+      "started_at": "2026-12-15T12:32:44Z",
+      "completed_at": "2026-12-15T12:33:25Z"
+    },
+    {
+      "name": "Record resource state",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15,
+      "started_at": "2026-12-15T12:33:25Z",
+      "completed_at": "2026-12-15T12:33:25Z"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 27,
+      "started_at": "2026-12-15T12:33:25Z",
+      "completed_at": "2026-12-15T12:33:25Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 28,
+      "started_at": "2026-12-15T12:33:25Z",
+      "completed_at": "2026-12-15T12:33:26Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 29,
+      "started_at": "2026-12-15T12:33:26Z",
+      "completed_at": "2026-12-15T12:33:26Z"
+    },
+    {
+      "name": "Stop containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 30,
+      "started_at": "2026-12-15T12:33:26Z",
+      "completed_at": "2026-12-15T12:33:26Z"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 31,
+      "started_at": "2026-12-15T12:33:26Z",
+      "completed_at": "2026-12-15T12:33:26Z"
+    }
+  ],
+  "economicReportSha256": "158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa",
+  "economicGzipSha256": "414c8cbdba4ccccdacbedb2d7b0fe22e04f2ea760807a163e82fa0bafc107114",
+  "experiments": 288,
+  "publicOnly": true
+}
