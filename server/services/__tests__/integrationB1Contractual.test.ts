@@ -435,11 +435,16 @@ describe('B1 TANGO ciclo contable completo', () => {
     const buy=uid('tango_buy'), buyVenue=`venue_${buy}`, pair='LTC/USD';
     await seedOrder(buy,buyVenue,{volume:'1',reserved:'100',reqPrice:'100'});
     await sqlText(`UPDATE order_intents SET pair=$2,engine_owner='LEGACY_NORMAL' WHERE client_order_id=$1`,[buy,pair]);
-    await sqlText(`UPDATE open_positions SET pair=$2,engine_owner='LEGACY_NORMAL',origin='engine',execution_mode='REAL',entry_mode='SMART_GUARD',config_snapshot_json='{"entryFee":1}',opened_at=now() WHERE client_order_id=$1`,[buy,pair]);
+    await sqlText(`UPDATE open_positions SET pair=$2,engine_owner='LEGACY_NORMAL',origin='engine',execution_mode='REAL',entry_mode='SMART_GUARD',entry_strategy_id='momentum_cycle',entry_signal_tf='cycle',config_snapshot_json='{"entryFee":1}',opened_at=now() WHERE client_order_id=$1`,[buy,pair]);
     const purchase=observation(buy,buyVenue,{pair,fillKind:'atomic',fillId:`physical_${buy}`,reportedAmount:1,expectedAmount:1,price:100,fee:1});
     await storage.applyFillToLegacyOrder(purchase);
+    const makeEngine=async()=>{
+      const {TradingEngine}=await import('../tradingEngine');const e:any=Object.create(TradingEngine.prototype);
+      e.openPositions=new Map();e.pendingFillExposure=new Map();e.pendingFillRecoveryUncertain=new Set();e.dryRunMode=false;e.getTradingExchangeType=()=> 'revolutx';return e;
+    };
+    let engine=await makeEngine();engine.addPendingExposure(buy,pair,100);
     let buyCallbacks=0, firstCallbacks=0, secondCallbacks=0;
-    const buyCfg={clientOrderId:buy,exchangeOrderId:buyVenue,exchange:'revolutx',pair,expectedAmount:1,pollIntervalMs:30,timeoutMs:1000,onPositionOpen:()=>{buyCallbacks++;}};
+    const buyCfg={clientOrderId:buy,exchangeOrderId:buyVenue,exchange:'revolutx',pair,expectedAmount:1,pollIntervalMs:30,timeoutMs:1000,onPositionOpen:async(position:any)=>{await engine.settlePendingFillExposure(buy,buy,position);buyCallbacks++;}};
     await watchAndWait(buyCfg,120);await drainFillWatchers();
     expect(buyCallbacks).toBe(1);
     expect(Number((await sqlText(`SELECT reserved_quote_usd FROM order_intents WHERE client_order_id=$1`,[buy])).rows[0].reserved_quote_usd)).toBe(0);
@@ -450,7 +455,7 @@ describe('B1 TANGO ciclo contable completo', () => {
       await sqlText(`DELETE FROM open_positions WHERE client_order_id=$1`,[id]);
       const p=observation(id,vo,{pair,side:'sell',fillKind:'atomic',fillId:`physical_${id}`,reportedAmount:quantity,expectedAmount:quantity,price,fee,trade:null});
       await storage.applyFillToLegacyOrder(p);
-      const cfg={clientOrderId:id,exchangeOrderId:vo,exchange:'revolutx',pair,expectedAmount:quantity,pollIntervalMs:30,timeoutMs:1000,onSellCompleted};
+      const cfg={clientOrderId:id,exchangeOrderId:vo,exchange:'revolutx',pair,expectedAmount:quantity,pollIntervalMs:30,timeoutMs:1000,onSellCompleted:async()=>{await engine.settleLegacySellExposure(id);onSellCompleted();}};
       await watchAndWait(cfg,120);await drainFillWatchers();
       return {id,vo,p,cfg};
     };
@@ -463,6 +468,7 @@ describe('B1 TANGO ciclo contable completo', () => {
     expect.soft(Number((await lot())?.qty_remaining)).toBeCloseTo(0.6,8);
     expect.soft(Number((await lot())?.entry_fee)).toBeCloseTo(0.6,8);
     expect(await assigned()).toBeCloseTo(0.4,8);
+    expect(engine.calculatePairExposure(pair)).toBe(60);expect(engine.pendingFillExposure.size).toBe(0);
     await storage.applyFillToLegacyOrder({...purchase,fee:2});
     expect.soft(Number((await lot())?.amount)).toBeCloseTo(0.6,8);
     expect.soft(Number((await lot())?.entry_fee)).toBeCloseTo(1.2,8);
@@ -472,12 +478,14 @@ describe('B1 TANGO ciclo contable completo', () => {
     await drainFillWatchers();await (await import('../../db')).pool.end();vi.resetModules();
     storage=(await import('../../storage')).storage;
     const fw=await import('../FillWatcher');startFillWatcher=fw.startFillWatcher;stopAllFillWatchers=fw.stopAllFillWatchers;drainFillWatchers=fw.drainFillWatchers;
+    engine=await makeEngine();await engine.loadOpenPositionsFromDB();
+    expect(engine.openPositions.get(buy)?.amount).toBe(0.6);expect(engine.calculatePairExposure(pair)).toBe(60);
     await storage.applyFillToLegacyOrder({...purchase,fee:2});
     await watchAndWait(buyCfg,100);await drainFillWatchers();
     await watchAndWait(first.cfg,100);await drainFillWatchers();
     expect(buyCallbacks).toBe(1);expect(firstCallbacks).toBe(1);
     const second=await sale(0.6,130,0.78,()=>{secondCallbacks++;});
-    expect(secondCallbacks).toBe(1);expect(await lot()).toBeUndefined();
+    expect(secondCallbacks).toBe(1);expect(await lot()).toBeUndefined();expect(engine.calculatePairExposure(pair)).toBe(0);
     expect.soft(await pnl(second.vo)).toBeCloseTo(16.02,8);
     expect.soft(await pnl(first.vo)+await pnl(second.vo)).toBeCloseTo(22.74,8);
     await storage.applyFillToLegacyOrder({...purchase,fee:3});
@@ -493,5 +501,41 @@ describe('B1 TANGO ciclo contable completo', () => {
     const canonical=await storage.getLegacyOrderFillAggregate(buy);
     expect(canonical.totalAmount).toBe(1);expect(canonical.totalCost).toBe(100);expect(canonical.totalFee).toBe(3);
     expect((await sqlText(`SELECT COUNT(*)::int AS n,SUM(matched_qty) AS quantity FROM lot_matches WHERE lot_id=$1`,[buy])).rows[0]).toEqual({n:2,quantity:'1.00000000'});
+  },30000);
+});
+
+
+describe('B1 ciclo — fee desconocida, cero real y concurrencia',()=>{
+  it('unknown stays pending, exact zero unblocks, concurrent fee and remaining SELL reconcile without duplicate submission',async()=>{
+    const buy=uid('unknown_buy'),venue=`venue_${buy}`,pair='DOGE/USD';
+    await seedOrder(buy,venue,{volume:'1'});
+    await sqlText(`UPDATE order_intents SET pair=$2 WHERE client_order_id=$1`,[buy,pair]);
+    await sqlText(`UPDATE open_positions SET pair=$2,origin='engine',execution_mode='REAL',entry_mode='SMART_GUARD',config_snapshot_json='{"entryFee":0}',opened_at=now() WHERE client_order_id=$1`,[buy,pair]);
+    const purchase=observation(buy,venue,{pair,fillKind:'atomic',fillId:`physical_${buy}`,reportedAmount:1,expectedAmount:1,price:100,fee:null,feeQuality:'unknown'});
+    await storage.applyFillToLegacyOrder(purchase);expect((await storage.getLegacyOrderFillAggregate(buy)).totalFee).toBeNull();
+    const ids=[uid('submitted_sell'),uid('duplicate_sell')];
+    const submitted=await Promise.allSettled(ids.map(id=>storage.createLegacySellOrderIntent({clientOrderId:id,internalIntentId:id,exchange:'revolutx',pair,side:'sell',volume:'0.4',status:'pending',executionMode:'REAL',policyVersion:'LEGACY'})));
+    expect(submitted.filter(r=>r.status==='fulfilled')).toHaveLength(1);expect(submitted.filter(r=>r.status==='rejected')).toHaveLength(1);
+    const first=(submitted.find(r=>r.status==='fulfilled') as PromiseFulfilledResult<any>).value;
+    const sellVenue=`venue_${first.clientOrderId}`;
+    await storage.updateOrderIntentStatus(first.clientOrderId,'accepted',sellVenue);
+    await storage.applyFillToLegacyOrder(observation(first.clientOrderId,sellVenue,{pair,side:'sell',fillKind:'atomic',fillId:`physical_${first.clientOrderId}`,reportedAmount:0.4,expectedAmount:0.4,price:120,fee:0.48,trade:null}));
+    expect((await storage.finalizeLegacySell(first.clientOrderId)).ready).toBe(false);
+    expect((await sqlText(`SELECT realized_pnl_usd FROM trades WHERE kraken_order_id=$1`,[sellVenue])).rows[0].realized_pnl_usd).toBeNull();
+    await storage.applyFillToLegacyOrder({...purchase,fee:0,feeQuality:'exact'});
+    expect((await storage.getLegacyOrderFillAggregate(buy)).totalFee).toBe(0);
+    const zero=await storage.finalizeLegacySell(first.clientOrderId);expect(zero.ready).toBe(true);expect(zero.summary.pnlUsd).toBeCloseTo(7.52,8);
+    await storage.acknowledgeLegacySellCallback(first.clientOrderId);
+    await Promise.all([1,2,3].map(()=>storage.applyFillToLegacyOrder({...purchase,fee:2,feeQuality:'exact'})));
+    const secondId=uid('remaining_sell'),secondVenue=`venue_${secondId}`;
+    await storage.createLegacySellOrderIntent({clientOrderId:secondId,internalIntentId:secondId,exchange:'revolutx',pair,side:'sell',volume:'0.6',status:'pending',executionMode:'REAL',policyVersion:'LEGACY'});
+    await storage.updateOrderIntentStatus(secondId,'accepted',secondVenue);
+    await Promise.all([
+      storage.applyFillToLegacyOrder({...purchase,fee:3,feeQuality:'exact'}),
+      (async()=>{await storage.applyFillToLegacyOrder(observation(secondId,secondVenue,{pair,side:'sell',fillKind:'atomic',fillId:`physical_${secondId}`,reportedAmount:0.6,expectedAmount:0.6,price:130,fee:0.78,trade:null}));expect((await storage.finalizeLegacySell(secondId)).ready).toBe(true);})(),
+    ]);
+    const pnls=(await sqlText(`SELECT realized_pnl_usd FROM trades WHERE kraken_order_id=ANY($1) ORDER BY price`,[[sellVenue,secondVenue]])).rows.map(r=>Number(r.realized_pnl_usd));
+    expect(pnls).toEqual([6.32,15.42]);expect((await sqlText(`SELECT COUNT(*)::int AS n FROM open_positions WHERE client_order_id=$1`,[buy])).rows[0].n).toBe(0);
+    expect((await storage.getLegacyOrderFillAggregate(buy)).totalAmount).toBe(1);
   },30000);
 });
