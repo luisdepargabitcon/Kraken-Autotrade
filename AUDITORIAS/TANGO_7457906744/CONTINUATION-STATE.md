@@ -1,3 +1,9 @@
+## P3 — NEXT_ACTION VIGENTE: IMPLEMENTACION FUNCIONAL AUTORIZADA
+Orden ejecutiva prevalente7743678862 leida integra; baseac0b0f2246210c0e1a8e84280c5fb97593d9d638. P2certificada solo publico/sintetico, A0real no concluyente. Se sustituyen restricciones anteriores que prohibian TODO deltaEngine: permitida orquestacion entradasV2/confluencia/TB/ladder/config, no escritores/contabilidad/ExitExecutor. MantenerlegacyREAL/live/disabled/unknown; candidatas solo simulation o harnessreplay/Shadowaislado. No repetirP2, PR23/27 incorporados, Lote4ancestro. Históricos privados existentes reconocidos, acceso/canal no autorizado, no pedir exportacion completa ni publicarlos.
+NEXT_ACTION: cerrar defectos materiales en callsites existentes con RED/GREEN y simbolos base fijados ANTES de tocarseccionescertificadas. Integrar identidadTBporpar/modo/ruta/instancia, revalidacion final y persistencia legitima si existe. Si almacenamiento no sirve: entregar DDLaditivo solo propuesta y pruebasSQLharness desechable, NO schema/SQLregistrado/aplicado nuevo hasta autorizacion especifica; continuar otrasfunciones. Documentar esa unica dependencia sin declarar durable completada. Completar UI/PATCH/readback/consumer parametrosP3 y diagnostico de fillsP2ya guardados. GHAworkflowunico, comparacion general finalcontraP1porcambioRuntime;sin matriceseconomicas adicionales rutinarias.
+Preservar64manifestshistoricos y099–103; nuevo manifiesto distingueblobsP3deliberados de funcionescontables intactas. No afirmar64identicos tras cambiarEngine. Alcance real mandatorio, no otro informeexclusivoplanificacion. SinP4/SMARTEXIT, activacionREAL, VPS/NAS/produccion/staging/ORION/merge/deploy/ordenesreales/costes. EstadoIMPLEMENTACION EN CURSO, no validada ni certificada.
+
+---
 
 ## P2 — ENTREGA COMPLETA PUBLICADA; SOLO REVISION TANGO PENDIENTE
 P2 IDCA — REPLAY CAUSAL VALIDADO, RESULTADOS Y LÍMITES ECONÓMICOS — PENDIENTE DE CERTIFICACIÓN TANGO.
