@@ -200,7 +200,7 @@ jobs:
           for name in files:
               if not name.endswith(('.ts','.tsx')) or '__tests__' in name or '.test.' in name: continue
               for n,line in enumerate(Path(name).read_text(encoding='utf-8-sig').splitlines(),1):
-                  if re.search(r'(?:serializeState|restoreState)',line): print('P1_TRAILING_STATIC',name,n,line.strip())
+                  if re.search(r'\b(?:serializeState|restoreState)\b',line): print('P1_TRAILING_STATIC',name,n,line.strip())
           P1CONSUMERS
       - name: Full Vitest suite with one worker for every revision
         run: |
