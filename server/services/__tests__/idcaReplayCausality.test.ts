@@ -13,7 +13,7 @@ describe("P2 existing cycle replay causal defects", () => {
   });
 
   it("includes a losing open cycle in portfolio peak-to-trough drawdown", () => {
-    const data = [candle(0, 100, 100, 100, 100), candle(1, 90, 92, 89, 90), candle(2, 80, 85, 75, 80), candle(3, 75, 80, 70, 72)];
+    const data = [candle(0, 100, 100, 100, 100), candle(1, 90, 92, 89, 90), candle(2, 80, 80, 75, 78), candle(3, 75, 76, 70, 72)];
     const result = replayCycles(data, base);
     expect(result.summary.openCyclesAtEnd).toBe(1);
     expect(result.summary.maxDrawdownPct).toBeGreaterThan(0);

@@ -82,11 +82,11 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P2 offline ports and data gates with lossless source serialization
+      - name: P2 source ports and causal accounting cycle gate
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/idcaReplayPorts.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p2-harness.json 2>&1 | tee p2-harness.log
+          npx vitest run server/services/__tests__/idcaReplayPorts.test.ts server/services/__tests__/idcaReplayCausality.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p2-harness.json 2>&1 | tee p2-harness.log
           result=${PIPESTATUS[0]}
           set -e
           echo "P2_GATE_EXIT=$result"

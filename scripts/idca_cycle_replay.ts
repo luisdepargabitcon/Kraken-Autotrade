@@ -8,7 +8,7 @@
 // LÍMITES DECLARADOS (no es el motor productivo):
 //  - no reproduce hybrid/confluencia/BE adaptativo/ATRP dinámico del motor;
 //  - la referencia de entrada es el máximo rodante de N velas (proxy del anchor);
-//  - fees fijos paramétricos; sin slippage; una posición por par;
+//  - fees/slippage paramétricos y trayectoria OHLC hipotética; una posición por par;
 //  - datos públicos Bitstamp 1h como proxy de mercado (no el venue real).
 // Por tanto sus números NO son evidencia de rentabilidad del bot: son un
 // instrumento de comparación CAUSAL entre variantes de parámetros, y siguen
@@ -16,6 +16,8 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { HOUR, digest, validateCandles } from "./idca_replay_data";
+import { createReplayExitPort, offlineReplay } from "./idca_replay_ports";
 
 interface Candle { time: number; open: number; high: number; low: number; close: number; volume: number }
 
@@ -56,96 +58,252 @@ export interface ReplaySummary {
   openCyclesAtEnd: number;
 }
 
-export function replayCycles(candles: Candle[], cfg: CycleReplayConfig): { summary: ReplaySummary; cycles: CycleResult[] } {
-  const cycles: CycleResult[] = [];
-  let pos: {
-    entryTime: number; qty: number; invested: number; avgPrice: number; baseEntryPrice: number;
-    levelsUsed: number; peakPrice: number; tpArmed: boolean; maxDdPct: number;
-  } | null = null;
-  let timeInMarket = 0;
-
-  for (let i = cfg.referenceWindowCandles; i < candles.length; i++) {
-    const c = candles[i];
-    // CAUSAL: la referencia usa solo velas [i-N, i-1], nunca la actual ni futuras.
-    const window = candles.slice(i - cfg.referenceWindowCandles, i);
-    const reference = Math.max(...window.map(w => w.high));
-
-    if (!pos) {
-      const dipPct = ((reference - c.close) / reference) * 100;
-      if (dipPct >= cfg.entryDipPct) {
-        const usd = cfg.capitalPerCycleUsd * (cfg.sizeWeightsPct[0] / 100);
-        const qty = (usd * (1 - cfg.feePct / 100)) / c.close;
-        pos = { entryTime: c.time, qty, invested: usd, avgPrice: c.close, baseEntryPrice: c.close, levelsUsed: 1, peakPrice: c.close, tpArmed: false, maxDdPct: 0 };
+export type ReplayOptions = { initialCashUsd?: number; perPairLimitUsd?: number; moduleLimitUsd?: number; slippageBps?: number; path?: "low_high" | "high_low"; fillFraction?: number; feesKnown?: boolean; rejectBuyOrders?: number[]; cooldownHours?: number; warmup?: number; trailingActivationPct?: number; scopeId?: string; signals?: Record<string, boolean[]>; stopAfterBar?: number };
+const EPS = 1e-8;
+export class CycleReplayLedger {
+  cash: number; initial: number; cursor = -1; sequence = -1; clock = 0; nextOrder = 1; nextCycle = 1;
+  positions: Record<string, any> = {}; orders: any[] = []; cycles: any[] = []; events: any[] = []; equity: any[] = [];
+  prices: Record<string, number> = {}; seen: Record<string, number> = {}; lastBuy: Record<string, number> = {}; censored: Record<string, boolean> = {};
+  applied = new Set<string>(); port = createReplayExitPort(); peak: number; maxDd = 0; ddWitness: any = null; blocked: Record<string, number> = {};
+  constructor(public cfg: CycleReplayConfig, public pairs: string[], public options: ReplayOptions = {}) {
+    this.initial = options.initialCashUsd ?? cfg.capitalPerCycleUsd * pairs.length;
+    this.cash = this.peak = this.initial;
+    if (![cfg.capitalPerCycleUsd, cfg.entryDipPct, cfg.takeProfitPct, cfg.trailingPct, cfg.referenceWindowCandles].every(Number.isFinite) || !(cfg.capitalPerCycleUsd > 0) || cfg.referenceWindowCandles < 1 || cfg.safetyDipStepsPct.length < cfg.maxLevels - 1 || cfg.safetyDipStepsPct.reduce((a, b) => a + b, 0) >= 100) throw new Error("invalid_replay_policy");
+    if (!(this.initial > 0) || !Number.isFinite(this.initial) || cfg.maxLevels < 1 || cfg.sizeWeightsPct.length < cfg.maxLevels || Math.abs(cfg.sizeWeightsPct.reduce((a, b) => a + b, 0) - 100) > EPS || cfg.sizeWeightsPct.some(v => !Number.isFinite(v) || v < 0) || cfg.safetyDipStepsPct.some(v => !Number.isFinite(v) || v < 0)) throw new Error("invalid_replay_config");
+    if (!(cfg.feePct >= 0 && cfg.feePct < 100) || (options.fillFraction != null && (options.fillFraction < 0 || options.fillFraction > 1))) throw new Error("invalid_execution_assumption");
+  }
+  active(o: any) { return o.status === "pending" || o.status === "unknown"; }
+  reserved(pair?: string) { return this.orders.filter(o => this.active(o) && o.side === "BUY" && (!pair || o.pair === pair)).reduce((s, o) => s + o.remaining, 0); }
+  used(pair?: string) { return Object.values(this.positions).filter(p => !pair || p.pair === pair).reduce((s, p) => s + p.cost, 0); }
+  note(reason: string) { this.blocked[reason] = (this.blocked[reason] ?? 0) + 1; }
+  feeRate() { return this.cfg.feePct / 100; }
+  asset() { return { dynamicTakeProfit: false, takeProfitPct: String(this.cfg.takeProfitPct), breakevenEnabled: true, protectionActivationPct: "1", trailingActivationPct: String(this.options.trailingActivationPct ?? this.cfg.takeProfitPct), trailingMarginPct: String(this.cfg.trailingPct) }; }
+  buy(pair: string, level: number, bar: number, trigger?: number) {
+    const budget = this.cfg.capitalPerCycleUsd * (this.cfg.sizeWeightsPct[level] ?? 0) / 100;
+    const pairLimit = this.options.perPairLimitUsd ?? this.cfg.capitalPerCycleUsd;
+    const moduleLimit = this.options.moduleLimitUsd ?? this.initial;
+    if (budget <= EPS) { this.note("zero_weight"); return; }
+    if (this.cash - this.reserved() + EPS < budget || this.used(pair) + this.reserved(pair) + budget > pairLimit + EPS || this.used() + this.reserved() + budget > moduleLimit + EPS) { this.note("cash_or_risk_limit"); return; }
+    const order = { id: this.nextOrder++, cycleId: this.positions[pair]?.id ?? this.nextCycle++, pair, side: "BUY", level, amount: budget, remaining: budget, trigger, createdBar: bar, createdSeq: this.sequence, earliestBar: trigger == null ? bar + 1 : bar, status: "pending" };
+    this.orders.push(order);
+    this.events.push({ type: "reserved", orderId: order.id, pair, amount: budget, bar, sequence: this.sequence });
+  }
+  sell(pair: string, reason: string, immediate = false, price?: number) {
+    const p = this.positions[pair];
+    if (!p || this.orders.some(o => o.pair === pair && o.side === "SELL" && this.active(o))) return;
+    for (const o of this.orders.filter(o => o.pair === pair && o.side === "BUY" && this.active(o))) o.status = "cancelled_confirmed_proxy";
+    const order = { id: this.nextOrder++, cycleId: p.id, pair, side: "SELL", amount: p.qty, remaining: p.qty, reason, createdSeq: this.sequence, status: "pending" };
+    this.orders.push(order);
+    if (immediate && price != null) this.fill(order, price);
+  }
+  safety(p: any, bar: number) {
+    if (this.orders.some(o => o.pair === p.pair && this.active(o))) return;
+    let level = p.levelIndex + 1;
+    while (level < this.cfg.maxLevels && this.cfg.sizeWeightsPct[level] === 0) level++;
+    if (level >= this.cfg.maxLevels) return;
+    const dip = this.cfg.safetyDipStepsPct.slice(0, level).reduce((a, b) => a + b, 0);
+    this.buy(p.pair, level, bar, p.basePrice * (1 - dip / 100));
+  }
+  fill(o: any, referencePrice: number) {
+    if (!this.active(o)) return;
+    const fillId = o.id + ":" + this.sequence;
+    if (this.applied.has(fillId)) return;
+    if (this.options.feesKnown === false) { o.status = "unknown"; this.note("unknown_fee_held"); return; }
+    if (o.side === "BUY" && this.options.rejectBuyOrders?.includes(o.id)) { o.status = "rejected_confirmed_proxy"; this.note("venue_rejected"); return; }
+    const fraction = this.options.fillFraction ?? 1;
+    const amount = Math.min(o.remaining, o.amount * fraction);
+    if (!(amount > 0)) return;
+    const price = referencePrice * (1 + (o.side === "BUY" ? 1 : -1) * (this.options.slippageBps ?? 0) / 10000);
+    const rate = this.feeRate();
+    this.applied.add(fillId);
+    let qty: number, fee: number, cost: number;
+    if (o.side === "BUY") {
+      cost = amount;
+      const notional = amount / (1 + rate);
+      fee = amount - notional;
+      qty = notional / price;
+      this.cash -= amount;
+      let p = this.positions[o.pair];
+      if (!p) {
+        p = { id: o.cycleId, pair: o.pair, createdSeq: this.sequence, entryTime: this.clock, exitTime: null, levelsUsed: 0, levelIndex: 0, investedUsd: 0, exitValueUsd: null, pnlUsd: null, pnlPct: null, holdingHours: null, exitReason: null, maxDrawdownPct: 0, qty: 0, boughtQty: 0, cost: 0, realized: 0, fees: 0, lots: [], basePrice: price, maePct: 0, mfePct: 0 };
+        this.positions[o.pair] = p; this.cycles.push(p);
       }
-      continue;
-    }
-
-    timeInMarket++;
-    // Safety buys: escalón causal sobre el precio de entrada BASE (dip
-    // acumulado de los escalones), nunca sobre información futura.
-    if (pos.levelsUsed < cfg.maxLevels) {
-      const stepIdx = pos.levelsUsed - 1;
-      const stepDip = cfg.safetyDipStepsPct[stepIdx];
-      if (stepDip != null) {
-        const cumulativeDip = cfg.safetyDipStepsPct.slice(0, stepIdx + 1).reduce((a, b) => a + b, 0);
-        const trigger = pos.baseEntryPrice * (1 - cumulativeDip / 100);
-        if (c.low <= trigger) {
-          const levelIdx = Math.min(pos.levelsUsed, cfg.sizeWeightsPct.length - 1);
-          const usd = cfg.capitalPerCycleUsd * (cfg.sizeWeightsPct[levelIdx] / 100);
-          const fillPrice = Math.min(c.close, trigger);
-          const qty = (usd * (1 - cfg.feePct / 100)) / fillPrice;
-          pos.qty += qty;
-          pos.invested += usd;
-          // Precio medio correcto: coste total / cantidad total.
-          pos.avgPrice = pos.invested / pos.qty * (1 - cfg.feePct / 100);
-          pos.levelsUsed++;
-        }
+      p.qty += qty; p.boughtQty += qty; p.cost += cost; p.investedUsd += cost; p.fees += fee;
+      p.lots.push({ fillId, qty, cost }); p.levelIndex = o.level; p.levelsUsed = Math.max(p.levelsUsed, o.level + 1);
+      this.lastBuy[o.pair] = this.clock;
+      o.remaining -= amount;
+      if (o.remaining <= 0) o.status = "filled";
+      this.port.evaluate(this.cycleInput(p, referencePrice), this.asset(), referencePrice, this.clock);
+      if (o.status === "filled") this.safety(p, this.bar);
+    } else {
+      const p = this.positions[o.pair];
+      if (!p || amount > p.qty + EPS) throw new Error("sell_without_inventory");
+      qty = amount;
+      let remaining = qty; cost = 0;
+      for (const lot of p.lots) {
+        if (remaining <= 0) break;
+        const used = Math.min(lot.qty, remaining);
+        const basis = used === lot.qty ? lot.cost : lot.cost * used / lot.qty;
+        cost += basis; remaining -= used; lot.qty -= used; lot.cost -= basis;
+      }
+      if (remaining > EPS) throw new Error("fifo_quantity_mismatch");
+      const gross = qty * price; fee = gross * rate;
+      const net = gross - fee; this.cash += net;
+      p.qty -= qty; p.cost = p.lots.reduce((n: number, lot: any) => n + lot.cost, 0);
+      p.realized += net - cost; p.fees += fee; p.exitValueUsd = (p.exitValueUsd ?? 0) + net;
+      o.remaining -= amount;
+      if (o.remaining <= 0) {
+        o.status = "filled"; p.qty = 0; p.cost = 0; p.exitTime = this.clock; p.exitReason = o.reason;
+        p.pnlUsd = p.realized; p.pnlPct = p.realized / p.investedUsd * 100; p.holdingHours = (p.exitTime - p.entryTime) / HOUR;
+        delete this.positions[o.pair]; this.port.clear(p.id);
       }
     }
-
-    // Drawdown causal del ciclo abierto.
-    const markValue = pos.qty * c.close;
-    const dd = ((pos.invested - markValue) / pos.invested) * 100;
-    pos.maxDdPct = Math.max(pos.maxDdPct, Number.isFinite(dd) ? dd : 0);
-
-    // TP + trailing causal.
-    const tpPrice = pos.avgPrice * (1 + cfg.takeProfitPct / 100);
-    if (c.high >= tpPrice) pos.tpArmed = true;
-    pos.peakPrice = Math.max(pos.peakPrice, c.high);
-    let exitReason: string | null = null;
-    let exitPrice: number | null = null;
-    if (pos.tpArmed) {
-      const trailStop = pos.peakPrice * (1 - cfg.trailingPct / 100);
-      if (c.low <= trailStop) { exitReason = "trailing_tp"; exitPrice = Math.max(c.close, trailStop); }
-      else if (c.close >= tpPrice && !pos.tpArmed) { exitReason = "take_profit"; exitPrice = c.close; }
-    }
-    if (exitReason && exitPrice != null) {
-      const exitValue = pos.qty * exitPrice * (1 - cfg.feePct / 100);
-      cycles.push({
-        entryTime: pos.entryTime, exitTime: c.time, levelsUsed: pos.levelsUsed,
-        investedUsd: pos.invested, exitValueUsd: exitValue,
-        pnlUsd: exitValue - pos.invested, pnlPct: ((exitValue - pos.invested) / pos.invested) * 100,
-        holdingHours: (c.time - pos.entryTime) / 3_600_000, exitReason, maxDrawdownPct: pos.maxDdPct,
-      });
-      pos = null;
+    this.events.push({ type: "fill", fillId, orderId: o.id, cycleId: o.cycleId, pair: o.pair, side: o.side, qty, price, fee, feeCurrency: "USD", feeQuality: "explicit_proxy_assumption", cost, bar: this.bar, time: this.clock, sequence: this.sequence, reason: o.reason ?? "entry_or_safety", remaining: o.remaining });
+    this.invariant();
+  }
+  cycleInput(p: any, price: number) { return { id: p.id, pair: p.pair, mode: "simulation", avgEntryPrice: String(p.cost / p.qty), currentPrice: String(price), totalQuantity: String(p.qty), unrealizedPnlPct: "0" }; }
+  stop(p: any) {
+    const state = this.port.state(p.id);
+    const config = this.port.manager.createExitConfig(this.asset());
+    const stops = [{ price: p.cost / p.qty * (1 - config.failSafeMaxLossPct / 100), reason: "fail_safe" }];
+    if (state?.trailingArmed && state.trailingStopPrice) stops.push({ price: state.trailingStopPrice, reason: "trailing" });
+    if (state?.breakEvenArmed && state.breakEvenPrice) stops.push({ price: state.breakEvenPrice, reason: "break_even" });
+    return stops.sort((a, b) => b.price - a.price)[0];
+  }
+  invariant() {
+    if (!Number.isFinite(this.cash) || this.cash < -EPS || this.reserved() > this.cash + EPS || this.used() + this.reserved() > (this.options.moduleLimitUsd ?? this.initial) + EPS) throw new Error("cash_reservation_module_invariant");
+    for (const pair of this.pairs) {
+      const p = this.positions[pair];
+      if ((p && (!Number.isFinite(p.qty) || p.qty < 0 || p.cost < -EPS)) || this.used(pair) + this.reserved(pair) > (this.options.perPairLimitUsd ?? this.cfg.capitalPerCycleUsd) + EPS) throw new Error("pair_inventory_invariant");
     }
   }
+  tick(pair: string, c: Candle, phase: string) {
+    const price = c[phase as "open" | "high" | "low" | "close"];
+    const previous = this.prices[pair] ?? price;
+    this.prices[pair] = price; this.clock = phase === "open" ? c.time : c.time + HOUR;
+    if (this.censored[pair]) return;
+    for (const o of this.orders.filter(o => o.pair === pair && this.active(o) && o.createdSeq < this.sequence)) {
+      if (o.side === "SELL" || (o.trigger == null && phase === "open" && this.bar >= o.earliestBar)) this.fill(o, price);
+    }
+    let p = this.positions[pair];
+    if (p && !this.orders.some(o => o.pair === pair && o.side === "SELL" && this.active(o))) {
+      const stop = p.createdSeq < this.sequence ? this.stop(p) : null;
+      const safety = this.orders.find(o => o.pair === pair && o.side === "BUY" && o.trigger != null && this.active(o) && o.createdSeq < this.sequence);
+      const stopHit = stop && price <= stop.price && (phase === "open" || previous >= stop.price);
+      const buyHit = safety && price <= safety.trigger && (phase === "open" || previous >= safety.trigger);
+      if (stopHit && (phase === "open" || !buyHit || stop.price >= safety.trigger)) this.sell(pair, stop.reason, true, phase === "open" ? price : stop.price);
+      else {
+        if (buyHit) this.fill(safety, phase === "open" ? price : safety.trigger);
+        if (stopHit && this.positions[pair]) this.sell(pair, stop.reason, true, stop.price);
+      }
+      p = this.positions[pair];
+      if (p && !this.orders.some(o => o.pair === pair && o.side === "SELL" && this.active(o))) {
+        const signals = this.port.evaluate(this.cycleInput(p, price), this.asset(), price, this.clock);
+        if (!Array.isArray(signals)) throw new Error("offline_exit_port_not_synchronous");
+        const signal = signals.find(s => s.shouldExit);
+        if (signal) this.sell(pair, signal.exitType);
+      }
+    }
+    this.invariant();
+  }
+  mark() {
+    let unrealized = 0, markValue = 0;
+    for (const p of Object.values(this.positions)) {
+      const value = p.qty * this.prices[p.pair];
+      const net = value * (1 - this.feeRate());
+      markValue += value; unrealized += net - p.cost;
+      const pct = (p.realized + net - p.cost) / p.investedUsd * 100;
+      p.maePct = Math.min(p.maePct, pct); p.mfePct = Math.max(p.mfePct, pct);
+      p.maxDrawdownPct = Math.max(p.maxDrawdownPct, -pct);
+    }
+    const realized = this.cycles.reduce((s, p) => s + p.realized, 0);
+    const equity = this.cash + markValue * (1 - this.feeRate());
+    if (Math.abs(equity - this.initial - realized - unrealized) > 1e-6) throw new Error("pnl_equity_reconciliation");
+    if (equity > this.peak) this.peak = equity;
+    const dd = (this.peak - equity) / this.peak * 100;
+    if (dd > this.maxDd) { this.maxDd = dd; this.ddWitness = { peakEquity: this.peak, troughEquity: equity, time: this.clock, sequence: this.sequence }; }
+    return { time: this.clock, bar: this.bar, equity, realized, unrealized, cash: this.cash, reserved: this.reserved(), costExposure: this.used(), markExposure: markValue, feesPaid: this.events.filter(e => e.type === "fill").reduce((s, f) => s + f.fee, 0), maxDrawdownPct: this.maxDd };
+  }
+  bar = 0;
+  run(data: Record<string, Candle[]>) {
+    const length = data[this.pairs[0]].length;
+    for (const pair of this.pairs) validateCandles(data[pair], Number.MAX_SAFE_INTEGER);
+    const phases = this.options.path === "high_low" ? ["open", "high", "low", "close"] : ["open", "low", "high", "close"];
+    for (let i = 0; i < length && i <= (this.options.stopAfterBar ?? Infinity); i++) {
+      const endSequence = (i + 1) * phases.length * this.pairs.length - 1;
+      if (endSequence <= this.cursor) continue;
+      this.bar = i;
+      for (const pair of this.pairs) {
+        const c = data[pair][i];
+        if (!c || c.time !== data[this.pairs[0]][i].time) throw new Error("unaligned_pair_timeline");
+        if (this.seen[pair] != null && c.time !== this.seen[pair] + HOUR) { this.censored[pair] = true; this.note("gap_orders_held"); }
+      }
+      for (let j = 0; j < phases.length; j++) for (let k = 0; k < this.pairs.length; k++) {
+        this.sequence = i * phases.length * this.pairs.length + j * this.pairs.length + k;
+        if (this.sequence <= this.cursor) continue;
+        this.tick(this.pairs[k], data[this.pairs[k]][i], phases[j]);
+        this.mark(); this.cursor = this.sequence;
+      }
+      for (const pair of this.pairs) {
+        const c = data[pair][i];
+        this.seen[pair] = c.time;
+        const warmup = this.options.warmup ?? this.cfg.referenceWindowCandles;
+        if (i < warmup || this.censored[pair]) continue;
+        const reference = Math.max(...data[pair].slice(i - this.cfg.referenceWindowCandles, i).map(c => c.high));
+        const signal = this.options.signals ? this.options.signals[pair]?.[i] : (reference - c.close) / reference * 100 >= this.cfg.entryDipPct;
+        if (!signal) continue;
+        if (this.positions[pair] || this.orders.some(o => o.pair === pair && this.active(o))) { this.note("active_cycle_or_order"); continue; }
+        if (this.clock - (this.lastBuy[pair] ?? -Infinity) < (this.options.cooldownHours ?? 0) * HOUR) { this.note("cooldown"); continue; }
+        this.events.push({ type: "signal", pair, time: c.time + HOUR, bar: i, sequence: this.sequence });
+        this.buy(pair, 0, i);
+      }
+      this.equity.push(this.mark());
+    }
+    return this.result();
+  }
+  fingerprint() { return digest(JSON.stringify({ cfg: this.cfg, pairs: this.pairs, options: { ...this.options, signals: undefined, stopAfterBar: undefined } })); }
+  snapshot() {
+    return JSON.parse(JSON.stringify({ fingerprint: this.fingerprint(), cash: this.cash, cursor: this.cursor, sequence: this.sequence, clock: this.clock, bar: this.bar, nextOrder: this.nextOrder, nextCycle: this.nextCycle, orders: this.orders, cycles: this.cycles, positions: Object.fromEntries(Object.entries(this.positions).map(([pair, p]) => [pair, p.id])), events: this.events, equity: this.equity, prices: this.prices, seen: this.seen, lastBuy: this.lastBuy, censored: this.censored, peak: this.peak, maxDd: this.maxDd, ddWitness: this.ddWitness, blocked: this.blocked, applied: [...this.applied], exitStates: this.port.snapshot() }));
+  }
+  restore(s: any) {
+    if (s.fingerprint !== this.fingerprint()) throw new Error("replay_snapshot_scope_or_config_mismatch");
+    for (const key of ["cash", "cursor", "sequence", "clock", "bar", "nextOrder", "nextCycle", "orders", "cycles", "events", "equity", "prices", "seen", "lastBuy", "censored", "peak", "maxDd", "ddWitness", "blocked"]) (this as any)[key] = s[key];
+    this.positions = Object.fromEntries(Object.entries(s.positions).map(([pair, id]) => [pair, this.cycles.find(c => c.id === id)]));
+    this.applied = new Set(s.applied); this.port.restore(s.exitStates); this.invariant(); return this;
+  }
+  result() {
+    const mark = this.mark(), closed = this.cycles.filter(c => c.exitTime != null);
+    const rows = this.equity.filter(r => r.bar >= (this.options.warmup ?? this.cfg.referenceWindowCandles));
+    const avg = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    const fills = this.events.filter(e => e.type === "fill");
+    const total = mark.equity - this.initial;
+    const best = closed.map(c => c.realized).filter(v => v > 0).sort((a, b) => b - a);
+    const summary = {
+      config: this.cfg, cycles: this.cycles.length, closedCycles: closed.length, openCyclesAtEnd: Object.keys(this.positions).length,
+      winRate: closed.length ? closed.filter(c => c.realized > 0).length / closed.length : null,
+      totalPnlUsd: this.options.feesKnown === false ? null : total, realizedPnlUsd: mark.realized, unrealizedPnlUsd: mark.unrealized,
+      avgPnlPct: avg(closed.map(c => c.pnlPct)), maxDrawdownPct: this.maxDd, drawdownWitness: this.ddWitness,
+      equityAtEndUsd: mark.equity, cashAtEndUsd: this.cash, reservedAtEndUsd: this.reserved(), costExposureAtEndUsd: this.used(), markExposureAtEndUsd: mark.markExposure,
+      feesPaidUsd: mark.feesPaid, estimatedOpenExitFeesUsd: mark.markExposure * this.feeRate(), turnoverUsd: fills.reduce((s, f) => s + f.qty * f.price, 0), fillCount: fills.length,
+      exposurePct: rows.length ? rows.filter(r => r.costExposure > EPS).length / rows.length * 100 : 0,
+      avgCostExposureUsd: avg(rows.map(r => r.costExposure)), avgCapitalImmobilizedUsd: avg(rows.map(r => r.costExposure + r.reserved)),
+      avgHoldingHours: avg(this.cycles.map(c => ((c.exitTime ?? this.clock) - c.entryTime) / HOUR)), meanMaePct: avg(this.cycles.map(c => c.maePct)), meanMfePct: avg(this.cycles.map(c => c.mfePct)),
+      netWithoutBestClosed1Usd: total - best.slice(0, 1).reduce((a, b) => a + b, 0), netWithoutBestClosed3Usd: total - best.slice(0, 3).reduce((a, b) => a + b, 0),
+      pendingOrders: this.orders.filter(o => this.active(o)).length, blocked: this.blocked, censoredPairs: Object.keys(this.censored),
+      feesQuality: this.options.feesKnown === false ? "UNKNOWN_HELD_NOT_ZERO" : "PUBLIC_PROXY_ASSUMED_QUOTE_FEE", intrabarTiming: "hypothetical ordered vertices; timestamps are open or conservative bar-close bounds, not observed ticks",
+    };
+    return { summary, cycles: JSON.parse(JSON.stringify(this.cycles)), events: this.events.slice(), orders: JSON.parse(JSON.stringify(this.orders)), equity: this.equity.slice(), stateHash: digest(JSON.stringify(this.snapshot())) };
+  }
+}
 
-  const totalHours = candles.length - cfg.referenceWindowCandles;
-  const closed = cycles.filter(cy => cy.pnlPct != null);
-  const openAtEnd = pos ? 1 : 0;
-  const summary: ReplaySummary = {
-    config: cfg,
-    cycles: cycles.length + openAtEnd,
-    closedCycles: closed.length,
-    winRate: closed.length > 0 ? closed.filter(cy => (cy.pnlUsd ?? 0) > 0).length / closed.length : null,
-    totalPnlUsd: closed.reduce((a, cy) => a + (cy.pnlUsd ?? 0), 0),
-    avgPnlPct: closed.length > 0 ? closed.reduce((a, cy) => a + (cy.pnlPct ?? 0), 0) / closed.length : null,
-    maxDrawdownPct: closed.length > 0 ? Math.max(...closed.map(cy => cy.maxDrawdownPct)) : 0,
-    exposurePct: totalHours > 0 ? (timeInMarket / totalHours) * 100 : 0,
-    openCyclesAtEnd: openAtEnd,
-  };
-  return { summary, cycles };
+export function replayCycles(candles: Candle[], cfg: CycleReplayConfig, options: ReplayOptions = {}) {
+    // CAUSAL: la referencia usa solo velas [i-N, i-1], nunca la actual ni futuras.
+    // Safety buys: escalón causal sobre el precio de entrada BASE (dip
+    // acumulado de los escalones), nunca sobre información futura.
+          // Precio medio correcto: coste total / cantidad total.
+    // Drawdown causal del ciclo abierto.
+    // TP + trailing causal.
+  return offlineReplay(() => new CycleReplayLedger(cfg, ["BTC/USD"], options).run({ "BTC/USD": candles }));
 }
 
 export const VARIANTS: Record<string, CycleReplayConfig> = {
