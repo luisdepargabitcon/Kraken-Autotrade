@@ -1,0 +1,26 @@
+{
+  "run": "49429242028",
+  "job": "152149737207",
+  "sha256_log": "4e8ae5a9b38c9690b65f75ff00089726b1369ae8f3d2c1348bf44da005675c06",
+  "statistics": [
+    {
+      "numTotalTests": 28,
+      "numPassedTests": 28,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    {
+      "numTotalTests": 68,
+      "numPassedTests": 68,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    {
+      "numTotalTests": 5,
+      "numPassedTests": 5,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    }
+  ],
+  "conclusion": "failure: all assertions passed but one unhandled pg socket termination"
+}

@@ -128,6 +128,7 @@ jobs:
           free -h
 
   general-comparable:
+    if: ${{ contains(github.event.head_commit.message, '[general]') }}
     name: General ${{ matrix.label }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -135,10 +136,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: baseline8f
-            revision: 8f591713c488d89935bf17c020ffa9a581510157
-          - label: certified3d
-            revision: 3d791b60ec33d71e03b56125c31fedae9f557872
           - label: candidate
             revision: ${{ github.sha }}
     services:

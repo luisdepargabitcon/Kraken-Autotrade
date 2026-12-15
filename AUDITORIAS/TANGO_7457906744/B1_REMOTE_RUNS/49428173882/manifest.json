@@ -1,0 +1,20 @@
+{
+  "run": "49428173882",
+  "job": null,
+  "sha256_log": "c950314fa2847e1ba4804f187d33ef9c04fdf264bc1a74e180111928cac3dbcc",
+  "statistics": [
+    {
+      "numTotalTests": 28,
+      "numPassedTests": 28,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    {
+      "numTotalTests": 68,
+      "numPassedTests": 68,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    }
+  ],
+  "conclusion": "success"
+}
