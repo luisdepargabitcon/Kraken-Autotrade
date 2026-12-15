@@ -561,7 +561,7 @@ async function startFillWatcherInner(config: WatcherConfig, epoch: number): Prom
 
     try {
       // Get recent fills from exchange
-      const fills = await fetchFillsForOrder(exchangeService, exchange, exchangeOrderId, clientOrderId, pair);
+      const fills = await fetchFillsForOrder(exchangeService, exchange, exchangeOrderId, clientOrderId, pair, orderIntentSide==='buy'||orderIntentSide==='sell'?orderIntentSide:undefined);
       if (epoch !== watcherEpoch || activeWatchers.get(clientOrderId) !== intervalId) return;
       
       // Process new fills
@@ -992,7 +992,8 @@ async function fetchFillsForOrder(
   exchange: string,
   exchangeOrderId?: string,
   clientOrderId?: string,
-  pair?: string
+  pair?: string,
+  watchedSide?: 'buy'|'sell'
 ): Promise<Fill[]> {
   try {
     if (exchange === 'revolutx') {
@@ -1010,6 +1011,29 @@ async function fetchFillsForOrder(
           if (clientOrderId && order.clientOrderId && order.clientOrderId !== clientOrderId) {
             console.warn(JSON.stringify({ event: 'FILL_IDENTITY_REJECTED', clientOrderId, fillOrderId: order.id ?? null, watchedOrderId: exchangeOrderId, reason: `clientOrderId respuesta=${order.clientOrderId} conflictivo`, at: new Date().toISOString() }));
             return [];
+          }
+        }
+        if(order&&((order.symbol&&pair&&String(order.symbol).toUpperCase().replace(/[^A-Z0-9]/g,'')!==pair.toUpperCase().replace(/[^A-Z0-9]/g,''))||(order.side&&watchedSide&&String(order.side).toLowerCase()!==watchedSide)))return [];
+        if(pair&&clientOrderId&&typeof exchangeService.getFills==='function'){
+          const raw=await exchangeService.getFills({symbol:pair,orderId:exchangeOrderId,limit:50,strict:true});
+          const byId=new Map<string,Fill>();
+          for(const f of raw??[]){
+            if(f.order_id!==exchangeOrderId)continue;
+            const fill:Fill={fillId:f.fill_id||'',orderId:f.order_id,pair:f.symbol||'',side:String(f.side??'').toLowerCase() as 'buy'|'sell',
+              price:Number(f.price),amount:Number(f.quantity),cost:Number(f.price)*Number(f.quantity),fee:f.fee==null?undefined:Number(f.fee),
+              executedAt:new Date(f.created_at),clientOrderId:f.client_order_id||f.clientOrderId||undefined};
+            if(!validateFillIdentity(fill,{exchangeOrderId,clientOrderId,pair,side:watchedSide}).ok||!Number.isFinite(fill.price)||fill.price<=0||!Number.isFinite(fill.amount)||fill.amount<=0||!Number.isFinite(fill.executedAt.getTime())||(fill.fee!=null&&(!Number.isFinite(fill.fee)||fill.fee<0)))throw new Error('LEGACY_VENUE_FILL_INVALID');
+            const previous=byId.get(fill.fillId);
+            if(previous&&JSON.stringify([previous.price,previous.amount,previous.fee])!==JSON.stringify([fill.price,fill.amount,fill.fee]))throw new Error('LEGACY_VENUE_FILL_CONFLICT');
+            byId.set(fill.fillId,fill);
+          }
+          const exact=Array.from(byId.values());
+          if(exact.length){
+            const aggregate=await storage.getLegacyOrderFillAggregate(clientOrderId);
+            if(aggregate.fillKind!=='cumulative')return exact;
+            const amount=exact.reduce((n,f)=>n+f.amount,0),cost=exact.reduce((n,f)=>n+f.amount*f.price,0);
+            return [{...exact[0],fillId:`${exchangeOrderId}-fill`,cumulative:true,amount,cost,price:cost/amount,
+              fee:exact.every(f=>f.fee!=null)?exact.reduce((n,f)=>n+f.fee!,0):undefined}];
           }
         }
         if (order && order.filledSize && order.filledSize > 0) {

@@ -379,7 +379,7 @@ export interface IStorage {
     complete?: boolean;
   }>;
   getLegacyOrderFillAggregate(clientOrderId: string): Promise<{
-    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number;
+    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number; fillKind: string | null;
   }>;
 
   // Hybrid Guard (re-entry) watches
@@ -3248,12 +3248,12 @@ export class DatabaseStorage implements IStorage {
    * reinicio (I7): el watcher rehidrata sus acumuladores desde DB, no desde cero.
    */
   async getLegacyOrderFillAggregate(clientOrderId: string): Promise<{
-    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number;
+    totalAmount: number; totalCost: number; totalFee: number | null; fillCount: number; fillKind: string | null;
   }> {
     const rows = await db.execute(sql`
       SELECT COALESCE(SUM(amount_base), 0) AS amt, COALESCE(SUM(cost_quote), 0) AS cost,
              CASE WHEN bool_or(fee_quote IS NULL OR fee_quality <> 'exact') THEN NULL ELSE SUM(fee_quote) END AS fee,
-             COUNT(*) AS cnt
+             COUNT(*) AS cnt, MIN(fill_kind) AS kind
       FROM legacy_fill_ledger WHERE client_order_id = ${clientOrderId}
     `);
     const r = (rows as any).rows?.[0] ?? {};
@@ -3262,6 +3262,7 @@ export class DatabaseStorage implements IStorage {
       totalCost: parseFloat(String(r.cost ?? '0')),
       totalFee: r.fee != null ? parseFloat(String(r.fee)) : null,
       fillCount: parseInt(String(r.cnt ?? '0'), 10),
+      fillKind: r.kind != null ? String(r.kind) : null,
     };
   }
 

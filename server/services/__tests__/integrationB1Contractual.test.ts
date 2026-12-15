@@ -472,6 +472,7 @@ describe('B1 TANGO ciclo contable completo', () => {
     const lot=async()=> (await sqlText(`SELECT * FROM open_positions WHERE client_order_id=$1`,[buy])).rows[0];
     const assigned=async()=>Number((await sqlText(`SELECT SUM(buy_fee_allocated) AS fee FROM lot_matches WHERE lot_id=$1`,[buy])).rows[0].fee);
     const deliverCommission=async(fee:number)=>{
+      fakeVenue.state.orders[buyVenue]={id:buyVenue,clientOrderId:buy,symbol:pair,side:'buy',status:'FILLED',filledSize:1,averagePrice:100,createdAt:purchase.executedAt};
       fakeVenue.state.fills=[{fill_id:`physical_${buy}`,order_id:buyVenue,symbol:pair.replace('/','-'),side:'buy',price:'100',quantity:'1',fee:String(fee),created_at:purchase.executedAt.toISOString()}];
       await startFillWatcher(buyCfg);await new Promise(r=>setTimeout(r,180));
       const remaining=(await import('../FillWatcher')).getActiveWatcherCount();await drainFillWatchers();
