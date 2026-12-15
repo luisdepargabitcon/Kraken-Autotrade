@@ -8560,3 +8560,9 @@ TB15 caracteriza copia/reinicio/expiry/pending/idempotencia/pares. Búsqueda est
 Manifest REPLAY_CAUSAL_MANIFEST_P1.json preparado y económicoNOejecutado/no listo para ejecución hasta inputs/procedencia.4fixtures públicas congeladas porSHA/blob;2SHAprimarios no igualan declaración antigua; no se reemplazaron originales ni se afirmó corrupción. Resolver semántica/cortevelascerradas antes de replay. A0histórico requiere código/configcronológica reales,no valores actuales reconstruidos. Datos privados NOaccedidos/verificados. Sin rentabilidad declarada ni Shadow económico.
 
 NEXT_ACTION:publicar informe final enIssue29 y guardar permalink; luego revisión independienteTANGO. No iniciar paquete estratégico/entrada/salida/replay sin nueva orden. Sin VPS,producción,NAS,staging,ORIÓN,merge,deploy,órdenesreales ni recursos de pago nuevos. Solo workflow estándar público existente; sin caches/artifacts añadidos. No autenticación nueva ni prueba pesada local; worktrees/WIP ajenos preservados. Implementado,validado,commiteado y subido;NOdesplegado. Los estados EN CURSO inferiores son historia superada.
+
+
+## PUBLICACIÓN FINAL CONFIRMADA — P1 PENDIENTE CERTIFICACIÓN TANGO
+Informe completo: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7732535147
+Publicación verificada por API. General49519873601 y focal49521068775 terminados, brutos y protección preservados en167426ed; cierre documental1d834978. Implementado/validado/commiteado/subido, NOdesplegado. Pendiente exclusivamente revisión independiente TANGO de P1, no siguiente implementación.
+NEXT_ACTION VIGENTE:esperar revisión y nueva orden; no repetir validaciones cerradas, no iniciar estrategia/replay económico/persistencia productiva TB. Los NEXT_ACTION inferiores que piden publicar o esperar los jobs son historia superada. Limitaciones TB/replay y deuda histórica general explícitas en el informe, sin declarar IDCA integral terminado.

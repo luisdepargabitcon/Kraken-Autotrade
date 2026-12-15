@@ -1,3 +1,13 @@
+# P1 ENTREGADO — PENDIENTE CERTIFICACIÓN TANGO
+
+
+## PUBLICACIÓN FINAL CONFIRMADA — P1 PENDIENTE CERTIFICACIÓN TANGO
+Informe completo: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7732535147
+Publicación verificada por API. General49519873601 y focal49521068775 terminados, brutos y protección preservados en167426ed; cierre documental1d834978. Implementado/validado/commiteado/subido, NOdesplegado. Pendiente exclusivamente revisión independiente TANGO de P1, no siguiente implementación.
+NEXT_ACTION VIGENTE:esperar revisión y nueva orden; no repetir validaciones cerradas, no iniciar estrategia/replay económico/persistencia productiva TB. Los NEXT_ACTION inferiores que piden publicar o esperar los jobs son historia superada. Limitaciones TB/replay y deuda histórica general explícitas en el informe, sin declarar IDCA integral terminado.
+
+---
+## REGISTRO TÉCNICO E HISTORIAL PRESERVADOS
 # P1 — ENTREGA VALIDADA, PENDIENTE CERTIFICACIÓN TANGO
 
 General49519873601 y focal49521068775 cerrados.109/109ámbitoP1,23/23focalfinal,TS/build0. General histórica42failed/16pending, sin nuevas regresiones/skips/ausentes. Matriz delta existente y manifest causal preparados; recuperación productivaTB y economía no se declaran completadas. Estado técnico completo en CONTINUATION-STATE vigente; historial inferior preservado.
