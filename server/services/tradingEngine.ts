@@ -1563,7 +1563,7 @@ export class TradingEngine {
     this.pendingFillRecoveryUncertain.add(clientOrderId);
     const intent=await storage.getOrderIntentByClientOrderId(clientOrderId);
     if (!intent||intent.side!=='sell'||intent.exchange!==this.getTradingExchangeType()||!intent.exchangeOrderId||
-        (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||!['real','live'].includes((intent.executionMode??'').toLowerCase())||this.dryRunMode) throw new Error('SELL_EXPOSURE_SCOPE');
+        (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||!['real','live'].includes((intent.executionMode??'').toLowerCase())) throw new Error('SELL_EXPOSURE_SCOPE');
     const completion=await storage.finalizeLegacySell(clientOrderId);
     if (!completion.ready) throw new Error('SELL_EXPOSURE_UNCONFIRMED');
     const matches=await storage.getLotMatchesBySellFillTxid(intent.exchangeOrderId);
@@ -6864,7 +6864,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
           hybridGuardWatchId: hg?.watchId,
           hybridGuardReason: hg?.reason,
           status: 'pending',
-          engineOwner:'LEGACY_NORMAL', executionMode:this.dryRunMode ? 'DRY_RUN' : 'REAL', policyVersion:'LEGACY', reason,
+          engineOwner:'LEGACY_NORMAL', executionMode:isDryRunForThisTrade ? 'DRY_RUN' : 'REAL', policyVersion:'LEGACY', reason,
           requestedPrice: price.toString(),
           reservedQuoteUsd: committedQuoteUsd > 0 ? committedQuoteUsd.toString() : undefined,
         } as any);

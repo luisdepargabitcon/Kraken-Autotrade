@@ -87,7 +87,7 @@ vi.mock("../../db", () => ({
 }));
 
 // Mock storage
-vi.mock("../storage", () => ({
+vi.mock("../../storage", () => ({
   storage: {
     getBotConfig: vi.fn(async () => ({
       is_active: true,
@@ -107,6 +107,10 @@ vi.mock("../storage", () => ({
     deleteOpenPositionByLotId: vi.fn(async () => {}),
     updatePositionHighestPriceByLotId: vi.fn(async () => {}),
     createOrderIntent: vi.fn(async () => {}),
+    createLegacySellOrderIntent: vi.fn(async (intent:any) => {
+      if(intent.executionMode!=='REAL'||intent.engineOwner!=='LEGACY_NORMAL')throw new Error('LEGACY_REAL_INTENT_REQUIRED');
+      return {...intent,id:9999};
+    }),
     updateOrderIntentStatus: vi.fn(async () => {}),
     getPendingFillPositions: vi.fn(async () => []),
   },
@@ -322,6 +326,14 @@ describe("R9.1 — Functional: Legacy exit provenance is sole source for SELL", 
   // ═══════════════════════════════════════════════════════════════════════════
 
   describe("REAL_POSITION_STAYS_REAL_AFTER_GLOBAL_MODE_CHANGE", () => {
+    it("R3: durable intent failure blocks REAL order before venue submission",async()=>{
+      const {storage}=await import('../../storage');
+      vi.mocked(storage.createLegacySellOrderIntent).mockRejectedValueOnce(new Error('INJECTED_INTENT_WRITE'));
+      engine.dryRunMode=false;
+      const result=await engine.executeTrade('BTC/USD','sell','0.001',110,'take_profit',undefined,undefined,undefined,
+        {entryPrice:100,lotId:'REAL-PERSISTENCE-FAIL',executionProvenance:'REAL'});
+      expect(result).toBe(false);expect(placeOrderMock).toHaveBeenCalledTimes(0);expect(dbInsertMock).toHaveBeenCalledTimes(0);
+    });
     it("R1: REAL position + global dryRunMode=true → real order path, placeOrder=1", async () => {
       // Set global mode to DRY (simulating user toggled to dry after having real positions)
       engine.dryRunMode = true;

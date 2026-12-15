@@ -49,8 +49,11 @@ describe("GATE ownership — SPOT_CANONICAL dueño exclusivo de nuevas entradas"
 
   it("la persistencia legacy de intents es best-effort y la ruta de entrada está bloqueada por ownership", () => {
     const te = src("server/services/tradingEngine.ts");
-    // 6729-6743: continúa tras fallo de persistencia — comportamiento legacy documentado
-    expect(te).toContain("Continue anyway - order attribution is best-effort");
+    // Identificador histórico conservado; B1 exige persistencia durable antes del venue.
+    const persistence=te.slice(te.indexOf("const createIntent=type==='sell'"),te.indexOf("// ORDER_ATTEMPT: Log before execution"));
+    expect(persistence).toContain("storage.createLegacySellOrderIntent.bind(storage)");
+    expect(persistence).toContain("await createIntent({");
+    expect(persistence).toMatch(/catch \(intentErr: any\) \{[\s\S]*return false;/);
     // La evaluación de entradas salta a gestión de posiciones cuando canonical posee:
     // el camino de NUEVAS ENTRADAS legacy no es alcanzable en runtime.
     const idxOwner = te.indexOf("manageExistingPositionsOnly");

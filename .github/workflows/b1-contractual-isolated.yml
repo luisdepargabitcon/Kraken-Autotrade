@@ -117,6 +117,17 @@ jobs:
           echo "DIAGNOSTIC_EXIT_CODE=$result"
           if test -f b1-diagnostic-active.json; then sha256sum b1-diagnostic-active.json; cat b1-diagnostic-active.json; fi
           exit "$result"
+      - name: Adjacent provenance and durable persistence gates
+        if: always()
+        run: |
+          set -uo pipefail
+          set +e
+          npx vitest run server/services/__tests__/spotR9v1FunctionalProvenance.test.ts server/services/__tests__/integrationGatesP0R6.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-adjacent-gates.json 2>&1 | tee b1-adjacent-gates.log
+          result=${PIPESTATUS[0]}
+          set -e
+          echo "ADJACENT_GATES_EXIT_CODE=$result"
+          if test -f b1-adjacent-gates.json; then sha256sum b1-adjacent-gates.json; cat b1-adjacent-gates.json; fi
+          exit "$result"
       - name: TypeScript check
         if: always()
         run: npm run check
@@ -136,6 +147,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - label: baseline8f
+            revision: 8f591713c488d89935bf17c020ffa9a581510157
+          - label: certified3d
+            revision: 3d791b60ec33d71e03b56125c31fedae9f557872
           - label: candidate
             revision: ${{ github.sha }}
     services:
@@ -160,6 +175,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.revision }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
