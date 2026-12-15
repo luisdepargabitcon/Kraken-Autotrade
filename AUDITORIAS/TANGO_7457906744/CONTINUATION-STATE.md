@@ -1,3 +1,30 @@
+# ESTADO VIGENTE — B1 CERTIFICADO / INVENTARIO IDCA INTEGRAL
+
+
+## 2026-12-15 — B1 CERTIFICADO EN CANDIDATO; inventario y plan IDCA integral
+
+**B1-CIERRE CONTRACTUAL CERTIFICADO EN CANDIDATO, dentro del alcance y escenarios probados — NO APROBADO PARA PRODUCCIÓN.**
+
+Orden TANGO leída íntegramente: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7727605771
+Runtime B1 certificado df67043c9696ea5cff12d36a316ac81b862889d9; HEAD protegido bfc707c1eada42b36de2e6122be62bba1c365705. A–D cerrados. P0/R6 ya certificado por TANGO7568189483, runtime3d791b60 y HEAD43802389, conservado sin reapertura. 099–102 intactas;103 sigue candidata, no aplicada a producción. No se declara certificación global ni autorización operativa.
+
+Inventario y propuesta publicados: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7727982651
+Copia persistente vigente: AUDITORIAS/TANGO_7457906744/CONVERGENCIA.md.
+
+Hallazgos de convergencia anclados a bfc707c1: PR23 draft abierto, integración+147/origen4exclusivos(3docs y2dc33cf4 UI, ya portado con entradasPatch8/8); PR27 draft abierto,+169/1 pero funcionalidad de trazabilidad ya incorporada, cuatro blobs idénticos y tres ampliados; candidata43802389 ancestro+76/0; lote4-exits ancestro+919/0; main+356/43(documentación exclusiva); referencia75028b52+356/44, no44mejoras runtime pendientes. No se cambió estado/base de PR alguno. ORIÓN25/28 solo inventario de metadatos, fuera de alcance funcional.
+
+Entradas V2/confluencia, Trailing Buy VWAP/L1, escaleras ATRP, BE/TP/trailing ATR, híbridos, indicadores y panel ya tienen código: no rehacer. Falta cerrar conexión/evidencia de estado/reinicio/aislamiento, configuración efectiva, optimización económica y campaña integral Shadow. SMART EXIT general no equivale a política integrada en IDCA. ExecutionManager ya define cuatro modalidades, pero el guardado avanzado de EjecucionTab es visual/no mutación backend propia; fees sí persisten. No habilitar modalidades.
+
+Deuda de promoción: general aceptado45failed/26archivos(9sin aserciones)/35pendientes; aquí solo se clasificó, no corrigió ni reejecutó. IDCAhelpers3fallos e instrucciones11skipped; SMART EXIT StateManager8skipped(no8PASS). SPOT24/GRID7/Telegram9/AMA1/FISCO1 son grupos de triage separados: no reabrir B1 ni dar general verde. Replays públicos de señales y ciclos proxy existen y son NO CONCLUYENTES; falta validación causal integral con copia privada autorizada y fuera de muestra, sin afirmar acceso actual ni rentabilidad.
+
+Secuencia propuesta:1convergencia/certificados;2cobertura y verdad de parámetros;3baseline/dataset y replay reutilizable;4entrada inicial/Trailing Buy con salida/capital/safety fijos;5salidas existentes y variantes/SMART EXIT versionadas;6combinación y Shadow aislado;7cierre candidato integral ante TANGO. Orden de esquema futuro:095→096→098→099→100→101→102;103 con precondiciones de intents/trades. No ejecutar migraciones/runner ni rollback destructivo.
+
+**NEXT_ACTION vigente: esperar revisión TANGO de este inventario y orden específica del propietario para el siguiente paquete.** Esta fase documental está terminada; IDCA integral no. Nada de implementación, activación, merge, rebase, VPS/NAS/staging/producción, órdenes/datos/DB reales, ORIÓN o despliegue. Ninguna batería/build/replay/Shadow nueva. Reutilizadas certificaciones y JSON existentes; no otra auditoría certificada. S7 y antiguos NEXT_ACTION se conservan solo como historia, no órdenes vigentes.
+
+---
+
+## HISTORIAL ÍNTEGRO — estados y NEXT_ACTION anteriores superados
+
 # ESTADO VIGENTE — ENTREGA B1-CIERRE CONTRACTUAL FINAL
 
 **B1-CIERRE CONTRACTUAL SUBSANADO — PENDIENTE DE CERTIFICACIÓN TANGO.**

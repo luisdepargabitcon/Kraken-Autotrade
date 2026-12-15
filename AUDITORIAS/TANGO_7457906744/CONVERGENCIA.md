@@ -1,3 +1,111 @@
+# IDCA integral — inventario de convergencia y secuencia propuesta (15/12/2026)
+
+**B1-CIERRE CONTRACTUAL CERTIFICADO EN CANDIDATO, dentro del alcance probado — NO APROBADO PARA PRODUCCIÓN.** Se registra la [orden TANGO7727605771](https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7727605771). A–D cerrados; no se reabren por la deuda general.
+
+Runtime certificado **df67043c9696ea5cff12d36a316ac81b862889d9**; instantánea protegida **bfc707c1eada42b36de2e6122be62bba1c365705**, rama `integration/idca-p0-r6-20261210`. P0/R6,099–102,103 candidata y evidencias preservados. Certificación P0/R6 original: [TANGO7568189483](https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/22#issuecomment-7568189483), runtime3d791b60 y HEAD43802389; conservada, no reabierta. **No se ha modificado código ni ejecutado tests, builds, replay, Shadow o auditorías certificadas en esta fase.** Las cifras siguientes proceden de los JSON y certificaciones existentes, no de nuevas ejecuciones.
+
+## 1. Qué significa cada estado
+
+**Implementado** = código existente; **incorporado** = incluido en la rama candidata, NO mergeado en main; **probado** = evidencia concreta existente; **certificado** = alcance expresamente aceptado por TANGO. Ninguno equivale a desplegado, activo en producción o rentable. No se consultó VPS/DB para determinar configuración efectiva operativa: ese estado permanece NO VERIFICADO.
+
+## 2. Ramas/PR y diferencias reales
+
+Cuentas referidas exclusivamente a la instantánea bfc707c1: `+I/-O` = commits exclusivos de integración/origen. Se distinguió ascendencia de equivalencia de cambios. Los compare grandes de GitHub tienen límite de300archivos y diff contra merge-base: **no se usaron para afirmar igualdad entre tips**; los solapamientos críticos se contrastaron mediante blobs y call sites.
+
+| Origen |Estado comprobado|+I/-O|Conclusión de integración|
+|---|---|---:|---|
+|PR#23, feature/nexa-integral,30426490|abierto,draft; base integration/staging-spot-v4|147/4|Tres commits documentales y2dc33cf4(UI). Su conservación de JSON ladder/trailing ya está portada en `entradasPatch.ts`, usada por EntradasTab y probada8/8. No queda ese desarrollo funcional por importar; sí consolidación documental y decisión de PR convergente.|
+|PR#27, codex/idca-cycle-trace,380d72ad|abierto,draft; base feature/nexa-integral|169/1|El SHA no es ancestro, pero la funcionalidad está incorporada. 098,script/migrate.ts,IdcaCycleTrace.ts y su test son byte-idénticos; Engine/Repository/schema están ampliados. Call sites reales recordCycleObservation y entrySource normal/trailing_buy/plus/recovery presentes. No fusionar ni sustituir archivos P0 por versiones antiguas.|
+|candidate/idca-accounting-p0,43802389|ancestro de integración|76/0|Ya contenido; no volver a portar P0/R6.|
+|feature/idca-entry-optimization-v1,75028b52|referencia experimental|356/44|Incluye historia de main y referencia aislada, no44mejoras de runtime pendientes. Las variantes ya tienen implementación candidata; no copiar reference.ts como parche aprobado.|
+|feature/lote4-cycle-exits,9a2d4057|ancestro de integración|919/0|Trabajo de salidas ya heredado; no rehacerlo por existir una rama separada.|
+|main,47d79db3|divergente|356/43|Los43commits exclusivos cambian documentación, no runtime. Preservar/reconciliar fuentes, no mergear por antigüedad ni ejecutar sus órdenes históricas.|
+
+Exclusivos de#23:12199ffb,6c0e6dec,2dc33cf4,30426490. Trazabilidad#27 ya recogida por la convergencia histórica(059ffe4,148cad5,4b983cb); la prueba PGlite1/1 no certifica por sí sola concurrencia de observaciones.
+
+**ORIÓN:**#25 y#28 siguen abiertos/draft;#28 depende del contrato backend/098 de#27. Se registraron solo metadatos, sin tocar ni revisar funcionalmente ORIÓN. Su estado abierto no demuestra que falte backend de trazabilidad. Los PR#21,#16,#13,#10,#8,#7 son documentación/diseño/investigación histórica, no una cola automática de integración IDCA. #22 sustituye el cliente móvil NEXA por ORIÓN: **no reactivar desarrollo APK NEXA**.
+
+## 3. Matriz funcional: existente frente a pendiente real
+
+Rutas abreviadas bajo `server/services/institutionalDca/`, salvo indicación. Tests citados = evidencia del general49444311110.
+
+| Área |Código y conexión observados|Prueba/estado|Pendiente real, sin duplicar|
+|---|---|---|---|
+|Contabilidad P0/R6 y B1|writers canónicos, reconciliación, reservas, ledger103, FIFO/fees y recuperación|P0 previo preservado; B1 certificado;125/125focales y99/99P0 aceptados|Nada adicional A–D sin defecto material reproducido; certificación no global.|
+|Entradas V2|IdcaEntryPolicy, SmartLayer, ConfluenceEngine; Engine consulta la política en rutas inicial/trailing/safety/PLUS/recovery|EntryPolicy19/19, ReboundVariants33/33, ConfluenceEnforcement23/23|Cerrar optimización económica inicial/Trailing Buy de#19, no volver a implementar geometría/EMA/volumen/confluencia.|
+|Trailing Buy VWAP y L1|TrailingBuyManager.arm/armLevel/update/confirmPendingTrigger/releasePendingTrigger; resolver canónico en Engine|Canonical12/12 y ReferenceRefresh15/15|Acreditar cierre integral de estado/reinicio/aislamiento por modo/ruta/instancia. serializeState/restoreState YA existen; no encontré llamada restoreState en Engine inspeccionado. Persistencia anti-spam Telegram NO prueba restauración de la señal del gestor.|
+|Escaleras dinámicas|LadderAtrpService, DistanceResolver, AtrpEffectivePlan; Engine calcula ladder para entradas/safety y normaliza pesos bajo variante candidata|Ladder29/29;EffectivePlan4/4|Trazar configuración efectiva y cerrar replay de escalones/reservas. No cambiar pesos, distancias ni fraccionamiento económico autorizado.|
+|Salidas IDCA|IdcaExitManager.evaluateExitSignals→executeExit; instrucciones durables/ExitExecutor y fallback protector; TP,BE,trailing,time-stop/parciales ya existen|UnifiedSellPaths32/32;ResidualExitCaller9/9|Optimizar/comparar variantes sobre este arbitraje, no un segundo motor; resolver cobertura pendiente indicada abajo.|
+|Trailing Sell/ATR y TP dinámico|SmartLayer.computeDynamicTrailing YA ajusta base por ATR con límites; Engine lo invoca en varias rutas. DynamicTakeProfit también existe|SmartLayer27/27; técnica presente, no rentabilidad certificada|Comparar comportamiento y variantes de suelo/soporte/tendencia; no anunciar trailing ATR como función inexistente.|
+|SMART EXIT|SmartExitEngine+StateManager llamados por TradingEngine general. IDCA usa su propio ExitManager, no se observó conexión directa equivalente|8tests de StateManager explícitamente skip en CI: NO son8PASS|Decidir y validar una política IDCA versionada/advisory sobre su puerto existente. No trasladar ejecución de otro motor ni afirmar integración IDCA por similitud.|
+|PLUS/Recovery/Hybrid|Rutas y servicios existentes; UI Hybrid/Grid presente|Hybrid44/44;EventMapper21/21|Mantener guards y separación. No optimizarlos económicamente junto a entrada inicial sin orden específica.|
+|Indicadores/confluencia|SmartLayer, indicators/core.ts, MDS/health/dataGate; EMA50 independiente, volumen causal, referencias/VWAP y resolvers ya presentes|VolumeAndEma13/13;dataGate2/2+CallSite8/8|Validación de impacto, cobertura/frescura y parámetros; no otra librería paralela ni nuevos pesos por defecto.|
+
+**v2_candidate no está aprobada para REAL:** IdcaEntryPolicy fuerza legacy fuera de simulation/shadow/replay y requiere versión explícita. IdcaMode persistido solo define disabled/simulation/live: soporte de shadow/replay en el resolver/harness **no equivale a campaña Shadow IDCA integral completada**.
+
+
+## 4. Panel IDCA: persistido no significa efectivo; visual no significa programado
+
+Ya existen InstitutionalDca.tsx, componentes idca, hooks y rutas institutionalDca.routes.ts: config,config/effective,asset-configs/:pair,exchange-fee-presets. No hace falta otro panel ni otro endpoint genérico.
+
+- **Global/riesgo:** enabled,mode,allocatedCapitalUsd,maxModuleExposurePct,maxAssetExposurePct,maxModuleDrawdownPct. Pendiente: mapa visible→PATCH→campo→consumidor→config/effective, sin cambiar capital ni modo.
+- **Entrada:** entryMode,minDipPct,reboundMinPct,VWAP y sliders entryUiJson(patience,rebound,quality,size,smartAdjustmentEnabled). Ya hay UI y backend; falta cerrar semántica efectiva por ruta, no construirlos de nuevo.
+- **Escalera/Trailing Buy:** ladderAtrpConfigJson y trailingBuyLevel1ConfigJson; intensidad/perfil/cobertura/niveles/pesos manuales, modo/valor de trailing, espera/cancelación. PATCH conserva claves no editadas. Distinguir preview de plan efectivo legacy/candidato y estado de seguimiento de señal.
+- **Salidas:** SalidasTab guarda breakevenEnabled,takeProfitPct,dynamicTakeProfit; margen/activación trailing y protección están distribuidos en configuración principal; volatilityTrailingEnabled existe. Pendiente: coherencia con arbitraje efectivo, no asumir ausencia por ubicación del control.
+- **Fees:** handleSaveFees escribe executionFeesJson vía backend. Preset/estimación no son fee real ni permiso de venue: Kraken sigue solo lectura.
+- **Ejecución avanzada:** IdcaExecutionManager define simple/child_orders/twap/adaptive; createExecutionConfig devuelve simple por defecto. EjecucionTab.handleSave dice visual y hace log/callback, sin mutación backend propia como fees. Conexión completa panel→persistencia→selección efectiva NO acreditada. Decidir alcance tras autorización, sin activar modalidades ni duplicar manager.
+- **Avanzado/operación:** cooldown por par persistido, ciclos/historial/híbridos/logs/alertas/diagnóstico ya existentes. Cerrar trazabilidad de valores efectivos y estados degradados.
+
+Evidencia existente:EffectiveConfig15/15,endpoint10/10,SliderConfig32/32,entradasPatch8/8. **No equivale a todos los parámetros probados end-to-end.** parameter-semantic-inventory.md es estático histórico(91campos/18sin consumidor demostrado entonces), no censo actual certificado ni91controles activos.
+
+## 5. Estrategias y validación económica
+
+Fuentes: [#19](https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/19), [#22](https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/22), PR#23, IDCA_ENTRADAS_MATRIZ_RUTAS.md, REPLAY_SENALES.md, REPLAY_CICLOS.md y propuestas históricas de salidas/A–B en main.
+
+- **Entradas nuevas respecto de legacy, YA programadas como candidatas:** geometría OHLC, desaceleración con caída real, confirmación combinada, calidad EMA/volumen, confluencia y trailing canónico. WATCH no compra; ARM_TRAILING no ejecuta. Superioridad económica NO demostrada. #19 limita el estudio económico a entrada inicial/Trailing Buy; safety/PLUS/recovery requieren consistencia/guards, no nuevos pesos por defecto.
+- **Salidas a estudiar, no aprobadas:** variantes BE condicionado por soporte/tendencia, trailing ATR/conservación del suelo y eventual SMART EXIT IDCA. BE/ATR/trailing/TP básicos YA existen. A/B histórico es referencia SPOT, no parámetros IDCA trasladables automáticamente. No reconstruir cifras privadas del chat ni aprobar por simulación.
+- **Backtesting existente:** scripts/idca_signal_replay.ts mide señales; scripts/idca_cycle_replay.ts simula ciclos simplificados, NO el engine productivo completo(confluencia,híbridos,ATRP,BE,fees/ejecución reales). Informes explícitamente NO CONCLUYENTES. Reutilizar estos harnesses y metodología, no declarar que falta todo backtester ni que ya existe replay integral terminado.
+- **Pendiente económico:** dataset privado autorizado con manifest/config histórica/fills verificados. Acceso actual no comprobado ni solicitado en esta fase. A0 histórico y A0 actual separados, cartera/reservas/fills/fees/slippage/ciclos abiertos/mark-to-market; primero ablation de entrada con salidas y capital fijos, luego salidas con entradas fijas, después combinación; BTC/ETH y fuera de muestra. No inventar baseline, rentabilidad o umbrales de aprobación.
+- **Shadow:** simulation/observe y soporte experimental en harnesses existen; no se acredita campaña Shadow integral certificada. Reusar ejecución simulada sin adaptador real ni wallet/estado compartido. Shadow del resolver no autoriza un nuevo modo operativo.
+
+
+## 6. Deuda histórica: impacto previo a promoción, no reapertura de B1
+
+Datos aceptados:45aserciones fallidas/26archivos fallidos(9sin aserciones)/35pendientes, compartidos con ambas referencias. Clasificación para planificación, no nuevo diagnóstico causal:
+
+| Grupo |Estado observado|Tratamiento propuesto|
+|---|---|---|
+|IDCA|3fallos idcaMarketContextHelpers; idcaExitInstructions archivo fallido con11skipped, NO11PASS|Cerrar cobertura/contrato antes de dar por validado el cierre integral de UI/salidas.|
+|SMART EXIT|8skipped explícitos de StateManager aunque el archivo figure passed|No acreditar pruebas por estado de archivo; cobertura aislada si se propone esta política para IDCA.|
+|SPOT24 y GRID7 fallos|dominios distintos con posibles fronteras compartidas de ejecución/riesgo/histórico|Triage antes de promoción común; ni portado automático de estrategias ni exoneración por antigüedad.|
+|Telegram9,AMA migration1,FISCO sync1|presentación/compatibilidad/migración/fiscal|Trabajo separado por impacto antes de promover; no modificar aquí esos dominios.|
+|Carga/setup/cobertura|9archivos sin aserciones y35pendientes|No ocultar ni convertir enPASS; los19skipped anteriores no agotan los35.|
+
+No se declaran seguros los fallos por ser históricos; tampoco justifican extender B1 indefinidamente. Su resolución futura requiere alcance propio según impacto.
+
+## 7. Secuencia definitiva propuesta — siguiente ejecución requiere nueva orden
+
+1. **Congelar certificados y aprobar convergencia:** integración como base candidata; confirmar #23/#27 ya incorporados y reconciliar las43docs exclusivas de main. Definir PR/base de consolidación sin reemplazar archivos por versiones antiguas. #25/#28 fuera. No fusionar, retargetear o cerrar PR ahora.
+2. **Cerrar habilitación técnica y verdad del panel:** delta autorizado de cobertura/deuda IDCA y trazabilidad de parámetros. Separar fees efectivos de controles visuales. Preservar escritores y migraciones certificados; cualquier deuda de otro dominio va a trabajo separado, no a B1.
+3. **Preparar replay causal reutilizando harnesses:** acordar acceso privado/manifest cuando proceda y reproducir baseline. Si faltan datos, continuar validación técnica independiente y mantener economía NO CONCLUYENTE. No otro simulador paralelo del engine.
+4. **Finalizar entradas#19:** variantes V2 existentes, estado Trailing Buy/reinicio/aislamiento y config efectiva; ablation inicial/trailing manteniendo salidas/capital/fees/safety constantes. Sin nuevos detectores bajistas ni fraccionamiento/pesos sin permiso.
+5. **Finalizar salidas/SMART EXIT:** caracterizar BE/TP/trailing/ATR/protecciones existentes y cerrar pruebas de instrucciones; luego variantes autorizadas con entradas fijas. SMART EXIT, si procede, como política versionada sobre el arbitraje/puerto IDCA, nunca ejecución financiera de otro motor ni segundo trailing redundante.
+6. **Combinación y Shadow aislado:** solo variantes justificadas, ciclos completos y comparación fuera de muestra; PnL neto/drawdown/utilización/MAE-MFE. Sin órdenes ni dependencia del VPS. Reusar certificados inmutables y pruebas por impacto; no otra auditoría B1 por rutina.
+7. **Cierre candidato integral ante TANGO:** evidencia técnica/económica, deuda clasificada, compatibilidad y rollback/forward recovery no destructivos. Solo entonces pedir eventual autorización operativa separada. Este plan NO autoriza merge, migraciones, REAL o despliegue.
+
+Dependencia de esquema para un futuro paquete autorizado:095auth→096idempotencia→098trazabilidad→099ajustes→100procedencia→101supersesión→102precisión;103ledgerLegacy tras comprobar esquema base de intents/trades. Cadena ya ensayada hasta102 y103probada en B1: no ejecución nueva ni suponer registro automático por numeración. Preservar SQL/huellas/evidencia; nunca DROP del ledger como rollback o corrección retrospectiva de datos reales.
+
+**NEXT_ACTION: revisión TANGO del inventario y autorización específica del siguiente paquete.** No ejecutar S7 histórico(rebase/merge/staging) ni antiguas órdenes de despliegue. #19/#22/#29 siguen abiertos; ningún PR se cerró o fusionó.
+
+**Inventario concluido; ejecución funcional pendiente de autorización. IDCA integral NO está declarado terminado.**
+
+
+Fuente: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7727982651
+
+---
+
+## HISTORIAL DE CONVERGENCIA — preservado, no ejecutar planes superados
+
 # Convergencia diferencial de candidatos — TANGO 7457906744
 
 ## Referencias congeladas al inicio (2026-12-06, API pública GitHub y objetos Git locales)
