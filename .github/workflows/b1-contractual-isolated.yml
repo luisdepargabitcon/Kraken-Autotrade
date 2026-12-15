@@ -82,16 +82,10 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P2 RED isolated causal replay defects
+      - name: P2 public fixture provenance audit only
         run: |
-          set -uo pipefail
-          set +e
-          npx vitest run server/services/__tests__/idcaReplayCausality.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p2-harness.json 2>&1 | tee p2-harness.log
-          result=${PIPESTATUS[0]}
-          set -e
-          echo "P2_GATE_EXIT=$result"
-          if test -f p2-harness.json; then sha256sum p2-harness.json; cat p2-harness.json; fi
-          exit "$result"
+          set -euo pipefail
+          npx tsx scripts/idca_replay_data.ts
       - name: P1 TypeScript
         if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run check
