@@ -4,6 +4,7 @@
  * Completely isolated from the main bot routes.
  */
 import type { Express } from "express";
+import { InvalidIdcaConfigPatch, parseIdcaConfigPatch, preserveIdcaJsonPatch } from "./idcaConfigPatch";
 import * as repo from "../services/institutionalDca/IdcaRepository";
 import * as engine from "../services/institutionalDca/IdcaEngine";
 import * as telegram from "../services/institutionalDca/IdcaTelegramNotifier";
@@ -124,17 +125,20 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
 
   app.patch(`${PREFIX}/config`, async (req, res) => {
     try {
+      const parsed = parseIdcaConfigPatch(req.body, "global");
+      const current = await repo.getIdcaConfig();
+      const patch = preserveIdcaJsonPatch(current, parsed, "global");
       // Handle mode transition separately - preserve mode for saving
-      const newMode = req.body.mode;
-      if (newMode && newMode !== (await repo.getIdcaConfig()).mode) {
-        await engine.handleModeTransition(newMode);
+      const newMode = patch.mode;
+      if (newMode && newMode !== current.mode) {
+        await engine.handleModeTransition(newMode as string);
         // Mode is NOT deleted - it will be saved by updateIdcaConfig below
       }
       
-      const updated = await repo.updateIdcaConfig(req.body);
+      const updated = await repo.updateIdcaConfig(patch);
       res.json(updated);
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      res.status(e instanceof InvalidIdcaConfigPatch ? 400 : 500).json({ error: e.message });
     }
   });
 
@@ -227,10 +231,12 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       if (!INSTITUTIONAL_DCA_ALLOWED_PAIRS.includes(pair as any)) {
         return res.status(400).json({ error: `Pair ${pair} not allowed. Allowed: ${INSTITUTIONAL_DCA_ALLOWED_PAIRS.join(", ")}` });
       }
-      const updated = await repo.upsertAssetConfig(pair, req.body);
+      const parsed = parseIdcaConfigPatch(req.body, "asset");
+      const patch = preserveIdcaJsonPatch(await repo.getAssetConfig(pair), parsed, "asset");
+      const updated = await repo.upsertAssetConfig(pair, patch);
       res.json(updated);
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      res.status(e instanceof InvalidIdcaConfigPatch ? 400 : 500).json({ error: e.message });
     }
   });
 
