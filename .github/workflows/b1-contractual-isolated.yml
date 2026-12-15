@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P2 final offline financial/source gates including protective gap priority
+      - name: P2 economic gate after source invariants and TypeScript
         run: |
           set -uo pipefail
           set +e
@@ -106,6 +106,10 @@ jobs:
       - name: P1 production build without deployment
         if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run build
+      - name: P2 execute frozen public reference replay only
+        run: |
+          set -euo pipefail
+          npx tsx scripts/idca_cycle_replay.ts --p2-frozen
       - name: Record resource state
         if: always()
         run: |

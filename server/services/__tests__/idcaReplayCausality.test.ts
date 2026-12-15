@@ -22,6 +22,6 @@ describe("P2 existing cycle replay causal defects", () => {
   it("does not label a loss below fee-inclusive cost as an armed profit target", () => {
     const data = [candle(0, 100, 100, 100, 100), candle(1, 90, 92, 89, 90), candle(2, 90, 96, 90, 95), candle(3, 95, 96, 94, 95)];
     const result = replayCycles(data, { ...base, feePct: 10 });
-    expect(result.cycles.filter(c => c.exitTime !== null)).toHaveLength(0);
+    expect(result.cycles.filter((c: { exitTime: number | null }) => c.exitTime !== null)).toHaveLength(0);
   });
 });

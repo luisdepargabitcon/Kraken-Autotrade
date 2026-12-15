@@ -363,6 +363,11 @@ function main() {
   const protocolBytes = fs.readFileSync(protocolPath);
   const protocol = JSON.parse(protocolBytes.toString("utf8"));
   const inputs = auditP1Inputs();
+  for (const input of inputs) {
+    const frozen = protocol.inputs.find((i: any) => i.path === input.metadata.path);
+    if (frozen?.sha256 !== input.metadata.byteSha256) throw new Error("frozen_public_input_changed");
+  }
+  if (JSON.stringify(protocol.arms) !== JSON.stringify(P2_ARMS)) throw new Error("frozen_arm_catalog_changed");
   const results: any[] = [], datasets: any[] = [];
   offlineReplay(() => {
     for (const source of ["bitstamp", "kraken"]) {
@@ -396,7 +401,7 @@ function main() {
       }
     }
   });
-  const report = { kind: "P2_PUBLIC_REFERENCE_FULL_PAPER_CYCLE_PROXY_NOT_REAL_PROFITABILITY", protocolSha256: digest(protocolBytes), A0_REAL: "BLOQUEADO_DATOS", initialPositions: "flat synthetic; no operational snapshot", clocks: "deterministic event ordinal, bar-bound timestamps", seed: 12345, optimization: "NONE", datasets, results, limits: protocol.coverageLimits };
+  const report = { kind: "P2_PUBLIC_REFERENCE_FULL_PAPER_CYCLE_PROXY_NOT_REAL_PROFITABILITY", protocolSha256: digest(protocolBytes), A0_REAL: "BLOQUEADO_DATOS", initialPositions: "flat synthetic; no operational snapshot", clocks: "deterministic event ordinal, bar-bound timestamps", seed: 12345, randomness: "NONE", optimization: "NONE", datasets, results, limits: protocol.coverageLimits };
   const text = JSON.stringify(report);
   const zipped = gzipSync(text, { level: 9 });
   const encoded = zipped.toString("base64");
