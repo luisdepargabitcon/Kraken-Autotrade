@@ -11,7 +11,7 @@
  *  6. derived coincides with getEffectiveEntryConfig()
  *  7. derived has all required fields
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import {
   getEffectiveEntryConfig,
   ENTRY_SLIDER_DEFAULTS,
@@ -103,5 +103,70 @@ describe("GET /config/effective — endpoint logic", () => {
     const withDefaults = deriveEntryConfigFromSliders(ENTRY_SLIDER_DEFAULTS, "BTC/USD");
     expect(withNull.effectiveMinDipPct).toBe(withDefaults.effectiveMinDipPct);
     expect(withEmpty.effectiveMinDipPct).toBe(withDefaults.effectiveMinDipPct);
+  });
+});
+
+describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
+  let isolated: Awaited<ReturnType<typeof import("./p1IsolatedPostgres")["startP1Database"]>>;
+  let server: import("http").Server;
+  let base: string;
+  async function request(path: string, patch?: unknown) {
+    const r = await fetch(base + path, patch === undefined ? {} : { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    return { status: r.status, body: await r.json() };
+  }
+  beforeAll(async () => {
+    vi.resetModules();
+    vi.doMock("../institutionalDca/IdcaEngine", () => ({ handleModeTransition: () => { throw new Error("P1_NO_MODE_TRANSITION"); } }));
+    const { startP1Database } = await import("./p1IsolatedPostgres");
+    isolated = await startP1Database();
+    const { readFileSync } = await import("fs");
+    const { getTableColumns, getTableName } = await import("drizzle-orm");
+    const schema = await import("../../../shared/schema");
+    const migration = readFileSync("db/migrations/019_institutional_dca.sql", "utf8");
+    for (const table of [schema.institutionalDcaConfig, schema.institutionalDcaAssetConfigs]) {
+      const name = getTableName(table);
+      const lines = migration.split("
+");
+      const start = lines.findIndex(l => l.startsWith(`CREATE TABLE IF NOT EXISTS ${name} `));
+      if (start < 0) throw new Error(`P1_MISSING_AUTHENTIC_TABLE:${name}`);
+      const end = lines.findIndex((l, i) => i > start && l.trim() === ");");
+      await isolated.raw.query(lines.slice(start, end + 1).join("
+"));
+      for (const c of Object.values(getTableColumns(table)) as any[]) await isolated.raw.query(`ALTER TABLE ${name} ADD COLUMN IF NOT EXISTS "${c.name}" ${c.getSQLType()}`);
+    }
+    const express = (await import("express")).default;
+    const app = express();
+    app.use(express.json());
+    const { registerInstitutionalDcaRoutes } = await import("../../routes/institutionalDca.routes");
+    registerInstitutionalDcaRoutes(app);
+    server = app.listen(0, "127.0.0.1");
+    await new Promise<void>(resolve => server.on("listening", resolve));
+    base = `http://127.0.0.1:${(server.address() as import("net").AddressInfo).port}/api/institutional-dca`;
+  }, 240_000);
+  afterAll(async () => {
+    if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await isolated?.close();
+    vi.doUnmock("../institutionalDca/IdcaEngine");
+  }, 120_000);
+  it("PATCH global persiste JSON y GET efectivo usa el resolvedor real por par", async () => {
+    const entryUiJson = { entryPatienceLevel: 100, future: { keep: true } };
+    expect((await request("/config", { entryUiJson })).status).toBe(200);
+    const persisted = (await request("/config")).body;
+    expect(persisted.entryUiJson).toEqual(entryUiJson);
+    const effective = (await request("/config/effective")).body;
+    for (const pair of ["BTC/USD", "ETH/USD"]) expect(effective.pairs.find((p: any) => p.pair === pair).derived).toEqual(getEffectiveEntryConfig(persisted, pair));
+  });
+  it("PATCH parcial no borra claves desconocidas ni slider no editado", async () => {
+    await request("/config", { entryUiJson: { entryPatienceLevel: 100, future: { keep: true } } });
+    expect((await request("/config", { entryUiJson: { reboundConfirmationLevel: 70 } })).status).toBe(200);
+    const json = (await request("/config")).body.entryUiJson;
+    expect(json.entryPatienceLevel).toBe(100);
+    expect(json.future).toEqual({ keep: true });
+    expect(json.reboundConfirmationLevel).toBe(70);
+  });
+  it("rechaza un bloque JSON de sliders con forma inválida", async () => {
+    const before = (await request("/config")).body.entryUiJson;
+    expect((await request("/config", { entryUiJson: [] })).status).toBe(400);
+    expect((await request("/config")).body.entryUiJson).toEqual(before);
   });
 });
