@@ -1563,7 +1563,7 @@ export class TradingEngine {
     this.pendingFillRecoveryUncertain.add(clientOrderId);
     const intent=await storage.getOrderIntentByClientOrderId(clientOrderId);
     if (!intent||intent.side!=='sell'||intent.exchange!==this.getTradingExchangeType()||!intent.exchangeOrderId||
-        (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||this.dryRunMode) throw new Error('SELL_EXPOSURE_SCOPE');
+        (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||!['real','live'].includes((intent.executionMode??'').toLowerCase())||this.dryRunMode) throw new Error('SELL_EXPOSURE_SCOPE');
     const completion=await storage.finalizeLegacySell(clientOrderId);
     if (!completion.ready) throw new Error('SELL_EXPOSURE_UNCONFIRMED');
     const matches=await storage.getLotMatchesBySellFillTxid(intent.exchangeOrderId);
@@ -7074,6 +7074,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
                 log(`[FILL_RECEIVED] ${pair}: ${fill.side} ${fill.amount} @ $${fill.price}`, 'trading');
               },
               onTimeout: (coid) => {
+                this.pendingFillRecoveryUncertain.delete(coid);
                 log(`[FILL_WATCHER_TIMEOUT] ${pair}: No fills after 2 minutes (clientOrderId=${coid})`, 'trading');
               },
               onSellCompleted: async (summary) => {

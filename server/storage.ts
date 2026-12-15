@@ -2672,15 +2672,15 @@ export class DatabaseStorage implements IStorage {
   async createLegacySellOrderIntent(intent: InsertOrderIntent): Promise<OrderIntent> {
     if (intent.side!=='sell'||(intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||
         !['real','live'].includes((intent.executionMode??'').toLowerCase())||
-        /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(intent.policyVersion??'')) throw new Error('LEGACY_SELL_SUBMISSION_SCOPE');
+        /^(IDCA|SPOT_CANONICAL|GRID)(?:_|:|$)/i.test(intent.policyVersion??'')||/^IDCA_META:/i.test(intent.reason??'')) throw new Error('LEGACY_SELL_SUBMISSION_SCOPE');
     return db.transaction(async tx=>{
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${intent.exchange}:${intent.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`},0))`);
       const pending=await tx.select().from(orderIntentsTable).where(and(
         eq(orderIntentsTable.exchange,intent.exchange),eq(orderIntentsTable.side,'sell'),
         sql`regexp_replace(upper(${orderIntentsTable.pair}),'[^A-Z0-9]','','g')=${intent.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`,
         sql`(${orderIntentsTable.engineOwner} IS NULL OR ${orderIntentsTable.engineOwner}='LEGACY_NORMAL')`,
-        sql`COALESCE(${orderIntentsTable.policyVersion},'') !~* '^(IDCA|SPOT_CANONICAL|GRID)(_|:|$)'`,
-        sql`CASE WHEN lower(${orderIntentsTable.executionMode}) IN ('live','real') THEN 'REAL' ELSE upper(${orderIntentsTable.executionMode}) END='REAL'`,
+        sql`COALESCE(${orderIntentsTable.policyVersion},'') !~* '^(IDCA|SPOT_CANONICAL|GRID)(_|:|$)' AND COALESCE(${orderIntentsTable.reason},'') !~* '^IDCA_META:'`,
+        sql`(${orderIntentsTable.executionMode} IS NULL OR upper(${orderIntentsTable.executionMode}) NOT IN ('DRY_RUN','PAPER','SIMULATION','SHADOW'))`,
         sql`(${orderIntentsTable.status} IN ('pending','accepted','partial','uncertain') OR EXISTS (
           SELECT 1 FROM legacy_fill_ledger l WHERE l.client_order_id=${orderIntentsTable.clientOrderId}
             AND (l.finalization_state<>'ready' OR l.callback_delivered_at IS NULL)))`,
