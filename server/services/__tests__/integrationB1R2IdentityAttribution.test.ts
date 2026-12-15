@@ -13,7 +13,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it, afterAll, beforeAll, vi } from "vitest";
 import EmbeddedPostgres from "embedded-postgres";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 const fakeVenue = vi.hoisted(() => {
@@ -98,11 +98,27 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
-  await (await import("../FillWatcher")).drainFillWatchers();
-  try { stopAllFillWatchers?.(); } catch { /* noop */ }
-  try { await pool.end(); } catch { /* noop */ }
-  try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
-  try { await epg.stop(); } catch { /* noop */ }
+  const failures:unknown[]=[];
+  try {await(await import('../FillWatcher')).drainFillWatchers();}catch(e){failures.push(e); /* collect */}
+  try {await pool.end();}catch(e){failures.push(e); /* collect */}
+  try {await(await import('../../db')).pool.end();}catch(e){failures.push(e); /* collect */}
+  try {
+    const target=new URL(process.env.DATABASE_URL!);
+    if(target.hostname!=='127.0.0.1'||Number(target.port)!==PORT)throw new Error('DISPOSABLE_TEARDOWN_TARGET_CHANGED');
+    const observer=new Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});
+    await observer.connect();
+    try {
+      const until=Date.now()+5000;let remaining=-1;
+      do {
+        remaining=Number((await observer.query(`SELECT COUNT(*) AS n FROM pg_stat_activity WHERE datname=current_database() AND usename=current_user AND pid<>pg_backend_pid() AND backend_type='client backend'`)).rows[0].n);
+        if(remaining===0)break;
+        await new Promise(r=>setTimeout(r,10));
+      }while(Date.now()<until);
+      console.log('B1_DB_QUIESCENT',{port:PORT,remaining});expect(remaining).toBe(0);
+    }finally{await observer.end();}
+  }catch(e){failures.push(e);}
+  try {await epg.stop();}catch(e){failures.push(e); /* collect */}
+  if(failures.length)throw new AggregateError(failures,'B1 teardown failed');
 }, 120_000);
 
 let seq = 0;
