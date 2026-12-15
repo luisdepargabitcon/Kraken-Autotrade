@@ -169,7 +169,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs text-slate-400">Exchange de ejecución</Label>
+              <Label className="text-xs text-slate-400">Preset de tarifa (no cambia el venue)</Label>
               <Select value={feeExchange} onValueChange={(v) => { setFeeExchange(v); handleApplyPreset(v); }}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue />
@@ -182,7 +182,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-slate-400">Modo fee por defecto</Label>
+              <Label className="text-xs text-slate-400">Modo de esta previsualización</Label>
               <Select value={feeModeDefault} onValueChange={setFeeModeDefault}>
                 <SelectTrigger className="h-8 text-sm">
                   <SelectValue />
@@ -222,8 +222,8 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-sm font-medium">Usar fees reales cuando existan en operación</div>
-                <div className="text-xs text-slate-400">Ciclos importados usan su fee real registrado</div>
+                <div className="text-sm font-medium">Preferencia de fees reales (metadata persistida)</div>
+                <div className="text-xs text-slate-400">Solo visual / no activo en el escritor: esta preferencia no sustituye las comisiones reales del venue/ledger.</div>
               </div>
               <Switch checked={feeUseReal} onCheckedChange={setFeeUseReal} />
             </div>
@@ -248,7 +248,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
               <div className="text-sm font-mono text-cyan-300">{breakEvenNeeded.toFixed(3)}%</div>
             </div>
           </div>
-          <p className="text-[10px] text-slate-500">Ajusta estos valores si tu plan/tarifa Revolut X cambia. Revolut X: maker 0%, taker 0.09%.</p>
+          <p className="text-[10px] text-slate-500">Ejemplo visual sobre 600 USD fijos; no cambia el capital asignado. La estimación canónica del motor prioriza takerFeePct; seleccionar maker aquí no cambia el tipo de orden ni las comisiones ejecutadas. Ajusta estos valores si tu plan/tarifa Revolut X cambia. Revolut X: maker 0%, taker 0.09%.</p>
 
           <Button onClick={handleSaveFees} disabled={feesSaving || !feesValid || !storedFees} size="sm" className="w-full gap-2">
             <Save className="h-3.5 w-3.5" />

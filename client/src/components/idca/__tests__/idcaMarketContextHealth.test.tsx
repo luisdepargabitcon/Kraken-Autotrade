@@ -98,6 +98,8 @@ it("P1 ejecución separa fees guardables de modalidades visuales sin activarlas"
   expect(html).toContain("Solo visual / no activo");
   expect(html).toContain("Simple sigue efectivo");
   expect(html).toContain("Guardar costes Revolut X");
+  expect(html).toContain("Preset de tarifa (no cambia el venue)");
+  expect(html).toContain("metadata persistida");
   expect(html).toContain('value="0.09"');
   expect(html).not.toContain("considera usar");
   expect(onConfigUpdate).not.toHaveBeenCalled();

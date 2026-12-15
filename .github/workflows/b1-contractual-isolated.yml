@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P1 actual hook with isolated synthetic browser session
+      - name: P1 final focused consumer and presentation-only fee truth
         run: |
           set -uo pipefail
           set +e
