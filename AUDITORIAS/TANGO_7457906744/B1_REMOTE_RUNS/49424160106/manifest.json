@@ -1,0 +1,7 @@
+{
+  "workflow_sha": "a3f8c7d1d0038bf8d45e4caba4252c42f8fe938f",
+  "runtime_sha": "7da2eca285f3198681900472f2c76d321dc499f7",
+  "log_sha256": "b3def81243aa1944c16dd6591e4431a4ff4f38c556343938a290b265bf27e7c9",
+  "expected_diagnostic": "1 failed assertion test / 26 filtered, runtime protected except test overlay",
+  "scope": "TANGO exact numeric cycle only"
+}
