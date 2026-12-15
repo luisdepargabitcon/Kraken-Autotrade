@@ -1,0 +1,224 @@
+{
+  "run": 49429242028,
+  "candidate_sha": "a547b89c4046c810ebe276a8018b99bf6b80d9c7",
+  "condition": "PRELIMINARY: shallow general checkouts; history-dependent migration tests incomplete. Not final certification.",
+  "roles": {
+    "baseline8f": {
+      "job": 152149736860,
+      "sha256_log": "279b25976177fcef03a9021204285f6d9a7ba899bc3bafe7334c6a5ac5e9145a",
+      "sha256_json": "0bdab9ebc06ba9ca7931343ec82a8b48b70a2d3a0cf4c02008e5a038ef81bce9",
+      "statistics": {
+        "numTotalTests": 7756,
+        "numPassedTests": 7671,
+        "numFailedTests": 50,
+        "numPendingTests": 35,
+        "numTodoTests": 0
+      },
+      "unhandled": [
+        "1"
+      ],
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "certified3d": {
+      "job": 152149737084,
+      "sha256_log": "15dedf890c98425daf8d1f464caf269285d093fbfdfa014a039204e0dc73cd2a",
+      "sha256_json": "24eea801adda0a501c08d4c03b957bcde03b8ae72f3cf53fd02afea2579cc18f",
+      "statistics": {
+        "numTotalTests": 7670,
+        "numPassedTests": 7589,
+        "numFailedTests": 46,
+        "numPendingTests": 35,
+        "numTodoTests": 0
+      },
+      "unhandled": [
+        "2"
+      ],
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "candidate": {
+      "job": 152149737175,
+      "sha256_log": "be01ae82bd8c31e824d0a496f2c9bfbd8bf5c846ae7a17b01b4a43602e0be0fd",
+      "sha256_json": "d9ef5595e832dc49c0748f4156a3790728f11709dec2f0f7bfc995e0c75ce47d",
+      "statistics": {
+        "numTotalTests": 7804,
+        "numPassedTests": 7715,
+        "numFailedTests": 54,
+        "numPendingTests": 35,
+        "numTodoTests": 0
+      },
+      "unhandled": [],
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  }
+}

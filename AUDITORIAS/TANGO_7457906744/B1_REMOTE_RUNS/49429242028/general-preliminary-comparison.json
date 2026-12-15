@@ -1,0 +1,88 @@
+{
+  "baseline8f": {
+    "new_failed": [
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/integrationGatesP0R6.test.ts",
+        "fullName": "GATE ownership — SPOT_CANONICAL dueño exclusivo de nuevas entradas la persistencia legacy de intents es best-effort y la ruta de entrada está bloqueada por ownership",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL REAL_POSITION_STAYS_REAL_AFTER_GLOBAL_MODE_CHANGE R1: REAL position + global dryRunMode=true → real order path, placeOrder=1",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL REAL_POSITION_STAYS_REAL_AFTER_GLOBAL_MODE_CHANGE R2: REAL position + global dryRunMode=false → real order path, placeOrder=1",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL SELL_EXECUTION_PATH_SOURCE_INVARIANTS I2: REAL provenance is sole determinant — global mode does not override",
+        "count": 1
+      }
+    ],
+    "new_pending_or_todo": [],
+    "absent": [],
+    "new_failed_suites": [
+      "Kraken-Autotrade/server/services/__tests__/integrationGatesP0R6.test.ts",
+      "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts"
+    ]
+  },
+  "certified3d": {
+    "new_failed": [
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/integrationGatesP0R6.test.ts",
+        "fullName": "GATE ownership — SPOT_CANONICAL dueño exclusivo de nuevas entradas la persistencia legacy de intents es best-effort y la ruta de entrada está bloqueada por ownership",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL REAL_POSITION_STAYS_REAL_AFTER_GLOBAL_MODE_CHANGE R1: REAL position + global dryRunMode=true → real order path, placeOrder=1",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL REAL_POSITION_STAYS_REAL_AFTER_GLOBAL_MODE_CHANGE R2: REAL position + global dryRunMode=false → real order path, placeOrder=1",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+        "fullName": "R9.1 — Functional: Legacy exit provenance is sole source for SELL SELL_EXECUTION_PATH_SOURCE_INVARIANTS I2: REAL provenance is sole determinant — global mode does not override",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts",
+        "fullName": "B3 — huellas exactas de bytes git show (sin normalización) SHA-256 sobre bytes exactos de git show SHA:ruta",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts",
+        "fullName": "B3 — esquema de partida real + cadena post-base + candidatas materializa el esquema real de partida: schema.ts del merge-base vía drizzle-kit generate (DDL offline del mismo mecanismo drizzle del repo; push es la variante interactiva contra DB — aquí se usa generate por determinismo y se aplica el SQL manualmente)",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts",
+        "fullName": "B3 — esquema de partida real + cadena post-base + candidatas cadena post-merge-base 086→098 en orden con postcondiciones concretas",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts",
+        "fullName": "B3 — esquema de partida real + cadena post-base + candidatas postcondiciones propias de antecedentes ya presentes en la base real",
+        "count": 1
+      },
+      {
+        "route": "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts",
+        "fullName": "B3 — esquema de partida real + cadena post-base + candidatas 099→100→101→102 en orden certificado sobre la base real completa",
+        "count": 1
+      }
+    ],
+    "new_pending_or_todo": [],
+    "absent": [],
+    "new_failed_suites": [
+      "Kraken-Autotrade/server/services/__tests__/integrationGatesP0R6.test.ts",
+      "Kraken-Autotrade/server/services/__tests__/spotR9v1FunctionalProvenance.test.ts",
+      "Kraken-Autotrade/server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts"
+    ]
+  }
+}
