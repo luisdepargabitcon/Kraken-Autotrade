@@ -1,3 +1,23 @@
+# ESTADO VIGENTE — ENTREGA B1-CIERRE CONTRACTUAL FINAL
+
+**B1-CIERRE CONTRACTUAL SUBSANADO — PENDIENTE DE CERTIFICACIÓN TANGO.**
+
+- Rama: integration/idca-p0-r6-20261210.
+- Runtime congelado/validado: df67043c9696ea5cff12d36a316ac81b862889d9.
+- Informe oficial: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7721207550
+- Run final49444311110: focal125/125exit0; TypeScript0/build0; general7805/7725/45/35,0Unhandled,P0completo99/99. Baselines equivalentes49443765763:8f7756/7676/45/35 y3d7670/7590/45/35, ambosTypeScript/build0 y0Unhandled. Comparador0regresiones/0nuevos pending/0ausentes/0nuevas suites vacías frente a ambas referencias.
+- Limitación explícita: generalFAIL por45aserciones históricas y9suites vacías compartidas;35pendientes preexistentes. NOafirmar suite general verde ni producción certificada.
+- Evidencia bitexacta y SHA256: B1_REMOTE_RUNS/49444311110/{final-manifest.json,comparison.json,candidate.json.gz,candidate.log.gz,focal.log.gz,contractual.json.gz,previous-b1.json.gz,diagnostic.json.gz,adjacent.json.gz}; referencias49443765763. Protección P0: p0-protection-final-manifest.json (64blobs idénticos y SHA fuera del afterAll).
+- Código implementado, validado, comprometido y publicado; NOmerge, NOdespliegue, NOactivación REAL.
+
+## NEXT_ACTION vigente
+
+Esperar certificación independiente TANGO sobre esta entrega y su evidencia. No repetir baterías aceptadas sin cambios, no ampliar alcance ni promover/deplegar. Todas las prohibiciones originales siguen vigentes. Los NEXT_ACTION del historial inferior están **subsanados o supersedidos**, no son tareas pendientes.
+
+---
+
+## Historial íntegro de checkpoints anteriores (conservado)
+
 
 
 
@@ -614,3 +634,22 @@ SIGUIENTE: consultarfocal49443291606;si125+tsc0marcarciclocompletado. Consultar�
 Focal49443291606(5e02)NOesGREEN:27/28+68+5+24;tsc0. C5SQLcorrectoyaexigelareserva=0 ydetectó100. LogsrecoverymostraronlotId=1, nocoid: intent.lotIdesPKinternadelaantiguaposición,NOLOTIDnegocio. SettleConsumedrechazócorrectamentescope;NOrelajarconsumidorniceros. Correcciónactual: al reconstruirBUYsinpospendingconsultarGetBuyCompletionyusarlotIdauténticodelapOSodepruebaLOTcerrada;fallbackcoiduncertaintynúmerodePKNUNCAcomolotIDBUY. SELLconservasucontratoLOTID. CódigoafectadosolotradingEngine.recover;consumidormantienescopeestricto.
 General49443765763(de c5777aa9)continúa3rolesconoverlayafterAllequivalente;baselines8f/3dSONválidos/aprovechables,nodebenrepetirseporcambiosencandidato. Elcandidatointermedioderunpuede tenerC5rojo100, conservarcomoevidencianocierre. Workflowadmiteahoramensaje[candidate-only]: matrixsolo1candidate, mantienemismoOS/NodePG/workerdir/runtime/harness. MainfocalTAMBIÉNejecuta125porqueelmensajeno contiene[general]. NuevoRUNdelcommitdeestecambioquedaencoladotrasgeneralpormismaconcurrencygroup.
 NEXT:consultarrunHEADnuevo[candidate-only],exigirsus125+tsc0,yfullcandidatecon0UnhandledP0allPASSybuild/tsc0.CompararSUJSONcontra8f/3d49443765763(sinrepeatbaselines), multiconjuntoroute/fullname/status+emptysuites,0newfail/pending/absent. Preservar3rawfull+125nuevo+manifestsha;33SDK125previoya60017134bitexact. General45históricoscompartidosnodeclaraallgreen.ReportarveredictofinalsolocuandoC5yrestocriterioscomplete. Checkpointpublicoactual7720630302.
+
+
+## ENTREGA CONTRACTUAL FINAL — runtime df67043c / run49444311110
+
+**B1-CIERRE CONTRACTUAL SUBSANADO — PENDIENTE DE CERTIFICACIÓN TANGO.**
+
+Informe completo publicado: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7721207550
+
+- Runtime validado: df67043c9696ea5cff12d36a316ac81b862889d9. Evidencia final: 0c0e547e15b91743360b3f6a061ab49ab1986b5d.
+- Focal definitivo125/125 (28contractuales+68B1+5diagnósticos activos+24adyacentes), exit0; TypeScript0, build0.
+- General final7805/7725PASS/45FAIL/35PENDING; las dos referencias equivalentes tienen45FAIL/35PENDING (8f:7756/7676PASS;3d:7670/7590PASS). Comparación multiconjunto con ambas:0nuevos failed,0nuevos skips/pending,0ausentes,0nuevas suites fallidas. **9suites fallidas sin aserciones compartidas**, no12. Se conserva y declara el FAIL general; no es repositorio totalmente verde.
+- Cero errores no gestionados. P0 completo99/99 en general; además canonicalAccountingJourney1/1, P0AccountingWriters32/32, S5Http1/1 y diagnosticInvariantViolations5/5: cerradas las siete regresiones de la contraauditoría sin excusa de ejecución aislada.
+- Ciclo SDK auténtico simulado solo en venue: primeraSELL7.12→6.72→6.32; segunda16.02→15.42; final21.74; inventario0.6/exposición60 tras parcial y0 tras cierre; BUYhistórico1/100/3; dosmatches FIFO suman1. Fee tardía después de borrar lote no restaura inventario. Unknown≠cero exacto; C7 verifica cero por SDK y cursor cumulative.
+- C5 reinicia/replay y fuerza pérdida del ACK con reserva100 y BUY totalmente vendido: consumidor onBuyConsumed no fabrica posición, recupera LOTID probado en vez de PK interna de posición, deja reserva/exposición0, ACK estable en segundo recovery y PnL21.74.
+- Harness P0 modifica solo afterAll, con observer real/pg_stat_activity0 y cierre antes de epg.stop, sin ocultar errores. Mismo bloque aplicado a ambas referencias y candidato; imports y aserciones intactos por SHA256. Los64blobs protegidos (namespace P0 y migraciones099–102) son idénticos a61205b38.
+- Brutos bitexactos, gzip y SHA256 bajo AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/49444311110/; referencias bajo49443765763/. REDSDK49437724356 y primerSDKGREEN49441145236 también preservados. Intermedios rojos no se presentan como entrega.
+- Solo rama autorizada. Sin VPS, NAS, staging, producción, ORIÓN, órdenes/datos/DB reales, merge, deploy ni gastos nuevos. Local y cambios ajenos preservados. No se añadió escáner masivo permanente de fees; se reconcilian observaciones auténticas/replay.
+
+**NEXT_ACTION: certificación independiente de TANGO.** No quedan tareas de implementación/validación de esta entrega. Los45fallos generales y9suites vacías compartidos quedan declarados como deuda histórica, no silenciados ni convertidos en éxito. No iniciar ampliaciones, nuevas auditorías, merge, despliegue o activación REAL sin la orden correspondiente.
