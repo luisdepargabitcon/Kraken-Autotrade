@@ -125,13 +125,11 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     const migration = readFileSync("db/migrations/019_institutional_dca.sql", "utf8");
     for (const table of [schema.institutionalDcaConfig, schema.institutionalDcaAssetConfigs]) {
       const name = getTableName(table);
-      const lines = migration.split("
-");
+      const lines = migration.split(String.fromCharCode(10));
       const start = lines.findIndex(l => l.startsWith(`CREATE TABLE IF NOT EXISTS ${name} `));
       if (start < 0) throw new Error(`P1_MISSING_AUTHENTIC_TABLE:${name}`);
       const end = lines.findIndex((l, i) => i > start && l.trim() === ");");
-      await isolated.raw.query(lines.slice(start, end + 1).join("
-"));
+      await isolated.raw.query(lines.slice(start, end + 1).join(String.fromCharCode(10)));
       for (const c of Object.values(getTableColumns(table)) as any[]) await isolated.raw.query(`ALTER TABLE ${name} ADD COLUMN IF NOT EXISTS "${c.name}" ${c.getSQLType()}`);
     }
     const express = (await import("express")).default;

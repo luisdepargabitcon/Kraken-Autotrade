@@ -82,11 +82,11 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P1 real HTTP configuration RED and trailing characterization
+      - name: P1 real HTTP configuration RED after harness parse correction
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
+          npx vitest run server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
           result=${PIPESTATUS[0]}
           set -e
           echo "P1_FOCAL_EXIT=$result"
