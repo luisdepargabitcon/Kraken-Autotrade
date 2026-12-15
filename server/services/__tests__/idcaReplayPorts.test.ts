@@ -81,5 +81,6 @@ describe("P2 source ports and closed data", () => {
     const a = candles(245), b = a.map((c, i) => i < 240 ? c : { ...c, open: c.open * 2, high: c.high * 2, low: c.low * 2, close: c.close * 2 });
     expect(buildReplayRegimeFrames("BTC/USD", a).slice(0, 240)).toEqual(buildReplayRegimeFrames("BTC/USD", b).slice(0, 240));
     expect(buildReplayRegimeFrames("BTC/USD", a)[230].regime).not.toBe("insufficient_data");
+    expect(buildReplayRegimeFrames("BTC/USD", a)[230].regime).not.toBe("unknown");
   }));
 });

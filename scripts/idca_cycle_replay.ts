@@ -358,6 +358,38 @@ function economicWindows(rows: any[], initial: number, start: number) {
   });
 }
 
+function reconstructClosedCurve(run: any, candles: Record<string, Candle[]>) {
+  const capital = 100 * run.pairs.length, rate = run.cost.feePct / 100;
+  let cash = capital, cost = 0, reserved = 0, fees = 0;
+  const qty: Record<string, number> = Object.fromEntries(run.pairs.map((p: string) => [p, 0]));
+  const byBar = new Map<number, any[]>();
+  for (const e of run.fillsAndDecisions) { const list = byBar.get(e.bar) ?? []; list.push(e); byBar.set(e.bar, list); }
+  const cancellations = new Map<number, number>();
+  for (const order of run.orders.filter((o: any) => o.side === "BUY" && o.status === "cancelled_confirmed_proxy")) {
+    const exit = run.orders.find((o: any) => o.side === "SELL" && o.cycleId === order.cycleId);
+    if (!exit) throw new Error("cancel_without_exit_intent");
+    const bar = Math.floor(exit.createdSeq / (4 * run.pairs.length));
+    cancellations.set(bar, (cancellations.get(bar) ?? 0) + order.remaining);
+  }
+  const rows: number[][] = [];
+  for (let i = 0; i < candles[run.pairs[0]].length; i++) {
+    for (const e of byBar.get(i) ?? []) {
+      if (e.type === "reserved") reserved += e.amount;
+      if (e.type !== "fill") continue;
+      fees += e.fee;
+      if (e.side === "BUY") { cash -= e.cost; qty[e.pair] += e.qty; cost += e.cost; reserved -= e.cost; }
+      else { cash += e.qty * e.price - e.fee; qty[e.pair] -= e.qty; cost -= e.cost; if (Math.abs(qty[e.pair]) < 1e-12) qty[e.pair] = 0; }
+    }
+    reserved -= cancellations.get(i) ?? 0;
+    const netMark = run.pairs.reduce((sum: number, pair: string) => sum + qty[pair] * candles[pair][i].close * (1 - rate), 0);
+    rows.push([candles[run.pairs[0]][i].time + HOUR, cash + netMark, cash, reserved, cost, 0, netMark - cost, fees]);
+  }
+  const last = rows.at(-1)!;
+  for (const [actual, expected] of [[last[1], run.summary.equityAtEndUsd], [last[2], run.summary.cashAtEndUsd], [last[3], run.summary.reservedAtEndUsd], [last[4], run.summary.costExposureAtEndUsd], [last[7], run.summary.feesPaidUsd]]) if (Math.abs(actual - expected) > 1e-6) throw new Error("independent_ledger_curve_mismatch");
+  if (run.equity) for (let i = 0; i < rows.length; i++) for (const k of [1, 2, 3, 4, 6, 7]) if (Math.abs(rows[i][k] - run.equity[i][k]) > 1e-6) throw new Error("independent_primary_curve_mismatch");
+  return rows;
+}
+
 function runPublicAttribution() {
   const bytes = fs.readFileSync("AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/49540563305/public-proxy-report.json.gz");
   if (digest(bytes) !== "414c8cbdba4ccccdacbedb2d7b0fe22e04f2ea760807a163e82fa0bafc107114") throw new Error("frozen_result_digest_mismatch");
@@ -374,12 +406,13 @@ function runPublicAttribution() {
       const labels = Object.fromEntries(Object.entries(candles).map(([pair, c]) => [pair, buildReplayRegimeFrames(pair, c)]));
       const frames = Object.fromEntries(Object.entries(candles).map(([pair, c]) => [pair, buildReplayFrames(pair, c, B)]));
       provenance.push({ source: dataset.source, classifierBlob: "568eec86395e938de14a34dbad4984ba30db6ee1", labelsHash: digest(JSON.stringify(labels)), counts: Object.fromEntries(Object.entries(labels).map(([pair, list]) => [pair, list.reduce((counts: Record<string, number>, l) => { counts[l.regime] = (counts[l.regime] ?? 0) + 1; return counts; }, {})])), note: "previous200closed, VWAP24h and ATR14 real helpers; reconstructed public context, not saved operational state" });
-      for (const run of report.results.filter((r: any) => r.sourceId === dataset.sourceId && r.equity)) {
+      for (const run of report.results.filter((r: any) => r.sourceId === dataset.sourceId)) {
+        const curve = reconstructClosedCurve(run, candles);
         const marketPair = run.pairs.length === 1 ? run.pairs[0] : "BTC/USD";
         const buckets: Record<string, any> = {};
         let previous = 100 * run.pairs.length, previousFees = 0, previousLabel = "", peak = previous;
-        for (let i = 0; i < run.equity.length; i++) {
-          const row = run.equity[i], label = labels[marketPair][i].regime;
+        for (let i = 0; i < curve.length; i++) {
+          const row = curve[i], label = labels[marketPair][i].regime;
           if (i >= 200) {
             const b = buckets[label] ??= { bars: 0, pnlUsd: 0, feesUsd: 0, costSum: 0, immobilizedSum: 0, exposedBars: 0, contiguousBlocks: 0, maxContiguousCloseDrawdownPct: 0 };
             if (label !== previousLabel) { peak = previous; b.contiguousBlocks++; }
@@ -401,11 +434,11 @@ function runPublicAttribution() {
           if (cycle.exitTime == null) avoided.open++; else if (outcome > 0) avoided.closedWins++; else avoided.closedLosses++;
           avoided.baselineNetOutcomeUsd += outcome;
         }
-        groups.push({ source: dataset.source, arm: run.arm, pairs: run.pairs, path: run.path, cost: run.cost, marketLabelFrom: marketPair, regimes: buckets, avoidedExecutedBaselineCohorts: avoided, cohortLimit: "baseline-wallet counterfactual diagnostic, not guaranteed candidate opportunity", executionTraceEqualToA0: digest(JSON.stringify(run.fillsAndDecisions)) === digest(JSON.stringify(baseline.fillsAndDecisions)), signals: run.signalComparison });
+        groups.push({ source: dataset.source, arm: run.arm, pairs: run.pairs, path: run.path, cost: run.cost, independentCurveSha256: digest(JSON.stringify(curve)), marketLabelFrom: marketPair, regimes: buckets, avoidedExecutedBaselineCohorts: avoided, cohortLimit: "baseline-wallet counterfactual diagnostic, not guaranteed candidate opportunity", executionTraceEqualToA0: digest(JSON.stringify(run.fillsAndDecisions)) === digest(JSON.stringify(baseline.fillsAndDecisions)), signals: run.signalComparison });
       }
     }
   });
-  const analysis = JSON.stringify({ kind: "P2_EXISTING_IDCA_REGIME_ATTRIBUTION_NO_BACKTEST_RERUN", economicReportSha256: "158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa", provenance, groups, limits: ["primary optimistic cost only has complete preserved equity", "contiguous close-mark DD, not synthetic stitching", "inferred existing classifier, not actual persisted historical context"] });
+  const analysis = JSON.stringify({ kind: "P2_EXISTING_IDCA_REGIME_ATTRIBUTION_NO_BACKTEST_RERUN", economicReportSha256: "158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa", provenance, groups, limits: ["all288 close curves independently reconciled from existing fills; primary72 checked bar-by-bar against preserved curves, no signal/execution rerun", "contiguous close-mark DD, not synthetic stitching", "inferred existing classifier, not actual persisted historical context"] });
   console.log("P2_ANALYSIS_SHA256=" + digest(analysis));
   const encoded = gzipSync(analysis, { level: 9 }).toString("base64");
   for (let i = 0; i < encoded.length; i += 16000) console.log("P2_ANALYSIS_CHUNK=" + i / 16000 + ":" + encoded.slice(i, i + 16000));

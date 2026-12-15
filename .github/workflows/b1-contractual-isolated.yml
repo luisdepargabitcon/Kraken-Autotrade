@@ -112,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           npx tsx scripts/idca_cycle_replay.ts --p2-frozen
-      - name: P2 attribute existing public curves without rerunning backtests
+      - name: P2 independently reconcile and attribute all existing public curves
         run: npx tsx scripts/idca_cycle_replay.ts --p2-attribute
       - name: Record resource state
         if: always()
