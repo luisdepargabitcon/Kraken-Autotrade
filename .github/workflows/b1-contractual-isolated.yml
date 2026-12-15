@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(format(contains(github.event.head_commit.message, '[candidate-only]') && '[{{"label":"candidate","revision":"{0}"}}]' || '[{{"label":"baseline8f","revision":"8f591713c488d89935bf17c020ffa9a581510157"}},{{"label":"certified3d","revision":"3d791b60ec33d71e03b56125c31fedae9f557872"}},{{"label":"candidate","revision":"{0}"}}]', github.sha)) }}
+        include: ${{ fromJSON(format(contains(github.event.head_commit.message, '[p1-general]') && '[{{"label":"baselineDF","revision":"df67043c9696ea5cff12d36a316ac81b862889d9"}},{{"label":"candidate","revision":"{0}"}}]' || contains(github.event.head_commit.message, '[candidate-only]') && '[{{"label":"candidate","revision":"{0}"}}]' || '[{{"label":"baseline8f","revision":"8f591713c488d89935bf17c020ffa9a581510157"}},{{"label":"certified3d","revision":"3d791b60ec33d71e03b56125c31fedae9f557872"}},{{"label":"candidate","revision":"{0}"}}]', github.sha)) }}
     services:
       postgres:
         image: postgres:18
@@ -190,6 +190,18 @@ jobs:
           PYOVERLAY
       - name: Locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: P1 static trailing serialization consumers without runtime mutation
+        if: ${{ matrix.label == 'candidate' && contains(github.event.head_commit.message, '[p1-general]') }}
+        run: |
+          python3 - <<'P1CONSUMERS'
+          import subprocess,re
+          from pathlib import Path
+          files=subprocess.check_output(['git','ls-files','server','client','shared'],text=True).splitlines()
+          for name in files:
+              if not name.endswith(('.ts','.tsx')) or '__tests__' in name or '.test.' in name: continue
+              for n,line in enumerate(Path(name).read_text(encoding='utf-8-sig').splitlines(),1):
+                  if re.search(r'(?:serializeState|restoreState)',line): print('P1_TRAILING_STATIC',name,n,line.strip())
+          P1CONSUMERS
       - name: Full Vitest suite with one worker for every revision
         run: |
           set -uo pipefail
