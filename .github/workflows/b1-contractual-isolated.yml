@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P2 source/regime and partial safety invariants
+      - name: P2 final source/regime financial invariants
         run: |
           set -uo pipefail
           set +e
@@ -112,6 +112,8 @@ jobs:
         run: |
           set -euo pipefail
           npx tsx scripts/idca_cycle_replay.ts --p2-frozen
+      - name: P2 attribute existing public curves without rerunning backtests
+        run: npx tsx scripts/idca_cycle_replay.ts --p2-attribute
       - name: Record resource state
         if: always()
         run: |

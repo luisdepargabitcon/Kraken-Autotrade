@@ -16,8 +16,8 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { gzipSync } from "node:zlib";
-import { buildReplayFrames, P2_ARMS } from "./idca_signal_replay";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { buildReplayFrames, buildReplayRegimeFrames, P2_ARMS } from "./idca_signal_replay";
 import { auditP1Inputs, HOUR, digest, validateCandles } from "./idca_replay_data";
 import { createReplayExitPort, offlineReplay } from "./idca_replay_ports";
 
@@ -358,7 +358,61 @@ function economicWindows(rows: any[], initial: number, start: number) {
   });
 }
 
+function runPublicAttribution() {
+  const bytes = fs.readFileSync("AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/49540563305/public-proxy-report.json.gz");
+  if (digest(bytes) !== "414c8cbdba4ccccdacbedb2d7b0fe22e04f2ea760807a163e82fa0bafc107114") throw new Error("frozen_result_digest_mismatch");
+  const report = JSON.parse(gunzipSync(bytes).toString("utf8"));
+  const inputs = auditP1Inputs();
+  const groups: any[] = [], provenance: any[] = [];
+  offlineReplay(() => {
+    for (const dataset of report.datasets) {
+      const btc = inputs.find(d => d.metadata.source === dataset.source && d.metadata.asset === "BTC")!;
+      const eth = inputs.find(d => d.metadata.source === dataset.source && d.metadata.asset === "ETH")!;
+      const emap = new Map(eth.closed.map(c => [c.time, c]));
+      const B = btc.closed.filter(c => emap.has(c.time)), E = B.map(c => emap.get(c.time)!);
+      const candles: Record<string, Candle[]> = { "BTC/USD": B, "ETH/USD": E };
+      const labels = Object.fromEntries(Object.entries(candles).map(([pair, c]) => [pair, buildReplayRegimeFrames(pair, c)]));
+      const frames = Object.fromEntries(Object.entries(candles).map(([pair, c]) => [pair, buildReplayFrames(pair, c, B)]));
+      provenance.push({ source: dataset.source, classifierBlob: "568eec86395e938de14a34dbad4984ba30db6ee1", labelsHash: digest(JSON.stringify(labels)), counts: Object.fromEntries(Object.entries(labels).map(([pair, list]) => [pair, list.reduce((counts: Record<string, number>, l) => { counts[l.regime] = (counts[l.regime] ?? 0) + 1; return counts; }, {})])), note: "previous200closed, VWAP24h and ATR14 real helpers; reconstructed public context, not saved operational state" });
+      for (const run of report.results.filter((r: any) => r.sourceId === dataset.sourceId && r.equity)) {
+        const marketPair = run.pairs.length === 1 ? run.pairs[0] : "BTC/USD";
+        const buckets: Record<string, any> = {};
+        let previous = 100 * run.pairs.length, previousFees = 0, previousLabel = "", peak = previous;
+        for (let i = 0; i < run.equity.length; i++) {
+          const row = run.equity[i], label = labels[marketPair][i].regime;
+          if (i >= 200) {
+            const b = buckets[label] ??= { bars: 0, pnlUsd: 0, feesUsd: 0, costSum: 0, immobilizedSum: 0, exposedBars: 0, contiguousBlocks: 0, maxContiguousCloseDrawdownPct: 0 };
+            if (label !== previousLabel) { peak = previous; b.contiguousBlocks++; }
+            peak = Math.max(peak, row[1]);
+            b.maxContiguousCloseDrawdownPct = Math.max(b.maxContiguousCloseDrawdownPct, (peak - row[1]) / peak * 100);
+            b.bars++; b.pnlUsd += row[1] - previous; b.feesUsd += row[7] - previousFees; b.costSum += row[4]; b.immobilizedSum += row[4] + row[3]; b.exposedBars += row[4] > EPS ? 1 : 0;
+          }
+          previous = row[1]; previousFees = row[7]; previousLabel = label;
+        }
+        const sum = Object.values(buckets).reduce((s, b) => s + b.pnlUsd, 0);
+        if (Math.abs(sum - run.summary.totalPnlUsd) > 1e-6) throw new Error("regime_equity_attribution_mismatch");
+        for (const b of Object.values(buckets)) { b.avgCostUsd = b.costSum / b.bars; b.avgImmobilizedUsd = b.immobilizedSum / b.bars; b.exposurePct = b.exposedBars / b.bars * 100; delete b.costSum; delete b.immobilizedSum; }
+        const baseline = report.results.find((r: any) => r.sourceId === run.sourceId && r.cost.name === run.cost.name && r.path === run.path && JSON.stringify(r.pairs) === JSON.stringify(run.pairs) && r.arm === "A0_PROXY");
+        const avoided = { closedWins: 0, closedLosses: 0, open: 0, baselineNetOutcomeUsd: 0 };
+        for (const cycle of baseline.cycles) {
+          const order = baseline.orders.find((o: any) => o.cycleId === cycle.id && o.side === "BUY" && o.level === 0);
+          if (!order || frames[cycle.pair][order.createdBar]?.pass[run.arm as typeof P2_ARMS[number]]) continue;
+          const outcome = cycle.exitTime != null ? cycle.realized : cycle.realized + cycle.qty * candles[cycle.pair].at(-1)!.close * (1 - run.cost.feePct / 100) - cycle.cost;
+          if (cycle.exitTime == null) avoided.open++; else if (outcome > 0) avoided.closedWins++; else avoided.closedLosses++;
+          avoided.baselineNetOutcomeUsd += outcome;
+        }
+        groups.push({ source: dataset.source, arm: run.arm, pairs: run.pairs, path: run.path, cost: run.cost, marketLabelFrom: marketPair, regimes: buckets, avoidedExecutedBaselineCohorts: avoided, cohortLimit: "baseline-wallet counterfactual diagnostic, not guaranteed candidate opportunity", executionTraceEqualToA0: digest(JSON.stringify(run.fillsAndDecisions)) === digest(JSON.stringify(baseline.fillsAndDecisions)), signals: run.signalComparison });
+      }
+    }
+  });
+  const analysis = JSON.stringify({ kind: "P2_EXISTING_IDCA_REGIME_ATTRIBUTION_NO_BACKTEST_RERUN", economicReportSha256: "158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa", provenance, groups, limits: ["primary optimistic cost only has complete preserved equity", "contiguous close-mark DD, not synthetic stitching", "inferred existing classifier, not actual persisted historical context"] });
+  console.log("P2_ANALYSIS_SHA256=" + digest(analysis));
+  const encoded = gzipSync(analysis, { level: 9 }).toString("base64");
+  for (let i = 0; i < encoded.length; i += 16000) console.log("P2_ANALYSIS_CHUNK=" + i / 16000 + ":" + encoded.slice(i, i + 16000));
+}
+
 function main() {
+  if (process.argv.includes("--p2-attribute")) return runPublicAttribution();
   if (!process.argv.includes("--p2-frozen")) throw new Error("explicit_p2_frozen_required_old_confounded_variant_cli_disabled");
   const protocolPath = "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_CAUSAL_MANIFEST_P2.json";
   const protocolBytes = fs.readFileSync(protocolPath);
