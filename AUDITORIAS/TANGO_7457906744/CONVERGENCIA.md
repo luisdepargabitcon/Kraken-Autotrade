@@ -440,3 +440,86 @@ resto de modales, integración de escritores como propuesta, QA artefactos ORIÓ
 Market Intelligence #26. El fallo de auth no convierte esos trabajos en completos.
 No se modificó servidor, DB operativa, parámetros ni estrategia. Conservar todos los untracked
 ajenos, especialmente .sim-3ae1831 y artefactos anteriores.
+
+
+## P2 IDCA — ENTREGA PARA CERTIFICACION TANGO
+**P2 IDCA — REPLAY CAUSAL VALIDADO, RESULTADOS Y LÍMITES ECONÓMICOS — PENDIENTE DE CERTIFICACIÓN TANGO.**
+Alcance: ciclos paper publicos/sinteticos bajo modelo declarado, NO replay integral del runtime ni rentabilidad real demostrada. A0 historico/actual REAL: **BLOQUEADO_DATOS**. Sin activacion ni aprobacion de produccion.
+### Validacion
+- REDinicial:3/3defectos reproducidos por assertions; brutos conservados.
+- Auditoria49531807851:4fixtures, SHA declarado=SHA256(JSON.stringify(candles)), no bytes del wrapper. DiscrepanciaP1 resuelta conservando originales. UTC/OHLC/volumen/orden/gaps/duplicados/cierre/alineacion verificados.
+- Run49540563305/source d10d936d:26/26, TypeScript especifico/root, build y288casos congelados:exit0.
+- Run49544308081/source c54ea3ca:32/32 y TypeScript estricto:exit0. Reconciliacion independiente de288curvas desde fills existentes y72curvas primarias cada cierre, sin rebacktest. Intentos con errores de parse/TS tambien preservados, no ocultados.
+- 64blobs protegidos, UI/P1/schema/099–103 y fixtures originales intactos. Sin repetir suite general ni auditorias certificadas. Prueba: AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/protection-and-scope.json.
+### Datos y protocolo
+Bitstamp BTC/USD+ETH/USD:6000velas1h/par,2026-03-22T23Z–2026-11-27T22Z,0gaps. Kraken:719cerradas/par,2026-10-28T21Z–2026-11-27T19Z;1abierta excluida/par. Warmup200:5800/519horas utilizables. Kraken es muestra adicional corta, NO contraste controlado de venue porque ventanas diferentes.
+Protocolo congelado344629b5 ANTES de ver economia: AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_CAUSAL_MANIFEST_P2.json. 6brazos x4costes x2ordenesOHLC x3carteras x2muestras=288casos, NO288ensayos independientes. Particiones cronologicas60/20/20 con posiciones arrastradas; final sin ajuste. Ventanas mensuales sin reoptimizar.
+A0_PROXY combina defaults publicos/resolver real, wiring legacy del score del replay previo y referencia rolling72h PROXY, no configuracion de operador. Capital100USD/par200conjunto,weights50/30/20,safety3+3 identicos. Politica fija del IdcaExitManager:TP4%,trailing activacion3.5%/margen1.5%,dynamicTPoff; sin optimizar salidas. A1a/A1b/A1c usan variantes reales; A2 usa score/calidad real; combinacion predeclarada por correcciones ortogonales, no seleccionada en test.
+Fee0.09% con slip0/5bps;stress0.18%/20bps;0/0 limite sintetico, no fee real acreditada. Caminos low-high y high-low hipoteticos. Senal cerrada→siguiente open; mercado siguiente evento, protecciones ya armadas; efectivo/reservas/FIFO/parciales/rechazos/unknown/limites/reinicio validados.
+
+### Principal Bitstamp,fee0.09%,slip0,low-high
+USD;capital100/100/200. Neto=realizado+MTMabierto. DD incluye abiertos.
+|Brazo|BTC neto|ETH neto|Cartera neto|Realizado cartera|MTM cartera|DD cartera%|Cerrados/abiertos|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|A0_PROXY|-16.59|-23.21|-41.03|-38.77|-2.26|33.02|47/1|
+|A1a_wick|-16.59|-23.21|-41.03|-38.77|-2.26|33.02|47/1|
+|A1b_slowing|-16.59|-23.21|-41.03|-38.77|-2.26|33.02|47/1|
+|A1c_combined|-21.79|-24.08|-48.89|-40.78|-8.11|35.39|38/2|
+|A2_score|-17.12|-22.71|-44.29|-39.84|-4.46|33.13|46/2|
+|A1c_plus_A2|-21.56|-23.24|-46.30|-45.05|-1.25|32.73|41/1|
+### Utilizacion y riesgo principales
+Triples=BTC/ETH/cartera;USD salvo%/horas. Exposicion=tiempo con inventario, no valor nocional.
+|Brazo|DD%|Tiempo expuesto%|Capital inmovilizado medio|Fees|Duracion media h|MAE/MFE cartera%|Rotacion cartera USD|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|A0_PROXY|28.33/37.19/33.02|70.17/69.12/77.71|60.19/58.90/119.45|1.84/3.32/5.39|240.06/130.06/165.12|-4.62/3.91|5991.16|
+|A1a_wick|28.33/37.19/33.02|70.17/69.12/77.71|60.19/58.90/119.45|1.84/3.32/5.39|240.06/130.06/165.12|-4.62/3.91|5991.16|
+|A1b_slowing|28.33/37.19/33.02|70.17/69.12/77.71|60.19/58.90/119.45|1.84/3.32/5.39|240.06/130.06/165.12|-4.62/3.91|5991.16|
+|A1c_combined|31.97/36.65/35.39|59.38/63.57/73.02|50.73/55.73/107.18|1.63/2.83/4.49|230.20/148.28/179.03|-5.20/3.76|4989.07|
+|A2_score|28.78/36.80/33.13|70.21/69.09/77.71|60.21/59.38/119.82|1.84/3.35/5.31|240.18/129.97/165.27|-4.62/3.91|5899.99|
+|A1c_plus_A2|31.97/35.29/32.73|59.34/61.76/69.26|50.72/54.28/105.34|1.63/2.83/4.74|230.07/144.08/162.14|-4.83/3.84|5264.86|
+### Sensibilidad:rangos netos entre costes/caminos,Bitstamp
+|Brazo|BTC USD min/max|ETH USD min/max|Cartera USD min/max|Neto cartera sin mejor1/3ciclo cerrado principal|
+|---|---:|---:|---:|---:|
+|A0_PROXY|-25.41/-14.32|-32.40/-23.21|-64.87/-41.03|-45.24/-52.38|
+|A1a_wick|-25.41/-14.32|-32.40/-23.21|-64.87/-41.03|-45.24/-52.38|
+|A1b_slowing|-25.41/-14.32|-32.40/-23.21|-64.87/-41.03|-45.24/-52.38|
+|A1c_combined|-25.77/-20.57|-31.95/-21.88|-59.54/-45.66|-52.88/-58.70|
+|A2_score|-25.74/-14.85|-33.40/-22.71|-66.33/-42.79|-48.50/-55.64|
+|A1c_plus_A2|-25.55/-20.34|-31.98/-21.25|-60.34/-43.29|-50.29/-56.28|
+### Ventanas cronologicas cartera principal,USD,con inventario arrastrado
+|Brazo|Calibracion|Validacion|Final no ajustada|
+|---|---:|---:|---:|
+|A0_PROXY|1.25|18.34|-60.61|
+|A1a_wick|1.25|18.34|-60.61|
+|A1b_slowing|1.25|18.34|-60.61|
+|A1c_combined|-12.66|19.75|-55.98|
+|A2_score|1.51|19.04|-64.84|
+|A1c_plus_A2|-7.87|18.98|-57.41|
+### Regimenes:clasificador existente sobre contexto publico reconstruido
+- bitstamp: {"BTC/USD": {"insufficient_data": 200, "lateral": 3519, "bearish": 793, "bullish": 1488}, "ETH/USD": {"insufficient_data": 200, "lateral": 3656, "bullish": 1399, "bearish": 745}}
+- kraken: {"BTC/USD": {"insufficient_data": 200, "lateral": 332, "bearish": 86, "bullish": 101}, "ETH/USD": {"insufficient_data": 200, "bearish": 73, "lateral": 344, "bullish": 102}}
+|Cartera principal|Lateral PnL|Bajista PnL|Alcista PnL|
+|---|---:|---:|---:|
+|A0_PROXY|-29.06|0.03|-12.00|
+|A1a_wick|-29.06|0.03|-12.00|
+|A1b_slowing|-29.06|0.03|-12.00|
+|A1c_combined|-27.31|-0.88|-20.70|
+|A2_score|-35.24|2.43|-11.48|
+|A1c_plus_A2|-23.72|-5.81|-16.78|
+
+### Interpretacion, cobertura y limites
+- Todos los144casos Bitstamp pierden neto, incluso coste0. Ningun brazo domina robustamente entre activos/costes/ventanas/DD/utilizacion. No seleccionar ganador ni afirmar rentabilidad. A1a/A1b tienen trazas principales iguales a A0: variantes validas verificadas, las correcciones parciales conservan OR con otros motivos y pueden quedar enmascaradas; igualdad observada no demuestra falta de ejecucion ni una nueva estrategia.
+- Entradas evitadas/anadidas y no ejecutadas por ciclo activo/cooldown/cash/limites, cohortes ganadoras/perdedoras evitadas, operaciones, fees, rotacion, MAE/MFE, duraciones, exposicion y posiciones abiertas constan completas porBTC/ETH/conjunto en economic-comparison.json y regime-attribution.json.gz. Cohortes del wallet baseline son diagnostico contrafactual, no oportunidades garantizadas del candidato.
+- MTM usa referencia cerrada menos fee estimada; incorpora slip ya pagado, NO garantiza slip/liquidez de liquidacion futura. Precio de referencia no es bid/ask ejecutable. Tiempo intrabar/duracion:resolucion1h, no timestamps tick observados. Trayectorias/simultaneidad hipoteticas; rangos no son intervalos estadisticos.
+- NO runtime integral: Manager precio real mediante AST/VM solo lectura, sin importar Engine/DB/clientes/scheduler;BE ya armado validado, activacion BE del fallback no reproducida. Refrescar coste en adaptador no certifica lifecyclelive. Hibridos/ATRP/PLUS/imported/recovery y confluencia/TBcanonico economicos NO acreditados: faltan config/anchors/estado y granularidadTTL/hold/ticks. No inventar orden/estado para completar rutas.
+- Regimen usa IdcaRegimeAdapter existente fuente568eec86395e938de14a34dbad4984ba30db6ee1 con200velas PREVIAS,VWAP24h/ATR14/EMA reales:contexto publico reconstruido, no snapshot operativo. Clasificador congelado antes de mirar resultados, no usado para decidir. Cartera usa etiquetaBTC;ETH individual propia. Atribucion suma cambios equity con inventario arrastrado, NO backtest aislado por regimen. DDporregimen solo bloques contiguos a cierres, no coser tramos ni confundir con DDglobal intrabar. Sin high_volatility observado, no inventar cobertura.
+- Fuente publica/hash productor comprobados, sin recibosHTTP originales independientes. Ocho meses, muestras solapadas, dos activos correlacionados y pocos ciclos/ventanas no prueban eficacia real fuera de muestra. Winrate solo cerrados no sustituye neto incluyendo abiertos.
+### Decisiones P3/P4 y solicitud minima
+P3 NO iniciado: sin ganador/autorizacion de optimizar. Priorizar fidelidad y representatividad con revision TANGO. P4 NO iniciado: sin politica nueva ni SMART EXIT integrado por suposicion. Propuesta futura unicamente:extraer helpers puros/contratos de estado de score/salidas a frontera testeable SI TANGOautoriza, conservando comportamiento y certificacion antes de editar Engine.
+A0 historico/actual REAL BLOQUEADO_DATOS. Solo propietario mediante copia saneada y canal privado aislado expresamente autorizado:SHAhistorico,snapshots efectivos/timeline porpar/modo,cash/reservas/ciclos iniciales,eventos ordenes/fills/fees verificadas y moneda/conversion. ParaTBcanonico:ticks/cotizaciones con disponibilidad/TTL/hold y anchors/estado necesarios del periodo acotado. Sin claves/cuentas identificables ni exportaciones privadas por chat/repositorio/Actions. No acceder a DB/VPS ni transferir sin permiso concreto.
+### Reproduccion y evidencias
+Comandos:npm ci --no-audit --no-fund; npx vitest run server/services/__tests__/idcaReplayCausality.test.ts server/services/__tests__/idcaReplayPorts.test.ts server/services/__tests__/idcaReplayLedger.test.ts --maxWorkers=1; TypeScript scoped segun workflow; npm run check; npm run build; npx tsx scripts/idca_cycle_replay.ts --p2-frozen. Atribucion sin rebacktest:npx tsx scripts/idca_cycle_replay.ts --p2-attribute.
+Economia:source d10d936d921adfe4aa0d8ad529d07b4ec5d50c13/run49540563305. Finalharness/atribucion:source c54ea3ca14ed51a370e32d0f34ce261354d957ae/run49544308081. Ambos exit0;32gates finales. Correcciones posteriores solo camino parcial no usado en defaultfullfill y agregacion/typing, no tuning ni nueva matriz.
+AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/49540563305/:public-proxy-report.json.gz,economic-comparison.json,manifest.json y brutos completos. /49544308081/:regime-attribution.json.gz,manifest.json ybrutos. JSONeconomico SHA158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa;atribucion SHAd7bb2892fa68c2a5b36e124cb9ebc90728f4aea1248627578412ea7275d7811a.
+**NEXT_ACTION:revision/certificacion independiente TANGO. Sin iniciar P3/P4,REAL ni Shadow operativo. Sin VPS/NAS/staging/ORION/merge/despliegue/ordenes reales ni gastos nuevos.**
+

@@ -1,0 +1,21 @@
+{
+  "kind": "REQUEST_ONLY_NO_PRIVATE_DATA",
+  "A0_REAL": "BLOQUEADO_DATOS",
+  "delivery": "owner-authorized sanitized isolated private copy only, never public repository/Actions/chat",
+  "required": [
+    "historical source SHA",
+    "effective pair/mode config snapshots and timeline",
+    "initial cash/reserves/inventory/cycles",
+    "verified order/fill/fee events with currency and conversion"
+  ],
+  "canonicalRouteAdditional": [
+    "bounded tick/quote timestamps and availability",
+    "anchors/state and TTL/hold config"
+  ],
+  "never": [
+    "keys",
+    "credentials",
+    "identifiable account data",
+    "real DB/VPS access"
+  ]
+}
