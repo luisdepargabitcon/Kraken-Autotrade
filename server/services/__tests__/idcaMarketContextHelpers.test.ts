@@ -7,7 +7,7 @@
  * getQualityBadgeText     — badge compacto con motivo
  * buildMarketContextNarrative — todos los escenarios
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Importamos los helpers puros desde el módulo TS sin React
 import {
@@ -20,6 +20,12 @@ import {
   formatAgeLabel,
   type MarketContextQualityDetail,
 } from "../../../client/src/components/idca/idcaMarketContextHelpers";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-15T12:00:00.000Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 // ─── getFreshnessState ────────────────────────────────────────────────────────
 
@@ -279,5 +285,24 @@ describe("formatAgeLabel", () => {
 
   it("MC41. undefined → vacío", () => {
     expect(formatAgeLabel(undefined)).toBe("");
+  });
+});
+
+describe("P1 contrato visual separado del ancla de decisión", () => {
+  it("24h es frontera de etiqueta original; 72h no es frontera de esta función visual", () => {
+    expect(getReferencePriceState(new Date(Date.now() - 24 * 3_600_000 + 1).toISOString())).toBe("recently_changed");
+    for (const hours of [24, 25, 71, 72, 73]) expect(getReferencePriceState(new Date(Date.now() - hours * 3_600_000).toISOString())).toBe("stable");
+  });
+  it("fecha inválida o futura no inventa estabilidad", () => {
+    expect(getReferencePriceState("invalid")).toBe("unknown");
+    expect(getReferencePriceState(new Date(Date.now() + 1).toISOString())).toBe("unknown");
+  });
+  it("ancla identificada no demuestra VWAP disponible ni oculta ausencia ATRP", () => {
+    const q: MarketContextQualityDetail = { status: "partial", reason: "missing_vwap_zone", candleCount: 80, requiredForOptimal: 100, hasVwap: false, hasAtrp: true };
+    expect(getQualityBadgeText(q, "vwap_anchor")).toBe("Parcial: falta VWAP");
+    expect(getQualityBadgeText({ ...q, hasVwap: true }, "vwap_anchor")).toBe("Ancla IDCA activa");
+    expect(getQualityBadgeText({ ...q, hasVwap: true })).toBe("Parcial: sin zona VWAP");
+    expect(getQualityBadgeText({ ...q, reason: "missing_atrp", hasVwap: true, hasAtrp: false }, "vwap_anchor")).toBe("Parcial: falta ATRP");
+    expect(getQualityBadgeText({ ...q, status: "poor" }, "vwap_anchor")).toBe("Insuficiente");
   });
 });

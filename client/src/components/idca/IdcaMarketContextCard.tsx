@@ -399,7 +399,7 @@ function IdcaMarketContextCompactRow({
         )}
         {refState === "recently_changed" && (
           <span className="text-[9px] font-mono px-1 py-0.5 rounded border bg-red-500/10 text-red-400 border-red-500/20">
-            Ref. antigua
+            Ref. revisada · 24 h
           </span>
         )}
       </div>

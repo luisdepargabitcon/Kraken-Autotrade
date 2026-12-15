@@ -45,7 +45,8 @@ export function getFreshnessState(lastUpdated?: string): FreshnessState {
 export function getReferencePriceState(anchorPriceUpdatedAt?: string): ReferencePriceState {
   if (!anchorPriceUpdatedAt) return "unknown";
   const ageH = (Date.now() - new Date(anchorPriceUpdatedAt).getTime()) / 3_600_000;
-  return ageH < 72 ? "recently_changed" : "stable";
+  if (!Number.isFinite(ageH) || ageH < 0) return "unknown";
+  return ageH < 24 ? "recently_changed" : "stable";
 }
 
 export function getZoneVisual(zone?: VwapZone | string): ZoneVisual {
@@ -165,6 +166,7 @@ export function getQualityBadgeText(qualityDetail?: MarketContextQualityDetail, 
     case "insufficient_candles":
       return `Parcial: ${qualityDetail.candleCount}/${qualityDetail.requiredForOptimal} velas`;
     case "missing_vwap_zone":
+      if (!qualityDetail.hasVwap) return "Parcial: falta VWAP";
       if (effectiveReferenceSource === "vwap_anchor") return "Ancla IDCA activa";
       return "Parcial: sin zona VWAP";
     case "missing_atrp":
