@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "status": "PREPARED_NOT_EXECUTED",
+  "authority": "issue29/comment7729771519",
+  "sourceSnapshot": "587f81f89dae373a4a51c7e5c16f767c29bdb968",
+  "protectedB1Runtime": "df67043c9696ea5cff12d36a316ac81b862889d9",
+  "reuse": [
+    "scripts/idca_signal_replay.ts",
+    "scripts/idca_cycle_replay.ts",
+    "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_SENALES.md",
+    "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_CICLOS.md"
+  ],
+  "publicInputs": [
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/XBTUSD_60.json",
+      "gitBlob": "2a13c2132c9748e81baaaf34017cc1313b7abc8c",
+      "bytes": 116501,
+      "sha256": "2b64cce9dffa786729c44c4f8f612259a84dc054f0fe0e5c8bd9bd679a99399a",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false,
+      "declaredSha256": "96e2e1517719e6e660beb085d70c9216480537ae4c18673e3f0b60c192e521e2",
+      "declarationMatches": false,
+      "candlesDeclared": 720,
+      "rangeDeclared": [
+        "2026-10-28T21:00:00.000Z",
+        "2026-11-27T20:00:00.000Z"
+      ]
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/ETHUSD_60.json",
+      "gitBlob": "eed9554396b50e47f0e44ed4c479bc43f1e075fe",
+      "bytes": 117405,
+      "sha256": "3e7865291cc79d6ca0f6f639dcd23ba2f12c9a7868cea7ae6a8703d236efe781",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false,
+      "declaredSha256": "c7c67cd8f8779425b9ae86c0c986381ecd90927e15ea18122671b07ad51f6664",
+      "declarationMatches": false,
+      "candlesDeclared": 720,
+      "rangeDeclared": [
+        "2026-10-28T21:00:00.000Z",
+        "2026-11-27T20:00:00.000Z"
+      ]
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/replay/BTC_bitstamp_1h.json",
+      "gitBlob": "238fb3d58a5fb41d1fdfb395be8811f43569dbde",
+      "bytes": 626452,
+      "sha256": "60cc4d0a2e06000a40e9e567a736d3b4b09599bc6ca1ef00e88b9bf9066af669",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false
+    },
+    {
+      "path": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/replay/ETH_bitstamp_1h.json",
+      "gitBlob": "f9d94c085c25dca46fba6dc83218bc24323eb302",
+      "bytes": 613949,
+      "sha256": "959643f7aaf2eba49d8b0d0083cd9f40616d14ce20f3622bbcfbc02251577cd4",
+      "source": "existing public repository fixture, not operational export",
+      "economicReplayExecuted": false
+    }
+  ],
+  "otherPublicInputs": {
+    "manifest": "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/secondary/MANIFEST.json",
+    "status": "metadata reviewed, raw hashes not reverified in P1",
+    "quoteCaution": "Binance BTCUSDT/ETHUSDT are not interchangeable with USD without an explicit conversion contract"
+  },
+  "privateAvailability": "NOT_ACCESSED_OR_VERIFIED",
+  "requiredPrivateInputs": [
+    "owner-authorized sanitized copy and manifest, never operational DB",
+    "historical code/policy identity and configuration change timeline per pair/mode",
+    "verified orders/fills/fee currency and conversion evidence",
+    "initial portfolio/reservations/open cycles and cash",
+    "clock/timezone/candle-close semantics, gaps and slippage assumptions"
+  ],
+  "baselines": {
+    "A0_historical": "pending historical code/config evidence; never reconstruct using current config",
+    "A0_current": "authorized frozen code plus explicit config snapshot; not a substitute for historical baseline"
+  },
+  "runContract": {
+    "status": "pending next package approval",
+    "deterministicClock": "event time, closed candles and explicit execution timing; no lookahead",
+    "fullCycleAccounting": [
+      "cash",
+      "inventory",
+      "reservations",
+      "fees",
+      "slippage",
+      "open-cycle mark-to-market"
+    ],
+    "comparisonSequence": [
+      "entry variants with fixed exits/capital/safety",
+      "exit variants with fixed entries",
+      "combined out-of-sample validation",
+      "isolated Shadow without exchange writes"
+    ],
+    "acceptanceThresholds": "not invented by P1; must come from authorized protocol",
+    "rentabilityConclusion": "NO_CONCLUYENTE"
+  },
+  "nextOwnerAction": "Only after replay phase authorization: provide sanitized private export/config timeline through approved isolated transfer, not chat/public repository. No credential request in P1."
+}

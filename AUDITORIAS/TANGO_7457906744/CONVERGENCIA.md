@@ -1,3 +1,19 @@
+# P1 — índice vigente de convergencia y precedencia
+
+Orden ejecutiva vigente: issue29/comment7729771519. Inventario7727982651 aceptado; los estados previos se conservan debajo como instantáneas, no órdenes para ejecutar.
+
+1. Instrucción actual del propietario y orden P1: solo convergencia, cobertura, lectura/configuración UI y validación no económica autorizada.
+2. Certificación B1:7727605771, runtime df67043c; P0/R6:7568189483, runtime3d791b60. Inmutables en su alcance; no reauditar por rutina.
+3. Inventario aceptado:7727982651 en base448aca5f. #23/#27 ya incorporados funcionalmente; equivalencia no significa merge. No reimportar archivos antiguos.
+4. Fuentes por tema: parameter-semantic-inventory.md/json (base estática, no certificación de controles); REPLAY_SENALES/REPLAY_CICLOS y nuevo REPLAY_CAUSAL_MANIFEST_P1.json bajo AUDITORIAS/NEXA_INTEGRAL_2026-11-27 (preparación, no estudio económico ejecutado).
+5. Main47d79db3 conserva43commits documentales exclusivos; referenciarlos selectivamente, no importarlos a ciegas. No se detectó documentación adicional necesaria para este primer delta: manifiestos/scripts públicos ya están en integración.
+6. S7, órdenes históricas de VPS/staging/merge y planes ORIÓN no son autorización vigente. #25/#28 quedan fuera; PR/bases/cierres intactos.
+
+Estado P1 sigue EN CURSO. Cobertura19SQL activa; contexto/UI48PASS; HTTP real/configuración, trailing y validación final aún en curso. No declarar IDCA integral terminado.
+
+---
+## INVENTARIO ACEPTADO E HISTORIA PRESERVADA
+
 # IDCA integral — inventario de convergencia y secuencia propuesta (15/12/2026)
 
 **B1-CIERRE CONTRACTUAL CERTIFICADO EN CANDIDATO, dentro del alcance probado — NO APROBADO PARA PRODUCCIÓN.** Se registra la [orden TANGO7727605771](https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7727605771). A–D cerrados; no se reabren por la deuda general.
