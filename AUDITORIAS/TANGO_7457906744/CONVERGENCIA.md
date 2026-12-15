@@ -49,7 +49,7 @@ Rutas abreviadas bajo `server/services/institutionalDca/`, salvo indicación. Te
 Ya existen InstitutionalDca.tsx, componentes idca, hooks y rutas institutionalDca.routes.ts: config,config/effective,asset-configs/:pair,exchange-fee-presets. No hace falta otro panel ni otro endpoint genérico.
 
 - **Global/riesgo:** enabled,mode,allocatedCapitalUsd,maxModuleExposurePct,maxAssetExposurePct,maxModuleDrawdownPct. Pendiente: mapa visible→PATCH→campo→consumidor→config/effective, sin cambiar capital ni modo.
-- **Entrada:** entryMode,minDipPct,reboundMinPct,VWAP y sliders entryUiJson(patience,rebound,quality,size,smartAdjustmentEnabled). Ya hay UI y backend; falta cerrar semántica efectiva por ruta, no construirlos de nuevo.
+- **Entrada:** entryMode,minDipPct,reboundMinPct,VWAP y sliders entryUiJson(entryPatienceLevel,reboundConfirmationLevel,entryQualityLevel,entrySizeAggressiveness,smartAdjustmentEnabled). Ya hay UI y backend; falta cerrar semántica efectiva por ruta, no construirlos de nuevo.
 - **Escalera/Trailing Buy:** ladderAtrpConfigJson y trailingBuyLevel1ConfigJson; intensidad/perfil/cobertura/niveles/pesos manuales, modo/valor de trailing, espera/cancelación. PATCH conserva claves no editadas. Distinguir preview de plan efectivo legacy/candidato y estado de seguimiento de señal.
 - **Salidas:** SalidasTab guarda breakevenEnabled,takeProfitPct,dynamicTakeProfit; margen/activación trailing y protección están distribuidos en configuración principal; volatilityTrailingEnabled existe. Pendiente: coherencia con arbitraje efectivo, no asumir ausencia por ubicación del control.
 - **Fees:** handleSaveFees escribe executionFeesJson vía backend. Preset/estimación no son fee real ni permiso de venue: Kraken sigue solo lectura.
