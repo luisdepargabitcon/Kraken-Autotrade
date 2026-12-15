@@ -167,4 +167,50 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     expect((await request("/config", { entryUiJson: [] })).status).toBe(400);
     expect((await request("/config")).body.entryUiJson).toEqual(before);
   });
+  it("niveles de sliders respetan límites originales y modo Shadow no se inventa", async () => {
+    for (const value of [-1, 101, "70", null]) expect((await request("/config", { entryUiJson: { entryPatienceLevel: value } })).status).toBe(400);
+    for (const value of [0, 100]) expect((await request("/config", { entryUiJson: { entryPatienceLevel: value } })).status).toBe(200);
+    expect((await request("/config", { mode: "shadow" })).status).toBe(400);
+  });
+  it("asset PATCH conserva claves y par distinto sin mezclar preview con política", async () => {
+    const btc = "/asset-configs/" + encodeURIComponent("BTC/USD");
+    const eth = "/asset-configs/" + encodeURIComponent("ETH/USD");
+    expect((await request(btc, { cooldownMinutesAfterClose: 30, ladderAtrpConfigJson: { future: { keep: true } }, trailingBuyLevel1ConfigJson: { enabled: false, future: { keep: true } } })).status).toBe(200);
+    expect((await request(eth, { cooldownMinutesAfterClose: 60 })).status).toBe(200);
+    expect((await request(btc, { trailingBuyLevel1ConfigJson: { maxWaitMinutes: 20 } })).status).toBe(200);
+    const asset = (await request(btc)).body;
+    expect(asset.trailingBuyLevel1ConfigJson).toMatchObject({ enabled: false, maxWaitMinutes: 20, future: { keep: true } });
+    expect(asset.ladderAtrpConfigJson.future).toEqual({ keep: true });
+    expect((await request(eth)).body.cooldownMinutesAfterClose).toBe(60);
+    expect(asset.cooldownMinutesAfterClose).toBe(30);
+    expect((await request(btc, { ladderAtrpConfigJson: [] })).status).toBe(400);
+    expect((await request("/asset-configs/" + encodeURIComponent("SOL/USD"), {})).status).toBe(400);
+  });
+  it("capital y riesgo se leen como persistidos; configuración no se presenta por modo independiente", async () => {
+    const patch = { allocatedCapitalUsd: "1000.00", maxModuleExposurePct: "80.00", maxAssetExposurePct: "50.00", maxModuleDrawdownPct: "15.00" };
+    expect((await request("/config", patch)).status).toBe(200);
+    const config = (await request("/config")).body;
+    for (const key of Object.keys(patch)) expect(Number(config[key])).toBe(Number(patch[key as keyof typeof patch]));
+    expect((await request("/config/effective")).body.mode).toBe(config.mode);
+  });
+  it("fees parciales preservan desconocidas y readback UI usa GET real sin mocks de hooks", async () => {
+    await request("/config", { executionFeesJson: { makerFeePct: 0, takerFeePct: 0.09, future: { keep: true } } });
+    expect((await request("/config", { executionFeesJson: { makerFeePct: 0.11 } })).status).toBe(200);
+    const config = (await request("/config")).body;
+    expect(config.executionFeesJson).toMatchObject({ makerFeePct: 0.11, takerFeePct: 0.09, future: { keep: true } });
+    expect((await request("/config", { executionFeesJson: { takerFeePct: -1 } })).status).toBe(400);
+    const React = await import("react");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { renderToString } = await import("react-dom/server");
+    const { EjecucionTab } = await import("../../../client/src/components/idca/EjecucionTab");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["idca", "config"], config);
+    client.setQueryData(["idca", "exchangeFeePresets"], { presets: {} });
+    const html = renderToString(React.createElement(QueryClientProvider, { client }, React.createElement(EjecucionTab, { pair: "BTC/USD", assetConfig: {}, onConfigUpdate: () => { throw new Error("P1_NO_VISUAL_SAVE"); } })));
+    expect(html).toContain('value="0.11"');
+    expect(html).toContain("Solo visual / no activo");
+    expect(html).toContain("Guardar costes Revolut X");
+    client.clear();
+  });
+
 });

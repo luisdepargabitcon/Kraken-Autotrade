@@ -6,7 +6,7 @@ const level = z.number().finite().min(0).max(100).optional();
 const entryUi = z.object({ entryPatienceLevel: level, reboundConfirmationLevel: level, entryQualityLevel: level, entrySizeAggressiveness: level, smartAdjustmentEnabled: z.boolean().optional() }).passthrough();
 const fees = z.object({ makerFeePct: z.number().finite().nonnegative().optional(), takerFeePct: z.number().finite().nonnegative().optional(), includeEntryFeeInCostBasis: z.boolean().optional(), includeExitFeeInNetPnlEstimate: z.boolean().optional(), useRealFeesWhenAvailable: z.boolean().optional() }).passthrough();
 const schemas = {
-  global: z.object({ entryUiJson: entryUi.nullable().optional(), executionFeesJson: fees.nullable().optional() }).passthrough(),
+  global: z.object({ mode: z.enum(["disabled", "simulation", "live"]).optional(), entryUiJson: entryUi.nullable().optional(), executionFeesJson: fees.nullable().optional() }).passthrough(),
   asset: z.object({ ladderAtrpConfigJson: block.nullable().optional(), trailingBuyLevel1ConfigJson: block.nullable().optional() }).passthrough(),
 };
 const fields = { global: ["entryUiJson", "executionFeesJson"], asset: ["ladderAtrpConfigJson", "trailingBuyLevel1ConfigJson"] };

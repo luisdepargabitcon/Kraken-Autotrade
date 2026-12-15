@@ -131,7 +131,7 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       // Handle mode transition separately - preserve mode for saving
       const newMode = patch.mode;
       if (newMode && newMode !== current.mode) {
-        await engine.handleModeTransition(newMode as string);
+        await engine.handleModeTransition(newMode as Parameters<typeof engine.handleModeTransition>[0]);
         // Mode is NOT deleted - it will be saved by updateIdcaConfig below
       }
       
