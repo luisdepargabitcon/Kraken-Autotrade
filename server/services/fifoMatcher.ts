@@ -72,6 +72,7 @@ export class FifoMatcher {
       if (!persistedFill || persistedFill.exchange !== sellFill.exchange || persistedFill.orderId !== sellFill.orderId ||
           persistedFill.pair !== sellFill.pair || persistedFill.type !== 'sell' || Number(persistedFill.fee) !== sellFeeTotal ||
           Number(persistedFill.amount) !== sellQty || Number(persistedFill.price) !== sellPrice) throw new Error('FIFO_FILL_EVIDENCE_CONFLICT');
+      await (async () => {
       const previous = await tx.select().from(lotMatchesTable).where(eq(lotMatchesTable.sellFillTxid, sellFill.txid));
       for (const match of previous) {
         const q = Number(match.matchedQty);
@@ -236,6 +237,17 @@ export class FifoMatcher {
           .where(eq(tradeFillsTable.txid, sellFill.txid));
         result.fullyMatched = true;
       }
+      })();
+      // Atomic: Update trade P&L from persisted matches while holding FIFO locks.
+      // This avoids global FIFO contamination for bot-managed lots.
+      await tx.execute(sql`WITH totals AS (
+        SELECT SUM(matched_qty) AS qty,SUM(matched_qty*buy_price) AS cost,SUM(pnl_net) AS pnl
+        FROM lot_matches WHERE sell_fill_txid=${sellFill.txid}
+      ) UPDATE trades SET entry_price=ROUND(totals.cost/NULLIF(totals.qty,0),8),
+        realized_pnl_usd=CASE WHEN totals.qty=${sellFill.amount}::numeric THEN totals.pnl END,
+        realized_pnl_pct=CASE WHEN totals.qty=${sellFill.amount}::numeric THEN ROUND(totals.pnl/NULLIF(totals.cost,0)*100,4) END
+        FROM totals WHERE trades.id=${source.id} AND trades.exchange=${sellFill.exchange}
+          AND (trades.engine_owner IS NULL OR trades.engine_owner='LEGACY_NORMAL')`);
     });
 
     result.remainingUnmatched = sellRemaining;
@@ -246,41 +258,7 @@ export class FifoMatcher {
     
     console.log(`[FifoMatcher] Processed ${sellFill.txid}: matched=${result.totalMatched.toFixed(8)}, lots_closed=${result.lotsClosed}, pnl=${result.pnlNet.toFixed(2)}, fullyMatched=${result.fullyMatched}`);
 
-    // Best-effort: Update trade P&L from lot_matches aggregation (lot-based) when possible.
-    // This avoids global FIFO contamination for bot-managed lots.
-    if (result.totalMatched > 0.00000001) {
-      try {
-        const matches = await storage.getLotMatchesBySellFillTxid(sellFill.txid);
-        if (matches.length > 0) {
-          const agg = matches.reduce(
-            (acc, m) => {
-              const qty = parseFloat(String(m.matchedQty));
-              const buyPrice = parseFloat(String(m.buyPrice));
-              const pnlNet = parseFloat(String(m.pnlNet));
-              if (Number.isFinite(qty) && Number.isFinite(buyPrice)) {
-                acc.cost += qty * buyPrice;
-                acc.qty += qty;
-              }
-              if (Number.isFinite(pnlNet)) acc.pnl += pnlNet;
-              return acc;
-            },
-            { cost: 0, qty: 0, pnl: 0 }
-          );
-          if (agg.qty > 0 && agg.cost > 0) {
-            const avgEntry = agg.cost / agg.qty;
-            const pnlPct = (agg.pnl / agg.cost) * 100;
-            await storage.updateTradePnlByKrakenOrderId(sellFill.txid, {
-              entryPrice: avgEntry.toFixed(8),
-              realizedPnlUsd: agg.pnl.toFixed(8),
-              realizedPnlPct: pnlPct.toFixed(4),
-            });
-          }
-        }
-      } catch (e: any) {
-        console.warn(`[FifoMatcher] P&L update best-effort failed for sellFill ${sellFill.txid}: ${e?.message ?? String(e)}`);
-      }
-    }
-    
+
     return result;
   }
 
