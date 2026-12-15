@@ -338,7 +338,10 @@ describe("SmartExitStateManager - State Transitions (requires DB)", () => {
     it("should return shouldNotify=false on DB error", async () => {
       // This test would require mocking the DB to throw an error
       // For now, we just verify the structure
-      const transition = await manager.evaluateTransition({
+      await isolated.raw.query("ALTER TABLE smart_exit_state RENAME TO p1_state_unavailable");
+      let transition;
+      try {
+        transition = await manager.evaluateTransition({
         pair: "ETH/USD",
         positionId: "lot-123",
         decision: {
@@ -353,11 +356,16 @@ describe("SmartExitStateManager - State Transitions (requires DB)", () => {
           pnlPct: 0.03,
         },
         isPositionOpen: true,
-      });
+        });
+      } finally {
+        await isolated.raw.query("ALTER TABLE p1_state_unavailable RENAME TO smart_exit_state");
+      }
 
       // If DB fails, shouldNotify should be false (fail-closed)
       // This is implemented in the try-catch block
       expect(transition).toHaveProperty("shouldNotify");
+      expect(transition.shouldNotify).toBe(false);
+      expect(transition.newState).toBe("NORMAL");
     });
   });
 });

@@ -82,55 +82,22 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: TANGO cycle with complete configuration harness and real consumer
+      - name: P1 coverage and market-context RED with original assertions
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/integrationB1Contractual.test.ts --maxWorkers=1 --testNamePattern "${{ contains(github.event.head_commit.message, '[fee-red]') && 'TANGO ciclo' || '.' }}" --reporter=default --reporter=json --outputFile=b1-contractual-red.json 2>&1 | tee b1-contractual-red.log
+          npx vitest run server/services/__tests__/idcaExitInstructions.test.ts server/services/__tests__/smartExitStateManager.test.ts server/services/__tests__/idcaMarketContextHelpers.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
           result=${PIPESTATUS[0]}
           set -e
-          echo "VITEST_EXIT_CODE=$result"
-          if test -f b1-contractual-red.json; then
-            sha256sum b1-contractual-red.json
-            cat b1-contractual-red.json
-          fi
+          echo "P1_FOCAL_EXIT=$result"
+          if test -f p1-focal.json; then sha256sum p1-focal.json; cat p1-focal.json; fi
           exit "$result"
-      - name: Previous B1 gates with persisted actual entry fee
-        if: ${{ always() && !contains(github.event.head_commit.message, '[fee-red]') }}
-        run: |
-          set -uo pipefail
-          set +e
-          npx vitest run server/services/__tests__/integrationB1DynamicIsolation.test.ts server/services/__tests__/integrationB1R2IdentityAttribution.test.ts server/services/__tests__/integrationB1R3Residuals.test.ts server/services/__tests__/integrationB1CierreInvariantes.test.ts server/services/__tests__/invC3AtomicityRepro.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-focal.json 2>&1 | tee b1-focal.log
-          result=${PIPESTATUS[0]}
-          set -e
-          echo "B1_FOCAL_EXIT_CODE=$result"
-          if test -f b1-focal.json; then sha256sum b1-focal.json; cat b1-focal.json; fi
-          exit "$result"
-      - name: Active diagnostic equivalents preserving original assertions
-        if: ${{ always() && !contains(github.event.head_commit.message, '[fee-red]') }}
-        run: |
-          set -uo pipefail
-          set +e
-          npx vitest run server/services/__tests__/diagnosticInvariantViolations.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-diagnostic-active.json 2>&1 | tee b1-diagnostic-active.log
-          result=${PIPESTATUS[0]}
-          set -e
-          echo "DIAGNOSTIC_EXIT_CODE=$result"
-          if test -f b1-diagnostic-active.json; then sha256sum b1-diagnostic-active.json; cat b1-diagnostic-active.json; fi
-          exit "$result"
-      - name: Adjacent provenance and durable persistence gates
-        if: ${{ always() && !contains(github.event.head_commit.message, '[fee-red]') }}
-        run: |
-          set -uo pipefail
-          set +e
-          npx vitest run server/services/__tests__/spotR9v1FunctionalProvenance.test.ts server/services/__tests__/integrationGatesP0R6.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-adjacent-gates.json 2>&1 | tee b1-adjacent-gates.log
-          result=${PIPESTATUS[0]}
-          set -e
-          echo "ADJACENT_GATES_EXIT_CODE=$result"
-          if test -f b1-adjacent-gates.json; then sha256sum b1-adjacent-gates.json; cat b1-adjacent-gates.json; fi
-          exit "$result"
-      - name: TypeScript check with consumed BUY recovery and typed venue identity
+      - name: P1 TypeScript
         if: always()
         run: npm run check
+      - name: P1 production build without deployment
+        if: always()
+        run: npm run build
       - name: Record resource state
         if: always()
         run: |
