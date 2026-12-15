@@ -2759,7 +2759,10 @@ export class DatabaseStorage implements IStorage {
    */
   async linkTradeToLegacyIntent(clientOrderId: string, tradeId: number): Promise<OwnerGuardResult> {
     try {
+      const hint=await this.getOrderIntentByClientOrderId(clientOrderId);
+      if (!hint) return {applied:false};
       return await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${hint.exchange}:${hint.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`},0))`);
         const intents = await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId, clientOrderId)).for('update');
         const trades = await tx.select().from(tradesTable).where(eq(tradesTable.id, tradeId)).for('update');
         const i = intents[0];
@@ -2889,6 +2892,7 @@ export class DatabaseStorage implements IStorage {
       if (!params.clientOrderId || !params.venueOrderId || !params.fillId || !['buy', 'sell'].includes(params.side) ||
           !Number.isFinite(params.reportedAmount) || params.reportedAmount <= 0 || !Number.isFinite(params.price) || params.price <= 0 ||
           !Number.isFinite(params.expectedAmount) || params.expectedAmount <= 0 || (params.fee != null && !Number.isFinite(params.fee))) reject('INVALID_EVIDENCE');
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${params.exchange}:${key(params.pair)}`}, 0))`);
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${params.clientOrderId}`}, 0))`);
       if (params.fillKind === 'atomic') await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fill:${params.exchange}:${params.fillId}`}, 0))`);
       const lockedIntents = await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId, params.clientOrderId)).for('update');
@@ -2990,7 +2994,7 @@ export class DatabaseStorage implements IStorage {
       const deltaCost = Number((reportedCost - priorCost).toFixed(8));
       if (delta < -0.000000005 || deltaCost < -0.000000005 || (delta <= 0.000000005 && !exact(deltaCost, 0))) reject('CUMULATIVE_MONEY_CONFLICT');
       const feeDelta = params.fee != null ? Number((params.fee - (priorFee ?? 0)).toFixed(8)) : null;
-      if (previous && delta <= 0.000000005 && (params.fee == null || (priorFee != null && exact(feeDelta ?? 0, 0)))) {
+      if (previous && delta <= 0.000000005 && (params.fee == null || (priorFee != null && exact(feeDelta ?? 0, 0) && previous.feeQuality === params.feeQuality))) {
         const total = rows.reduce((a, r) => a + Number(r.amountBase), 0);
         return { outcome: params.fillKind === 'atomic' ? 'already_applied' as const : 'no_delta' as const, deltaAmount: 0, deltaCost: 0, canonicalTotal: total, complete: total >= params.expectedAmount, position: lockedPosition };
       }
@@ -3062,6 +3066,7 @@ export class DatabaseStorage implements IStorage {
           throw Object.assign(new Error(`OWNER_GUARD_SKIP: position ${params.clientOrderId} owned by ${posOwner}`), { code: 'OWNER_GUARD_SKIP', owner: posOwner });
         }
         const newStatus = isComplete ? 'OPEN' : 'PENDING_FILL';
+        const available=sql`CASE WHEN COALESCE(total_amount_base,0)>0 THEN COALESCE(qty_remaining,amount,0) ELSE 0 END`;
         const upd = await tx.execute(sql`
           UPDATE open_positions SET
             total_amount_base = COALESCE(total_amount_base, 0) + ${deltaSql}::numeric,
@@ -3072,8 +3077,9 @@ export class DatabaseStorage implements IStorage {
             entry_price = CASE WHEN (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric) > 0
               THEN (COALESCE(total_cost_quote, 0) + ${costSql}::numeric) / (COALESCE(total_amount_base, 0) + ${deltaSql}::numeric)
               ELSE entry_price END,
-            amount = COALESCE(total_amount_base, 0) + ${deltaSql}::numeric,
-            entry_fee = ${canonicalFee}::numeric,
+            amount = ${available} + ${deltaSql}::numeric,
+            qty_remaining = ${available} + ${deltaSql}::numeric,
+            entry_fee = ${canonicalFee}::numeric*(${available}+${deltaSql}::numeric)/NULLIF(COALESCE(total_amount_base,0)+${deltaSql}::numeric,0),
             fill_count = COALESCE(fill_count, 0) + CASE WHEN ${deltaSql}::numeric > 0 THEN 1 ELSE 0 END,
             last_fill_id = ${params.fillId},
             first_fill_at = COALESCE(first_fill_at, ${params.executedAt}),
@@ -3096,8 +3102,9 @@ export class DatabaseStorage implements IStorage {
       // identidad determinista por ordinal durable (exactamente-una-vez por delta;
       // el replay ni siquiera llega aquí — no_delta retorna antes).
       let persistedTradeId: number | undefined;
-      if (params.trade && delta > 0.000000005) {
-        const t = { ...params.trade };
+      const tradeInput=params.trade??(params.side==='buy'?{tradeId:params.fillId,type:'buy' as const,price:String(params.price),amount:String(params.reportedAmount),executedAt:params.executedAt}:null);
+      if (tradeInput && delta > 0.000000005) {
+        const t: NonNullable<typeof params.trade> = { ...tradeInput };
         if (t.type !== params.side || (t.orderIntentId != null && t.orderIntentId !== lockedIntent?.id) ||
             (t.krakenOrderId != null && t.krakenOrderId !== params.venueOrderId) || t.amount == null || t.price == null) reject('TRADE_PAYLOAD');
         t.price = (deltaCost / delta).toFixed(8);
@@ -3109,8 +3116,8 @@ export class DatabaseStorage implements IStorage {
           t.amount = deltaSql;
         }
         const tr = await tx.execute(sql`
-          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct, engine_owner, execution_mode)
-          VALUES (${t.tradeId}, ${params.exchange}, ${params.pair}, ${t.type}, ${t.price}, ${t.amount}, ${t.executedAt}, 'engine', true, 'filled', ${t.orderIntentId ?? null}, ${t.krakenOrderId ?? null}, ${t.entryPrice ?? null}, ${t.realizedPnlUsd ?? null}, ${t.realizedPnlPct ?? null}, 'LEGACY_NORMAL', ${executionMode || null})
+          INSERT INTO trades (trade_id, exchange, pair, type, price, amount, executed_at, origin, executed_by_bot, status, order_intent_id, kraken_order_id, entry_price, realized_pnl_usd, realized_pnl_pct, engine_owner, execution_mode, lot_id)
+          VALUES (${t.tradeId}, ${params.exchange}, ${params.pair}, ${t.type}, ${t.price}, ${t.amount}, ${t.executedAt}, 'engine', true, 'filled', ${t.orderIntentId ?? null}, ${t.krakenOrderId ?? null}, ${t.entryPrice ?? null}, ${t.realizedPnlUsd ?? null}, ${t.realizedPnlPct ?? null}, 'LEGACY_NORMAL', ${executionMode || null}, ${lockedPosition?.lotId ?? null})
           ON CONFLICT (exchange, pair, trade_id) DO NOTHING
           RETURNING id
         `);
@@ -3189,6 +3196,10 @@ export class DatabaseStorage implements IStorage {
         `);
       }
 
+      if (params.side === 'buy') {
+        await this.reconcileLegacyBuyFees(tx,params.clientOrderId,updatedPosition??lockedPosition,canonTotal,canonicalFee,delta);
+        if (updatedPosition) updatedPosition=(await tx.select().from(openPositionsTable).where(eq(openPositionsTable.id,updatedPosition.id)))[0];
+      }
       if (params.side === 'sell') await tx.execute(sql`UPDATE legacy_fill_ledger SET finalization_state = 'pending' WHERE client_order_id = ${params.clientOrderId}`);
 
       return {
@@ -3284,7 +3295,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async finalizeLegacySell(clientOrderId: string) {
+    const hint=await this.getOrderIntentByClientOrderId(clientOrderId);
+    if (!hint) return {ready:false as const};
+    const fifoKey=`legacy-fifo:${hint.exchange}:${hint.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`;
     const order = await db.transaction(async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${fifoKey}, 0))`);
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
       const intents = await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.clientOrderId, clientOrderId)).for('update');
       const intent = intents[0];
@@ -3296,6 +3311,7 @@ export class DatabaseStorage implements IStorage {
       if (!mode) throw new Error('LEGACY_SELL_MODE_REQUIRED');
       if (rows.some(r => r.side !== 'sell' || r.exchange !== intent.exchange || r.venueOrderId !== intent.exchangeOrderId ||
           r.pair.replace(/[^a-z0-9]/gi, '').toUpperCase() !== intent.pair.replace(/[^a-z0-9]/gi, '').toUpperCase())) throw new Error('LEGACY_SELL_SCOPE_CONFLICT');
+      if (intent.exchange!==hint.exchange || intent.pair!==hint.pair || rows.some(r=>r.executionMode!==mode)) throw new Error('LEGACY_SELL_SCOPE_CHANGED');
       const amount = rows.reduce((a, r) => a + Number(r.amountBase), 0);
       const cost = rows.reduce((a, r) => a + Number(r.costQuote), 0);
       const terminal = amount >= Number(intent.volume) || rows.some(r => ['CANCELED', 'CANCELLED', 'EXPIRED'].includes(r.terminalStatus ?? ''));
@@ -3332,6 +3348,7 @@ export class DatabaseStorage implements IStorage {
     const matched = await fifoMatcher.processSellFill(fill);
     if (!matched.fullyMatched) return { ready: false as const };
     return await db.transaction(async tx => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${fifoKey}, 0))`);
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
       const aggregate = await tx.execute(sql`SELECT SUM(amount_base) AS amount, SUM(cost_quote) AS cost, SUM(fee_quote) AS fee FROM legacy_fill_ledger WHERE client_order_id=${clientOrderId}`);
       const a = (aggregate as any).rows[0];
