@@ -2,17 +2,29 @@
  * Smart Exit State Manager Tests
  * Tests for state machine transitions and notification rules
  * 
- * NOTE: These tests require a real DB connection and are skipped in CI.
- * They should be run manually with a test database.
+ * NOTE: These tests use disposable PostgreSQL and run in CI.
+ * They never connect to an operational database.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { SmartExitStateManager, type SmartExitState } from "../SmartExitStateManager";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from "vitest";
+import type { SmartExitState } from "../SmartExitStateManager";
+import { startP1Database } from "./p1IsolatedPostgres";
+let isolated: Awaited<ReturnType<typeof startP1Database>>;
+let SmartExitStateManager: typeof import("../SmartExitStateManager")["SmartExitStateManager"];
 
-describe.skip("SmartExitStateManager - State Transitions (requires DB)", () => {
-  let manager: SmartExitStateManager;
+describe("SmartExitStateManager - State Transitions (requires DB)", () => {
+  let manager: InstanceType<typeof SmartExitStateManager>;
 
-  beforeEach(() => {
+  beforeAll(async () => {
+    vi.resetModules();
+    isolated = await startP1Database();
+    ({ SmartExitStateManager } = await import("../SmartExitStateManager"));
+  }, 240_000);
+
+  afterAll(async () => { await isolated?.close(); }, 120_000);
+
+  beforeEach(async () => {
+    await isolated.raw.query("DELETE FROM smart_exit_state");
     manager = new SmartExitStateManager();
   });
 

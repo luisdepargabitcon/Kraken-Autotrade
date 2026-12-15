@@ -1,26 +1,39 @@
 /**
  * Tests for IDCA Exit Instructions (Lote 4)
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { eq, and } from "drizzle-orm";
-import { db } from "../../db";
-import * as repo from "../institutionalDca/IdcaExitInstructionRepository";
+import { startP1Database } from "./p1IsolatedPostgres";
+let isolated: Awaited<ReturnType<typeof startP1Database>>;
+let db: typeof import("../../db")["db"];
+let repo: typeof import("../institutionalDca/IdcaExitInstructionRepository");
 import { idcaExitInstructions } from "../../../shared/schema";
 
 describe("IdcaExitInstructionRepository", () => {
-  const testCycleId = 999999;
+  let testCycleId: number;
   const testPair = "BTC/USD";
   const testMode = "simulation";
 
   beforeAll(async () => {
+    vi.resetModules();
+    isolated = await startP1Database();
+    db = isolated.db;
+    repo = await import("../institutionalDca/IdcaExitInstructionRepository");
+    const seeded = await isolated.raw.query("INSERT INTO institutional_dca_cycles(pair,mode,status,capital_used_usd,total_quantity) VALUES ($1,$2,$3,$4,$5) RETURNING id", [testPair,testMode,"active",100,1]);
+    testCycleId = seeded.rows[0].id;
     // Clean up any existing test instructions
+    await db.delete(idcaExitInstructions).where(eq(idcaExitInstructions.cycleId, testCycleId));
+  }, 240_000);
+
+  beforeEach(async () => {
     await db.delete(idcaExitInstructions).where(eq(idcaExitInstructions.cycleId, testCycleId));
   });
 
   afterAll(async () => {
     // Clean up test instructions
     await db.delete(idcaExitInstructions).where(eq(idcaExitInstructions.cycleId, testCycleId));
-  });
+    await isolated?.close();
+  }, 120_000);
 
   describe("createExitInstruction", () => {
     it("should create a pending immediate instruction", async () => {
@@ -81,7 +94,7 @@ describe("IdcaExitInstructionRepository", () => {
   describe("getInstructionsByCycle", () => {
     it("should return all instructions for a cycle", async () => {
       // Create multiple instructions
-      await repo.createExitInstruction({
+      const historical = await repo.createExitInstruction({
         cycleId: testCycleId,
         pair: testPair,
         mode: testMode,
@@ -89,6 +102,7 @@ describe("IdcaExitInstructionRepository", () => {
         closePct: "25.00",
         requestedQuantity: "0.25",
       });
+      await repo.cancelExitInstruction(historical.id, "synthetic_history");
       await repo.createExitInstruction({
         cycleId: testCycleId,
         pair: testPair,
