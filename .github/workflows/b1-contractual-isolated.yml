@@ -171,12 +171,23 @@ jobs:
       DATABASE_URL: postgresql://b1synthetic:b1synthetic@127.0.0.1:5432/b1synthetic
       NODE_ENV: test
       CI: 'true'
+    defaults:
+      run:
+        working-directory: runtime
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.revision }}
+          path: runtime
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: overlay-p0-harness
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -195,6 +206,27 @@ jobs:
           free -h
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT version(),current_database();"
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
+      - name: Equivalent quiescence-only P0 harness without changing assertions or writers
+        run: |
+          python3 - <<'PYOVERLAY'
+          import hashlib,subprocess
+          from pathlib import Path
+          name='server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts'
+          target=Path(name);before=target.read_bytes().decode('utf-8')
+          template=(Path('../overlay-p0-harness')/name).read_bytes().decode('utf-8')
+          def bounds(text):
+              start=text.index('afterAll(async () => {')
+              return start,text.index(chr(10)+'async function seedCycle',start)
+          a,b=bounds(before);c,d=bounds(template)
+          updated=before[:a]+template[c:d]+before[b:]
+          e,f=bounds(updated)
+          invariant=hashlib.sha256((before[:a]+before[b:]).encode()).hexdigest()
+          assert invariant==hashlib.sha256((updated[:e]+updated[f:]).encode()).hexdigest()
+          target.write_bytes(updated.encode('utf-8'))
+          changed=set(subprocess.check_output(['git','diff','--name-only'],text=True).splitlines())
+          assert changed.issubset({name}),changed
+          print('B1_EQUIVALENT_P0_HARNESS',{'role':'${{ matrix.label }}','assertions_and_imports_sha256':invariant,'teardown_sha256':hashlib.sha256(template[c:d].encode()).hexdigest(),'changed':sorted(changed)})
+          PYOVERLAY
       - name: Locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Full Vitest suite with one worker for every revision
