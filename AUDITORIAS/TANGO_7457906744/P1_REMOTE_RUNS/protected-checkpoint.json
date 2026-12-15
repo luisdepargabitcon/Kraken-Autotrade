@@ -1,0 +1,13 @@
+{
+  "checkpointBeforeEvidence": "7443f33aa5ca8f7d1c1543dcc1d72043383ef5f8",
+  "protectedManifestBlobs": 64,
+  "mismatches": [],
+  "candidateSqlUnchanged": {
+    "db/candidate-migrations/099_idca_accounting_adjustments.sql": "7b313f949c16a0c6c4e0169dcd7c91b606071e1f",
+    "db/candidate-migrations/100_idca_writer_provenance.sql": "3f879009a437d9c902b9a3e013ab9f04db6451d0",
+    "db/candidate-migrations/101_idca_adjustment_superseded.sql": "558a6bcdf0027c6cfa690170409f1fe562c48a34",
+    "db/candidate-migrations/102_idca_order_money_scale.sql": "824313df94b7ef2b04cd9f2f917694e35f9bba0e",
+    "db/candidate-migrations/103_legacy_fill_ledger.sql": "3b5168a67267d11c1b04540d616069be4d550715"
+  },
+  "scope": "metadata/hash checks only, no certified audit repeated"
+}

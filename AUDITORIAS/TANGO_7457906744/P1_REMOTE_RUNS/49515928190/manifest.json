@@ -1,0 +1,151 @@
+{
+  "run": 49515928190,
+  "job": 152442447824,
+  "jobConclusion": "failure",
+  "statistics": {
+    "numTotalTests": 13,
+    "numPassedTests": 13,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "sha256Report": "1a7fa836df9f807f7beb49cd0d0f4b39c9ed17a6b3fb92b62bc723bcf584b169",
+  "sha256Log": "10e211ce3c21da94be5373a77d08fb9e921587c7f59b7e2232936d755962d570",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1,
+      "started_at": "2026-12-15T10:12:16Z",
+      "completed_at": "2026-12-15T10:12:17Z"
+    },
+    {
+      "name": "Initialize containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2,
+      "started_at": "2026-12-15T10:12:17Z",
+      "completed_at": "2026-12-15T10:12:29Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3,
+      "started_at": "2026-12-15T10:12:29Z",
+      "completed_at": "2026-12-15T10:12:34Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4,
+      "started_at": "2026-12-15T10:12:34Z",
+      "completed_at": "2026-12-15T10:12:35Z"
+    },
+    {
+      "name": "Verify protected runtime and overlay only contractual tests",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5,
+      "started_at": "2026-12-15T10:12:35Z",
+      "completed_at": "2026-12-15T10:12:36Z"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6,
+      "started_at": "2026-12-15T10:12:36Z",
+      "completed_at": "2026-12-15T10:12:44Z"
+    },
+    {
+      "name": "Verify isolated resources and PostgreSQL 18",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7,
+      "started_at": "2026-12-15T10:12:44Z",
+      "completed_at": "2026-12-15T10:12:44Z"
+    },
+    {
+      "name": "Install locked dependencies",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 8,
+      "started_at": "2026-12-15T10:12:44Z",
+      "completed_at": "2026-12-15T10:12:54Z"
+    },
+    {
+      "name": "P1 real HTTP configuration GREEN with JSON preservation",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 9,
+      "started_at": "2026-12-15T10:12:54Z",
+      "completed_at": "2026-12-15T10:12:58Z"
+    },
+    {
+      "name": "P1 TypeScript",
+      "status": "completed",
+      "conclusion": "failure",
+      "number": 10,
+      "started_at": "2026-12-15T10:12:58Z",
+      "completed_at": "2026-12-15T10:13:31Z"
+    },
+    {
+      "name": "P1 production build without deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 11,
+      "started_at": "2026-12-15T10:13:31Z",
+      "completed_at": "2026-12-15T10:13:41Z"
+    },
+    {
+      "name": "Record resource state",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12,
+      "started_at": "2026-12-15T10:13:41Z",
+      "completed_at": "2026-12-15T10:13:41Z"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 21,
+      "started_at": "2026-12-15T10:13:41Z",
+      "completed_at": "2026-12-15T10:13:41Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 22,
+      "started_at": "2026-12-15T10:13:41Z",
+      "completed_at": "2026-12-15T10:13:41Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 23,
+      "started_at": "2026-12-15T10:13:41Z",
+      "completed_at": "2026-12-15T10:13:42Z"
+    },
+    {
+      "name": "Stop containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 24,
+      "started_at": "2026-12-15T10:13:42Z",
+      "completed_at": "2026-12-15T10:13:42Z"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 25,
+      "started_at": "2026-12-15T10:13:42Z",
+      "completed_at": "2026-12-15T10:13:42Z"
+    }
+  ]
+}
