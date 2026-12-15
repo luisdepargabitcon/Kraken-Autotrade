@@ -1,0 +1,189 @@
+{
+  "run": 49544308081,
+  "source": "c54ea3ca14ed51a370e32d0f34ce261354d957ae",
+  "job": 152541417053,
+  "conclusion": "success",
+  "counts": {
+    "numTotalTests": 32,
+    "numPassedTests": 32,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "reportSha256": "b7506aff498fab678d101b10c97bb40253fe0b46f772613c0fb87d0f56d00299",
+  "jobLogSha256": "bbf80c4f9ed908f550b27f17e69d2fe4769b0934cb5ab6297fc6acf6c6293ebb",
+  "steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1,
+      "started_at": "2026-12-15T12:52:15Z",
+      "completed_at": "2026-12-15T12:52:15Z"
+    },
+    {
+      "name": "Initialize containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2,
+      "started_at": "2026-12-15T12:52:15Z",
+      "completed_at": "2026-12-15T12:52:29Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3,
+      "started_at": "2026-12-15T12:52:29Z",
+      "completed_at": "2026-12-15T12:52:34Z"
+    },
+    {
+      "name": "Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4,
+      "started_at": "2026-12-15T12:52:34Z",
+      "completed_at": "2026-12-15T12:52:34Z"
+    },
+    {
+      "name": "Verify protected runtime and overlay only contractual tests",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5,
+      "started_at": "2026-12-15T12:52:34Z",
+      "completed_at": "2026-12-15T12:52:35Z"
+    },
+    {
+      "name": "Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6,
+      "started_at": "2026-12-15T12:52:35Z",
+      "completed_at": "2026-12-15T12:52:39Z"
+    },
+    {
+      "name": "Verify isolated resources and PostgreSQL 18",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7,
+      "started_at": "2026-12-15T12:52:39Z",
+      "completed_at": "2026-12-15T12:52:39Z"
+    },
+    {
+      "name": "Install locked dependencies",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 8,
+      "started_at": "2026-12-15T12:52:39Z",
+      "completed_at": "2026-12-15T12:52:49Z"
+    },
+    {
+      "name": "P2 final32 source/regime invariants and strict fixture typing",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 9,
+      "started_at": "2026-12-15T12:52:49Z",
+      "completed_at": "2026-12-15T12:52:53Z"
+    },
+    {
+      "name": "P2 replay scoped TypeScript",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 10,
+      "started_at": "2026-12-15T12:52:53Z",
+      "completed_at": "2026-12-15T12:52:55Z"
+    },
+    {
+      "name": "P2 root TypeScript and build without deployment",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 11,
+      "started_at": "2026-12-15T12:52:55Z",
+      "completed_at": "2026-12-15T12:52:55Z"
+    },
+    {
+      "name": "P1 TypeScript",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 12,
+      "started_at": "2026-12-15T12:52:55Z",
+      "completed_at": "2026-12-15T12:52:55Z"
+    },
+    {
+      "name": "P1 production build without deployment",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 13,
+      "started_at": "2026-12-15T12:52:55Z",
+      "completed_at": "2026-12-15T12:52:55Z"
+    },
+    {
+      "name": "P2 execute frozen public reference replay only",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 14,
+      "started_at": "2026-12-15T12:52:55Z",
+      "completed_at": "2026-12-15T12:52:55Z"
+    },
+    {
+      "name": "P2 independently reconcile and attribute all existing public curves",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15,
+      "started_at": "2026-12-15T12:52:55Z",
+      "completed_at": "2026-12-15T12:53:01Z"
+    },
+    {
+      "name": "Record resource state",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 16,
+      "started_at": "2026-12-15T12:53:01Z",
+      "completed_at": "2026-12-15T12:53:01Z"
+    },
+    {
+      "name": "Post Run actions/setup-node@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 29,
+      "started_at": "2026-12-15T12:53:01Z",
+      "completed_at": "2026-12-15T12:53:01Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 30,
+      "started_at": "2026-12-15T12:53:01Z",
+      "completed_at": "2026-12-15T12:53:02Z"
+    },
+    {
+      "name": "Post Run actions/checkout@v4",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 31,
+      "started_at": "2026-12-15T12:53:02Z",
+      "completed_at": "2026-12-15T12:53:02Z"
+    },
+    {
+      "name": "Stop containers",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 32,
+      "started_at": "2026-12-15T12:53:02Z",
+      "completed_at": "2026-12-15T12:53:04Z"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 33,
+      "started_at": "2026-12-15T12:53:04Z",
+      "completed_at": "2026-12-15T12:53:04Z"
+    }
+  ],
+  "analysisSha256": "d7bb2892fa68c2a5b36e124cb9ebc90728f4aea1248627578412ea7275d7811a",
+  "analysisGzipSha256": "8ec3cf315f788b4c84a2d31cf3f95fbd28f1dea821d8c3f60e16a4fa5c3f2ce7",
+  "attributedCases": 288,
+  "independentCurvesReconciled": 288,
+  "primaryCurvesVerifiedEveryClose": 72
+}
