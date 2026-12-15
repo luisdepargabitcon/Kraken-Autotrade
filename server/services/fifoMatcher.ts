@@ -45,7 +45,7 @@ export class FifoMatcher {
 
     // Use transaction with row-level locking - ALL operations inside tx
     await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${sellFill.exchange}:${sellFill.pair}`}, 0))`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-fifo:${sellFill.exchange}:${sellFill.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`}, 0))`);
       const sources = await tx.select().from(tradesTable).where(and(
         eq(tradesTable.exchange, sellFill.exchange), eq(tradesTable.pair, sellFill.pair),
         eq(tradesTable.krakenOrderId, sellFill.orderId), eq(tradesTable.type, 'sell'),
@@ -88,6 +88,7 @@ export class FifoMatcher {
         .where(sql`${openPositionsTable.pair} = ${sellFill.pair}
           AND ${openPositionsTable.exchange} = ${sellFill.exchange}
           AND ${openPositionsTable.entryMode} = 'SMART_GUARD'
+          AND ${openPositionsTable.status} = 'OPEN'
           AND (${openPositionsTable.engineOwner} IS NULL OR ${openPositionsTable.engineOwner} = 'LEGACY_NORMAL')
           AND ${openPositionsTable.origin} = 'engine'
           AND CASE WHEN lower(${openPositionsTable.executionMode}) IN ('live','real') THEN 'REAL' ELSE upper(${openPositionsTable.executionMode}) END = ${sellMode}
@@ -134,14 +135,34 @@ export class FifoMatcher {
 
         const buyPrice = parseFloat(lot.entryPrice);
         let buyFeeTotal = this.getBuyFee(lot);
-        if (!Number.isFinite(buyFeeTotal) && lot.clientOrderId) {
-          const fees = await tx.execute(sql`SELECT CASE WHEN bool_and(fee_quote IS NOT NULL AND fee_quality='exact') THEN SUM(fee_quote) END AS fee
-            FROM legacy_fill_ledger WHERE client_order_id=${lot.clientOrderId} AND exchange=${sellFill.exchange} AND side='buy' AND engine_owner='LEGACY_NORMAL'`);
-          const f = (fees as any).rows?.[0]?.fee;
-          if (f != null) buyFeeTotal = Number(f);
+        if (buyFeeTotal!=null) buyFeeTotal*=lotQtyRemaining/Number(lot.amount);
+        let basis:any;
+        if (lot.clientOrderId) {
+          const fees=await tx.execute(sql`SELECT COUNT(*) AS n,SUM(amount_base) AS qty,
+            bool_and(COALESCE(side='buy' AND engine_owner='LEGACY_NORMAL' AND exchange=${sellFill.exchange}
+              AND regexp_replace(upper(pair),'[^A-Z0-9]','','g')=${sellFill.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+              AND venue_order_id=${lot.venueOrderId}
+              AND CASE WHEN lower(execution_mode) IN ('live','real') THEN 'REAL' ELSE upper(execution_mode) END=${sellMode},false)) AS coherent,
+            CASE WHEN bool_and(fee_quote IS NOT NULL AND fee_quality='exact') THEN SUM(fee_quote) END AS fee,
+            (SELECT COALESCE(SUM(matched_qty),0) FROM lot_matches WHERE lot_id=${lot.lotId}) AS used,
+            (SELECT COALESCE(SUM(buy_fee_allocated),0) FROM lot_matches WHERE lot_id=${lot.lotId}) AS allocated
+            FROM legacy_fill_ledger WHERE client_order_id=${lot.clientOrderId}`);
+          basis=(fees as any).rows[0];
+          if (Number(basis.n)>0) {
+            if (basis.coherent!==true || Math.abs(Number(basis.qty)-Number(basis.used)-lotQtyRemaining)>0.000000005) throw new Error('FIFO_BUY_PROVENANCE_CONFLICT');
+            buyFeeTotal=basis.fee==null?null:Number(basis.fee)-Number(basis.allocated);
+            const refs=await tx.select().from(tradesTable).where(sql`${tradesTable.id} IN (SELECT trade_id FROM legacy_fill_ledger WHERE client_order_id=${lot.clientOrderId})`).for('update');
+            if (refs.some(t=>t.type!=='buy'||t.exchange!==sellFill.exchange||t.pair!==sellFill.pair||(t.engineOwner!=null&&t.engineOwner!=='LEGACY_NORMAL')||
+                t.executedByBot!==true||t.origin!=='engine'||mode(t.executionMode)!==sellMode||(t.lotId!=null&&t.lotId!==lot.lotId))) throw new Error('FIFO_BUY_TRADE_CONFLICT');
+            for (const t of refs) if (t.lotId==null) await tx.update(tradesTable).set({lotId:lot.lotId}).where(eq(tradesTable.id,t.id));
+          }
         }
         if (buyFeeTotal == null || !Number.isFinite(buyFeeTotal)) continue;
-        const buyFeeAllocated = (matchQty / parseFloat(lot.amount)) * buyFeeTotal;
+        let buyFeeAllocated = (matchQty / lotQtyRemaining) * buyFeeTotal;
+        if (Number(basis?.n)>0) {
+          const allocation=await tx.execute(sql`SELECT ROUND(${basis.fee}::numeric*(${basis.used}::numeric+${matchQty}::numeric)/${basis.qty}::numeric,8)-${basis.allocated}::numeric AS fee`);
+          buyFeeAllocated=Number((allocation as any).rows[0].fee);
+        }
         const sellFeeAllocated = (matchQty / sellQty) * sellFeeTotal;
 
         const revenue = matchQty * sellPrice;
@@ -191,7 +212,9 @@ export class FifoMatcher {
         // Update lot quantities within transaction
         await tx.update(openPositionsTable)
           .set({ 
-            qtyRemaining: newQtyRemaining.toFixed(8), 
+            qtyRemaining: newQtyRemaining.toFixed(8),
+            amount: newQtyRemaining.toFixed(8),
+            entryFee: (buyFeeTotal-buyFeeAllocated).toFixed(8),
             qtyFilled: newQtyFilled.toFixed(8),
             updatedAt: new Date() 
           })
