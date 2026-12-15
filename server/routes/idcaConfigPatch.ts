@@ -7,7 +7,7 @@ const entryUi = z.object({ entryPatienceLevel: level, reboundConfirmationLevel: 
 const fees = z.object({ makerFeePct: z.number().finite().nonnegative().optional(), takerFeePct: z.number().finite().nonnegative().optional(), includeEntryFeeInCostBasis: z.boolean().optional(), includeExitFeeInNetPnlEstimate: z.boolean().optional(), useRealFeesWhenAvailable: z.boolean().optional() }).passthrough();
 const schemas = {
   global: z.object({ mode: z.enum(["disabled", "simulation", "live"]).optional(), entryUiJson: entryUi.nullable().optional(), executionFeesJson: fees.nullable().optional() }).passthrough(),
-  asset: z.object({ ladderAtrpConfigJson: block.nullable().optional(), trailingBuyLevel1ConfigJson: block.nullable().optional() }).passthrough(),
+  asset: z.object({ cooldownMinutesBetweenBuys: z.number().int().min(1).max(1440).optional(), ladderAtrpConfigJson: block.nullable().optional(), trailingBuyLevel1ConfigJson: block.nullable().optional() }).passthrough(),
 };
 const fields = { global: ["entryUiJson", "executionFeesJson"], asset: ["ladderAtrpConfigJson", "trailingBuyLevel1ConfigJson"] };
 

@@ -175,14 +175,15 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
   it("asset PATCH conserva claves y par distinto sin mezclar preview con política", async () => {
     const btc = "/asset-configs/" + encodeURIComponent("BTC/USD");
     const eth = "/asset-configs/" + encodeURIComponent("ETH/USD");
-    expect((await request(btc, { cooldownMinutesAfterClose: 30, ladderAtrpConfigJson: { future: { keep: true } }, trailingBuyLevel1ConfigJson: { enabled: false, future: { keep: true } } })).status).toBe(200);
-    expect((await request(eth, { cooldownMinutesAfterClose: 60 })).status).toBe(200);
+    expect((await request(btc, { cooldownMinutesBetweenBuys: 30, ladderAtrpConfigJson: { future: { keep: true } }, trailingBuyLevel1ConfigJson: { enabled: false, future: { keep: true } } })).status).toBe(200);
+    expect((await request(eth, { cooldownMinutesBetweenBuys: 60 })).status).toBe(200);
     expect((await request(btc, { trailingBuyLevel1ConfigJson: { maxWaitMinutes: 20 } })).status).toBe(200);
     const asset = (await request(btc)).body;
     expect(asset.trailingBuyLevel1ConfigJson).toMatchObject({ enabled: false, maxWaitMinutes: 20, future: { keep: true } });
     expect(asset.ladderAtrpConfigJson.future).toEqual({ keep: true });
-    expect((await request(eth)).body.cooldownMinutesAfterClose).toBe(60);
-    expect(asset.cooldownMinutesAfterClose).toBe(30);
+    expect((await request(eth)).body.cooldownMinutesBetweenBuys).toBe(60);
+    expect(asset.cooldownMinutesBetweenBuys).toBe(30);
+    for (const cooldown of [0, 1441, "30"]) expect((await request(btc, { cooldownMinutesBetweenBuys: cooldown })).status).toBe(400);
     expect((await request(btc, { ladderAtrpConfigJson: [] })).status).toBe(400);
     expect((await request("/asset-configs/" + encodeURIComponent("SOL/USD"), {})).status).toBe(400);
   });

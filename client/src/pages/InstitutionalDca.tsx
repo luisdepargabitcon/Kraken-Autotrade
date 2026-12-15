@@ -1376,12 +1376,13 @@ function EntrySubSections({ config, updateConfig, btcAsset, ethAsset, updateAsse
               <div>
                 <p className="text-sm font-medium">Ajuste inteligente asistido</p>
                 <p className="text-[10px] text-muted-foreground">
-                  ON: la confluencia puede ajustar ±0.3-1% la distancia en modo asistido.{" "}
-                  OFF: sliders mandan sin ajuste adicional (comportamiento clásico).
+                  Solo diagnóstico / no activo: el valor guardado no cambia la distancia.{" "}
+                  Los sliders siguen efectivos; este control no activa ajustes de estrategia.
                 </p>
               </div>
               <Switch
                 checked={smartAdj}
+                  disabled
                 onCheckedChange={(v) => saveEntry("smartAdjustmentEnabled", v)}
               />
             </div>
@@ -1468,12 +1469,13 @@ function EntrySubSections({ config, updateConfig, btcAsset, ethAsset, updateAsse
                 <div>
                   <p className="text-sm font-medium">Ajuste inteligente asistido</p>
                   <p className="text-[10px] text-muted-foreground">
-                    ON: confluencia ajusta ±0.3-1% la distancia en modo asistido.
-                    OFF: solo diagnóstico (logs sin impacto en distancia).
+                    Solo diagnóstico / no activo: el valor guardado no modifica la distancia.
+                    El motor mantiene este ajuste desactivado; no se activa desde este panel.
                   </p>
                 </div>
                 <Switch
                   checked={smartAdj}
+                  disabled
                   onCheckedChange={(v) => saveEntry("smartAdjustmentEnabled", v)}
                 />
               </div>

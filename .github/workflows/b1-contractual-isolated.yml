@@ -82,11 +82,11 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P1 configuration boundary and real UI readback GREEN
+      - name: P1 HTTP UI and documented cooldown contract GREEN
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
+          npx vitest run server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
           result=${PIPESTATUS[0]}
           set -e
           echo "P1_FOCAL_EXIT=$result"

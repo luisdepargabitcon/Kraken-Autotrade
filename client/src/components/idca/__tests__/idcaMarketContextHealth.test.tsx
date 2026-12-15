@@ -102,3 +102,11 @@ it("P1 ejecución separa fees guardables de modalidades visuales sin activarlas"
   expect(html).not.toContain("considera usar");
   expect(onConfigUpdate).not.toHaveBeenCalled();
 });
+
+it("P1 smartAdjustment muestra solo diagnóstico y ambos controles permanecen deshabilitados", async () => {
+  const { readFileSync } = await import("fs");
+  const page = readFileSync("client/src/pages/InstitutionalDca.tsx", "utf8");
+  expect(page.split("Solo diagnóstico / no activo").length - 1).toBe(2);
+  expect(page.match(/checked=\{smartAdj\}\s+disabled/g)).toHaveLength(2);
+  expect(page).not.toContain("ON: confluencia ajusta");
+});
