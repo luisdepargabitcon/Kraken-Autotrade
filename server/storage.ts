@@ -3227,6 +3227,62 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  private async reconcileLegacyBuyFees(tx: any, clientOrderId: string, position: any, quantity: number, fee: string | null, delta: number): Promise<void> {
+    const fail=(reason:string):never=>{throw new Error(`LEGACY_BUY_RECONCILIATION:${reason}`);};
+    const key=(v:string)=>v.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    const mode=(v:string|null)=>['live','real'].includes((v??'').toLowerCase())?'REAL':(v??'').toUpperCase();
+    const ledger=await tx.select().from(legacyFillLedgerTable).where(eq(legacyFillLedgerTable.clientOrderId,clientOrderId)).for('update');
+    const scope=ledger[0];
+    if (!scope || ledger.some((r:any)=>r.side!=='buy'||r.engineOwner!=='LEGACY_NORMAL')) fail('SOURCE_REQUIRED');
+    const references=await tx.select().from(tradesTable).where(sql`${tradesTable.id} IN (SELECT trade_id FROM legacy_fill_ledger WHERE client_order_id=${clientOrderId})`).for('update');
+    if (references.some((t:any)=>t.type!=='buy'||t.exchange!==scope.exchange||key(t.pair)!==key(scope.pair)||
+        (t.engineOwner!=null&&t.engineOwner!=='LEGACY_NORMAL')||t.origin!=='engine'||t.executedByBot!==true||
+        mode(t.executionMode)!==mode(scope.executionMode)||t.orderIntentId!==scope.intentId)) fail('TRADE_PROVENANCE');
+    const lots=Array.from(new Set(references.map((t:any)=>t.lotId).filter(Boolean))) as string[];
+    let lot=position?.lotId as string|undefined;
+    if (lots.length>1 || (lot && lots.some(id=>id!==lot))) fail('LOT_IDENTITY');
+    lot=lot??lots[0];
+    if (!lot) { if (ledger.some((r:any)=>r.positionId!=null)) fail('MISSING_LOT_PROVENANCE'); return; }
+    for (const t of references) if (t.lotId==null) await tx.update(tradesTable).set({lotId:lot}).where(eq(tradesTable.id,t.id));
+    const matches=await tx.select().from(lotMatchesTable).where(eq(lotMatchesTable.lotId,lot)).orderBy(lotMatchesTable.id).for('update');
+    const sold=matches.reduce((n:number,m:any)=>n+Number(m.matchedQty),0);
+    if (sold>quantity+0.000000005 || (sold>0&&delta>0.000000005)) fail('QUANTITY_REQUIRES_RECONCILIATION');
+    if (position ? Math.abs(Number(position.qtyRemaining??position.amount)-(quantity-sold))>0.000000005 : Math.abs(quantity-sold)>0.000000005) fail('INVENTORY_CONSERVATION');
+    if (matches.length&&fee==null) fail('FEE_UNKNOWN');
+    const affected:any[]=[];
+    for (const txid of Array.from(new Set(matches.map((m:any)=>m.sellFillTxid))) as string[]) {
+      const fill=(await tx.select().from(tradeFillsTable).where(eq(tradeFillsTable.txid,txid)).for('update'))[0];
+      if (!fill||fill.type!=='sell'||fill.exchange!==scope.exchange||key(fill.pair)!==key(scope.pair)) fail('SELL_FILL');
+      const sale=(await tx.select().from(tradesTable).where(eq(tradesTable.krakenOrderId,fill.orderId)).for('update'))[0];
+      if (!sale||sale.type!=='sell'||sale.exchange!==scope.exchange||key(sale.pair)!==key(scope.pair)||sale.origin!=='engine'||sale.executedByBot!==true||
+          (sale.engineOwner!=null&&sale.engineOwner!=='LEGACY_NORMAL')||mode(sale.executionMode)!==mode(scope.executionMode)||
+          Number(sale.amount)!==Number(fill.amount)||Number(sale.price)!==Number(fill.price)) fail('SELL_PROVENANCE');
+      if (sale.orderIntentId!=null) {
+        const intent=(await tx.select().from(orderIntentsTable).where(eq(orderIntentsTable.id,sale.orderIntentId)).for('update'))[0];
+        if (!intent||intent.side!=='sell'||intent.exchange!==scope.exchange||key(intent.pair)!==key(scope.pair)||intent.exchangeOrderId!==fill.orderId||
+            (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||mode(intent.executionMode)!==mode(scope.executionMode)) fail('SELL_INTENT');
+      }
+      affected.push({sale,fill});
+    }
+    if (matches.length) await tx.execute(sql`WITH allocation AS (
+      SELECT id, ROUND(${fee}::numeric*SUM(matched_qty) OVER (ORDER BY id)/${quantity}::numeric,8)
+        -ROUND(${fee}::numeric*(SUM(matched_qty) OVER (ORDER BY id)-matched_qty)/${quantity}::numeric,8) AS fee
+      FROM lot_matches WHERE lot_id=${lot}
+    ) UPDATE lot_matches m SET buy_fee_allocated=a.fee,
+      pnl_net=ROUND(m.matched_qty*(m.sell_price-m.buy_price)-a.fee-m.sell_fee_allocated,8)
+      FROM allocation a WHERE m.id=a.id`);
+    if (position) await tx.execute(sql`UPDATE open_positions SET entry_fee=CASE WHEN ${fee}::numeric IS NULL THEN NULL
+      ELSE ${fee}::numeric-COALESCE((SELECT SUM(buy_fee_allocated) FROM lot_matches WHERE lot_id=${lot}),0) END
+      WHERE id=${position.id} AND (engine_owner IS NULL OR engine_owner='LEGACY_NORMAL')`);
+    for (const {sale,fill} of affected) await tx.execute(sql`WITH totals AS (
+      SELECT SUM(matched_qty) AS qty,SUM(matched_qty*buy_price) AS cost,SUM(pnl_net) AS pnl
+      FROM lot_matches WHERE sell_fill_txid=${fill.txid}
+    ) UPDATE trades SET entry_price=ROUND(totals.cost/NULLIF(totals.qty,0),8),
+      realized_pnl_usd=CASE WHEN totals.qty=${fill.amount}::numeric THEN totals.pnl END,
+      realized_pnl_pct=CASE WHEN totals.qty=${fill.amount}::numeric THEN ROUND(totals.pnl/NULLIF(totals.cost,0)*100,4) END
+      FROM totals WHERE trades.id=${sale.id} AND (trades.engine_owner IS NULL OR trades.engine_owner='LEGACY_NORMAL')`);
+  }
+
   async finalizeLegacySell(clientOrderId: string) {
     const order = await db.transaction(async tx => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
