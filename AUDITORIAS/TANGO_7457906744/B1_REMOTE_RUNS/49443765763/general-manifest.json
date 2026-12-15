@@ -1,0 +1,274 @@
+{
+  "run": 49443765763,
+  "roles": {
+    "candidate": {
+      "job": 152199512388,
+      "sha256_log": "f39502c3c2d7989af3a1a82e1f4f18596027820334808ecf0f7cc423ea291dad",
+      "sha256_report": "98961a5cdfec7b7c76bf377235365de2ac78d188f85a5452d5fb7c569f5af6e1",
+      "statistics": {
+        "numTotalTests": 7805,
+        "numPassedTests": 7724,
+        "numFailedTests": 46,
+        "numPendingTests": 35
+      },
+      "unhandled": [],
+      "harness": {
+        "role": "candidate",
+        "assertions_and_imports_sha256": "10b174584b545baa757fd0670a67349244a4a2ddb5b47acceef2b6ffbc6990d4",
+        "teardown_sha256": "386b17b7ea8b53444101836b0f068f4261729ba73216489418d9a39e68fdbeec",
+        "changed": []
+      },
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "certified3d": {
+      "job": 152199512764,
+      "sha256_log": "2fc3440b0a202960b0f46fc8859cccb7b49d8e3b6783abc6eaace370b2f03aa3",
+      "sha256_report": "f71d28e3e7300a37a9494711c0ee350d255416c7c874f18d7bad4e823aab4215",
+      "statistics": {
+        "numTotalTests": 7670,
+        "numPassedTests": 7590,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "unhandled": [],
+      "harness": {
+        "role": "certified3d",
+        "assertions_and_imports_sha256": "10b174584b545baa757fd0670a67349244a4a2ddb5b47acceef2b6ffbc6990d4",
+        "teardown_sha256": "386b17b7ea8b53444101836b0f068f4261729ba73216489418d9a39e68fdbeec",
+        "changed": [
+          "server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts"
+        ]
+      },
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "baseline8f": {
+      "job": 152199512792,
+      "sha256_log": "3574ada9e45f9ccb0ccca19100942e042960eb3e4e73fb29c936a17a12bbdc50",
+      "sha256_report": "43654a93755835937bbd6c5fa540d93915d236873654d35bff5d320a20e900f7",
+      "statistics": {
+        "numTotalTests": 7756,
+        "numPassedTests": 7676,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "unhandled": [],
+      "harness": {
+        "role": "baseline8f",
+        "assertions_and_imports_sha256": "10b174584b545baa757fd0670a67349244a4a2ddb5b47acceef2b6ffbc6990d4",
+        "teardown_sha256": "386b17b7ea8b53444101836b0f068f4261729ba73216489418d9a39e68fdbeec",
+        "changed": [
+          "server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts"
+        ]
+      },
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  },
+  "candidate_is_intermediate_not_final": true
+}
