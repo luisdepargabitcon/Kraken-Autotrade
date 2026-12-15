@@ -1,0 +1,223 @@
+{
+  "run": 49444311110,
+  "runtime": "df67043c9696ea5cff12d36a316ac81b862889d9",
+  "roles": {
+    "focal": {
+      "job": 152203453865,
+      "conclusion": "success",
+      "sha256_log": "9d0471341ce4a32e61c69bfc1bf960669a2a76bc6d751ea9a77008c8cfd125e3",
+      "unhandled": [],
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify protected runtime and overlay only contractual tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify isolated resources and PostgreSQL 18",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "TANGO cycle with complete configuration harness and real consumer",
+          "conclusion": "success"
+        },
+        {
+          "name": "Previous B1 gates with persisted actual entry fee",
+          "conclusion": "success"
+        },
+        {
+          "name": "Active diagnostic equivalents preserving original assertions",
+          "conclusion": "success"
+        },
+        {
+          "name": "Adjacent provenance and durable persistence gates",
+          "conclusion": "success"
+        },
+        {
+          "name": "TypeScript check with consumed BUY recovery and typed venue identity",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record resource state",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "reports": [
+        {
+          "name": "contractual",
+          "sha256": "9061c97c08ed121e63386c854cb076079ea8c1135fd6eea190aff34faa8ae7b9",
+          "statistics": {
+            "numTotalTests": 28,
+            "numPassedTests": 28,
+            "numFailedTests": 0,
+            "numPendingTests": 0
+          }
+        },
+        {
+          "name": "previous-b1",
+          "sha256": "94c7753bc7053ab789129e2f600303a426d1ae30f62e81a94aeac331ed1bf1d4",
+          "statistics": {
+            "numTotalTests": 68,
+            "numPassedTests": 68,
+            "numFailedTests": 0,
+            "numPendingTests": 0
+          }
+        },
+        {
+          "name": "diagnostic",
+          "sha256": "6a71722ede9c4a804e074e26587d35a16633ca5142426e76533fac3b9c36d984",
+          "statistics": {
+            "numTotalTests": 5,
+            "numPassedTests": 5,
+            "numFailedTests": 0,
+            "numPendingTests": 0
+          }
+        },
+        {
+          "name": "adjacent",
+          "sha256": "065e8f5ae3a3fdd69bc81df14edd83e02af03cea29a55fa2ec998f693f09b448",
+          "statistics": {
+            "numTotalTests": 24,
+            "numPassedTests": 24,
+            "numFailedTests": 0,
+            "numPendingTests": 0
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "job": 152203454173,
+      "conclusion": "failure",
+      "sha256_log": "cf1b6a28143679ccd8deb14f3c83e18abb0bd4b46cfe7fbded61776cf46525a2",
+      "unhandled": [],
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Initialize containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Record comparable isolated revision and resources",
+          "conclusion": "success"
+        },
+        {
+          "name": "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Locked dependencies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Full Vitest suite with one worker for every revision",
+          "conclusion": "failure"
+        },
+        {
+          "name": "Comparable TypeScript check",
+          "conclusion": "success"
+        },
+        {
+          "name": "Comparable production build without deployment",
+          "conclusion": "success"
+        },
+        {
+          "name": "Preserve resource and runtime hashes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Stop containers",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "sha256_report": "5a77940e8f45c31bf2914cbb8dbc1a8b71d80e4c595a1cc6daef900936a82118",
+      "statistics": {
+        "numTotalTests": 7805,
+        "numPassedTests": 7725,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "harness": {
+        "role": "candidate",
+        "assertions_and_imports_sha256": "10b174584b545baa757fd0670a67349244a4a2ddb5b47acceef2b6ffbc6990d4",
+        "teardown_sha256": "386b17b7ea8b53444101836b0f068f4261729ba73216489418d9a39e68fdbeec",
+        "changed": []
+      },
+      "p0_assertions": 99,
+      "p0_not_passed": []
+    }
+  }
+}

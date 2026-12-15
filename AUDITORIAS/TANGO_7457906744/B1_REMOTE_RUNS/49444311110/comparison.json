@@ -1,0 +1,518 @@
+{
+  "candidate_run": 49444311110,
+  "reference_run": 49443765763,
+  "comparisons": {
+    "baseline8f": {
+      "reference_statistics": {
+        "numTotalTests": 7756,
+        "numPassedTests": 7676,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "candidate_statistics": {
+        "numTotalTests": 7805,
+        "numPassedTests": 7725,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "new_failed": [],
+      "new_pending": [],
+      "missing": [],
+      "new_empty_failed_suites": [],
+      "shared_empty_failed_suites": [
+        "server/services/__tests__/alertBuilder.test.ts",
+        "server/services/__tests__/antiCrestaWatch.test.ts",
+        "server/services/__tests__/entryDecisionContext.test.ts",
+        "server/services/__tests__/executeTrade.test.ts",
+        "server/services/__tests__/exitPipeline.test.ts",
+        "server/services/__tests__/momentumExpansionDetector.test.ts",
+        "server/services/__tests__/spreadFilter.test.ts",
+        "server/services/__tests__/strategies.test.ts",
+        "server/services/__tests__/timeStopDeferred.test.ts"
+      ],
+      "all_failed_assertions": [
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase entryPrice as number — not undefined (regression guard)",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase exitPrice as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase netPnl as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase grossPnl as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has required identity fields: tradeId, lotId, pair, side",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has holdTimeMinutes as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has executionMode as string",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_STAGING_CONTRACT ETH/USD staging fixture matches full DTO shape",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers soft stop loss at 2% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers hard stop loss at 5% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers emergency stop loss at 10% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell pairs with the oldest profitable buy cycle in the same range",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects cycles that are not profitable",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects cycles from other ranges",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects completed cycles",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getReferencePriceState MC08. cambiado hace 25h → stable",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getReferencePriceState MC10. exactamente 24h → stable (edge)",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getQualityBadgeText MC24. partial + missing_vwap_zone → 'Parcial: falta VWAP'",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotAiProvenanceR7.test.ts",
+          "R7 PROVENANCE tests — giveback schema + policy fail-closed PROVENANCE_R7_04: schema 3 → fail closed",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotAiQualityR6.test.ts",
+          "R6 QUALITY_SCHEMA tests — exact schema per snapshot type QUALITY_R6_SCHEMA_07: SUPERVISOR v3 => mismatch",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotB15Comprehensive.test.ts",
+          "B15 — SPOT Canonical Engine Comprehensive Tests B01_ENTRY_INTENT_FLOW B. evaluateSpotCanonical returns signal with valid context",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_MACRO_BEARISH_BLOCK blocks BUY when macro 4h is bearish",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_TRANSITION_BLOCK blocks BUY when regime is TRANSITION",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_RANGE_BLOCK blocks BUY when regime is RANGE",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns NONE when macro blocks",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns NONE when regime blocks",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns contextId for traceability",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline SPOT = LONG ONLY: never returns SHORT signal",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotEngine.integration.test.ts",
+          "SpotEngine Integration Tests 9. evaluateSpotCanonical: returns NONE or BUY with valid context",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotEngine.integration.test.ts",
+          "SpotEngine Integration Tests 22. Full SHADOW lifecycle: signal → intent → sizing → execute → audit → exit",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 10. Builder: buildSupervisorSnapshot produces correct shape",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 13. Replay V3: processes SUPERVISOR snapshots and closes positions",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 14. Replay V3: processes FILL snapshots and verifies fills",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotReplayEngine.test.ts",
+          "SpotReplayEngine returns empty trades when no candles",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Trade Buy Template should render buy notification with all fields",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Trade Sell Template should handle null P&L",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Error Alert Template should render error with meta",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeBuy should not contain placeholder values",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeBuy should contain CHESTER BOT branding",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeSell should not contain placeholder values",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeSell should contain CHESTER BOT branding",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Template Snapshots TradeBuy snapshot",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Template Snapshots TradeSell snapshot",
+          "failed"
+        ],
+        [
+          "server/services/ama/__tests__/amaStagingMigrationGate.test.ts",
+          "AMA Migration Gate does not print DATABASE_URL or passwords in output",
+          "failed"
+        ],
+        [
+          "server/services/fisco/__tests__/fiscoAutoSync.test.ts",
+          "FiscoAutoSyncService 19. calculateNextRetry returns correct times for each attempt",
+          "failed"
+        ]
+      ]
+    },
+    "certified3d": {
+      "reference_statistics": {
+        "numTotalTests": 7670,
+        "numPassedTests": 7590,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "candidate_statistics": {
+        "numTotalTests": 7805,
+        "numPassedTests": 7725,
+        "numFailedTests": 45,
+        "numPendingTests": 35
+      },
+      "new_failed": [],
+      "new_pending": [],
+      "missing": [],
+      "new_empty_failed_suites": [],
+      "shared_empty_failed_suites": [
+        "server/services/__tests__/alertBuilder.test.ts",
+        "server/services/__tests__/antiCrestaWatch.test.ts",
+        "server/services/__tests__/entryDecisionContext.test.ts",
+        "server/services/__tests__/executeTrade.test.ts",
+        "server/services/__tests__/exitPipeline.test.ts",
+        "server/services/__tests__/momentumExpansionDetector.test.ts",
+        "server/services/__tests__/spreadFilter.test.ts",
+        "server/services/__tests__/strategies.test.ts",
+        "server/services/__tests__/timeStopDeferred.test.ts"
+      ],
+      "all_failed_assertions": [
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase entryPrice as number — not undefined (regression guard)",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase exitPrice as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase netPnl as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase grossPnl as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has required identity fields: tradeId, lotId, pair, side",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has holdTimeMinutes as number",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_REQUIRED_FIELDS each trade has executionMode as string",
+          "failed"
+        ],
+        [
+          "server/routes/__tests__/spotHistoryContract.test.ts",
+          "SPOT_HISTORY_STAGING_CONTRACT ETH/USD staging fixture matches full DTO shape",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers soft stop loss at 2% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers hard stop loss at 5% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridRiskExecution.test.ts",
+          "GridRiskManager — Stop Loss triggers emergency stop loss at 10% loss",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell pairs with the oldest profitable buy cycle in the same range",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects cycles that are not profitable",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects cycles from other ranges",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/gridShadowPolicy.test.ts",
+          "selectShadowCycleForSell rejects completed cycles",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getReferencePriceState MC08. cambiado hace 25h → stable",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getReferencePriceState MC10. exactamente 24h → stable (edge)",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+          "getQualityBadgeText MC24. partial + missing_vwap_zone → 'Parcial: falta VWAP'",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotAiProvenanceR7.test.ts",
+          "R7 PROVENANCE tests — giveback schema + policy fail-closed PROVENANCE_R7_04: schema 3 → fail closed",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotAiQualityR6.test.ts",
+          "R6 QUALITY_SCHEMA tests — exact schema per snapshot type QUALITY_R6_SCHEMA_07: SUPERVISOR v3 => mismatch",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotB15Comprehensive.test.ts",
+          "B15 — SPOT Canonical Engine Comprehensive Tests B01_ENTRY_INTENT_FLOW B. evaluateSpotCanonical returns signal with valid context",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_MACRO_BEARISH_BLOCK blocks BUY when macro 4h is bearish",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_TRANSITION_BLOCK blocks BUY when regime is TRANSITION",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_RANGE_BLOCK blocks BUY when regime is RANGE",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns NONE when macro blocks",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns NONE when regime blocks",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline returns contextId for traceability",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotCanonicalStrategy.test.ts",
+          "SPOT_CANONICAL — full pipeline SPOT = LONG ONLY: never returns SHORT signal",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotEngine.integration.test.ts",
+          "SpotEngine Integration Tests 9. evaluateSpotCanonical: returns NONE or BUY with valid context",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotEngine.integration.test.ts",
+          "SpotEngine Integration Tests 22. Full SHADOW lifecycle: signal → intent → sizing → execute → audit → exit",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 10. Builder: buildSupervisorSnapshot produces correct shape",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 13. Replay V3: processes SUPERVISOR snapshots and closes positions",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotForwardTwin.test.ts",
+          "Forward Twin 14. Replay V3: processes FILL snapshots and verifies fills",
+          "failed"
+        ],
+        [
+          "server/services/__tests__/spotReplayEngine.test.ts",
+          "SpotReplayEngine returns empty trades when no candles",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Trade Buy Template should render buy notification with all fields",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Trade Sell Template should handle null P&L",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Error Alert Template should render error with meta",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeBuy should not contain placeholder values",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeBuy should contain CHESTER BOT branding",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeSell should not contain placeholder values",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Anti-Placeholder Compliance TradeSell should contain CHESTER BOT branding",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Template Snapshots TradeBuy snapshot",
+          "failed"
+        ],
+        [
+          "server/services/telegram/templates.test.ts",
+          "Template Snapshots TradeSell snapshot",
+          "failed"
+        ],
+        [
+          "server/services/ama/__tests__/amaStagingMigrationGate.test.ts",
+          "AMA Migration Gate does not print DATABASE_URL or passwords in output",
+          "failed"
+        ],
+        [
+          "server/services/fisco/__tests__/fiscoAutoSync.test.ts",
+          "FiscoAutoSyncService 19. calculateNextRetry returns correct times for each attempt",
+          "failed"
+        ]
+      ]
+    }
+  }
+}
