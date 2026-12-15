@@ -1,0 +1,436 @@
+{
+  "run": 49519873601,
+  "runtime": "4dafd6251a5bf7dc65656cbda96f2b58252d2548",
+  "baseline": "df67043c9696ea5cff12d36a316ac81b862889d9",
+  "statistics": {
+    "baselineDF": {
+      "numTotalTests": 7805,
+      "numPassedTests": 7725,
+      "numFailedTests": 45,
+      "numPendingTests": 35
+    },
+    "candidate": {
+      "numTotalTests": 7821,
+      "numPassedTests": 7763,
+      "numFailedTests": 42,
+      "numPendingTests": 16
+    }
+  },
+  "absent": [],
+  "regressions": [],
+  "newSkips": [],
+  "newFailedFiles": [],
+  "resolvedFailedFiles": [
+    "server/services/__tests__/idcaExitInstructions.test.ts",
+    "server/services/__tests__/idcaMarketContextHelpers.test.ts"
+  ],
+  "failedFiles": {
+    "baselineDF": 26,
+    "candidate": 24
+  },
+  "changes": [
+    {
+      "file": "client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx",
+      "name": "P1 ejecución separa fees guardables de modalidades visuales sin activarlas",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx",
+      "name": "P1 smartAdjustment muestra solo diagnóstico y ambos controles permanecen deshabilitados",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo PATCH global persiste JSON y GET efectivo usa el resolvedor real por par",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo PATCH parcial no borra claves desconocidas ni slider no editado",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo asset PATCH conserva claves y par distinto sin mezclar preview con política",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo capital y riesgo se leen como persistidos; configuración no se presenta por modo independiente",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo fees parciales preservan desconocidas y readback UI usa GET real sin mocks de hooks",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo hook UI real mutateAsync → PATCH → DB → GET efectivo sin acceso externo",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo niveles de sliders respetan límites originales y modo Shadow no se inventa",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "name": "P1 HTTP real → PostgreSQL → resolver efectivo rechaza un bloque JSON de sliders con forma inválida",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository cancelActiveExitInstructionForCycle should cancel the active instruction for a cycle",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository cancelExitInstruction should cancel a pending instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository cancelExitInstruction should return null for non-cancellable instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository createExitInstruction should create a pending immediate instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository createExitInstruction should create a price_target instruction with trigger price",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository createExitInstruction should create a scheduled_time instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository getActiveExitInstruction should return null if no pending instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository getActiveExitInstruction should return the pending instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository getInstructionsByCycle should return all instructions for a cycle",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository hasPendingExitInstruction should return false when no pending instruction",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "name": "IdcaExitInstructionRepository hasPendingExitInstruction should return true when pending instruction exists",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "P1 contrato visual separado del ancla de decisión 24h es frontera de etiqueta original; 72h no es frontera de esta función visual",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "P1 contrato visual separado del ancla de decisión ancla identificada no demuestra VWAP disponible ni oculta ausencia ATRP",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "P1 contrato visual separado del ancla de decisión fecha inválida o futura no inventa estabilidad",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "getQualityBadgeText MC24. partial + missing_vwap_zone → 'Parcial: falta VWAP'",
+      "before": {
+        "failed": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "getReferencePriceState MC08. cambiado hace 25h → stable",
+      "before": {
+        "failed": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "name": "getReferencePriceState MC10. exactamente 24h → stable (edge)",
+      "before": {
+        "failed": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) Fail-closed behavior should return shouldNotify=false on DB error",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) Initial state transition (null → BLOCKED_BY_FEE_BAND) should notify when first entering BLOCKED_BY_FEE_BAND",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) Multiple positions should handle different positions independently",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) No state change (BLOCKED_BY_FEE_BAND → BLOCKED_BY_FEE_BAND) should NOT notify when staying in BLOCKED_BY_FEE_BAND",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) Reset state should reset state when position is closed",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) State transition (BLOCKED_BY_FEE_BAND → CANCELLED_BY_SIGNAL_DISAPPEAR) should notify when signal disappears while blocked",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) State transition (BLOCKED_BY_FEE_BAND → UNBLOCKED) should notify when fee-band disappears",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "name": "SmartExitStateManager - State Transitions (requires DB) State transition (any → EXECUTED) should transition to EXECUTED when position closes",
+      "before": {
+        "skipped": 1
+      },
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts",
+      "name": "trailing buy canonical params P1 caracteriza clave por par sin inventar aislamiento de ruta o modo",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts",
+      "name": "trailing buy canonical params P1 reinicio de módulo conserva trigger pendiente sin duplicarlo al restaurar",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    },
+    {
+      "file": "server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts",
+      "name": "trailing buy canonical params P1 snapshot es copia profunda y pares tienen estados independientes",
+      "before": {},
+      "after": {
+        "passed": 1
+      }
+    }
+  ],
+  "P1Scope": [
+    {
+      "file": "server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 18
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaExitInstructions.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 11
+      }
+    },
+    {
+      "file": "server/services/__tests__/idcaMarketContextHelpers.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 44
+      }
+    },
+    {
+      "file": "server/services/__tests__/smartExitStateManager.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 8
+      }
+    },
+    {
+      "file": "server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 15
+      }
+    },
+    {
+      "file": "client/src/components/idca/__tests__/entradasPatch.test.ts",
+      "status": "passed",
+      "assertions": {
+        "passed": 8
+      }
+    },
+    {
+      "file": "client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx",
+      "status": "passed",
+      "assertions": {
+        "passed": 5
+      }
+    }
+  ],
+  "unhandled": {
+    "baselineDF": [],
+    "candidate": []
+  }
+}
