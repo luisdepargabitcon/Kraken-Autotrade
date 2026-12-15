@@ -16,7 +16,9 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { HOUR, digest, validateCandles } from "./idca_replay_data";
+import { gzipSync } from "node:zlib";
+import { buildReplayFrames, P2_ARMS } from "./idca_signal_replay";
+import { auditP1Inputs, HOUR, digest, validateCandles } from "./idca_replay_data";
 import { createReplayExitPort, offlineReplay } from "./idca_replay_ports";
 
 interface Candle { time: number; open: number; high: number; low: number; close: number; volume: number }
@@ -336,34 +338,67 @@ function sha256(s: string): string {
   return crypto.createHash("sha256").update(s).digest("hex");
 }
 
+function economicWindows(rows: any[], initial: number, start: number) {
+  const selected = rows.filter(r => r.bar >= start);
+  const cuts = [0, Math.floor(selected.length * 0.6), Math.floor(selected.length * 0.8), selected.length];
+  return ["calibration", "validation", "final_holdout"].map((label, i) => {
+    const slice = selected.slice(cuts[i], cuts[i + 1]);
+    const before = cuts[i] ? selected[cuts[i] - 1] : rows.find(r => r.bar === start - 1);
+    const capital = before?.equity ?? initial;
+    let peak = capital, dd = 0;
+    for (const row of slice) { peak = Math.max(peak, row.equity); dd = Math.max(dd, (peak - row.equity) / peak * 100); }
+    const last = slice.at(-1);
+    return { label, bars: slice.length, from: slice[0]?.time, through: last?.time, startingEquityUsd: capital, endingEquityUsd: last?.equity ?? capital, netPnlUsd: (last?.equity ?? capital) - capital, closeMarkDrawdownPct: dd, feesPaidUsd: (last?.feesPaid ?? 0) - (before?.feesPaid ?? 0), endingUnrealizedUsd: last?.unrealized ?? 0, carryPositions: true, optimization: "NONE" };
+  });
+}
+
 function main() {
-  const dir = path.resolve(process.cwd(), "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/data_public/replay");
-  const outDir = path.resolve(process.cwd(), "AUDITORIAS/NEXA_INTEGRAL_2026-11-27");
-  const results: any = {};
-  for (const [asset, file] of [["BTC", "BTC_bitstamp_1h.json"], ["ETH", "ETH_bitstamp_1h.json"]] as const) {
-    const candles = loadCandles(path.join(dir, file));
-    results[asset] = {};
-    for (const [name, cfg] of Object.entries(VARIANTS)) {
-      const { summary, cycles } = replayCycles(candles, cfg);
-      results[asset][name] = {
-        summary: { ...summary, config: undefined },
-        firstCycles: cycles.slice(0, 3),
-        closedCount: cycles.length,
-      };
+  if (!process.argv.includes("--p2-frozen")) throw new Error("explicit_p2_frozen_required_old_confounded_variant_cli_disabled");
+  const protocolPath = "AUDITORIAS/NEXA_INTEGRAL_2026-11-27/REPLAY_CAUSAL_MANIFEST_P2.json";
+  const protocolBytes = fs.readFileSync(protocolPath);
+  const protocol = JSON.parse(protocolBytes.toString("utf8"));
+  const inputs = auditP1Inputs();
+  const results: any[] = [], datasets: any[] = [];
+  offlineReplay(() => {
+    for (const source of ["bitstamp", "kraken"]) {
+      const btc = inputs.find(d => d.metadata.source === source && d.metadata.asset === "BTC")!;
+      const eth = inputs.find(d => d.metadata.source === source && d.metadata.asset === "ETH")!;
+      const ethMap = new Map(eth.closed.map(c => [c.time, c]));
+      const B = btc.closed.filter(c => ethMap.has(c.time));
+      const E = B.map(c => ethMap.get(c.time)!);
+      if (B.length <= 200) throw new Error("insufficient_common_warmup");
+      const prices: Record<string, Candle[]> = { "BTC/USD": B, "ETH/USD": E };
+      const frames = { "BTC/USD": buildReplayFrames("BTC/USD", B, B), "ETH/USD": buildReplayFrames("ETH/USD", E, B) };
+      const sourceId = digest(JSON.stringify({ btc: btc.metadata.closedCandleSha256, eth: eth.metadata.closedCandleSha256, commonTimes: B.map(c => c.time) }));
+      const monthly = [];
+      for (let i = 200; i < B.length; i += 720) {
+        const end = Math.min(i + 719, B.length - 1);
+        monthly.push({ from: B[i].time, through: B[end].time + HOUR, bars: end - i + 1, btcReturnPct: (B[end].close / B[i].open - 1) * 100, ethReturnPct: (E[end].close / E[i].open - 1) * 100, kind: "DESCRIPTIVE_RETURN_WINDOW_NOT_FORMAL_REGIME_DETECTOR" });
+      }
+      datasets.push({ source, sourceId, inputs: [btc.metadata, eth.metadata], commonClosedBars: B.length, droppedUnaligned: btc.closed.length + eth.closed.length - 2 * B.length, warmup: 200, windows: monthly, regimeLimit: "Observed returns only; no invented historical market-context state or certified bull/bear/sideways classification" });
+      for (const cost of protocol.scenarios) for (const path of ["low_high", "high_low"] as const) for (const arm of P2_ARMS) for (const pairs of [["BTC/USD"], ["ETH/USD"], ["BTC/USD", "ETH/USD"]]) {
+        const cfg = { ...VARIANTS.A0_legacy, takeProfitPct: 4, trailingPct: 1.5, feePct: cost.feePct };
+        const signals = Object.fromEntries(pairs.map(pair => [pair, frames[pair as keyof typeof frames].map(f => f?.pass[arm] ?? false)]));
+        const scope = { sourceId, protocol: digest(protocolBytes), cost, path, arm, pairs };
+        const initial = 100 * pairs.length;
+        const options = { scopeId: digest(JSON.stringify(scope)), signals, initialCashUsd: initial, perPairLimitUsd: 100, moduleLimitUsd: initial, slippageBps: cost.slippageBps, path, cooldownHours: 24, warmup: 200, trailingActivationPct: 3.5 };
+        const replay = new CycleReplayLedger(cfg, pairs, options).run(Object.fromEntries(pairs.map(pair => [pair, prices[pair]])));
+        const signalComparison = Object.fromEntries(pairs.map(pair => {
+          const rows = frames[pair as keyof typeof frames].filter(f => f != null);
+          return [pair, { rawBaseline: rows.filter(f => f.pass.A0_PROXY).length, rawCandidate: rows.filter(f => f.pass[arm]).length, avoided: rows.filter(f => f.pass.A0_PROXY && !f.pass[arm]).length, added: rows.filter(f => !f.pass.A0_PROXY && f.pass[arm]).length, kind: "raw_signal_sets_before_capital_cycle_cooldown_gates" }];
+        }));
+        results.push({ ...scope, summary: replay.summary, chronological: economicWindows(replay.equity, initial, 200), signalComparison, cycles: replay.cycles, fillsAndDecisions: replay.events, orders: replay.orders, equitySha256: digest(JSON.stringify(replay.equity)), equity: cost.name === "old_cost_optimistic" ? replay.equity.map(r => [r.time, r.equity, r.cash, r.reserved, r.costExposure, r.realized, r.unrealized, r.feesPaid]) : undefined, stateHash: replay.stateHash });
+      }
     }
-  }
-  results.meta = {
-    generatedAt: new Date().toISOString(),
-    note: "Harness causal de ciclos. NO es el motor productivo; comparación causal de variantes con datos públicos. No evidencia rentabilidad. Ninguna variante activada.",
-    dataSha256: {
-      BTC: sha256(fs.readFileSync(path.join(dir, "BTC_bitstamp_1h.json"), "utf8")),
-      ETH: sha256(fs.readFileSync(path.join(dir, "ETH_bitstamp_1h.json"), "utf8")),
-    },
-  };
-  const outFile = path.join(outDir, "REPLAY_CICLOS_RESULTADOS.json");
-  fs.writeFileSync(outFile, JSON.stringify(results, null, 2));
-  console.log(JSON.stringify(results, null, 2).slice(0, 3000));
-  console.log(`\nEscrito: ${outFile} sha256=${sha256(JSON.stringify(results, null, 2))}`);
+  });
+  const report = { kind: "P2_PUBLIC_REFERENCE_FULL_PAPER_CYCLE_PROXY_NOT_REAL_PROFITABILITY", protocolSha256: digest(protocolBytes), A0_REAL: "BLOQUEADO_DATOS", initialPositions: "flat synthetic; no operational snapshot", clocks: "deterministic event ordinal, bar-bound timestamps", seed: 12345, optimization: "NONE", datasets, results, limits: protocol.coverageLimits };
+  const text = JSON.stringify(report);
+  const zipped = gzipSync(text, { level: 9 });
+  const encoded = zipped.toString("base64");
+  console.log("P2_REPORT_SHA256=" + digest(text));
+  console.log("P2_GZIP_SHA256=" + digest(zipped));
+  console.log("P2_REPORT_RUNS=" + results.length);
+  for (let i = 0; i < encoded.length; i += 16000) console.log("P2_REPORT_CHUNK=" + i / 16000 + ":" + encoded.slice(i, i + 16000));
 }
 
 if (process.argv[1] && process.argv[1].includes("idca_cycle_replay")) main();
