@@ -3461,7 +3461,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async acknowledgeLegacyBuyCallback(clientOrderId: string): Promise<void> {
+    const hint=await this.getOrderIntentByClientOrderId(clientOrderId)??(await db.select().from(openPositionsTable).where(eq(openPositionsTable.clientOrderId,clientOrderId)).limit(1))[0];
+    if(!hint?.exchange||!hint.pair)throw new Error('BUY_ACK_SCOPE_REQUIRED');
+    const fifoKey=`legacy-fifo:${hint.exchange}:${hint.pair.toUpperCase().replace(/[^A-Z0-9]/g,'')}`;
     await db.transaction(async tx=>{
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${fifoKey},0))`);
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`legacy-order:${clientOrderId}`}, 0))`);
       await tx.update(legacyFillLedgerTable).set({ callbackDeliveredAt:new Date() }).where(and(
         eq(legacyFillLedgerTable.clientOrderId,clientOrderId),eq(legacyFillLedgerTable.engineOwner,'LEGACY_NORMAL'),eq(legacyFillLedgerTable.side,'buy')));

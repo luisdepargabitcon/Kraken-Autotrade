@@ -390,6 +390,7 @@ interface ConfigSnapshot {
 }
 
 interface OpenPosition {
+  venueOrderId?: string;
   lotId: string; // Unique identifier for this lot (multi-lot support)
   pair: string; // Pair for this position
   amount: number;

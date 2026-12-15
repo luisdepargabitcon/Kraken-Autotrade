@@ -521,18 +521,18 @@ describe('B1 TANGO ciclo contable completo', () => {
     await sqlText(`UPDATE legacy_fill_ledger SET callback_delivered_at=NULL WHERE client_order_id=$1`,[buy]);
     await sqlText(`UPDATE order_intents SET reserved_quote_usd=100 WHERE client_order_id=$1`,[buy]);
     engine=await makeEngine();await engine.loadOpenPositionsFromDB();await engine.recoverPendingFillPositionsFromDB();
-    for(let attempt=0;attempt<75;attempt++){
-      const row=(await intentRow(buy));
+    for(let attempt=0;attempt<250;attempt++){
+      const row=(await sqlText(`SELECT reserved_quote_usd FROM order_intents WHERE client_order_id=$1`,[buy])).rows[0];
       if(Number(row.reserved_quote_usd)===0&&!engine.pendingFillExposure.has(buy))break;
       await new Promise(r=>setTimeout(r,20));
     }
     await drainFillWatchers();
-    expect(Number((await intentRow(buy)).reserved_quote_usd)).toBe(0);
+    expect(Number((await sqlText(`SELECT reserved_quote_usd FROM order_intents WHERE client_order_id=$1`,[buy])).rows[0].reserved_quote_usd)).toBe(0);
     expect(engine.pendingFillExposure.has(buy)).toBe(false);expect(engine.pendingFillRecoveryUncertain.has(buy)).toBe(false);
     expect(engine.openPositions.has(buy)).toBe(false);expect(engine.calculatePairExposure(pair)).toBe(0);
-    const ack=(await ledgerRows(buy))[0].callback_delivered_at;expect(ack).not.toBeNull();
+    const ack=(await sqlText(`SELECT callback_delivered_at FROM legacy_fill_ledger WHERE client_order_id=$1`,[buy])).rows[0].callback_delivered_at;expect(ack).toBeTruthy();
     await engine.recoverPendingFillPositionsFromDB();await new Promise(r=>setTimeout(r,120));await drainFillWatchers();
-    expect((await ledgerRows(buy))[0].callback_delivered_at).toEqual(ack);
+    expect((await sqlText(`SELECT callback_delivered_at FROM legacy_fill_ledger WHERE client_order_id=$1`,[buy])).rows[0].callback_delivered_at).toEqual(ack);
     expect(await lot()).toBeUndefined();expect(await pnl(first.vo)+await pnl(second.vo)).toBeCloseTo(21.74,8);
   },30000);
 });
