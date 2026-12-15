@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P1 HTTP UI and documented cooldown contract GREEN
+      - name: P1 actual hook mutation HTTP and effective configuration gates
         run: |
           set -uo pipefail
           set +e

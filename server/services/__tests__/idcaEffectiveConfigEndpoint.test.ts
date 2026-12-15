@@ -214,4 +214,37 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     client.clear();
   });
 
+  it("hook UI real mutateAsync → PATCH → DB → GET efectivo sin acceso externo", async () => {
+    await request("/config", { entryUiJson: { entryPatienceLevel: 70, future: { keep: true } } });
+    const initial = (await request("/config")).body;
+    const React = await import("react");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { renderToString } = await import("react-dom/server");
+    const { useUpdateIdcaConfig } = await import("../../../client/src/hooks/useInstitutionalDca");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["idca", "config"], initial);
+    let mutation: ReturnType<typeof useUpdateIdcaConfig>;
+    function HookDriver() { mutation = useUpdateIdcaConfig(); return null; }
+    renderToString(React.createElement(QueryClientProvider, { client }, React.createElement(HookDriver)));
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    const origin = new URL(base).origin;
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input), origin);
+      if (url.origin !== origin) throw new Error("P1_OUTBOUND_FORBIDDEN");
+      return nativeFetch(url, init);
+    });
+    try {
+      await mutation!.mutateAsync({ entryUiJson: { entryPatienceLevel: 77 } });
+      expect(client.getQueryState(["idca", "config"])?.isInvalidated).toBe(true);
+      const persisted = (await request("/config")).body;
+      expect(persisted.entryUiJson.entryPatienceLevel).toBe(77);
+      expect(persisted.entryUiJson.future).toEqual({ keep: true });
+      const effective = (await request("/config/effective")).body;
+      expect(effective.pairs.find((p: any) => p.pair === "BTC/USD").derived).toEqual(getEffectiveEntryConfig(persisted, "BTC/USD"));
+    } finally {
+      vi.unstubAllGlobals();
+      client.clear();
+    }
+  });
+
 });
