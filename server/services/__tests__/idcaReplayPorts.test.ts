@@ -65,4 +65,12 @@ describe("P2 source ports and closed data", () => {
     if (kind === "ohlc") c[1].low = c[1].high + 1;
     expect(() => validateCandles(c, START + 3 * HOUR)).toThrow();
   });
+  it("honors an already-armed real BE state without inventing automatic fallback activation", () => offlineReplay(() => {
+    const port = createReplayExitPort();
+    const cycle = { id: 9, pair: "BTC/USD", currentPrice: "100", avgEntryPrice: "100", totalQuantity: "1", unrealizedPnlPct: "0" };
+    const asset = { dynamicTakeProfit: false, takeProfitPct: "4" };
+    port.evaluate(cycle, asset, 100, START);
+    const state = port.state(9); state.breakEvenArmed = true; state.breakEvenPrice = 101;
+    expect(port.evaluate(cycle, asset, 100, START + 1)[0].exitType).toBe("break_even");
+  }));
 });

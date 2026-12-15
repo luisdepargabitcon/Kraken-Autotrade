@@ -82,7 +82,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P2 financial invariants plus source ports
+      - name: P2 final offline financial and source integration gates
         run: |
           set -uo pipefail
           set +e
@@ -92,6 +92,14 @@ jobs:
           echo "P2_GATE_EXIT=$result"
           if test -f p2-harness.json; then sha256sum p2-harness.json; cat p2-harness.json; fi
           exit "$result"
+      - name: P2 replay scoped TypeScript
+        run: |
+          node -e 'require("fs").writeFileSync("tsconfig.p2-replay.json", JSON.stringify({extends:"./tsconfig.json",include:["scripts/idca_cycle_replay.ts","scripts/idca_signal_replay.ts","scripts/idca_replay_data.ts","scripts/idca_replay_ports.ts","server/services/__tests__/idcaReplayCausality.test.ts","server/services/__tests__/idcaReplayPorts.test.ts","server/services/__tests__/idcaReplayLedger.test.ts"],exclude:["node_modules"],compilerOptions:{tsBuildInfoFile:"./node_modules/typescript/tsbuildinfo.p2"}}))'
+          npx tsc --project tsconfig.p2-replay.json
+      - name: P2 root TypeScript and build without deployment
+        run: |
+          npm run check
+          npm run build
       - name: P1 TypeScript
         if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run check

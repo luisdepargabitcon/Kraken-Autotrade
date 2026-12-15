@@ -86,4 +86,23 @@ describe("P2 offline ledger financial invariants", () => {
     const r = new CycleReplayLedger({ ...cfg, takeProfitPct: 10 }, ["BTC/USD"], { ...options, trailingActivationPct: 3 }).run(d);
     expect(r.events.find(e => e.type === "fill" && e.side === "SELL").price).toBe(80);
   });
+  it("partial SELL consumes actual FIFO lot costs and reconciles final cash", () => {
+    const conf = { ...cfg, maxLevels: 3, sizeWeightsPct: [50, 30, 20], safetyDipStepsPct: [3, 3] };
+    const d = { "BTC/USD": [c(0, 100), c(1, 100, 101, 89, 90), c(2, 100, 101, 95, 99), c(3, 100)] };
+    const b = new CycleReplayLedger(conf, ["BTC/USD"], { ...options, stopAfterBar: 2 });
+    b.run(d); b.sell("BTC/USD", "fixture_fifo"); b.options.fillFraction = 0.5; delete b.options.stopAfterBar;
+    const r = b.run(d), sales = r.events.filter(e => e.type === "fill" && e.side === "SELL");
+    expect(sales).toHaveLength(2);
+    expect(sales[0].cost).toBeCloseTo(sales[0].qty * 100, 10);
+    expect(sales.reduce((s, f) => s + f.cost, 0)).toBeCloseTo(80, 10);
+    expect(r.summary.costExposureAtEndUsd).toBe(0);
+    expect(r.summary.cashAtEndUsd - 100).toBeCloseTo(r.summary.realizedPnlUsd, 10);
+  });
+  it("future prices cannot alter an earlier execution/reservation prefix", () => {
+    const a = { "BTC/USD": [...bars, c(4, 90, 110, 85, 100)] };
+    const b = { "BTC/USD": [...bars, c(4, 180, 220, 170, 200)] };
+    const left = new CycleReplayLedger(cfg, ["BTC/USD"], options).run(a);
+    const right = new CycleReplayLedger(cfg, ["BTC/USD"], options).run(b);
+    expect(left.events.filter(e => e.sequence < 16)).toEqual(right.events.filter(e => e.sequence < 16));
+  });
 });
