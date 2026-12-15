@@ -74,7 +74,7 @@ export interface TrailingBuyTrigger {
 const DEFAULT_TRAILING_PCT = 0.5;       // 0.5% bounce from low triggers buy
 const DEFAULT_MAX_DURATION_MS = 4 * 60 * 60 * 1000; // 4 hours max
 
-class TrailingBuyManagerClass {
+export class TrailingBuyManagerClass {
   private states = new Map<string, TrailingBuyState>();
 
   /**
@@ -429,7 +429,13 @@ class TrailingBuyManagerClass {
   }
 
   restoreState(pair: string, state: TrailingBuyState, nowMs: number = Date.now()): boolean {
-    if (!state?.armed) return false;
+    if (!state?.armed || state.pair !== pair) return false;
+    const positive = [state.armedAt, state.referencePrice, state.activationPrice, state.buyThreshold, state.maxExecutionPrice, state.localLow, state.localLowAt, state.lastPrice, state.lastUpdateAt, state.maxDurationMs];
+    if (positive.some(value => !Number.isFinite(value) || value <= 0) || !Number.isFinite(state.trailingPct) || state.trailingPct < 0 || !Number.isFinite(nowMs) || state.armedAt > nowMs || state.lastUpdateAt > nowMs) return false;
+    if (state.pendingTrigger) {
+      this.states.set(pair, JSON.parse(JSON.stringify(state)) as TrailingBuyState);
+      return true;
+    }
     if (state.canonicalParams && isCanonicalTrailingBuyExpired(state.canonicalParams, nowMs)) {
       return false;
     }

@@ -74,6 +74,8 @@ export function resolveIdcaEntryPolicy(
     onWarning(`valor de entryPolicy inválido; usando legacy/diagnostic (version=${String(rawVersion)}, reboundVariant=${String(rawVariant)}, confluenceEnforcement=${String(rawEnforcement)})`);
   }
 
+  if (raw?.enabled === false) return { version: "legacy", reboundVariant: "legacy", confluenceEnforcement: "diagnostic" };
+
   const wantsCandidate = requestedVersion === "v2_candidate"
     || requestedVariant !== "legacy"
     || requestedEnforcement === "enforced";
@@ -96,4 +98,12 @@ export function resolveIdcaEntryPolicy(
     reboundVariant: requestedVariant,
     confluenceEnforcement: requestedEnforcement,
   };
+}
+
+export function describeIdcaEntryPolicy(config: unknown, mode: PolicyMode) {
+  const raw = readEntryPolicy(config);
+  const effective = resolveIdcaEntryPolicy(config, mode, () => {});
+  const requested = { enabled: raw?.enabled !== false, version: raw?.version ?? "legacy", reboundVariant: raw?.reboundVariant ?? "legacy", confluenceEnforcement: raw?.confluenceEnforcement ?? "diagnostic" };
+  const reason = requested.enabled === false ? "explicitly_disabled" : requested.version === "v2_candidate" && !EXPERIMENTAL_MODES.has(mode) ? "mode_not_experimental" : requested.version === "v2_candidate" && effective.version !== "v2_candidate" ? "invalid_policy" : effective.version === "v2_candidate" ? "experimental_only" : "legacy_default";
+  return { requested, effective, reason, mode };
 }

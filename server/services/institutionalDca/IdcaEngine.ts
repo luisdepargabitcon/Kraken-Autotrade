@@ -1611,12 +1611,8 @@ async function resolveV2AtrpLadderForEntry(
   assetConfig: InstitutionalDcaAssetConfigRow,
   mode: IdcaMode,
 ): Promise<import("./IdcaTypes").LadderResult | null> {
-  if (!assetConfig.ladderAtrpEnabled || !assetConfig.ladderAtrpConfigJson) {
-    return null;
-  }
-  if (resolveIdcaEntryPolicy(config, mode).version !== "v2_candidate") {
-    return null;
-  }
+  if (resolveIdcaEntryPolicy(config, mode).version !== "v2_candidate" || !assetConfig.ladderAtrpEnabled) return null;
+  if (!assetConfig.ladderAtrpConfigJson) throw new Error("atrp_plan_unavailable");
   try {
     const { idcaLadderAtrpService } = await import("./IdcaLadderAtrpService");
     const ladder = await idcaLadderAtrpService.calculateLadder(
@@ -1626,16 +1622,17 @@ async function resolveV2AtrpLadderForEntry(
       vwapAnchorMemory.get(pair)?.anchorPrice,
       { includeInactiveLevels: true },
     );
+    if (!ladder.levels.some(level => level.level === 0) || ladder.levels.some(level => !Number.isFinite(level.triggerPrice) || level.triggerPrice <= 0 || !Number.isFinite(level.sizePct) || level.sizePct < 0)) throw new Error("invalid_atrp_entry_plan");
     return {
       ...ladder,
       levels: normalizeAtrpLevelWeightsTo100(ladder.levels),
     };
   } catch (error) {
     console.warn(
-      `[IDCA][ATRP_V2] ${pair}: no se pudo resolver ladder efectivo; fallback legacy aislado: ` +
+      `[IDCA][ATRP_V2] ${pair}: ladder efectivo no disponible; entrada bloqueada: ` +
       (error instanceof Error ? error.message : String(error))
     );
-    return null;
+    throw new Error("atrp_plan_unavailable", { cause: error });
   }
 }
 
@@ -4704,6 +4701,7 @@ async function performEntryCheck(
 ): Promise<IdcaEntryCheckResult> {
   const blocks: IdcaBlockReason[] = [];
   const now = new Date();
+  if (mode !== "live" && mode !== "simulation") return { allowed: false, blockReasons: [{ code: "mode_not_executable", message: "Only the existing live/simulation execution scopes are operative", timestamp: now }] };
 
   // Check pair allowed
   if (!INSTITUTIONAL_DCA_ALLOWED_PAIRS.includes(pair as any)) {
@@ -5144,7 +5142,9 @@ async function performEntryCheck(
     capitalUsedUsd: 0,
     capitalReservedUsd: 0,
   });
-  const atrpEntryPlan = await resolveV2AtrpLadderForEntry(pair, config, assetConfig, mode);
+  let atrpEntryPlan: import("./IdcaTypes").LadderResult | null = null;
+  try { atrpEntryPlan = await resolveV2AtrpLadderForEntry(pair, config, assetConfig, mode); }
+  catch { blocks.push({ code: "atrp_plan_unavailable", message: "Configured candidate ladder could not be verified", timestamp: now }); }
   const atrpBaseLevel = atrpEntryPlan?.levels.find(level => level.level === 0);
   let minDip = atrpBaseLevel?.dipPct ?? entryDistanceResult.requiredDistancePct;
   logDistanceResolution(TAG, pair, entryDistanceResult, {
@@ -5344,7 +5344,8 @@ async function performEntryCheck(
   let confluenceResult: IdcaConfluenceResult | undefined;
   const confluenceEnforcement = resolveEngineConfluenceEnforcement(config, mode);
   if (config.smartModeEnabled || entryMode === "dynamic_intelligent_entry") {
-    const allCandles = ohlcCache.get(pair) || [];
+    const cachedCandles = ohlcCache.get(pair) || [];
+    const allCandles = resolveIdcaEntryPolicy(config, mode).version === "v2_candidate" ? cachedCandles.filter(c => c.time + REBOUND_CANDLE_TIMEFRAME_MS <= now.getTime()) : cachedCandles;
     const recentForMomentum = allCandles.slice(-6);
     const shortMomentum = _deriveShortMomentum(recentForMomentum);
     const hasRecoveryCandle = _deriveHasRecoveryCandle(recentForMomentum);
@@ -5419,8 +5420,8 @@ async function performEntryCheck(
             timestamp: now,
           });
         }
-      } else if (enforcedClass === "ARM_TRAILING" && !trailingBuyEntry) {
-        if (!TrailingBuyManager.isArmed(pair)) {
+      } else if (enforcedClass === "ARM_TRAILING") {
+        if (!trailingBuyEntry && !observeOnly && blocks.length === 0 && confluenceResult.canArmTrailingBuy !== false && !TrailingBuyManager.isArmed(pair)) {
           const reboundMin = parseFloat(String(assetConfig.reboundMinPct ?? "0.30"));
           const activationPrice = effectiveBasePrice * (1 - minDip / 100);
           TrailingBuyManager.arm(pair, effectiveBasePrice, currentPrice, {
