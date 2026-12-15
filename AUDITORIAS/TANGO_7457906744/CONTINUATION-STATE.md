@@ -1,4 +1,14 @@
 
+## P2 — ENTREGA COMPLETA PUBLICADA; SOLO REVISION TANGO PENDIENTE
+P2 IDCA — REPLAY CAUSAL VALIDADO, RESULTADOS Y LÍMITES ECONÓMICOS — PENDIENTE DE CERTIFICACIÓN TANGO.
+Informe completo verificado por GET/hash: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7735883335
+HEAD documental de entrega:c35219cabc3e1a38e333a3956f290a2531b8e612; codigo final validado:c54ea3ca14ed51a370e32d0f34ce261354d957ae; economia ejecutada:d10d936d921adfe4aa0d8ad529d07b4ec5d50c13.
+VALIDADO:run49540563305(26/26+TypeScript scoped/root+build+288casos exit0),run49544308081(32/32+TypeScript estricto+atribucion/reconciliacion288curvas exit0). Brutos/hashes/economic-comparison y regimenes preservados;64blobs/099–103/UI/schema/fixtures intactos. No suite general repetida ni cambios productivos. Todos144casosBitstamp netonegativos,incluso coste0. Sin dominio robusto ni rentabilidad demostrada;A0_REAL BLOQUEADO_DATOS. Modelo proxy publico no replayintegralruntime.
+CONVERGENCIA contiene entrega completa/tablas/limitaciones/rutas no reproducidas. PRIVATE_EXPORT_REQUEST_ONLY.json contiene solo contrato minimo,sin datos privados. No solicitar/subir claves ni copiar material privado a repo/Actions/chat.
+NEXT_ACTION EXACTO:revision/certificacion independiente TANGO. NO repetir los288backtests ni auditorias certificadas. NO iniciar P3/P4, modificar estrategias/capital/config operativa, REAL/Shadow operativo, VPS/NAS/staging/ORION, merge ni despliegue. P2 entregado dentro del modelo publico declarado;integralIDCA sigue pendiente. Sin operaciones reales ni gastos nuevos.
+
+---
+
 ## P2 — CHECKPOINT AUTORITATIVO: VALIDACIÓN Y ECONOMÍA PÚBLICA COMPLETADAS; ENTREGA DOCUMENTAL PENDIENTE
 Código final validado:c54ea3ca14ed51a370e32d0f34ce261354d957ae. Evidencia final35908dda78832a2bd18f84a5881fc137cd5be07f. NO repetir backtests ni suites certificadas.
 Run49540563305/sourceD10d936d:26/26exit0, TypeScript específico y root0, build0,288casos económicos públicos congelados ejecutados exit0. Reporte gzip6MB en P2_REMOTE_RUNS/49540563305/public-proxy-report.json.gz. JSON SHA158d6208657b277ab821daf82115921f113058b424904d563bb704d430728baa; GZIP SHA414c8cbdba4ccccdacbedb2d7b0fe22e04f2ea760807a163e82fa0bafc107114. Immutable protocolo344629b5 y manifiestoP2 previo a resultados. Brutos completos preservados, sin datos privados.
