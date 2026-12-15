@@ -135,6 +135,7 @@ export class CycleReplayLedger {
       this.lastBuy[o.pair] = this.clock;
       o.remaining -= amount;
       if (o.remaining <= 0) o.status = "filled";
+      else if (o.trigger != null) o.triggered = true;
       this.port.evaluate(this.cycleInput(p, referencePrice), this.asset(), referencePrice, this.clock);
       if (o.status === "filled") this.safety(p, this.bar);
     } else {
@@ -190,7 +191,7 @@ export class CycleReplayLedger {
       if (price <= protection.price) this.sell(pair, protection.reason, true, price);
     }
     for (const o of this.orders.filter(o => o.pair === pair && this.active(o) && o.createdSeq < this.sequence)) {
-      if (o.side === "SELL" || (o.trigger == null && phase === "open" && this.bar >= o.earliestBar)) this.fill(o, price);
+      if (o.side === "SELL" || o.triggered || (o.trigger == null && phase === "open" && this.bar >= o.earliestBar)) this.fill(o, price);
     }
     let p = this.positions[pair];
     if (p && !this.orders.some(o => o.pair === pair && o.side === "SELL" && this.active(o))) {

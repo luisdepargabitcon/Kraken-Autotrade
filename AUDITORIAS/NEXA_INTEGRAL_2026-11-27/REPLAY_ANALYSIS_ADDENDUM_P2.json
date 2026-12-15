@@ -1,0 +1,17 @@
+{
+  "kind": "P2_FIXED_ANALYSIS_ADDENDUM_NOT_STRATEGY",
+  "sourceBase": "5de659fd4c3c2a19ffad6b285bf675ca5c0ed1b6",
+  "classifier": "existing IdcaRegimeAdapter getIdcaRegimeSnapshot unchanged",
+  "gitBlob": "568eec86395e938de14a34dbad4984ba30db6ee1",
+  "declaredBeforeInspectingEconomicOutputs": true,
+  "inputs": "previous200closed candles only, existing SmartLayer VWAP24h/ATR14/EMA, clock at current bar open",
+  "purpose": "posthoc descriptive attribution of preserved primary equity curves, never entry/exit filter or tuning",
+  "jointMarketLabel": "BTC existing classifier label, ETH standalone own label",
+  "regimeDrawdown": "max within contiguous same-regime close-mark block, never stitch noncontiguous equity",
+  "limits": [
+    "reconstructed public OHLC context, not actual saved historical context",
+    "fixed primary cost .09/0bps only has complete preserved curves; global sensitivities all costs",
+    "full runtime context/private anchors absent"
+  ],
+  "counterfactual": "avoided/added raw entry flags and executed baseline cohorts; diagnostic, not guaranteed executable candidate opportunity"
+}

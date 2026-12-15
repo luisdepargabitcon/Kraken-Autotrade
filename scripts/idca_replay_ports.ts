@@ -13,11 +13,11 @@ const silent = { log() {}, warn() {}, error() {} };
 
 function sourceNodes(file: string, names: string[]) {
   const bytes = fs.readFileSync(ROOT + file);
-  const expected = JSON.parse(fs.readFileSync(PROTECTION, "utf8")).files.find((f: any) => f.path === ROOT + file)?.git_blob;
+  const expected = JSON.parse(fs.readFileSync(PROTECTION, "utf8")).files.find((f: any) => f.path === ROOT + file)?.git_blob ?? ({ "IdcaRegimeAdapter.ts": "568eec86395e938de14a34dbad4984ba30db6ee1" } as Record<string, string>)[file];
   const actual = crypto.createHash("sha1").update("blob " + bytes.length + String.fromCharCode(0)).update(bytes).digest("hex");
   if (!expected || expected !== actual) throw new Error("protected_replay_port_source_mismatch:" + file);
   const source = ts.createSourceFile(file, bytes.toString("utf8"), ts.ScriptTarget.ES2022, true);
-  const selected = source.statements.filter(n => (ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name && names.includes(n.name.text));
+  const selected = source.statements.filter(n => ((ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name && names.includes(n.name.text)) || (ts.isVariableStatement(n) && n.declarationList.declarations.some(d => ts.isIdentifier(d.name) && names.includes(d.name.text))));
   if (selected.length !== names.length) throw new Error("missing_replay_port_declaration");
   return selected;
 }
@@ -26,6 +26,7 @@ function compilePort(nodes: readonly ts.Node[], synchronous = false) {
   const source = ts.createSourceFile("port.ts", nodes.map(n => n.getText()).join(String.fromCharCode(10)), ts.ScriptTarget.ES2022, true);
   const transformer: ts.TransformerFactory<ts.SourceFile> = context => {
     const visit: ts.Visitor = node => {
+      if (synchronous && ts.isFunctionDeclaration(node)) return ts.factory.updateFunctionDeclaration(node, node.modifiers?.filter(m => m.kind !== ts.SyntaxKind.AsyncKeyword), node.asteriskToken, node.name, node.typeParameters, node.parameters, node.type, ts.visitNode(node.body, visit) as ts.Block | undefined);
       if (synchronous && ts.isAwaitExpression(node)) return ts.visitNode(node.expression, visit);
       if (synchronous && ts.isMethodDeclaration(node)) return ts.factory.updateMethodDeclaration(node, node.modifiers?.filter(m => m.kind !== ts.SyntaxKind.AsyncKeyword), node.asteriskToken, node.name, node.questionToken, node.typeParameters, node.parameters, node.type, ts.visitNode(node.body, visit) as ts.Block | undefined);
       return ts.visitEachChild(node, visit, context);
@@ -81,4 +82,16 @@ export function offlineReplay<T>(run: () => T): T {
     if (result && typeof (result as any).then === "function") throw new Error("synchronous_replay_required");
     return result;
   } finally { for (const s of saved.reverse()) s.object[s.key] = s.value; }
+}
+
+let regimeFunction: any;
+const regimeInput: { current?: any } = {};
+export function replayIdcaRegime(input: { pair: string; candles: any[]; context: any; nowMs: number }) {
+  if (!regimeFunction) {
+    const names = ["HIGH_VOL_ATRP_THRESHOLD", "LATERAL_MAX_ATRP", "BEARISH_EMA_SLOPE_THRESH", "BULLISH_EMA_SLOPE_THRESH", "Z_SCORE_BEARISH_THRESH", "Z_SCORE_BULLISH_THRESH", "MIN_CANDLES_FOR_EMA", "getIdcaRegimeSnapshot", "_unknownSnapshot", "_insufficientSnapshot"];
+    class RegimeDate extends Date { constructor() { super(regimeInput.current.nowMs); } }
+    regimeFunction = new vm.Script(compilePort(sourceNodes("IdcaRegimeAdapter.ts", names), true) + String.fromCharCode(10) + "getIdcaRegimeSnapshot;").runInNewContext({ exports: {}, console: silent, Date: RegimeDate, computeEMA: smart.computeEMA, marketCtxSvc: { getMarketContext: () => regimeInput.current.context }, MarketDataService: { getCandles: () => regimeInput.current.candles } }, { timeout: 1000 });
+  }
+  regimeInput.current = input;
+  return regimeFunction(input.pair) as { regime: string; confidence: number; reason: string };
 }

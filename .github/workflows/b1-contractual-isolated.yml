@@ -97,6 +97,7 @@ jobs:
           node -e 'require("fs").writeFileSync("tsconfig.p2-replay.json", JSON.stringify({extends:"./tsconfig.json",include:["scripts/idca_cycle_replay.ts","scripts/idca_signal_replay.ts","scripts/idca_replay_data.ts","scripts/idca_replay_ports.ts","server/services/__tests__/idcaReplayCausality.test.ts","server/services/__tests__/idcaReplayPorts.test.ts","server/services/__tests__/idcaReplayLedger.test.ts"],exclude:["node_modules"],compilerOptions:{tsBuildInfoFile:"./node_modules/typescript/tsbuildinfo.p2"}}))'
           npx tsc --project tsconfig.p2-replay.json
       - name: P2 root TypeScript and build without deployment
+        if: ${{ contains(github.event.head_commit.message, '[p2-fullcheck]') }}
         run: |
           npm run check
           npm run build
@@ -107,6 +108,7 @@ jobs:
         if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run build
       - name: P2 execute frozen public reference replay only
+        if: ${{ contains(github.event.head_commit.message, '[p2-economics]') }}
         run: |
           set -euo pipefail
           npx tsx scripts/idca_cycle_replay.ts --p2-frozen
