@@ -427,4 +427,22 @@ describe("confluence enforcement IDCA", () => {
       payloadJson: { blockCode: "confluence_watch" },
     }));
   });
+  it("P3 ARM cannot arm through an existing capital hard gate", async () => {
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("ARM_TRAILING"));
+    const config = { ...enforcedConfig(), maxModuleExposurePct: "0" };
+    const result = await runEntry(config);
+    expect(result.allowed).toBe(false);
+    expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(false);
+  });
+  it("P3 an observe-only read cannot arm a signal", async () => {
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("ARM_TRAILING"));
+    await performEntryCheckForTest("BTC/USD", 102, enforcedConfig(), assetConfig(), "simulation", undefined, true);
+    expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(false);
+  });
+  it.each(["disabled", "unknown_mode", "shadow", "replay"])("P3 operative Engine rejects mode%s", async mode => {
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("NORMAL_ENTRY"));
+    const result = await performEntryCheckForTest("BTC/USD", 102, enforcedConfig(), assetConfig(), mode as any);
+    expect(result.allowed).toBe(false);
+    expect(result.blockReasons.some(b => b.code === "mode_not_executable")).toBe(true);
+  });
 });

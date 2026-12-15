@@ -139,3 +139,7 @@ describe("resolveIdcaEntryPolicy", () => {
     expect(config.entryUiJson.entryPolicy).toEqual(entryPolicy);
   });
 });
+
+it("P3 explicitly disabled candidate policy remains legacy", () => {
+  expect(resolveIdcaEntryPolicy(configWith({ enabled: false, version: "v2_candidate", reboundVariant: "a1c_combined", confluenceEnforcement: "enforced" }), "simulation", () => {})).toEqual(legacyResolution());
+});
