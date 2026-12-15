@@ -119,7 +119,7 @@ describe("P2 offline ledger financial invariants", () => {
     const b = new CycleReplayLedger(conf, ["BTC/USD"], { ...options, stopAfterBar: 2 }); b.run(d);
     b.options.fillFraction = 0.5; delete b.options.stopAfterBar;
     const result = b.run(d);
-    const order = result.orders.find(o => o.side === "BUY" && o.level === 1);
+    const order = result.orders.find((o: { side: string; level: number }) => o.side === "BUY" && o.level === 1);
     expect(result.events.filter(e => e.type === "fill" && e.orderId === order.id)).toHaveLength(2);
     expect(order.remaining).toBe(0);
     expect(result.summary.costExposureAtEndUsd).toBe(80);

@@ -360,7 +360,7 @@ function economicWindows(rows: any[], initial: number, start: number) {
 
 function reconstructClosedCurve(run: any, candles: Record<string, Candle[]>) {
   const capital = 100 * run.pairs.length, rate = run.cost.feePct / 100;
-  let cash = capital, cost = 0, reserved = 0, fees = 0;
+  let cash = capital, cost = 0, reserved = 0, fees = 0, realized = 0;
   const qty: Record<string, number> = Object.fromEntries(run.pairs.map((p: string) => [p, 0]));
   const byBar = new Map<number, any[]>();
   for (const e of run.fillsAndDecisions) { const list = byBar.get(e.bar) ?? []; list.push(e); byBar.set(e.bar, list); }
@@ -378,15 +378,15 @@ function reconstructClosedCurve(run: any, candles: Record<string, Candle[]>) {
       if (e.type !== "fill") continue;
       fees += e.fee;
       if (e.side === "BUY") { cash -= e.cost; qty[e.pair] += e.qty; cost += e.cost; reserved -= e.cost; }
-      else { cash += e.qty * e.price - e.fee; qty[e.pair] -= e.qty; cost -= e.cost; if (Math.abs(qty[e.pair]) < 1e-12) qty[e.pair] = 0; }
+      else { cash += e.qty * e.price - e.fee; realized += e.qty * e.price - e.fee - e.cost; qty[e.pair] -= e.qty; cost -= e.cost; if (Math.abs(qty[e.pair]) < 1e-12) qty[e.pair] = 0; }
     }
     reserved -= cancellations.get(i) ?? 0;
     const netMark = run.pairs.reduce((sum: number, pair: string) => sum + qty[pair] * candles[pair][i].close * (1 - rate), 0);
-    rows.push([candles[run.pairs[0]][i].time + HOUR, cash + netMark, cash, reserved, cost, 0, netMark - cost, fees]);
+    rows.push([candles[run.pairs[0]][i].time + HOUR, cash + netMark, cash, reserved, cost, realized, netMark - cost, fees]);
   }
   const last = rows.at(-1)!;
-  for (const [actual, expected] of [[last[1], run.summary.equityAtEndUsd], [last[2], run.summary.cashAtEndUsd], [last[3], run.summary.reservedAtEndUsd], [last[4], run.summary.costExposureAtEndUsd], [last[7], run.summary.feesPaidUsd]]) if (Math.abs(actual - expected) > 1e-6) throw new Error("independent_ledger_curve_mismatch");
-  if (run.equity) for (let i = 0; i < rows.length; i++) for (const k of [1, 2, 3, 4, 6, 7]) if (Math.abs(rows[i][k] - run.equity[i][k]) > 1e-6) throw new Error("independent_primary_curve_mismatch");
+  for (const [actual, expected] of [[last[1], run.summary.equityAtEndUsd], [last[2], run.summary.cashAtEndUsd], [last[3], run.summary.reservedAtEndUsd], [last[4], run.summary.costExposureAtEndUsd], [last[7], run.summary.feesPaidUsd], [last[5], run.summary.realizedPnlUsd], [last[6], run.summary.unrealizedPnlUsd]]) if (Math.abs(actual - expected) > 1e-6) throw new Error("independent_ledger_curve_mismatch");
+  if (run.equity) for (let i = 0; i < rows.length; i++) for (const k of [1, 2, 3, 4, 5, 6, 7]) if (Math.abs(rows[i][k] - run.equity[i][k]) > 1e-6) throw new Error("independent_primary_curve_mismatch");
   return rows;
 }
 
