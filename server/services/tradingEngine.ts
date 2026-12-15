@@ -6857,8 +6857,6 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
         const createIntent=type==='sell'?storage.createLegacySellOrderIntent.bind(storage):storage.createOrderIntent.bind(storage);
         await createIntent({
           clientOrderId,
-          engineOwner:'LEGACY_NORMAL',
-          executionMode:'REAL',
           exchange,
           pair,
           side: type,

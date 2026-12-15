@@ -63,7 +63,7 @@ beforeAll(async () => {
   await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
-  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches]) {
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches, schema.botConfig]) {
     const cols = Object.values(getTableColumns(table)) as any[];
     const name = getTableName(table);
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
