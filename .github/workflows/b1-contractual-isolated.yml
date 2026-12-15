@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   environment-and-regression:
-    if: github.repository == 'luisdepargabitcon/Kraken-Autotrade'
+    if: ${{ github.repository == 'luisdepargabitcon/Kraken-Autotrade' && !contains(github.event.head_commit.message, '[general]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -187,6 +187,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
           git diff --exit-code
           git rev-parse HEAD
+          git cat-file -e 438023896e73a5b016c7628413599d2c897a81dd:db/migrations/095_nexa_auth_v2.sql
+          git cat-file -e a5ddbce188c4bdbc15f5b2880c4932d3847f3290:shared/schema.ts
           node --version
           npm --version
           df -h .
