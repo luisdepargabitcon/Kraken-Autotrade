@@ -1,0 +1,14 @@
+{
+  "baseline8f": {
+    "new_failed": [],
+    "new_pending_or_todo": [],
+    "absent": [],
+    "new_failed_suites": []
+  },
+  "certified3d": {
+    "new_failed": [],
+    "new_pending_or_todo": [],
+    "absent": [],
+    "new_failed_suites": []
+  }
+}
