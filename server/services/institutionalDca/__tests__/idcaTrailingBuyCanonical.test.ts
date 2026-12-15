@@ -193,4 +193,43 @@ describe("trailing buy canonical params", () => {
     expect(result.triggered).toBe(true);
     expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(false);
   });
+  it("P1 reinicio de módulo conserva trigger pendiente sin duplicarlo al restaurar", async () => {
+    armCanonical();
+    expect(TrailingBuyManager.update("BTC/USD", 101.5).triggered).toBe(true);
+    const snapshot = TrailingBuyManager.serializeState("BTC/USD")!;
+    vi.resetModules();
+    const { TrailingBuyManager: recovered } = await import("../TrailingBuyManager");
+    expect(recovered.getState("BTC/USD")).toBeUndefined();
+    expect(recovered.restoreState("BTC/USD", snapshot, NOW + 1000)).toBe(true);
+    expect(recovered.restoreState("BTC/USD", snapshot, NOW + 1000)).toBe(true);
+    expect(recovered.getAllStates()).toHaveLength(1);
+    expect(recovered.update("BTC/USD", 101.5).reason).toBe("trigger_in_progress");
+    recovered.confirmPendingTrigger("BTC/USD");
+    recovered.confirmPendingTrigger("BTC/USD");
+    expect(recovered.isArmed("BTC/USD")).toBe(false);
+    recovered.clearAll();
+  });
+
+  it("P1 snapshot es copia profunda y pares tienen estados independientes", () => {
+    const params = armCanonical();
+    const snapshot = TrailingBuyManager.serializeState("BTC/USD")!;
+    snapshot.localLow = 1;
+    expect(TrailingBuyManager.getState("BTC/USD")!.localLow).toBe(100);
+    TrailingBuyManager.arm("ETH/USD", 111, 100, { canonicalParams: params });
+    TrailingBuyManager.update("ETH/USD", 95);
+    expect(TrailingBuyManager.getState("BTC/USD")!.localLow).toBe(100);
+    expect(TrailingBuyManager.getState("ETH/USD")!.localLow).toBe(95);
+    expect(TrailingBuyManager.getAllStates()).toHaveLength(2);
+  });
+
+  it("P1 caracteriza clave por par sin inventar aislamiento de ruta o modo", () => {
+    const params = armCanonical();
+    const initial = TrailingBuyManager.serializeState("BTC/USD");
+    TrailingBuyManager.armLevel("BTC/USD", 111, 106.68, 100, 1, {
+      trailingMode: "rebound_pct", trailingValue: 1, canonicalParams: params,
+    });
+    expect(TrailingBuyManager.serializeState("BTC/USD")).toEqual(initial);
+    expect(TrailingBuyManager.getAllStates()).toHaveLength(1);
+  });
+
 });
