@@ -1,0 +1,99 @@
+import { createHash, randomUUID } from "node:crypto";
+import { TrailingBuyManagerClass, type TrailingBuyState } from "./TrailingBuyManager";
+
+export interface EntrySignalScope { engine: string; pair: string; mode: string; route: string; configHash: string; }
+export interface EntrySignalSnapshot { version: 1; scope: EntrySignalScope; signalId: string; pending: boolean; state: TrailingBuyState | null; }
+export interface EntrySignalRecord { revision: number; snapshot: EntrySignalSnapshot | null; }
+export interface EntrySignalStore {
+  read(key: string): Promise<EntrySignalRecord | null>;
+  append(scope: EntrySignalScope, key: string, revision: number, snapshot: EntrySignalSnapshot | null): Promise<number | null>;
+  reconcile(scope: EntrySignalScope, signalId: string): Promise<"filled" | "terminal_no_fill" | "unknown">;
+}
+function stable(value: any): any {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().filter(k => value[k] !== undefined).map(k => [k, stable(value[k])]));
+  return value;
+}
+export function entrySignalConfigHash(config: unknown, asset: unknown): string {
+  return createHash("sha256").update(JSON.stringify(stable({ config, asset }))).digest("hex");
+}
+export class EntrySignalController {
+  readonly manager = new TrailingBuyManagerClass();
+  readonly key: string;
+  private revision = 0;
+  private snapshot: EntrySignalSnapshot | null = null;
+  private active = false;
+  private tail: Promise<unknown> = Promise.resolve();
+  constructor(readonly scope: EntrySignalScope, private store: EntrySignalStore) {
+    this.key = JSON.stringify([scope.engine, scope.pair, scope.mode]);
+  }
+  get signalId() { return this.snapshot?.signalId; }
+  private async save(snapshot: EntrySignalSnapshot | null) {
+    const revision = await this.store.append(this.scope, this.key, this.revision, snapshot);
+    if (revision === null) throw new Error("entry_signal_concurrent_change");
+    this.revision = revision;
+    this.snapshot = snapshot;
+  }
+  private fresh(state: TrailingBuyState | null): EntrySignalSnapshot {
+    return { version: 1, scope: { ...this.scope }, signalId: randomUUID(), pending: false, state };
+  }
+  async claim(): Promise<boolean> {
+    if (!this.active || this.snapshot?.pending) return false;
+    const snapshot = this.snapshot ?? this.fresh(this.manager.serializeState(this.scope.pair) ?? null);
+    await this.save({ ...snapshot, pending: true, state: this.manager.serializeState(this.scope.pair) ?? null });
+    return true;
+  }
+  async complete(): Promise<void> {
+    if (!this.snapshot?.pending || await this.store.reconcile(this.scope, this.snapshot.signalId) !== "filled") return;
+    await this.save(null);
+    this.manager.disarm(this.scope.pair);
+  }
+  async run(action: () => Promise<void>): Promise<boolean> {
+    const task = this.tail.then(() => this.session(action));
+    this.tail = task.catch(() => {});
+    return task;
+  }
+  private async session(action: () => Promise<void>): Promise<boolean> {
+    const record = await this.store.read(this.key);
+    if (record && (!Number.isSafeInteger(record.revision) || record.revision < 1)) throw new Error("entry_signal_invalid_revision");
+    this.revision = record?.revision ?? 0;
+    this.snapshot = record?.snapshot ?? null;
+    this.manager.clearAll();
+    const snapshot = this.snapshot;
+    if (snapshot) {
+      if (snapshot.version !== 1 || typeof snapshot.signalId !== "string" || !snapshot.signalId || typeof snapshot.pending !== "boolean" || !snapshot.scope || snapshot.scope.engine !== this.scope.engine || snapshot.scope.pair !== this.scope.pair || snapshot.scope.mode !== this.scope.mode) throw new Error("entry_signal_identity_invalid");
+      if (snapshot.pending) {
+        const authority = await this.store.reconcile(this.scope, snapshot.signalId);
+        if (authority === "filled") { await this.save(null); return false; }
+        if (authority !== "terminal_no_fill") return false;
+        await this.save({ ...snapshot, pending: false, state: snapshot.state ? { ...snapshot.state, pendingTrigger: false } : null });
+        return false;
+      }
+      if (snapshot.scope.configHash !== this.scope.configHash || snapshot.scope.route !== this.scope.route) { await this.save(null); return false; }
+      if (snapshot.state) {
+        if (snapshot.state.pair !== this.scope.pair || snapshot.state.pendingTrigger) throw new Error("entry_signal_state_invalid");
+        if (!this.manager.restoreState(this.scope.pair, snapshot.state)) { await this.save(null); return false; }
+      }
+    }
+    this.active = true;
+    try { await action(); return true; }
+    finally {
+      this.active = false;
+      const state = this.manager.serializeState(this.scope.pair) ?? null;
+      if (this.snapshot?.pending) {
+        await this.save({ ...this.snapshot, state });
+      } else if (state) {
+        await this.save({ ...(this.snapshot ?? this.fresh(state)), state });
+      } else if (this.snapshot) await this.save(null);
+    }
+  }
+}
+const controllers = new Map<string, EntrySignalController>();
+export function getEntrySignalController(scope: EntrySignalScope, store: EntrySignalStore): EntrySignalController {
+  const key = JSON.stringify([scope.engine, scope.pair, scope.mode, scope.route, scope.configHash]);
+  let controller = controllers.get(key);
+  if (!controller) { controller = new EntrySignalController(scope, store); controllers.set(key, controller); }
+  return controller;
+}
+export function clearEntrySignalControllersForTest() { controllers.clear(); }

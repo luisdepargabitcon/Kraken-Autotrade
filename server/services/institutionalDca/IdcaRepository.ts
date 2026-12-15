@@ -2151,3 +2151,29 @@ export function cycleAccountingFlag(cycle: Pick<InstitutionalDcaCycle, "status" 
   const kind = structuralReasons.length ? (monetaryReasons.length ? "mixed" : "structural") : (monetaryReasons.length ? "monetary" : "none");
   return { status: uniq.length ? "uncertain" : "confirmed", reasons: uniq, structuralReasons, monetaryReasons, kind: kind as AccountingCertainty["kind"] };
 }
+
+export async function readEntrySignalState(key: string): Promise<import("./IdcaEntrySignalState").EntrySignalRecord | null> {
+  const rows = await db.select({ payload: institutionalDcaEvents.payloadJson }).from(institutionalDcaEvents).where(and(eq(institutionalDcaEvents.eventType, "entry_signal_checkpoint"), sql`${institutionalDcaEvents.payloadJson}->>'scopeKey' = ${key}`)).orderBy(desc(institutionalDcaEvents.id)).limit(1);
+  if (!rows.length) return null;
+  const payload = rows[0].payload as any;
+  if (!payload || !Number.isSafeInteger(payload.revision) || payload.revision < 1 || !("snapshot" in payload)) throw new Error("entry_signal_record_corrupt");
+  return { revision: payload.revision, snapshot: payload.snapshot };
+}
+export async function appendEntrySignalState(scope: import("./IdcaEntrySignalState").EntrySignalScope, key: string, revision: number, snapshot: import("./IdcaEntrySignalState").EntrySignalSnapshot | null): Promise<number | null> {
+  return db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+    const rows = await tx.select({ payload: institutionalDcaEvents.payloadJson }).from(institutionalDcaEvents).where(and(eq(institutionalDcaEvents.eventType, "entry_signal_checkpoint"), sql`${institutionalDcaEvents.payloadJson}->>'scopeKey' = ${key}`)).orderBy(desc(institutionalDcaEvents.id)).limit(1);
+    const current = rows[0]?.payload as any;
+    if (current && (!Number.isSafeInteger(current.revision) || current.revision < 1)) throw new Error("entry_signal_record_corrupt");
+    if ((current?.revision ?? 0) !== revision) return null;
+    const next = revision + 1;
+    await tx.insert(institutionalDcaEvents).values({ pair: scope.pair, mode: scope.mode, eventType: "entry_signal_checkpoint", severity: "info", message: "IDCA entry signal checkpoint", payloadJson: { scopeKey: key, revision: next, snapshot } });
+    return next;
+  });
+}
+export async function reconcileEntrySignalState(scope: import("./IdcaEntrySignalState").EntrySignalScope, signalId: string): Promise<"filled" | "unknown"> {
+  if (scope.mode !== "simulation") return "unknown";
+  const result = await db.execute(sql`SELECT c.id, c.status, c.buy_count, EXISTS (SELECT 1 FROM institutional_dca_orders o WHERE o.cycle_id = c.id AND o.pair = ${scope.pair} AND o.mode = ${scope.mode} AND o.side = 'buy' AND o.quantity > 0) AS confirmed_buy FROM institutional_dca_cycles c WHERE c.pair = ${scope.pair} AND c.mode = ${scope.mode} AND c.base_price_meta_json->>'entrySignalId' = ${signalId} LIMIT 2`);
+  const rows = result.rows as any[];
+  return rows.length === 1 && rows[0].status !== "provisional" && Number(rows[0].buy_count) > 0 && rows[0].confirmed_buy === true ? "filled" : "unknown";
+}
