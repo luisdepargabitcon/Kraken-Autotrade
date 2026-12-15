@@ -153,6 +153,15 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     expect(persisted.entryUiJson).toEqual(entryUiJson);
     const effective = (await request("/config/effective")).body;
     for (const pair of ["BTC/USD", "ETH/USD"]) expect(effective.pairs.find((p: any) => p.pair === pair).derived).toEqual(getEffectiveEntryConfig(persisted, pair));
+    const { resolveIdcaRequiredDistance } = await import("../institutionalDca/IdcaDistanceResolver");
+    for (const pair of ["BTC/USD", "ETH/USD"]) {
+      for (const usedFor of ["initial_entry", "trailing_buy_entry", "reentry"] as const) {
+        const resolved = resolveIdcaRequiredDistance({ pair, usedFor, activeEntryMode: "assisted_entry", referencePrice: 100, atrPct: 2, entryGlobalConfig: persisted, buyCount: 0, marketScore: 50, candleCount: 100, capitalUsedUsd: 0, capitalReservedUsd: 0 });
+        expect(resolved.requiredDistancePct).toBe(getEffectiveEntryConfig(persisted, pair).effectiveMinDipPct);
+        expect(resolved.source).toBe("assisted_entry_sliders");
+      }
+    }
+
   });
   it("PATCH parcial no borra claves desconocidas ni slider no editado", async () => {
     await request("/config", { entryUiJson: { entryPatienceLevel: 100, future: { keep: true } } });
