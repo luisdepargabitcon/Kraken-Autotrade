@@ -21,8 +21,12 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
+import * as smart from "../server/services/institutionalDca/IdcaSmartLayer";
+import { getEffectiveEntryConfig, ENTRY_SLIDER_DEFAULTS } from "../server/services/institutionalDca/IdcaSliderConfig";
+import { resolveIdcaRequiredDistance } from "../server/services/institutionalDca/IdcaDistanceResolver";
+import { replayMarketScore } from "./idca_replay_ports";
 
-process.env.DATABASE_URL = process.env.DATABASE_URL || "postgresql://user:pass@localhost:5432/replay_only";
+
 
 const OUT = "AUDITORIAS/NEXA_INTEGRAL_2026-11-27";
 const DIR = path.join(OUT, "data_public", "replay");
@@ -94,12 +98,71 @@ const ARMS: Arm[] = ["A0_legacy", "A1a_wick", "A1b_slowing", "A1c_combined", "A2
 const HORIZONS = [24, 72, 168];
 const MAX_H = 168;
 
+export const P2_ARMS = ["A0_PROXY", "A1a_wick", "A1b_slowing", "A1c_combined", "A2_score", "A1c_plus_A2"] as const;
+export type P2Arm = typeof P2_ARMS[number];
+export type ReplayEntryFrame = { time: number; availableAt: number; reference: number; distancePct: number; legacyScore: number; qualityScore: number | null; qualityStatus: string; rebounds: Record<string, boolean>; pass: Record<P2Arm, boolean> };
+
+export function buildReplayFrames(pair: string, E: Candle[], B: Candle[]): (ReplayEntryFrame | undefined)[] {
+  const engine = { evaluateEntryMarketScoreQuality: replayMarketScore };
+  const nowOf = (i: number) => E[i].time + HOUR;
+  // OLD score = replica del cálculo previo (EMA50 BTC := EMA20 desplazada, volumen 1/1, semilla legacy, btc por defecto 60)
+  function oldScore(i: number): number {
+    const bW = B.slice(Math.max(0, i - 199), i + 1), eW = E.slice(Math.max(0, i - 199), i + 1);
+    const bCl = bW.map((c) => c.close), bE20 = smart.computeEMA(bCl, 20);
+    const btcScore = smart.computeMarketScore({
+      currentPrice: bCl.at(-1)!, ema20: bE20.at(-1)!, ema50: bE20[Math.max(0, bE20.length - 2)],
+      prevEma20: bE20[Math.max(0, bE20.length - 2)], prevEma50: bE20[Math.max(0, bE20.length - 3)],
+      rsi: smart.computeRSI(bCl), currentVolume: 1, avgVolume: 1, localHigh: Math.max(...bCl.slice(-60)),
+    }, WEIGHTS as any);
+    const cl = eW.map((c) => c.close), e20 = smart.computeEMA(cl, 20), e50 = smart.computeEMA(cl, Math.min(50, cl.length));
+    return smart.computeMarketScore({
+      currentPrice: cl.at(-1)!, ema20: e20.at(-1)!, ema50: e50.at(-1)!, prevEma20: e20[Math.max(0, e20.length - 2)], prevEma50: e50[Math.max(0, e50.length - 2)],
+      rsi: smart.computeRSI(cl), currentVolume: 1, avgVolume: 1, localHigh: Math.max(...cl.slice(-60)), btcScore: pair === "ETH/USD" ? btcScore : undefined,
+    }, WEIGHTS as any);
+  }
+  function newScore(i: number) {
+    const eW = E.slice(Math.max(0, i - 199), i + 1), bW = B.slice(Math.max(0, i - 199), i + 1);
+    const cl = eW.map((c) => c.close);
+    return engine.evaluateEntryMarketScoreQuality({
+      pair, currentPrice: cl.at(-1)!, scoreCandles: eW as any, btcCandles: bW as any,
+      weights: WEIGHTS as any, localHigh: Math.max(...cl.slice(-60)), nowMs: nowOf(i),
+    }).detailed;
+  }
+
+  function reboundOf(i: number, variant: "legacy" | "a1a_wick_geometry" | "a1b_slowing_real_fall" | "a1c_combined", localLow: number): boolean {
+    const recent = E.slice(i - 4, i + 1).map((c) => ({ open: c.open, high: c.high, low: c.low, close: c.close }));
+    return smart.detectReboundDetailed({ recentCandles: recent, currentPrice: E[i].close, localLow, reboundMinPct: 0.3 }, variant).confirmed;
+  }
+
+  const globalConfig = { entryUiJson: { ...ENTRY_SLIDER_DEFAULTS } };
+  const derived = getEffectiveEntryConfig(globalConfig, pair);
+  const frames: (ReplayEntryFrame | undefined)[] = Array(E.length).fill(undefined);
+  for (let i = 200; i < E.length; i++) {
+    const window = E.slice(i - 199, i + 1);
+    if (window.some((c, n) => n > 0 && c.time !== window[n - 1].time + HOUR)) continue;
+    if (pair === "ETH/USD" && (!B[i] || B[i].time !== E[i].time)) continue;
+    const reference = Math.max(...E.slice(i - 72, i).map(c => c.high));
+    const distance = resolveIdcaRequiredDistance({ pair, usedFor: "initial_entry", activeEntryMode: "legacy", referencePrice: reference, atrPct: smart.computeATRPct(window), entryGlobalConfig: globalConfig, dynamicDistanceConfig: {} as any, buyCount: 0, marketScore: 50, candleCount: window.length, capitalUsedUsd: 0, capitalReservedUsd: 0 });
+    const localLow = Math.min(...E.slice(i - 23, i + 1).map(c => c.low));
+    const rebounds: Record<string, boolean> = {};
+    for (const variant of ["legacy", "a1a_wick_geometry", "a1b_slowing_real_fall", "a1c_combined"] as const) {
+      rebounds[variant] = smart.detectReboundDetailed({ recentCandles: E.slice(i - 4, i + 1), currentPrice: E[i].close, localLow, reboundMinPct: derived.reboundPct }, variant).confirmed;
+    }
+    const old = oldScore(i), quality = newScore(i);
+    const dipOk = (reference - E[i].close) / reference * 100 >= distance.requiredDistancePct;
+    const legacyOk = dipOk && Number.isFinite(old) && old >= derived.minMarketScore;
+    const qualityOk = dipOk && quality.status === "ok" && quality.score != null && quality.score >= derived.minMarketScore;
+    frames[i] = { time: E[i].time, availableAt: nowOf(i), reference, distancePct: distance.requiredDistancePct, legacyScore: old, qualityScore: quality.score, qualityStatus: quality.status, rebounds, pass: { A0_PROXY: legacyOk && rebounds.legacy, A1a_wick: legacyOk && rebounds.a1a_wick_geometry, A1b_slowing: legacyOk && rebounds.a1b_slowing_real_fall, A1c_combined: legacyOk && rebounds.a1c_combined, A2_score: qualityOk && rebounds.legacy, A1c_plus_A2: qualityOk && rebounds.a1c_combined } };
+  }
+  return frames;
+}
+
 async function main() {
   if (process.argv.includes("--fetch")) {
     for (const a of ["BTC", "ETH"] as const) { const s = await fetchBitstamp(a); console.log(a, s.count, s.first, s.last, s.sha256); }
   }
   const smart = await import("../server/services/institutionalDca/IdcaSmartLayer");
-  const engine = await import("../server/services/institutionalDca/IdcaEngine");
+  const engine = { evaluateEntryMarketScoreQuality: replayMarketScore };
 
   const btc = loadSnap("BTC"), eth = loadSnap("ETH");
   // Alinea por tiempo y exige contigüidad: se usan solo tramos sin huecos en AMBOS pares.
@@ -116,34 +179,10 @@ async function main() {
   const E = seg.eth, B = seg.btc;
   const nowOf = (i: number) => E[i].time + HOUR; // instante de decisión = cierre de la vela i
 
-  // OLD score = replica del cálculo previo (EMA50 BTC := EMA20 desplazada, volumen 1/1, semilla legacy, btc por defecto 60)
-  function oldScore(i: number): number {
-    const bW = B.slice(Math.max(0, i - 199), i + 1), eW = E.slice(Math.max(0, i - 199), i + 1);
-    const bCl = bW.map((c) => c.close), bE20 = smart.computeEMA(bCl, 20);
-    const btcScore = smart.computeMarketScore({
-      currentPrice: bCl.at(-1)!, ema20: bE20.at(-1)!, ema50: bE20[Math.max(0, bE20.length - 2)],
-      prevEma20: bE20[Math.max(0, bE20.length - 2)], prevEma50: bE20[Math.max(0, bE20.length - 3)],
-      rsi: smart.computeRSI(bCl), currentVolume: 1, avgVolume: 1, localHigh: Math.max(...bCl.slice(-60)),
-    }, WEIGHTS as any);
-    const cl = eW.map((c) => c.close), e20 = smart.computeEMA(cl, 20), e50 = smart.computeEMA(cl, Math.min(50, cl.length));
-    return smart.computeMarketScore({
-      currentPrice: cl.at(-1)!, ema20: e20.at(-1)!, ema50: e50.at(-1)!, prevEma20: e20[Math.max(0, e20.length - 2)], prevEma50: e50[Math.max(0, e50.length - 2)],
-      rsi: smart.computeRSI(cl), currentVolume: 1, avgVolume: 1, localHigh: Math.max(...cl.slice(-60)), btcScore,
-    }, WEIGHTS as any);
-  }
-  function newScore(i: number) {
-    const eW = E.slice(Math.max(0, i - 199), i + 1), bW = B.slice(Math.max(0, i - 199), i + 1);
-    const cl = eW.map((c) => c.close);
-    return engine.evaluateEntryMarketScoreQuality({
-      pair: "ETH/USD", currentPrice: cl.at(-1)!, scoreCandles: eW as any, btcCandles: bW as any,
-      weights: WEIGHTS as any, localHigh: Math.max(...cl.slice(-60)), nowMs: nowOf(i),
-    }).detailed;
-  }
-
-  function reboundOf(i: number, variant: "legacy" | "a1a_wick_geometry" | "a1b_slowing_real_fall" | "a1c_combined", localLow: number): boolean {
-    const recent = E.slice(i - 4, i + 1).map((c) => ({ open: c.open, high: c.high, low: c.low, close: c.close }));
-    return smart.detectReboundDetailed({ recentCandles: recent, currentPrice: E[i].close, localLow, reboundMinPct: 0.3 }, variant).confirmed;
-  }
+  const frames = buildReplayFrames("ETH/USD", E, B);
+  const oldScore = (i: number) => frames[i]?.legacyScore ?? NaN;
+  const newScore = (i: number) => ({ status: frames[i]?.qualityStatus, score: frames[i]?.qualityScore });
+  const reboundOf = (i: number, variant: string, localLow: number) => frames[i]?.rebounds[variant] ?? false;
 
   const DIPS = [2, 3, 5];
   const WARMUP = 200;
@@ -264,4 +303,4 @@ async function main() {
   console.log(JSON.stringify(report, null, 2));
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve("scripts/idca_signal_replay.ts")) main().catch((e) => { console.error(e); process.exit(1); });
