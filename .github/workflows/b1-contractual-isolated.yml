@@ -128,7 +128,7 @@ jobs:
           echo "ADJACENT_GATES_EXIT_CODE=$result"
           if test -f b1-adjacent-gates.json; then sha256sum b1-adjacent-gates.json; cat b1-adjacent-gates.json; fi
           exit "$result"
-      - name: TypeScript check after venue fee replay with durable representation
+      - name: TypeScript check after venue fee replay with durable representation and mandatory side
         if: always()
         run: npm run check
       - name: Record resource state

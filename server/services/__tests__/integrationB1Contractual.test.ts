@@ -474,8 +474,9 @@ describe('B1 TANGO ciclo contable completo', () => {
     const deliverCommission=async(fee:number)=>{
       fakeVenue.state.orders[buyVenue]={id:buyVenue,clientOrderId:buy,symbol:pair,side:'buy',status:'FILLED',filledSize:1,averagePrice:100,createdAt:purchase.executedAt};
       fakeVenue.state.fills=[{fill_id:`physical_${buy}`,order_id:buyVenue,symbol:pair.replace('/','-'),side:'buy',price:'100',quantity:'1',fee:String(fee),created_at:purchase.executedAt.toISOString()}];
-      await startFillWatcher(buyCfg);await new Promise(r=>setTimeout(r,180));
-      const remaining=(await import('../FillWatcher')).getActiveWatcherCount();await drainFillWatchers();
+      await startFillWatcher(buyCfg);const module=await import('../FillWatcher');
+      for(let attempt=0;attempt<60&&module.getActiveWatcherCount()>0;attempt++)await new Promise(r=>setTimeout(r,20));
+      const remaining=module.getActiveWatcherCount();await drainFillWatchers();
       expect(remaining,'terminal replay must stop without reviving the lot').toBe(0);
     };
     const first=await sale(0.4,120,0.48,()=>{firstCallbacks++;});
@@ -527,7 +528,7 @@ describe('B1 ciclo — fee desconocida, cero real y concurrencia',()=>{
     await seedOrder(buy,venue,{volume:'1'});
     await sqlText(`UPDATE order_intents SET pair=$2 WHERE client_order_id=$1`,[buy,pair]);
     await sqlText(`UPDATE open_positions SET pair=$2,origin='engine',execution_mode='REAL',entry_mode='SMART_GUARD',config_snapshot_json='{"entryFee":0}',opened_at=now() WHERE client_order_id=$1`,[buy,pair]);
-    const purchase=observation(buy,venue,{pair,fillKind:'atomic',fillId:`physical_${buy}`,reportedAmount:1,expectedAmount:1,price:100,fee:null,feeQuality:'unknown'});
+    const purchase=observation(buy,venue,{pair,fillKind:'cumulative',fillId:`physical_${buy}`,reportedAmount:1,expectedAmount:1,price:100,fee:null,feeQuality:'unknown'});
     await storage.applyFillToLegacyOrder(purchase);expect((await storage.getLegacyOrderFillAggregate(buy)).totalFee).toBeNull();
     const ids=[uid('submitted_sell'),uid('duplicate_sell')];
     const submitted=await Promise.allSettled(ids.map(id=>storage.createLegacySellOrderIntent({clientOrderId:id,internalIntentId:id,exchange:'revolutx',pair,side:'sell',volume:'0.4',status:'pending',executionMode:'REAL',policyVersion:'LEGACY'})));
@@ -538,7 +539,11 @@ describe('B1 ciclo — fee desconocida, cero real y concurrencia',()=>{
     await storage.applyFillToLegacyOrder(observation(first.clientOrderId,sellVenue,{pair,side:'sell',fillKind:'atomic',fillId:`physical_${first.clientOrderId}`,reportedAmount:0.4,expectedAmount:0.4,price:120,fee:0.48,trade:null}));
     expect((await storage.finalizeLegacySell(first.clientOrderId)).ready).toBe(false);
     expect((await sqlText(`SELECT realized_pnl_usd FROM trades WHERE kraken_order_id=$1`,[sellVenue])).rows[0].realized_pnl_usd).toBeNull();
-    await storage.applyFillToLegacyOrder({...purchase,fee:0,feeQuality:'exact'});
+    fakeVenue.state.orders[venue]={id:venue,clientOrderId:buy,symbol:pair,side:'buy',status:'FILLED',filledSize:1,averagePrice:100,createdAt:purchase.executedAt};
+    fakeVenue.state.fills=[{fill_id:`physical_${buy}`,order_id:venue,symbol:pair,side:'buy',price:'100',quantity:'1',fee:'0',created_at:purchase.executedAt.toISOString()}];
+    await watchAndWait({clientOrderId:buy,exchangeOrderId:venue,exchange:'revolutx',pair,expectedAmount:1,pollIntervalMs:30,timeoutMs:1000},180);await drainFillWatchers();
+    expect((await storage.getLegacyOrderFillAggregate(buy)).fillCount).toBe(1);
+    expect((await storage.getLegacyOrderFillAggregate(buy)).fillKind).toBe('cumulative');
     expect((await storage.getLegacyOrderFillAggregate(buy)).totalFee).toBe(0);
     const zero=await storage.finalizeLegacySell(first.clientOrderId);expect(zero.ready).toBe(true);expect(zero.summary.pnlUsd).toBeCloseTo(7.52,8);
     await storage.acknowledgeLegacySellCallback(first.clientOrderId);

@@ -1022,6 +1022,7 @@ async function fetchFillsForOrder(
             const fill:Fill={fillId:f.fill_id||'',orderId:f.order_id,pair:f.symbol||'',side:String(f.side??'').toLowerCase() as 'buy'|'sell',
               price:Number(f.price),amount:Number(f.quantity),cost:Number(f.price)*Number(f.quantity),fee:f.fee==null?undefined:Number(f.fee),
               executedAt:new Date(f.created_at),clientOrderId:f.client_order_id||f.clientOrderId||undefined};
+            if(!fill.fillId.trim()||!fill.pair||!['buy','sell'].includes(fill.side))continue;
             if(!validateFillIdentity(fill,{exchangeOrderId,clientOrderId,pair,side:watchedSide}).ok||!Number.isFinite(fill.price)||fill.price<=0||!Number.isFinite(fill.amount)||fill.amount<=0||!Number.isFinite(fill.executedAt.getTime())||(fill.fee!=null&&(!Number.isFinite(fill.fee)||fill.fee<0)))throw new Error('LEGACY_VENUE_FILL_INVALID');
             const previous=byId.get(fill.fillId);
             if(previous&&JSON.stringify([previous.price,previous.amount,previous.fee])!==JSON.stringify([fill.price,fill.amount,fill.fee]))throw new Error('LEGACY_VENUE_FILL_CONFLICT');
