@@ -106,6 +106,17 @@ jobs:
           echo "B1_FOCAL_EXIT_CODE=$result"
           if test -f b1-focal.json; then sha256sum b1-focal.json; cat b1-focal.json; fi
           exit "$result"
+      - name: Active diagnostic equivalents preserving original assertions
+        if: always()
+        run: |
+          set -uo pipefail
+          set +e
+          npx vitest run server/services/__tests__/diagnosticInvariantViolations.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-diagnostic-active.json 2>&1 | tee b1-diagnostic-active.log
+          result=${PIPESTATUS[0]}
+          set -e
+          echo "DIAGNOSTIC_EXIT_CODE=$result"
+          if test -f b1-diagnostic-active.json; then sha256sum b1-diagnostic-active.json; cat b1-diagnostic-active.json; fi
+          exit "$result"
       - name: TypeScript check
         if: always()
         run: npm run check
@@ -113,5 +124,87 @@ jobs:
         if: always()
         run: |
           git rev-parse HEAD
+          df -h .
+          free -h
+
+  general-comparable:
+    name: General ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: baseline8f
+            revision: 8f591713c488d89935bf17c020ffa9a581510157
+          - label: certified3d
+            revision: 3d791b60ec33d71e03b56125c31fedae9f557872
+          - label: candidate
+            revision: ${{ github.sha }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: b1synthetic
+          POSTGRES_PASSWORD: b1synthetic
+          POSTGRES_DB: b1synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U b1synthetic -d b1synthetic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://b1synthetic:b1synthetic@127.0.0.1:5432/b1synthetic
+      NODE_ENV: test
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Record comparable isolated revision and resources
+        run: |
+          set -euo pipefail
+          test "${{ github.ref }}" = "refs/heads/integration/idca-p0-r6-20261210"
+          test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
+          git diff --exit-code
+          git rev-parse HEAD
+          node --version
+          npm --version
+          df -h .
+          free -h
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT version(),current_database();"
+          test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
+      - name: Locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Full Vitest suite with one worker for every revision
+        run: |
+          set -uo pipefail
+          set +e
+          npx vitest run --maxWorkers=1 --reporter=default --reporter=json --outputFile=b1-general.json 2>&1 | tee b1-general.log
+          result=${PIPESTATUS[0]}
+          set -e
+          echo "B1_GENERAL_EXIT=${{ matrix.label }}:$result"
+          if test -f b1-general.json; then
+            sha256sum b1-general.json
+            python3 -c 'import base64,gzip,hashlib,json;d=open("b1-general.json","rb").read();j=json.loads(d);print("B1_GENERAL_STATS",{k:j[k] for k in ["numTotalTests","numPassedTests","numFailedTests","numPendingTests"]});e=base64.b64encode(gzip.compress(d,mtime=0)).decode();print("B1_REPORT_BEGIN:${{ matrix.label }}:"+hashlib.sha256(d).hexdigest());[print("B1_REPORT:${{ matrix.label }}:"+str(i//24000)+":"+e[i:i+24000]) for i in range(0,len(e),24000)];print("B1_REPORT_END:${{ matrix.label }}")'
+          fi
+          exit "$result"
+      - name: Comparable TypeScript check
+        if: always()
+        run: npm run check
+      - name: Comparable production build without deployment
+        if: always()
+        run: npm run build
+      - name: Preserve resource and runtime hashes
+        if: always()
+        run: |
+          git rev-parse HEAD
+          git ls-files server shared db | xargs sha256sum
           df -h .
           free -h
