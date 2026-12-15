@@ -63,7 +63,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
       setFeeIncludeExitInPnl(storedFees.includeExitFeeInNetPnlEstimate ?? true);
       setFeeUseReal(storedFees.useRealFeesWhenAvailable ?? true);
     }
-  }, [idcaConfig?.id]);
+  }, [storedFees]);
 
   const handleApplyPreset = (key: string) => {
     const preset = presetsData?.presets?.[key];
@@ -81,6 +81,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
     try {
       await updateIdcaConfig.mutateAsync({
         executionFeesJson: {
+          ...storedFees,
           exchange: feeExchange,
           makerFeePct: makerPct,
           takerFeePct: takerPct,
@@ -116,8 +117,7 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
     try {
       // NOTA: Configuración de ejecución actualmente es solo visual
       // No hay endpoint específico para guardar estos parámetros en runtime
-      console.log('Saving execution config:', localConfig);
-      onConfigUpdate(localConfig);
+      toast({ title: "Solo visual / no activo", description: "Las opciones avanzadas no se guardan ni activan órdenes. Simple sigue efectivo." });
     } catch (error) {
       console.error('Error saving execution config:', error);
     } finally {
@@ -261,8 +261,8 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
       <Alert className="bg-slate-700/20 border-slate-700/40">
         <Info className="h-4 w-4 text-slate-400" />
         <AlertDescription className="text-slate-300">
-          <strong>Estrategia de ejecución — Preview</strong>: Los ajustes de estrategia (TWAP, Child Orders, Adaptive)
-          son visuales y no afectan el runtime actualmente. Se implementarán en una próxima versión.
+          <strong>Solo visual / no activo</strong>: Los ajustes de estrategia (TWAP, Child Orders, Adaptive)
+          no se guardan ni afectan al runtime. Simple sigue efectivo; los costes se guardan por separado.
         </AlertDescription>
       </Alert>
 
@@ -541,8 +541,8 @@ export const EjecucionTab: React.FC<EjecucionTabProps> = ({ pair, assetConfig, o
       <Alert>
         <Zap className="h-4 w-4" />
         <AlertDescription>
-          <strong>Recomendación:</strong> Para órdenes grandes o alta volatilidad, considera usar 
-          TWAP o Child Orders para reducir slippage. Para ejecución rápida, usa Simple.
+          <strong>Estado efectivo:</strong> Simple. Las opciones TWAP, Child Orders y Adaptive son 
+          vistas previas sin ejecución ni guardado operativo en este paquete.
         </AlertDescription>
       </Alert>
 

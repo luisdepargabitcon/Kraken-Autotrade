@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { DataHealthMini } from "../IdcaMarketContextCard";
 import {
@@ -81,4 +81,24 @@ describe("salud de datos IDCA en UI", () => {
     const html = renderToString(<DataHealthMini health={baseHealth} />);
     expect(html).toContain("sin dato");
   });
+});
+
+vi.mock("@/hooks/useInstitutionalDca", async importOriginal => ({
+  ...await importOriginal<typeof import("@/hooks/useInstitutionalDca")>(),
+  useIdcaConfig: () => ({ data: { id: 1, executionFeesJson: { exchange: "revolut_x", makerFeePct: 0, takerFeePct: 0.09, defaultFeeMode: "taker", useRealFeesWhenAvailable: true } } }),
+  useUpdateAssetConfig: () => ({}),
+  useUpdateIdcaConfig: () => ({ mutateAsync: vi.fn() }),
+  useExchangeFeePresets: () => ({ data: { presets: {} } }),
+}));
+
+it("P1 ejecución separa fees guardables de modalidades visuales sin activarlas", async () => {
+  const { EjecucionTab } = await import("../EjecucionTab");
+  const onConfigUpdate = vi.fn();
+  const html = renderToString(<EjecucionTab pair="BTC/USD" assetConfig={{}} onConfigUpdate={onConfigUpdate} />);
+  expect(html).toContain("Solo visual / no activo");
+  expect(html).toContain("Simple sigue efectivo");
+  expect(html).toContain("Guardar costes Revolut X");
+  expect(html).toContain('value="0.09"');
+  expect(html).not.toContain("considera usar");
+  expect(onConfigUpdate).not.toHaveBeenCalled();
 });
