@@ -1,0 +1,268 @@
+{
+  "protected": "61205b38ff06a9cda070412c5113e18c8bc65217",
+  "candidate": "df67043c9696ea5cff12d36a316ac81b862889d9",
+  "writers_and_migrations_unchanged": true,
+  "files": [
+    {
+      "path": "server/services/institutionalDca/GridAlertTypes.ts",
+      "git_blob": "a1ab608cab801255f5992b9e85971ac5eb2e750e"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaAccountingAdjustmentLedger.ts",
+      "git_blob": "5537284af56d60dae9575b585eecefbdcb9036a4"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaAccountingWriterContract.ts",
+      "git_blob": "00b7f456b61d67720853aa13e16f510f50beb7e5"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaAtrpEffectivePlan.ts",
+      "git_blob": "855a8eea729a0fac639c3c2a608fbca4d722a78f"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaCanonicalAccounting.ts",
+      "git_blob": "41827d326fb42244e4d1a35bcda178578c6fd72a"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaCleanupService.ts",
+      "git_blob": "2512652d40e5439c5614136b15aa4bd2f4faee84"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaConfluenceEngine.ts",
+      "git_blob": "93c78b2d3411859d4e6e086dd43c966c2c90cc57"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaCycleTrace.ts",
+      "git_blob": "13a30b42fe8d5dccd865a4b1e58db15167d05823"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaDistanceResolver.ts",
+      "git_blob": "51cc65f0873d3bdebf1f30d37e1b90588f70ec78"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaDynamicAnchorService.ts",
+      "git_blob": "383773628eb86681c68921b251c33147654fa09b"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaDynamicDistanceService.ts",
+      "git_blob": "cacb3732ffbddb5a18255fc844b6aeec1886c5dc"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaDynamicReboundResolver.ts",
+      "git_blob": "12f13a09e6a599e5573e4e4d8b5b0c4e3a795de6"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaEngine.ts",
+      "git_blob": "3352bcb3b8687599ae8c5d4fda4091a3cd0483e9"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaEntryPolicy.ts",
+      "git_blob": "299ebac16f9e05c9b18d14ac30d83ee55e76b30d"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaEntryReferenceResolver.ts",
+      "git_blob": "e411436c5801e9fa004504bb42b0bdcdb2f007d9"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExchangeFeePresets.ts",
+      "git_blob": "7ab72b6f9d21e7e22fe529bdadd022a519f1ec65"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExecutionManager.ts",
+      "git_blob": "408847c81b2df1f7688256ad004dd78c2d20533a"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExecutionScope.ts",
+      "git_blob": "102834182741d10939419a88c6af3cea0e07c82a"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExitExecutor.ts",
+      "git_blob": "246c05eec76e13deead42197dd9cad2853c5614b"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExitInstructionRepository.ts",
+      "git_blob": "01234509fed4aa4def778264815a693f55f546f9"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaExitManager.ts",
+      "git_blob": "35686a56fb091c2944db9ffe092abbbefd31197e"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaGridOverlay.ts",
+      "git_blob": "e409cb99c8e3910b87844514d858e943cdf2ece9"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaHistoricalDuplicateCleanupService.ts",
+      "git_blob": "242a4713747de2927270b0d9108fee2a8a49c844"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaHybridAlertService.ts",
+      "git_blob": "57fcf30523417fe5844056ab8eba01b2c26f34cd"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaHybridDecisionService.ts",
+      "git_blob": "53d7eaa4f2de6f6d4708fea7809f57bf2c039788"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLadderAtrpService.ts",
+      "git_blob": "5c798f1784429f6ca87ce627f66e87461857a164"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveAccounting.ts",
+      "git_blob": "e8fd48bb5b3b6c5dfdcc1e638bfeb4e300f07c42"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveAtomicApply.ts",
+      "git_blob": "836fcde4223cf2c5b24027bf1dab0c97a6d72ab2"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveExecutionGuard.ts",
+      "git_blob": "002b000f5f4eae4109422e3fa00454f4c919bdfd"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveOrderReconciler.ts",
+      "git_blob": "f4a035252eeaa719aa955005c4732f49c8374b15"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaLiveReservations.ts",
+      "git_blob": "00ae0f6ad1c5f3053e32343d928f63431f659da7"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaManualBuyService.ts",
+      "git_blob": "5436680f232089bee9d3ede270e89d924192c89f"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaManualBuyVerification.ts",
+      "git_blob": "f88ef431a86de958ff3f3658582f73355ed5d6a2"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMarketContextService.ts",
+      "git_blob": "e2544cc440cfa214b9cf9d1e6c301a3d00b7f536"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMarketDataHealthService.ts",
+      "git_blob": "fb3b0232f1f35317096129823a293744f3023a49"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMeanReversionOverlay.ts",
+      "git_blob": "6a378b7ebe1559dc517739abb48e03f87aa1b41d"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMessageFormatter.ts",
+      "git_blob": "93b54a23c705943a662542874d820fe015d67b65"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMigrationService.ts",
+      "git_blob": "b86ba1cf07d8cec38453cd4cf7bd13a8cc53d8a0"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaMonthlyBias.ts",
+      "git_blob": "6fe1f6862e3f93f748671b8f01af3af790eb8c8b"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaP0FillCoverage.ts",
+      "git_blob": "f1d61578b7044e51af82a44d2e9c7ccfdc38e2ab"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaP0ManualEvidence.ts",
+      "git_blob": "a7112dceeac2a2c3414c44b1807a9fa099c64a63"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaP0VerifiedEvidence.ts",
+      "git_blob": "84ee3a225bf1194f2967f04c71821f81b156275e"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaPhantomRecovery.ts",
+      "git_blob": "4ad74a0b9af36547ff86518bb4645d3768b156bf"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaPnlCalculator.ts",
+      "git_blob": "2b1fa34d7432aa77fe04fa9205cf529ea9c1bd16"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaReasonCatalog.ts",
+      "git_blob": "9bde495e609b7201ce6f1c74c39a4946ec91c193"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaReferenceContext.ts",
+      "git_blob": "107013d12aa383e9a8e1f805c00a1374d2acc527"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaRegimeAdapter.ts",
+      "git_blob": "568eec86395e938de14a34dbad4984ba30db6ee1"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaRepository.ts",
+      "git_blob": "8f8b68a49792eee6b188c68291449e66d2c2daee"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaSellReconciliationMatcher.ts",
+      "git_blob": "3bf4cac5f7d8e951bf3c754ace1ae401d7fd9a92"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaSliderConfig.ts",
+      "git_blob": "68e7b891a98f8575cdef34da8435d548332e0728"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaSmartLayer.ts",
+      "git_blob": "be62927e3b0e59b513bca683c81237959c098541"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaStartupReconciliationService.ts",
+      "git_blob": "1bd65611f8e2b4d1ebe9c570f7295105fc400b15"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaTelegramAlertPolicy.ts",
+      "git_blob": "bd7cac66860e5752b68b9a68aa955b59b91b14d1"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaTelegramNotifier.ts",
+      "git_blob": "25740db9096ae1bf0a3050028957ef6cc9e5aff8"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaTrailingBuyCanonical.ts",
+      "git_blob": "0078d92c5ac4a8ae3d0f520bbddd97894e511de8"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaTrailingBuyTelegramState.ts",
+      "git_blob": "0938a7e71a9f38914205625cbeb093f30da7a1ac"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaTypes.ts",
+      "git_blob": "3c8f1276957b1b0832f68d5a8b4d76cdae91d262"
+    },
+    {
+      "path": "server/services/institutionalDca/IdcaValidationService.ts",
+      "git_blob": "3674dfe12047d32293597e1e17fd0c911e267395"
+    },
+    {
+      "path": "server/services/institutionalDca/TrailingBuyManager.ts",
+      "git_blob": "921b91b4108f41ff279780f41974f5b934469b83"
+    },
+    {
+      "path": "server/services/institutionalDca/idcaDataGate.ts",
+      "git_blob": "6a47c7f9f7de55e4cb84094541c5a7ac0f07d807"
+    },
+    {
+      "path": "server/services/institutionalDca/idcaHybridEventMapper.ts",
+      "git_blob": "f8641d5484572dc446eb532c038aa9290b208118"
+    },
+    {
+      "path": "server/services/institutionalDca/idcaLog.ts",
+      "git_blob": "568be72b5f012e32ab7bb7b16eeb8d0627f9cc6f"
+    },
+    {
+      "path": "server/services/institutionalDca/idcaLogParser.ts",
+      "git_blob": "721820e1f4c8eda62fc2f6b8cb27af9afd71028e"
+    },
+    {
+      "path": "server/services/institutionalDca/index.ts",
+      "git_blob": "68d3d14757951294107a32ffa8583665662dc577"
+    }
+  ],
+  "p0_test_outside_afterAll_sha256": "10b174584b545baa757fd0670a67349244a4a2ddb5b47acceef2b6ffbc6990d4",
+  "p0_test_outside_afterAll_identical": true,
+  "latest_full_equivalent_baselines_run": 49443765763,
+  "pending_candidate_and_focal_run": 49444311110,
+  "latest_public_checkpoint": 7720630302
+}
