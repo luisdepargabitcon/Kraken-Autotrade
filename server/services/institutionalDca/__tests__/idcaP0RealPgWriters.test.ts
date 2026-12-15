@@ -41,8 +41,21 @@ beforeAll(async () => {
 }, 240_000);
 
 afterAll(async () => {
-  try { await pool.end(); } catch { /* noop */ }
-  try { await epg.stop(); } catch { /* noop */ }
+  if(pool){
+    const {Client}=await import('pg');const observer=new Client(pool.options);await observer.connect();
+    try{
+      await pool.end();let remaining=-1;
+      for(let attempt=0;attempt<250;attempt++){
+        const r=await observer.query('SELECT COUNT(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()');
+        remaining=Number(r.rows[0].n);if(remaining===0)break;
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      if(remaining!==0)throw new Error(`P0_DB_NOT_QUIESCENT:${PORT}:${remaining}`);
+      console.log('B1_P0_DB_QUIESCENT',JSON.stringify({port:PORT,remaining}));
+    }catch(error){ /* Surface teardown failures. */ throw error; }
+    finally{await observer.end();}
+  }
+  try { await epg?.stop(); } catch(error) { /* Surface shutdown failures. */ throw error; }
 }, 120_000);
 
 async function seedCycle(over: Record<string, string | number | boolean> = {}) {
