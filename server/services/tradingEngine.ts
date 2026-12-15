@@ -1344,7 +1344,7 @@ export class TradingEngine {
             }
           }
           if (intent?.side === 'sell') {
-            this.pendingFillRecoveryUncertain.delete(clientOrderId);
+            this.pendingFillRecoveryUncertain.add(clientOrderId);
           } else if (committedUsd != null && committedUsd > 0) {
             this.addPendingExposure(lotId, pair, committedUsd);
             this.pendingFillRecoveryUncertain.delete(clientOrderId);
@@ -1370,6 +1370,7 @@ export class TradingEngine {
           onPositionOpen: async (position) => {
             await this.settlePendingFillExposure(lotId, clientOrderId, position);
           },
+          onSellCompleted: async () => {await this.settleLegacySellExposure(clientOrderId);},
           onTimeout: () => {
             this.removePendingExposure(lotId);
             this.pendingFillRecoveryUncertain.delete(clientOrderId);
@@ -1540,16 +1541,40 @@ export class TradingEngine {
         pos.entryFee == null || !pos.entryStrategyId || !pos.entrySignalTf || !pos.openedAt ||
         Math.abs(Number(pos.totalAmountBase)-Number(confirmed.totalAmountBase))>0.000000005 ||
         Math.abs(Number(pos.totalCostQuote)-Number(confirmed.totalCostQuote))>0.000000005) throw new Error('PENDING_EXPOSURE_TRANSFER_UNPROVEN');
+    this.trackLegacyInventory(pos);
+    this.removePendingExposure(lotId);
+    this.pendingFillRecoveryUncertain.delete(clientOrderId);
+  }
+
+  private trackLegacyInventory(pos: any): void {
+    const lotId=pos.lotId;
     const previous = this.openPositions.get(lotId);
     this.openPositions.set(lotId, {
-      ...previous, lotId, pair:pos.pair, amount:Number(pos.totalAmountBase), entryPrice:Number(pos.averageEntryPrice ?? pos.entryPrice),
+      ...previous, lotId, pair:pos.pair, amount:Number(pos.qtyRemaining??pos.amount), entryPrice:Number(pos.averageEntryPrice ?? pos.entryPrice),
       entryFee:Number(pos.entryFee), highestPrice:Number(pos.highestPrice), openedAt:new Date(pos.openedAt).getTime(),
       entryStrategyId:pos.entryStrategyId, entrySignalTf:pos.entrySignalTf, entryMode:pos.entryMode ?? undefined,
       configSnapshot:pos.configSnapshotJson as ConfigSnapshot ?? undefined,
       sgBreakEvenActivated:pos.sgBreakEvenActivated ?? false, sgCurrentStopPrice:pos.sgCurrentStopPrice != null ? Number(pos.sgCurrentStopPrice) : undefined,
       sgTrailingActivated:pos.sgTrailingActivated ?? false, sgScaleOutDone:pos.sgScaleOutDone ?? false, executionProvenance:'REAL',
     });
-    this.removePendingExposure(lotId);
+  }
+
+  private async settleLegacySellExposure(clientOrderId: string): Promise<void> {
+    this.pendingFillRecoveryUncertain.add(clientOrderId);
+    const intent=await storage.getOrderIntentByClientOrderId(clientOrderId);
+    if (!intent||intent.side!=='sell'||intent.exchange!==this.getTradingExchangeType()||!intent.exchangeOrderId||
+        (intent.engineOwner!=null&&intent.engineOwner!=='LEGACY_NORMAL')||this.dryRunMode) throw new Error('SELL_EXPOSURE_SCOPE');
+    const completion=await storage.finalizeLegacySell(clientOrderId);
+    if (!completion.ready) throw new Error('SELL_EXPOSURE_UNCONFIRMED');
+    const matches=await storage.getLotMatchesBySellFillTxid(intent.exchangeOrderId);
+    for (const lotId of new Set(matches.map(m=>m.lotId))) {
+      const pos=await storage.getOpenPositionByLotId(lotId);
+      if (!pos) {this.openPositions.delete(lotId);continue;}
+      const mode=['real','live'].includes((pos.executionMode??'').toLowerCase())?'REAL':pos.executionMode;
+      if ((pos.engineOwner!=null&&pos.engineOwner!=='LEGACY_NORMAL')||pos.exchange!==intent.exchange||pos.pair!==intent.pair||
+          mode!=='REAL'||pos.status!=='OPEN'||pos.entryFee==null||Number(pos.qtyRemaining??pos.amount)<=0) throw new Error('SELL_INVENTORY_UNPROVEN');
+      this.trackLegacyInventory(pos);
+    }
     this.pendingFillRecoveryUncertain.delete(clientOrderId);
   }
 
@@ -6829,8 +6854,11 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
         // en el propio intent (campos existentes reserved_quote_usd/requested_price) —
         // la exposición es reconstruible exactamente sin depender del ticker actual.
         const committedQuoteUsd = type === 'buy' ? parseFloat(volume) * price : 0;
-        await storage.createOrderIntent({
+        const createIntent=type==='sell'?storage.createLegacySellOrderIntent.bind(storage):storage.createOrderIntent.bind(storage);
+        await createIntent({
           clientOrderId,
+          engineOwner:'LEGACY_NORMAL',
+          executionMode:'REAL',
           exchange,
           pair,
           side: type,
@@ -6845,7 +6873,8 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
         log(`[ORDER_INTENT_CREATED] ${correlationId} | clientOrderId=${clientOrderId}`, "trading");
       } catch (intentErr: any) {
         log(`[ORDER_INTENT_ERROR] ${correlationId} | Failed to persist order intent: ${intentErr.message}`, "trading");
-        // Continue anyway - order attribution is best-effort
+        // Fail closed: never submit an order without its durable intent.
+        return false;
       }
       
       // ORDER_ATTEMPT: Log before execution for forensic traceability
@@ -7029,6 +7058,7 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
         // For SELL pendingFill: we do NOT create a pending position, but we MUST still start FillWatcher
         // to ensure the executed SELL is persisted to trades and matched to the order_intent.
         if (type === 'sell') {
+          this.pendingFillRecoveryUncertain.add(clientOrderId);
           try {
             const { startFillWatcher } = await import('./FillWatcher');
             startFillWatcher({
@@ -7048,7 +7078,8 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
               onTimeout: (coid) => {
                 log(`[FILL_WATCHER_TIMEOUT] ${pair}: No fills after 2 minutes (clientOrderId=${coid})`, 'trading');
               },
-              onSellCompleted: (summary) => {
+              onSellCompleted: async (summary) => {
+                await this.settleLegacySellExposure(clientOrderId);
                 log(`[FILL_SELL_COMPLETED] ${pair}: exitPrice=${summary.exitPrice.toFixed(2)} amount=${summary.totalAmount.toFixed(8)} pnlUsd=${summary.pnlUsd?.toFixed(4) ?? 'N/A'} pnlPct=${summary.pnlPct?.toFixed(4) ?? 'N/A'}% fee=${summary.feeUsd.toFixed(4)}`, 'trading');
                 const _svc = this.telegramService;
                 const _openedAt = sellContext?.openedAt ? new Date(sellContext.openedAt) : undefined;
@@ -7116,9 +7147,9 @@ ${emoji} <b>SEÑAL: ${tipoLabel} ${pair}</b> ${emoji}
           }
         }
         
-        // Return true because the order WAS submitted successfully
-        // FillWatcher will update position when fills arrive
-        return true;
+        // Only confirmed completion permits callers to remove SELL inventory.
+        // FillWatcher retains pending SELL and applies its durable completion.
+        return type==='buy';
       }
       const rawTxid = Array.isArray((order as any)?.txid)
         ? (order as any)?.txid?.[0]
