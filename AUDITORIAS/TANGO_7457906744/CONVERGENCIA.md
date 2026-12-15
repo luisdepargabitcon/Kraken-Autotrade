@@ -1,3 +1,13 @@
+# P2 AUTORIZADO — P1 CERTIFICADA EN CANDIDATO
+
+
+## P1 CERTIFICADA EN CANDIDATO / P2 AUTORIZADO — ESTADO VIGENTE
+Orden íntegra7733290782 leída; propietario autoriza P2 sobre5de659fd. P0/R6/B1/P1 no se reabren ni quedan aprobados para producción. PATCH simultáneos no probados: registrar para prepromoción, no editar repo/UI ni repetirP1. Generalhistórica42failed/16pending sigue registrada.
+Contexto recuperado de manifestP1, continuidad/convergencia y órdenes19/22 pertinentes. P2 permite solo replay/scripts/tests/datos públicos/docs y workflow existente. A0_REAL BLOQUEADO_DATOS: no configuración efectiva histórica/snapshot autorizado/exportación privada; no solicitar secretos ni acceder a DB/Drive/VPS/NAS. Continuar público/sintético comoA0_PROXY. Ningún dato económico privado proporcionado/autorizado.
+NEXT_ACTION:obtener RED de3defectos actuales de replay mediante workflow único [p2], conservarbrutos. Después corregir metodología en scripts existentes y funciones puras/adaptador offline, congelar protocolo/datos/arms/fees/ejecución antes de mirar resultados; gates adversariales ampliados y replay público. Comparar entradas con salidas/riesgo/safety/pesos idénticos, mark-to-market de abiertos y limitaciones explícitas. No código productivo ni nuevas estrategias. No implementar P3/P4. No nueva autenticación ni pruebas pesadas locales.
+
+---
+## HISTORIAL PRESERVADO
 # P1 ENTREGADO — PENDIENTE CERTIFICACIÓN TANGO
 
 

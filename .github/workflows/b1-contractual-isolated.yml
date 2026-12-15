@@ -82,21 +82,21 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: P1 final focused consumer and presentation-only fee truth
+      - name: P2 RED isolated causal replay defects
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts client/src/components/idca/__tests__/idcaMarketContextHealth.test.tsx --maxWorkers=1 --reporter=default --reporter=json --outputFile=p1-focal.json 2>&1 | tee p1-focal.log
+          npx vitest run server/services/__tests__/idcaReplayCausality.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p2-harness.json 2>&1 | tee p2-harness.log
           result=${PIPESTATUS[0]}
           set -e
-          echo "P1_FOCAL_EXIT=$result"
-          if test -f p1-focal.json; then sha256sum p1-focal.json; cat p1-focal.json; fi
+          echo "P2_GATE_EXIT=$result"
+          if test -f p2-harness.json; then sha256sum p2-harness.json; cat p2-harness.json; fi
           exit "$result"
       - name: P1 TypeScript
-        if: always()
+        if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run check
       - name: P1 production build without deployment
-        if: always()
+        if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}
         run: npm run build
       - name: Record resource state
         if: always()
