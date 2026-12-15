@@ -471,6 +471,12 @@ describe('B1 TANGO ciclo contable completo', () => {
     const pnl=async(vo:string)=>Number((await sqlText(`SELECT realized_pnl_usd FROM trades WHERE kraken_order_id=$1`,[vo])).rows[0]?.realized_pnl_usd);
     const lot=async()=> (await sqlText(`SELECT * FROM open_positions WHERE client_order_id=$1`,[buy])).rows[0];
     const assigned=async()=>Number((await sqlText(`SELECT SUM(buy_fee_allocated) AS fee FROM lot_matches WHERE lot_id=$1`,[buy])).rows[0].fee);
+    const deliverCommission=async(fee:number)=>{
+      fakeVenue.state.fills=[{fill_id:`physical_${buy}`,order_id:buyVenue,symbol:pair.replace('/','-'),side:'buy',price:'100',quantity:'1',fee:String(fee),created_at:purchase.executedAt.toISOString()}];
+      await startFillWatcher(buyCfg);await new Promise(r=>setTimeout(r,180));
+      const remaining=(await import('../FillWatcher')).getActiveWatcherCount();await drainFillWatchers();
+      expect(remaining,'terminal replay must stop without reviving the lot').toBe(0);
+    };
     const first=await sale(0.4,120,0.48,()=>{firstCallbacks++;});
     expect(firstCallbacks).toBe(1);expect(await pnl(first.vo)).toBeCloseTo(7.12,8);
     expect.soft(Number((await lot())?.amount)).toBeCloseTo(0.6,8);
@@ -478,7 +484,7 @@ describe('B1 TANGO ciclo contable completo', () => {
     expect.soft(Number((await lot())?.entry_fee)).toBeCloseTo(0.6,8);
     expect(await assigned()).toBeCloseTo(0.4,8);
     expect(engine.calculatePairExposure(pair)).toBe(60);expect(engine.pendingFillExposure.size).toBe(0);
-    await storage.applyFillToLegacyOrder({...purchase,fee:2});
+    await deliverCommission(2);
     expect.soft(Number((await lot())?.amount)).toBeCloseTo(0.6,8);
     expect.soft(Number((await lot())?.entry_fee)).toBeCloseTo(1.2,8);
     expect.soft(await assigned()).toBeCloseTo(0.8,8);
@@ -497,7 +503,7 @@ describe('B1 TANGO ciclo contable completo', () => {
     expect(secondCallbacks).toBe(1);expect(await lot()).toBeUndefined();expect(engine.calculatePairExposure(pair)).toBe(0);
     expect.soft(await pnl(second.vo)).toBeCloseTo(16.02,8);
     expect.soft(await pnl(first.vo)+await pnl(second.vo)).toBeCloseTo(22.74,8);
-    await storage.applyFillToLegacyOrder({...purchase,fee:3});
+    await deliverCommission(3);
     expect(await lot()).toBeUndefined();
     expect.soft(await assigned()).toBeCloseTo(3,8);
     expect.soft(await pnl(first.vo)).toBeCloseTo(6.32,8);
