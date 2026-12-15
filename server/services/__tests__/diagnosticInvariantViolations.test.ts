@@ -41,18 +41,19 @@ vi.mock("../positionsWebSocket", () => ({
   positionsWs: { broadcastPositionUpdate: vi.fn(), broadcast: vi.fn(), emitFillReceived: vi.fn(), emitPositionUpdated: vi.fn() },
 }));
 
-const PORT = 26600 + ((process.pid + 137) % 7000);
+const PORT = 26000 + ((process.pid + 127) % 7000);
 let epg: EmbeddedPostgres;
 let pool: Pool;
 let storage: any;
 let startFillWatcher: any;
 let stopAllFillWatchers: any;
+let drainFillWatchers: any;
 
 async function sqlText(t: string, params?: any[]) { return pool.query(t, params); }
 
 beforeAll(async () => {
-  const dir = path.join(os.tmpdir(), `epg-invdiag-${process.pid}-${Date.now()}`);
-  epg = new EmbeddedPostgres({ databaseDir: dir, user: "invdiag", password: "invdiag", port: PORT, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
+  const dir = path.join(os.tmpdir(), `epg-b1contract-${process.pid}-${Date.now()}`);
+  epg = new EmbeddedPostgres({ databaseDir: dir, user: "b1cierre", password: "b1cierre", port: PORT, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
   for (let attempt = 1; ; attempt++) {
     try { await epg.initialise(); break; } catch (e) {
       if (attempt >= 5) throw e;
@@ -60,8 +61,11 @@ beforeAll(async () => {
     }
   }
   await epg.start();
-  process.env.DATABASE_URL = `postgresql://invdiag:invdiag@127.0.0.1:${PORT}/postgres`;
-  pool = new Pool({ host: "127.0.0.1", port: PORT, user: "invdiag", password: "invdiag", database: "postgres", max: 6 });
+  process.env.DATABASE_URL = `postgresql://b1cierre:b1cierre@127.0.0.1:${PORT}/postgres`;
+  pool = new Pool({ host: "127.0.0.1", port: PORT, user: "b1cierre", password: "b1cierre", database: "postgres", max: 6 });
+  const version = await pool.query("SHOW server_version_num");
+  if (Number(version.rows[0].server_version_num) < 180000) throw new Error("PG18_REQUIRED");
+  if (!process.env.DATABASE_URL.includes("127.0.0.1:") || !dir.includes("epg-b1contract-")) throw new Error("DISPOSABLE_TARGET_REQUIRED");
   const db = drizzle(pool);
   void db;
 
@@ -69,26 +73,41 @@ beforeAll(async () => {
   await applyIdcaSchema(sqlText, CANDIDATE_MIGRATIONS_ALL);
   const fs012 = await import("fs");
   await sqlText(fs012.readFileSync("db/migrations/012_order_intents_hybrid_guard.sql", "utf-8"));
+  await sqlText(fs012.readFileSync("db/candidate-migrations/103_legacy_fill_ledger.sql", "utf-8"));
   const { getTableColumns, getTableName } = await import("drizzle-orm");
   const schema = await import("@shared/schema");
-  for (const table of [schema.trades, schema.openPositions]) {
+  for (const table of [schema.trades, schema.openPositions, schema.tradeFills, schema.lotMatches, schema.botConfig]) {
     const cols = Object.values(getTableColumns(table)) as any[];
     const name = getTableName(table);
     const defs = cols.map(c => `"${c.name}" ${c.getSQLType()}`).join(",");
     await sqlText(`CREATE TABLE IF NOT EXISTS "${name}" (${defs})`);
   }
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trades_exchange_pair_trade_id_uq ON trades (exchange, pair, trade_id)`).catch(() => {});
+  await sqlText(`ALTER TABLE trades ALTER COLUMN price SET NOT NULL`).catch(() => {});
+  await sqlText(`ALTER TABLE trades ALTER COLUMN amount SET NOT NULL`).catch(() => {});
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS lot_matches_sell_lot_uq ON lot_matches (sell_fill_txid,lot_id)`);
+  await sqlText(`CREATE UNIQUE INDEX IF NOT EXISTS trade_fills_txid_uq ON trade_fills (txid)`);
   const storageMod = await import("../../storage");
   storage = storageMod.storage;
   const fw = await import("../FillWatcher");
   startFillWatcher = fw.startFillWatcher;
   stopAllFillWatchers = fw.stopAllFillWatchers;
+  drainFillWatchers = fw.drainFillWatchers;
 }, 240_000);
 
 afterAll(async () => {
-  try { stopAllFillWatchers?.(); } catch { /* noop */ }
-  try { await pool.end(); } catch { /* noop */ }
-  try { const dbmod = await import("../../db"); await (dbmod as any).pool.end(); } catch { /* noop */ }
-  try { await epg.stop(); } catch { /* noop */ }
+  const failures: unknown[] = [];
+  try { await drainFillWatchers?.(); } catch (e) { failures.push(e); /* noop */ }
+  try { await pool.end(); } catch (e) { failures.push(e); /* noop */ }
+  try {
+    const dbmod = await import("../../db");
+    console.log('B1_POOL_BEFORE_END', { total: dbmod.pool.totalCount, idle: dbmod.pool.idleCount, waiting: dbmod.pool.waitingCount });
+    await dbmod.pool.end();
+    console.log('B1_POOL_AFTER_END', { total: dbmod.pool.totalCount, idle: dbmod.pool.idleCount, waiting: dbmod.pool.waitingCount });
+    expect(dbmod.pool.totalCount).toBe(0);
+  } catch (e) { failures.push(e); /* noop */ }
+  try { await epg.stop(); } catch (e) { failures.push(e); /* noop */ }
+  if (failures.length) throw new AggregateError(failures, 'B1 teardown failed');
 }, 120_000);
 
 let seq = 0;
@@ -97,27 +116,47 @@ function uid(p: string) { return `${p}_${++seq}_${Date.now() % 100000}`; }
 async function seedPosition(clientOrderId: string, opts: { amountBase?: string; costQuote?: string; fillCount?: number; venueOrderId?: string; status?: string } = {}) {
   await sqlText(`INSERT INTO open_positions (lot_id,exchange,pair,entry_price,amount,highest_price,client_order_id,venue_order_id,status,expected_amount,engine_owner,origin,total_amount_base,total_cost_quote,fill_count)
     VALUES ('${clientOrderId}','revolutx','BTC/USD','100','${opts.amountBase ?? "0"}','100','${clientOrderId}',${opts.venueOrderId ? `'${opts.venueOrderId}'` : "NULL"},'${opts.status ?? "PENDING_FILL"}','0.5',NULL,'legacy','${opts.amountBase ?? "0"}','${opts.costQuote ?? "0"}',${opts.fillCount ?? 0})`);
+  await sqlText(`UPDATE open_positions SET execution_mode='REAL',qty_remaining=amount WHERE client_order_id=$1`,[clientOrderId]);
 }
 
 async function posRow(clientOrderId: string) {
   const r = await sqlText(`SELECT total_amount_base,total_cost_quote,fill_count,status,last_fill_id FROM open_positions WHERE client_order_id='${clientOrderId}'`);
   return r.rows[0];
 }
-// SUPERSEDED — evidencia diagnóstica del baseline (FASE 1, comment-7601096888).
-// Estos tests ejercitan updatePositionWithFill — método legacy NO atómico que tras
-// B1-CIERRE ya no tiene callers de producción (FillWatcher enruta todo por
-// applyFillToLegacyOrder). Los mismos invariantes quedan verificados dinámicamente
-// contra el contrato corregido en integrationB1CierreInvariantes.test.ts (14/14)
-// e invC3AtomicityRepro.test.ts. Se conservan como evidencia histórica del diagnóstico.
+// ACTIVE — original pre-port preservado en AUDITORIAS/TANGO_7457906744.
+// Equivalentes por mismo fullName y assertions, usando productores actuales.
+// Reinicio cierra pools y vacía módulos conservando PostgreSQL real.
+// Histórico0.3 exige trade y trade_fill inequívocos antes de adopción.
+// INV-C3 fuerza fallo SQL DESPUÉS de escribir ledger y posición.
+// Fuente histórica no ejecutable preservada, no se acepta corrupción.
 
-describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
+async function apply(coid:string,fill:any,kind:'atomic'|'cumulative'='atomic') {
+  await sqlText(`INSERT INTO order_intents(client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id)
+    VALUES($1,'revolutx','BTC/USD','buy','0.5','pending',$1,NULL,'LEGACY','REAL',1,'legacy',$2) ON CONFLICT DO NOTHING`,[coid,`V_${coid}`]);
+  return storage.applyFillToLegacyOrder({clientOrderId:coid,venueOrderId:`V_${coid}`,exchange:'revolutx',pair:'BTC/USD',side:'buy',fillKind:kind,
+    fillId:fill.fillId,reportedAmount:fill.amount,price:fill.price,fee:fill.fee??null,feeQuality:fill.fee==null?'unknown':'exact',expectedAmount:0.5,executedAt:fill.executedAt??new Date()});
+}
+async function restart() {
+  await drainFillWatchers();await(await import('../../db')).pool.end();vi.resetModules();
+  storage=(await import('../../storage')).storage;const fw=await import('../FillWatcher');
+  startFillWatcher=fw.startFillWatcher;stopAllFillWatchers=fw.stopAllFillWatchers;drainFillWatchers=fw.drainFillWatchers;
+}
+async function historical(coid:string,venue:string,kind:'atomic'|'cumulative') {
+  const fillId=`F_${coid}_pre`;
+  await sqlText(`INSERT INTO trades(trade_id,exchange,pair,type,price,amount,status,origin,executed_by_bot,engine_owner,execution_mode,order_intent_id,fee_quality,lot_id)
+    SELECT $2,'revolutx','BTC/USD','buy',100,0.3,'filled','engine',true,'LEGACY_NORMAL','REAL',id,'exact',$1 FROM order_intents WHERE client_order_id=$1`,[coid,fillId]);
+  await sqlText(`INSERT INTO trade_fills(txid,order_id,exchange,pair,type,price,amount,cost,fee,matched,executed_at) VALUES($1,$2,'revolutx','BTC/USD','buy',100,0.3,30,0.1,false,now())`,[fillId,venue]);
+  await apply(coid,{fillId,amount:0.3,price:100,fee:0.1},kind);await restart();
+}
+
+describe("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
   it("INV-C1: el mismo fillId aplicado dos veces no debe doble-contabilizar la posición", async () => {
     const coid = uid("invc1");
     await seedPosition(coid, { venueOrderId: `V_${coid}` });
     const fill = { fillId: `F_${coid}_1`, price: 100, amount: 0.3, executedAt: new Date() };
-    await storage.updatePositionWithFill(coid, fill);
+    await apply(coid, fill);
     // Replay del mismo fill (tras reinicio el dedup en memoria se pierde).
-    await storage.updatePositionWithFill(coid, fill);
+    await apply(coid, fill);
     const row = await posRow(coid);
     expect(parseFloat(row.total_amount_base)).toBeCloseTo(0.3, 8);
     expect(parseFloat(row.total_cost_quote)).toBeCloseTo(30, 6);
@@ -130,8 +169,8 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
     const fill = { fillId: `F_${coid}_1`, price: 100, amount: 0.2, executedAt: new Date() };
     // Dos polls solapados (setInterval sin mutex) procesan el mismo fill a la vez.
     await Promise.all([
-      storage.updatePositionWithFill(coid, fill),
-      storage.updatePositionWithFill(coid, fill),
+      apply(coid, fill),
+      apply(coid, fill),
     ]);
     const row = await posRow(coid);
     expect(parseFloat(row.total_amount_base)).toBeCloseTo(0.2, 8);
@@ -145,10 +184,11 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
     await seedPosition(coid, { amountBase: "0.3", costQuote: "30", fillCount: 1, venueOrderId });
     await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id)
       VALUES ('${coid}','revolutx','BTC/USD','buy','0.5','pending','${coid}',NULL,'LEGACY','live','1','legacy','${venueOrderId}')`);
+    await historical(coid,venueOrderId,'atomic');
     // El venue reporta fills individuales incluyendo el YA aplicado pre-reinicio.
     fakeVenue.state.fills = [
-      { fillId: `F_${coid}_pre`, orderId: venueOrderId, pair: "BTC/USD", side: "buy", price: 100, amount: 0.3, cost: 30, fee: 0.1, executedAt: new Date() },
-      { fillId: `F_${coid}_post`, orderId: venueOrderId, pair: "BTC/USD", side: "buy", price: 100, amount: 0.2, cost: 20, fee: 0.07, executedAt: new Date() },
+      { fill_id: `F_${coid}_pre`, order_id: venueOrderId, symbol: "BTC-USD", side: "buy", price: "100", quantity: "0.3", fee: "0.1", created_at: new Date().toISOString() },
+      { fill_id: `F_${coid}_post`, order_id: venueOrderId, symbol: "BTC-USD", side: "buy", price: "100", quantity: "0.2", fee: "0.07", created_at: new Date().toISOString() },
     ];
     fakeVenue.state.orders = {};
     // Nuevo watcher = reinicio: acumuladores en memoria vacíos.
@@ -157,7 +197,7 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
       expectedAmount: 0.5, pollIntervalMs: 400, timeoutMs: 2500,
     });
     await new Promise(r => setTimeout(r, 1200));
-    stopAllFillWatchers();
+    await drainFillWatchers();
     const row = await posRow(coid);
     // Correcto: 0.3 (pre) + 0.2 (post) = 0.5. Violación: 0.3+0.3+0.2=0.8.
     expect(parseFloat(row.total_amount_base)).toBeCloseTo(0.5, 8);
@@ -172,6 +212,7 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
     await seedPosition(coid, { amountBase: "0.3", costQuote: "30", fillCount: 1, venueOrderId });
     await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id)
       VALUES ('${coid}','revolutx','BTC/USD','buy','0.5','pending','${coid}',NULL,'LEGACY','live','1','legacy','${venueOrderId}')`);
+    await historical(coid,venueOrderId,'cumulative');
     // getOrder devuelve representación acumulativa TOTAL 0.5 tras reinicio.
     fakeVenue.state.orders = {
       [venueOrderId]: {
@@ -185,7 +226,7 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
       expectedAmount: 0.5, pollIntervalMs: 400, timeoutMs: 2500,
     });
     await new Promise(r => setTimeout(r, 1200));
-    stopAllFillWatchers();
+    await drainFillWatchers();
     const row = await posRow(coid);
     // Correcto: delta real respecto a lo persistido = 0.2 → total 0.5.
     // Violación: el watcher nuevo no conoce lo aplicado pre-reinicio → aplica 0.5 → total 0.8.
@@ -199,26 +240,20 @@ describe.skip("DIAGNÓSTICO INVARIANTES — violaciones residuales", () => {
     await seedPosition(coid, { venueOrderId });
     await sqlText(`INSERT INTO order_intents (client_order_id,exchange,pair,side,volume,status,internal_intent_id,engine_owner,policy_version,execution_mode,lot_id,reason,exchange_order_id)
       VALUES ('${coid}','revolutx','BTC/USD','buy','0.5','pending','${coid}',NULL,'LEGACY','live','1','legacy','${venueOrderId}')`);
-    // Romper la tabla trades para forzar fallo de inserción.
-    await sqlText(`ALTER TABLE trades RENAME TO trades_broken`);
-    fakeVenue.state.fills = [
-      { fillId: `F_${coid}_1`, orderId: venueOrderId, pair: "BTC/USD", side: "buy", price: 100, amount: 0.3, cost: 30, fee: 0.1, executedAt: new Date() },
-    ];
+    // Fallo SQL de INSERT trade posterior a ledger y posición.
+    await sqlText(`CREATE FUNCTION invdiag_reject() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'INJECTED_TRADE_WRITE';END$$`);
+    await sqlText(`CREATE TRIGGER invdiag_reject BEFORE INSERT ON trades FOR EACH ROW EXECUTE FUNCTION invdiag_reject()`);
     try {
-      await startFillWatcher({
-        clientOrderId: coid, exchangeOrderId: venueOrderId, exchange: "revolutx", pair: "BTC/USD",
-        expectedAmount: 0.5, pollIntervalMs: 400, timeoutMs: 2500,
-      });
-      await new Promise(r => setTimeout(r, 1200));
-      stopAllFillWatchers();
-      const row = await posRow(coid);
+      let failure:any;
+      try {await apply(coid,{fillId:`F_${coid}_1`,price:100,amount:0.3,fee:0.1});}catch(e){failure=e;}
+      expect(failure).toBeDefined();const messages:string[]=[];for(let e=failure;e;e=e.cause)messages.push(e.message);
+      expect(messages.join()).toContain('INJECTED_TRADE_WRITE');
+      const row=await posRow(coid);
       // Correcto: sin persistencia atómica completa no hay mutación parcial.
-      // Violación: la posición muta aunque el trade jamás se persistió.
-      expect(parseFloat(row.total_amount_base)).toBeCloseTo(0, 8);
-    } finally {
-      await sqlText(`ALTER TABLE trades_broken RENAME TO trades`);
-      fakeVenue.state.fills = [];
-      stopAllFillWatchers();
-    }
+      // Violación histórica: la posición mutaba sin persistir el trade.
+      expect(parseFloat(row.total_amount_base)).toBeCloseTo(0,8);
+      expect((await sqlText(`SELECT COUNT(*)::int AS n FROM legacy_fill_ledger WHERE client_order_id=$1`,[coid])).rows[0].n).toBe(0);
+    }finally{await sqlText(`DROP TRIGGER invdiag_reject ON trades`);await sqlText(`DROP FUNCTION invdiag_reject()`);}
+
   });
 });
