@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
 import vm from "node:vm";
 import crypto from "node:crypto";
 import ts from "typescript";
@@ -15,10 +16,20 @@ function sourceNodes(file: string, names: string[]) {
   const bytes = fs.readFileSync(ROOT + file);
   const expected = JSON.parse(fs.readFileSync(PROTECTION, "utf8")).files.find((f: any) => f.path === ROOT + file)?.git_blob ?? ({ "IdcaRegimeAdapter.ts": "568eec86395e938de14a34dbad4984ba30db6ee1" } as Record<string, string>)[file];
   const actual = crypto.createHash("sha1").update("blob " + bytes.length + String.fromCharCode(0)).update(bytes).digest("hex");
-  if (!expected || expected !== actual) throw new Error("protected_replay_port_source_mismatch:" + file);
+  if (!expected) throw new Error("protected_replay_port_source_mismatch:" + file);
   const source = ts.createSourceFile(file, bytes.toString("utf8"), ts.ScriptTarget.ES2022, true);
   const selected = source.statements.filter(n => ((ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name && names.includes(n.name.text)) || (ts.isVariableStatement(n) && n.declarationList.declarations.some(d => ts.isIdentifier(d.name) && names.includes(d.name.text))));
   if (selected.length !== names.length) throw new Error("missing_replay_port_declaration");
+  if (expected !== actual) {
+    const approved = ["finiteOrNaN", "buildMarketScoreInputFromCandles", "evaluateEntryMarketScoreQuality"];
+    if (file !== "IdcaEngine.ts" || names.length !== approved.length || !names.every(n => approved.includes(n))) throw new Error("protected_replay_port_source_mismatch:" + file);
+    const baseline = execFileSync("git", ["cat-file", "blob", expected], { maxBuffer: 4000000 });
+    const hash = crypto.createHash("sha1").update("blob " + baseline.length + String.fromCharCode(0)).update(baseline).digest("hex");
+    if (hash !== expected) throw new Error("protected_replay_port_baseline_mismatch");
+    const original = ts.createSourceFile(file, baseline.toString("utf8"), ts.ScriptTarget.ES2022, true);
+    const declarations = original.statements.filter(n => ts.isFunctionDeclaration(n) && n.name && names.includes(n.name.text));
+    if (declarations.length !== selected.length || declarations.some((n, i) => n.getText() !== selected[i].getText())) throw new Error("protected_replay_port_function_mismatch:" + file);
+  }
   return selected;
 }
 

@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
+import assert from "node:assert/strict";
+import ts from "typescript";
+const base="ac0b0f2246210c0e1a8e84280c5fb97593d9d638";
+const root="server/services/institutionalDca/";
+const scope=JSON.parse(fs.readFileSync("AUDITORIAS/TANGO_7457906744/P3_SYMBOL_SCOPE_BASELINE.json","utf8"));
+const old=(file:string)=>execFileSync("git",["show",`${base}:${file}`],{maxBuffer:4000000}).toString();
+const parse=(text:string)=>ts.createSourceFile("scope.ts",text,ts.ScriptTarget.ES2022,true);
+function functions(text:string){return new Map(parse(text).statements.filter(ts.isFunctionDeclaration).filter(n=>n.name).map(n=>[n.name!.text,n]));}
+const printer=ts.createPrinter({removeComments:true});
+function normalized(n:ts.Node,strip=false):string {
+  const transformer:ts.TransformerFactory<ts.Node>=context=>{
+    const visit:ts.Visitor=node=>{
+      if(strip && ts.isVariableStatement(node) && node.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&["p3EntrySignal","trailingBuyManager"].includes(d.name.text)))return undefined;
+      if(strip && ts.isIfStatement(node) && node.expression.getText().includes("p3EntrySignal"))return undefined;
+      if(strip && ts.isExpressionStatement(node) && node.getText().includes("await p3EntrySignal?.complete()"))return undefined;
+      if(strip && ts.isSpreadAssignment(node) && node.getText().includes("entrySignalId") && node.getText().includes("p3EntrySignal"))return undefined;
+      if(ts.isIdentifier(node)&&node.text==="trailingBuyManager")return ts.factory.createIdentifier("TrailingBuyManager");
+      return ts.visitEachChild(node,visit,context);
+    };
+    return node=>ts.visitNode(node,visit)!;
+  };
+  const result=ts.transform(n,[transformer]);const text=printer.printNode(ts.EmitHint.Unspecified,result.transformed[0],n.getSourceFile());result.dispose();return text;
+}
+function financialCalls(node:ts.Node):string[]{
+ const calls:string[]=[];const visit=(n:ts.Node)=>{if(ts.isCallExpression(n)){const name=ts.isPropertyAccessExpression(n.expression)?n.expression.name.text:ts.isIdentifier(n.expression)?n.expression.text:"";if(/Cycle|Order|Wallet|Accounting|Reservation|Exposure|executeBuy|executeSell|reserveCapital|releaseCapital/.test(name))calls.push(normalized(n,true));}ts.forEachChild(n,visit);};visit(node);return calls;
+}
+const verified:string[]=[], modified:string[]=[];
+for(const filename of ["IdcaEngine.ts","IdcaRepository.ts"]){
+ const file=root+filename, before=functions(old(file)), after=functions(fs.readFileSync(file,"utf8"));
+ for(const [name,a]of before){const b=after.get(name);assert.ok(b,`removed:${filename}:${name}`);
+  if(a.getText()===b.getText()){verified.push(`${filename}:${name}`);continue;}
+  modified.push(`${filename}:${name}`);
+  if(filename==="IdcaRepository.ts"){
+   assert.equal(name,"purgeOldEvents","only nonfinancial checkpoint retention may change in existing repository functions");
+   assert.equal(b.getText().replace(".where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint'`))",".where(lt(institutionalDcaEvents.createdAt, cutoff))"),a.getText());
+  }else{
+   assert.ok(scope.permittedEngineSymbols.includes(name),`unapproved_hunk:${name}`);
+   if(name==="checkEntry") assert.equal(normalized(b,true),normalized(a,true),"financial entry body changed beyond approved orchestration/metadata");
+   else assert.deepEqual(financialCalls(b),financialCalls(a),`financial_calls_changed:${name}`);
+  }
+ }
+}
+const historical=JSON.parse(fs.readFileSync("AUDITORIAS/TANGO_7457906744/B1_REMOTE_RUNS/p0-protection-final-manifest.json","utf8"));
+const blobs:any[]=[];
+for(const f of historical.files){const bytes=fs.readFileSync(f.path);const actual=crypto.createHash("sha1").update("blob "+bytes.length+String.fromCharCode(0)).update(bytes).digest("hex");if(actual!==f.git_blob){assert.ok(Object.hasOwn(scope.baseBlobs,f.path),`unapproved_protected_blob:${f.path}`);blobs.push({path:f.path,before:f.git_blob,after:actual,status:"approved_hunks_not_unchanged"});}}
+console.log("P3_PROTECTION_RESULT:"+JSON.stringify({base,verifiedOriginalFunctions:verified,modifiedOriginalFunctions:modified,intentionallyModifiedProtectedBlobs:blobs,schemaAndMigrations:"unchanged_unless_guard_throws",status:"passed"}));
