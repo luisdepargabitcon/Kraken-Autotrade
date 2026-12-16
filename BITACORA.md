@@ -8767,3 +8767,30 @@ Orden TANGO 7776343261; HEAD protegido `fe10a34a`. Cuatro defectos contractuales
 - Deuda histórica declarada: 42 fail + 16 pending compartidos con P3; `trade_snapshots` faltante en hook ajeno (no crítico, documentado).
 - HEAD remoto final: `d07430b6` (runtime funcional `ebf7f4b0`).
 NEXT_ACTION: publicación completa en Issue 29; veredicto PENDIENTE DE CERTIFICACIÓN TANGO. P5 no iniciado.
+
+## P4 CONTRATOS RESIDUALES + P5 VALIDACIÓN CONJUNTA — 16/12/2026 (EN CURSO)
+
+Orden TANGO 7782876094; HEAD protegido `fc7cc390`. Cuatro contratos residuales cerrados y validación conjunta P3+P4 (P5) sobre el motor existente. Sin motor/writers/indicadores duplicados.
+
+### Contratos residuales
+- **A — Suelo protector durable**: nuevo tipo `exit_protection_checkpoint` (misma clase de retención que `entry_signal_checkpoint`, excluido de la purga). El piso consolidado se persiste por ciclo y se restaura tras restart; checkpoints stale (base económica/política distinta) se ignoran.
+- **B — Aislamiento y decisión única**: seeding/reconciliación solo-candidato; `tp_armed`→`trailing_active` pasa la fila actualizada al arbitraje unificado; serialización por ciclo (`serializedEval`) + revalidación durable (fila fresca + ventas previas) antes de la escritura terminal → sin doble venta por snapshot stale ni concurrencia.
+- **C — Scope/observación/config**: scope completo `idca:<pair>:<cycleId>:<mode>:v4`; `lastObservation` estrictamente creciente; resets seguros en degradación de datos, config inválida, cambio de base económica y OFF→ON de política; contrato SMART EXIT exige parámetros explícitos.
+- **D — Readback real**: `/config/effective` expone `exitPolicy` solicitado/efectivo/razones; diagnósticos de la última evaluación por par (score, régimen, umbral, suelo, dataQuality, orderFlow) accesibles por el panel.
+
+### Defecto real encontrado por P5 y corregido
+- **Cierre simulado incoherente**: `executeTrailingExit`/`executeBreakevenExit` escribían `totalQuantity:0` dejando `capitalUsedUsd>0` → violaban el invariante `zero_quantity_with_capital` (cierre sim durable nunca podía completar). Ahora ponen `capitalUsedUsd:"0"` y acumulan `realizedCostBasisUsd` (campos ya en `EXIT_FIELDS` — registro de writers intacto).
+- **`executeExit` unificado**: el cierre sim solo escribía status/closeReason (posición stale, sin abono a cartera). Ahora aplica la contabilidad de cierre completa vía el writer tag ya registrado `IdcaExitExecutor.updateCycleAfterSell` y abona la cartera simulada exactamente una vez.
+- Gate de protección extendido con carve-out documentado para estos hunks; runtime del contrato de escritura invariante.
+
+### Validación local
+- `idcaP4SmartExit.test.ts` 41/41 (contratos A/B/C); `idcaP4ExitConsumer.test.ts` 5/5 (PATCH→PG→readback→Engine, restart con suelo durable, tp_armed→trailing, concurrencia sin duplicados).
+- `idcaP5JointLifecycle.test.ts` 3/3: ciclo completo real Engine+PG — compra handoff→armados→trailing→venta única→cartera→restart→sin reventa; brazo legacy y brazo V2+V4; conservación `available = inicio − compras + ventas`.
+- Regresión dirigida 89/89 (unifiedSellPaths, residualExitCaller, executionScopeFlow, P3EngineLifecycle); replay ports 32/32; `idca_p3_protection.ts` PASS; tsc impacto PASS.
+
+### Gates remotos
+- **Focal `49915370423` SUCCESS: 242/242, exit 0**; protección por función PASS (172 verificadas, 12 hunks aprobados documentados); tsc+build PASS.
+- **General `49916432530` tres brazos** — candidato `7942/7884/42/16` vs certifiedP3 `7893/7835/42/16` y deliveredP4 `7926/7867/43/16`: **0 nuevos failed, 0 ausentes, 0 nuevos pending/skips, 0 archivos fallidos nuevos**; +49 assertions todas passed. deliveredP4 mostró 43 failed por 1 flaky de concurrencia en `idcaP0RealPgWriters` (brazo control, ausente del candidato).
+- Brutos + hashes SHA256 en `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/49916432530/` (SUMMARY.md + reports + logs).
+- HEAD remoto final: `09563d12` (runtime `a97bb5de`).
+NEXT_ACTION: publicación completa en Issue 29; veredicto P4 RESIDUALES+P5 PENDIENTE DE CERTIFICACIÓN TANGO.

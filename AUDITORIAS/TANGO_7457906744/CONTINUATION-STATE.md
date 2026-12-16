@@ -965,3 +965,23 @@ Orden TANGO 7776343261; HEAD protegido `fe10a34a`. Cuatro contratos subsanados; 
 ### Límites
 SMART EXIT no sustituye fail-safe ni protecciones (OCO existente, fail-safe siempre gana). Cero confirmaciones persistidas → reset post-restart no autoriza salida. Economics no re-evaluados (orden prohíbe repetir 288). Sin merge/despliegue/REAL.
 NEXT_ACTION: extraer comparación general, archivar brutos, publicar Issue 29; veredicto PENDIENTE DE CERTIFICACIÓN TANGO. P5 no iniciado.
+
+
+## CONTINUIDAD P4 RESIDUALES + P5 CONJUNTA — 16/12/2026 (EN CURSO)
+
+Orden TANGO 7782876094; HEAD protegido `fc7cc390`. Runtime funcional `a97bb5de`; HEAD workflow `09563d12`. Focal remoto `49915370423` SUCCESS — 242/242 exit 0.
+
+| Contrato | Resultado |
+| --- | --- |
+| A suelo durable | `exit_protection_checkpoint` durable por ciclo; restore tras restart; stale por base/política ignorado; excluido de la purga. |
+| B aislamiento/decisión única | Seeding solo-candidato; tp_armed→trailing con fila fresca; `serializedEval` por ciclo + revalidación durable pre-escritura; sin doble venta. |
+| C scope/obs/config | Scope `idca:pair:cycle:mode:v4`; observación estrictamente creciente; resets en datos/config/base/OFF→ON; parámetros explícitos. |
+| D readback | `/config/effective` con exitPolicy requested/effective/reasons + diagnósticos por par para el panel. |
+| P5 conjunta | Ciclo completo BTC+ETH real Engine+PG: compra→armados→trailing→venta×1→cartera→restart. Defecto real corregido: cierre sim ahora pone a cero capital, acumula coste realizado y abona cartera (writers certificados, contrato intacto). |
+
+### General final — run 49916432530
+- candidato `7942/7884/42/16` vs certifiedP3 `7893/7835/42/16` vs deliveredP4 `7926/7867/43/16`.
+- **0 nuevos failed/ausentes/pending/skips/files** vs ambos controles; +49 assertions todas passed.
+- Flaky declarado: `idcaP0RealPgWriters` +1 fail solo en el brazo deliveredP4 (control).
+- Evidencia + SHA256 en `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/49916432530/SUMMARY.md`.
+NEXT_ACTION: publicación Issue 29. Veredicto: P4 RESIDUALES + P5 PENDIENTE DE CERTIFICACIÓN TANGO.
