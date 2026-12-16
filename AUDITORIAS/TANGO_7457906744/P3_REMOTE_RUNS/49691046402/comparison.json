@@ -1,0 +1,124 @@
+{
+  "status": "NO_NEW_REGRESSIONS",
+  "baseline": {
+    "run": 49687753596,
+    "job": 153054119198,
+    "sha": "5de659fd4c3c2a19ffad6b285bf675ca5c0ed1b6",
+    "reportSha256": "0ec03a68bcce81bfc661512f80c9c0340c823661ade256246b0fad927ea16f0b",
+    "counts": {
+      "numTotalTests": 7821,
+      "numPassedTests": 7763,
+      "numFailedTests": 42,
+      "numPendingTests": 16
+    }
+  },
+  "candidate": {
+    "run": 49691046402,
+    "job": 153064544328,
+    "sha": "ca3feaf2b0655179fc6b21d787ec7df2d10b10a6",
+    "reportSha256": "3136e81fd87296f44110c1e54ab108a20d79a22999b63b47115de094d5301c1a",
+    "counts": {
+      "numTotalTests": 7890,
+      "numPassedTests": 7832,
+      "numFailedTests": 42,
+      "numPendingTests": 16
+    },
+    "steps": [
+      [
+        "Set up job",
+        "success"
+      ],
+      [
+        "Initialize containers",
+        "success"
+      ],
+      [
+        "Run actions/checkout@v4",
+        "success"
+      ],
+      [
+        "Run actions/checkout@v4",
+        "success"
+      ],
+      [
+        "Run actions/setup-node@v4",
+        "success"
+      ],
+      [
+        "Record comparable isolated revision and resources",
+        "success"
+      ],
+      [
+        "Equivalent quiescence-only P0 harness without changing assertions or writers",
+        "success"
+      ],
+      [
+        "Locked dependencies",
+        "success"
+      ],
+      [
+        "P1 static trailing serialization consumers without runtime mutation",
+        "skipped"
+      ],
+      [
+        "P3 financial symbol preservation on comparable candidate",
+        "success"
+      ],
+      [
+        "Full Vitest suite with one worker for every revision",
+        "failure"
+      ],
+      [
+        "Comparable TypeScript check",
+        "success"
+      ],
+      [
+        "Comparable production build without deployment",
+        "success"
+      ],
+      [
+        "Preserve resource and runtime hashes",
+        "success"
+      ],
+      [
+        "Post Run actions/setup-node@v4",
+        "skipped"
+      ],
+      [
+        "Post Run actions/checkout@v4",
+        "success"
+      ],
+      [
+        "Post Run actions/checkout@v4",
+        "success"
+      ],
+      [
+        "Stop containers",
+        "success"
+      ],
+      [
+        "Complete job",
+        "success"
+      ]
+    ]
+  },
+  "algorithm": "Multiset(path relative runtime, fullName), statuses and failed files; preserve multiplicity; no filtering of failures.",
+  "newFailures": [],
+  "newSkips": [],
+  "absent": [],
+  "newFailedFiles": [],
+  "unhandledDetected": [],
+  "generalSuiteGreen": false,
+  "historicalDebt": "42 failures and16pending plus9same failed files without assertions; preserve rather than expand P3.",
+  "clockFixtureCorrection": "Mid-hour and60001/60000/59999ms tests, assertions preserved, assessExitCandles byte-identical toP1 SHA2568e4e07348483c70fde31b2ae3db780051f65e0d812c82fe16711291200e6d19a.",
+  "artifacts": {
+    "candidate.log": {
+      "sha256": "29a2466a184620af5c614ed788d6d9e9a962d3c55c00b4b48724995501780c6c",
+      "gzipSha256": "2e5bcdebc0d25d9d2e5de26864b5cb90d280ee43a4946fef7263be9d419c9e98"
+    },
+    "candidate.json": {
+      "sha256": "3136e81fd87296f44110c1e54ab108a20d79a22999b63b47115de094d5301c1a",
+      "gzipSha256": "f913fc2444a55ee93496185e4fcc667c84dfeba67a698ac11db589acd3abda58"
+    }
+  }
+}
