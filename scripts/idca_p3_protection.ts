@@ -17,7 +17,7 @@ function normalized(n:ts.Node,strip=false):string {
       if(strip && ts.isIfStatement(node) && (node.expression.getText().includes("p3EntrySignal") || node.expression.getText().includes("hasUnresolvedEntrySignal")))return undefined;
       if(strip && ts.isExpressionStatement(node) && node.getText().includes("await p3EntrySignal?.complete()"))return undefined;
       if(strip && ts.isSpreadAssignment(node) && node.getText().includes("entrySignalId") && node.getText().includes("p3EntrySignal"))return undefined;
-      if(ts.isConditionalExpression(node) && node.getText().includes("createSimulatedEntryHandoff")) return ts.visitNode(node.whenFalse,visit);
+      if(ts.isConditionalExpression(node) && node.condition.getText()==="p3EntrySignal") return ts.visitNode(node.whenFalse,visit);
       if(ts.isBinaryExpression(node) && node.getText().includes("simulatedEntryResult?.order")) return ts.visitNode(node.right,visit);
       if(ts.isBinaryExpression(node) && node.getText().includes("!simulatedEntryResult")) return ts.visitNode(node.left,visit);
       if(ts.isIdentifier(node)&&node.text==="trailingBuyManager")return ts.factory.createIdentifier("TrailingBuyManager");
