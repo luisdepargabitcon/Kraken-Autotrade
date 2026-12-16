@@ -14,7 +14,7 @@ function normalized(n:ts.Node,strip=false):string {
   const transformer:ts.TransformerFactory<ts.Node>=context=>{
     const visit:ts.Visitor=node=>{
       if(strip && ts.isVariableStatement(node) && node.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&["p3EntrySignal","trailingBuyManager","simulatedEntryResult"].includes(d.name.text)))return undefined;
-      if(strip && ts.isIfStatement(node) && node.expression.getText().includes("p3EntrySignal") || node.expression.getText().includes("hasUnresolvedEntrySignal"))return undefined;
+      if(strip && ts.isIfStatement(node) && (node.expression.getText().includes("p3EntrySignal") || node.expression.getText().includes("hasUnresolvedEntrySignal")))return undefined;
       if(strip && ts.isExpressionStatement(node) && node.getText().includes("await p3EntrySignal?.complete()"))return undefined;
       if(strip && ts.isSpreadAssignment(node) && node.getText().includes("entrySignalId") && node.getText().includes("p3EntrySignal"))return undefined;
       if(ts.isConditionalExpression(node) && node.getText().includes("createSimulatedEntryHandoff")) return ts.visitNode(node.whenFalse,visit);
