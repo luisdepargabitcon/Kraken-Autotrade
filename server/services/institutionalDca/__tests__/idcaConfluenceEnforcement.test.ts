@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const repoMock = vi.hoisted(() => ({
   createEvent: vi.fn(async () => ({})),
   createOrder: vi.fn(async () => ({})),
-  updateCycle: vi.fn(async () => undefined),
+  updateCycle: vi.fn(async (_id: any, _patch: any, _opts?: any) => undefined),
   applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (repoMock.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
   getActiveBotCycle: vi.fn(async () => null),
-  getAllActiveBotCycles: vi.fn(async () => []),
+  getAllActiveBotCycles: vi.fn(async () => [] as any[]),
   getSimulationWallet: vi.fn(async () => ({ availableBalanceUsd: "1000", usedBalanceUsd: "0" })),
   updateSimulationWallet: vi.fn(async () => undefined),
   getCycleById: vi.fn(async () => null),
@@ -185,7 +185,7 @@ describe("confluence enforcement IDCA", () => {
     });
     repoMock.getActiveBotCycle.mockResolvedValue(null);
     repoMock.getAllActiveBotCycles.mockResolvedValue([]);
-    repoMock.getSimulationWallet.mockResolvedValue({ availableBalanceUsd: "1000" });
+    repoMock.getSimulationWallet.mockResolvedValue({ availableBalanceUsd: "1000", usedBalanceUsd: "0" });
     exitRepoMock.hasPendingExitInstruction.mockResolvedValue(false);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);

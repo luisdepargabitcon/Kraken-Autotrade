@@ -1454,7 +1454,7 @@ export async function purgeOldEvents(retentionDays: number, batchSize: number = 
     const toDelete = await db
       .select({ id: institutionalDcaEvents.id })
       .from(institutionalDcaEvents)
-      .where(lt(institutionalDcaEvents.createdAt, cutoff))
+      .where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint'`))
       .limit(batchSize);
 
     if (toDelete.length === 0) break;

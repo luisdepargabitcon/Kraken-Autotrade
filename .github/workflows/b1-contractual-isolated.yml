@@ -103,7 +103,7 @@ jobs:
         run: |
           npm run check
           npm run build
-      - name: P3 durable lifecycle and retention regression gates
+      - name: P3 durable lifecycle retention and panel regression gates
         if: ${{ contains(github.event.head_commit.message, '[p3]') }}
         run: |
           set -uo pipefail

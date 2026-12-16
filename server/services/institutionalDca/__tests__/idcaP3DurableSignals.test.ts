@@ -18,7 +18,7 @@ async function armed(s: EntrySignalScope) {
   return c;
 }
 function childRestore(s: EntrySignalScope): Promise<any> {
-  const script = `const {EntrySignalController}=await import('./server/services/institutionalDca/IdcaEntrySignalState.ts'); const r=await import('./server/services/institutionalDca/IdcaRepository.ts'); const {pool}=await import('./server/db.ts'); const s=JSON.parse(process.argv[1]); const c=new EntrySignalController(s,{read:r.readEntrySignalState,append:r.appendEntrySignalState,reconcile:r.reconcileEntrySignalState}); let state=null; try { const executed=await c.run(async()=>{state=c.manager.getState(s.pair)}); console.log('P3_RESULT:'+JSON.stringify({executed,state,signalId:c.signalId})); } finally { await pool.end(); }`;
+  const script = `const {EntrySignalController}=await import('./server/services/institutionalDca/IdcaEntrySignalState.ts'); const r=await import('./server/services/institutionalDca/IdcaRepository.ts'); const {pool}=await import('./server/db.ts'); const s=JSON.parse(process.argv[1]); const c=new EntrySignalController(s,{read:r.readEntrySignalState,append:r.appendEntrySignalState,reconcile:r.reconcileEntrySignalState}); let state=null; try { const executed=await c.run(async()=>{state=c.manager.getState(s.pair)??null}); console.log('P3_RESULT:'+JSON.stringify({executed,state,signalId:c.signalId})); } finally { await pool.end(); }`;
   return new Promise((resolve,reject) => {
     const p = spawn(process.execPath,["--import","tsx","--input-type=module","--eval",script,JSON.stringify(s)],{env:{...process.env,NODE_ENV:"test"},timeout:30000});
     let out="",err=""; p.stdout.on("data",b=>out+=b);p.stderr.on("data",b=>err+=b);p.on("error",reject);

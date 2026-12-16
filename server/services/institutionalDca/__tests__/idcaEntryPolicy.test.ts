@@ -30,7 +30,7 @@ describe("resolveIdcaEntryPolicy", () => {
   it.each(["shadow", "replay"] as const)("harness %s puede respetar variante candidata", mode => {
     expect(resolveIdcaEntryPolicy(
       configWith({ version: "v2_candidate", reboundVariant: "a1c_combined" }),
-      mode,
+      mode as Parameters<typeof resolveIdcaEntryPolicy>[1],
       () => {},
     )).toEqual({ version: "v2_candidate", reboundVariant: "a1c_combined", confluenceEnforcement: "diagnostic" });
   });
@@ -39,7 +39,7 @@ describe("resolveIdcaEntryPolicy", () => {
     const warn = vi.fn();
     expect(resolveIdcaEntryPolicy(
       configWith({ version: "v2_candidate", reboundVariant: "a1c_combined", confluenceEnforcement: "enforced" }),
-      mode,
+      mode as Parameters<typeof resolveIdcaEntryPolicy>[1],
       warn,
     )).toEqual(legacyResolution());
     expect(warn).toHaveBeenCalledOnce();
@@ -91,7 +91,7 @@ describe("resolveIdcaEntryPolicy", () => {
   it.each(["shadow", "replay"] as const)("harness %s respeta confluenceEnforcement enforced", mode => {
     expect(resolveIdcaEntryPolicy(
       configWith({ version: "v2_candidate", confluenceEnforcement: "enforced" }),
-      mode,
+      mode as Parameters<typeof resolveIdcaEntryPolicy>[1],
       () => {},
     ).confluenceEnforcement).toBe("enforced");
   });
