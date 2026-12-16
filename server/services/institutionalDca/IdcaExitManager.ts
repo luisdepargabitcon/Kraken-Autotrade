@@ -8,8 +8,10 @@
  * - OCO lógico (One-Cancels-Other)
  * - TP dinámico (take profit adaptativo)
  */
-import { InstitutionalDcaCycle, InstitutionalDcaAssetConfigRow } from "@shared/schema";
+import { InstitutionalDcaCycle, InstitutionalDcaAssetConfigRow, InstitutionalDcaConfigRow } from "@shared/schema";
 import { idcaMarketContextService, MarketContext } from "./IdcaMarketContextService";
+import { evaluateIdcaCandidateExit } from "./IdcaSmartExitPolicy";
+import type { TimestampedCandle } from "./IdcaSmartLayer";
 
 export interface ExitConfig {
   // Fail-safe
@@ -71,7 +73,7 @@ export interface ExitState {
 
 export interface ExitSignal {
   shouldExit: boolean;
-  exitType: "fail_safe" | "break_even" | "trailing" | "take_profit" | "manual";
+  exitType: "fail_safe" | "break_even" | "trailing" | "take_profit" | "smart_exit" | "manual";
   exitPrice: number;
   exitReason: string;
   urgency: "low" | "medium" | "high" | "critical";
@@ -82,7 +84,7 @@ export interface ExitSignal {
   };
 }
 
-class IdcaExitManager {
+export class IdcaExitManager {
   private exitStates = new Map<number, ExitState>();
 
   /**
@@ -132,16 +134,22 @@ class IdcaExitManager {
       totalQuantity: parseFloat(String(cycle.totalQuantity)),
       
       failSafeArmed: false,
-      breakEvenArmed: false,
-      trailingArmed: false,
-      tpArmed: false,
+      breakEvenArmed: !!cycle.protectionArmedAt,
+      breakEvenPrice: cycle.protectionStopPrice ? parseFloat(String(cycle.protectionStopPrice)) : undefined,
+      trailingArmed: !!cycle.trailingActiveAt,
+      trailingLocalHigh: cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : undefined,
+      tpArmed: !!cycle.tpArmedAt,
       
       lastUpdated: new Date(),
     };
     
     // Calcular precios de trigger iniciales
     state.failSafeTriggerPrice = state.avgEntryPrice * (1 - config.failSafeTriggerPct / 100);
-    state.breakEvenPrice = state.avgEntryPrice * (1 + config.breakEvenBufferPct / 100);
+    state.breakEvenPrice = state.breakEvenPrice ?? state.avgEntryPrice * (1 + config.breakEvenBufferPct / 100);
+    if (state.trailingArmed) {
+      state.trailingLocalHigh = state.trailingLocalHigh ?? state.currentPrice;
+      state.trailingStopPrice = state.trailingLocalHigh * (1 - config.trailingMarginPct / 100);
+    }
     
     // TP dinámico según contexto
     if (config.dynamicTpEnabled && context.atrPct) {
@@ -161,7 +169,9 @@ class IdcaExitManager {
   async evaluateExitSignals(
     cycle: InstitutionalDcaCycle,
     assetConfig: InstitutionalDcaAssetConfigRow,
-    currentPrice: number
+    currentPrice: number,
+    globalConfig?: InstitutionalDcaConfigRow,
+    candles?: TimestampedCandle[]
   ): Promise<ExitSignal[]> {
     const config = this.createExitConfig(assetConfig);
     let state = this.exitStates.get(cycle.id);
@@ -210,6 +220,22 @@ class IdcaExitManager {
     // 6. Evaluar activación de Trailing
     if (!state.trailingArmed && config.trailingEnabled) {
       this.checkTrailingActivation(state, config, context);
+    }
+
+    // 7. Política candidata P4: una señal adicional del mismo arbitraje OCO.
+    // Fuera de simulation o sin solicitud explícita permanece en legacy.
+    if (globalConfig) {
+      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig, currentPrice, context, candles });
+      if (candidate?.shouldExit) {
+        signals.push({
+          shouldExit: true,
+          exitType: candidate.exitType,
+          exitPrice: candidate.exitPrice,
+          exitReason: candidate.exitReason,
+          urgency: candidate.urgency,
+          metadata: { currentState: state, triggeredBy: candidate.triggeredBy, marketContext: context },
+        });
+      }
     }
     
     // Aplicar OCO lógico

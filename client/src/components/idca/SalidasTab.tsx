@@ -6,7 +6,7 @@ import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Target, TrendingUp, AlertTriangle, Info } from 'lucide-react';
-import { useUpdateAssetConfig } from '@/hooks/useInstitutionalDca';
+import { useIdcaConfig, useUpdateAssetConfig, useUpdateIdcaConfig } from '@/hooks/useInstitutionalDca';
 
 interface SalidasTabProps {
   pair: string;
@@ -27,6 +27,13 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
   const [saveError, setSaveError] = useState<string | null>(null);
   const saving = useRef(false);
   const updateConfig = useUpdateAssetConfig();
+  const { data: globalConfig } = useIdcaConfig();
+  const updateGlobalConfig = useUpdateIdcaConfig();
+  const exitPolicy = ((globalConfig?.entryUiJson as any)?.exitPolicy ?? {}) as Record<string, unknown>;
+  const candidateEnabled = exitPolicy.enabled === true && exitPolicy.version === 'idca_exit_v4_candidate';
+  const [policyEnabled, setPolicyEnabled] = useState(candidateEnabled);
+  const [smartEnabled, setSmartEnabled] = useState(exitPolicy.smartExitEnabled === true);
+  const [policyError, setPolicyError] = useState<string | null>(null);
 
   const handleSave = async () => {
     if (saving.current || conflict || !assetConfig || !Number.isFinite(localConfig.takeProfitPct)) return;
@@ -190,6 +197,74 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
         </CardContent>
       </Card>
 
+      {/* SMART EXIT (experimental) — persisted via entryUiJson.exitPolicy; effective only in simulation */}
+      <Card id="idca-config-smart-exit">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-orange-500" />
+            SMART EXIT (experimental — candidate only)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Alert className="border-amber-500/30 bg-amber-500/5 py-2">
+            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+            <AlertDescription className="text-xs text-amber-300">
+              Experimental candidate policy — effective ONLY in simulation mode. REAL/live stays on legacy exits.
+              Order Flow is gated off (no reliable source).
+            </AlertDescription>
+          </Alert>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="font-medium">Candidate exit policy</div>
+              <div className="text-sm text-gray-500">Adaptive trailing / ATR-Chandelier / profit lock</div>
+            </div>
+            <Switch
+              disabled={isLoading}
+              checked={policyEnabled}
+              onCheckedChange={setPolicyEnabled}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="font-medium">SMART EXIT</div>
+              <div className="text-sm text-gray-500">Momentum + structure deterioration composite</div>
+            </div>
+            <Switch
+              disabled={isLoading || !policyEnabled}
+              checked={smartEnabled}
+              onCheckedChange={setSmartEnabled}
+            />
+          </div>
+          {policyError && <Alert variant="destructive"><AlertDescription>{policyError}</AlertDescription></Alert>}
+          <Button
+            variant="outline"
+            disabled={isLoading}
+            onClick={async () => {
+              setPolicyError(null);
+              try {
+                const existing = ((globalConfig?.entryUiJson as any) ?? {});
+                await updateGlobalConfig.mutateAsync({
+                  entryUiJson: {
+                    ...existing,
+                    exitPolicy: {
+                      ...(existing.exitPolicy ?? {}),
+                      enabled: policyEnabled,
+                      version: policyEnabled ? 'idca_exit_v4_candidate' : 'legacy',
+                      smartExitEnabled: smartEnabled,
+                      orderFlowExitEnabled: false,
+                    },
+                  },
+                });
+              } catch (e) {
+                setPolicyError('Failed to save exit policy. Draft preserved.');
+              }
+            }}
+          >
+            Save SMART EXIT policy
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* OCO — pendiente backend, no funcional */}
       <Card>
         <CardHeader>
@@ -199,10 +274,12 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Alert className="border-amber-500/30 bg-amber-500/5 py-2">
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-            <AlertDescription className="text-xs text-amber-300">
-              Pendiente de implementación backend. No afecta al bot actualmente.
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertDescription className="text-xs">
+              OCO arbitration is active in the unified exit manager: when several exit
+              signals coincide, only the highest-priority one executes (fail-safe &gt;
+              trailing &gt; TP/BE &gt; SMART). One exit decision per cycle evaluation.
             </AlertDescription>
           </Alert>
         </CardContent>

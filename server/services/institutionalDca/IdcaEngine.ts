@@ -3479,7 +3479,7 @@ async function handleActiveState(
   const avgEntry = parseFloat(String(cycle.avgEntryPrice || "0"));
 
   // Usar nuevo sistema unificado de salidas
-  const exitSignals = await idcaExitManager.evaluateExitSignals(cycle, assetConfig, currentPrice);
+  const exitSignals = await idcaExitManager.evaluateExitSignals(cycle, assetConfig, currentPrice, config, ohlcCache.get(pair));
 
   // Procesar señales de salida
   for (const signal of exitSignals) {
