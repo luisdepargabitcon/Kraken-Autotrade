@@ -20,9 +20,9 @@ beforeAll(async()=>{
  repo=await import("../IdcaRepository");engine=await import("../IdcaEngine");
  await repo.getIdcaConfig();await repo.updateIdcaConfig({mode:"simulation",enabled:true,allocatedCapitalUsd:"1000",smartModeEnabled:true,simulationInitialBalanceUsd:"1000",entryUiJson:{entryPolicy:{version:"v2_candidate",reboundVariant:"a1c_combined",confluenceEnforcement:"diagnostic"}}});
  await repo.getSimulationWallet();await repo.updateSimulationWallet({availableBalanceUsd:"1000",usedBalanceUsd:"0",totalOrdersSimulated:0,totalCyclesSimulated:0});
- const now=Date.now(),hour=3600000,candles=Array.from({length:300},(_,i)=>({time:now-(300-i)*hour,open:100,high:101,low:99,close:100,volume:10}));
+ const hour=3600000,now=Math.floor(Date.now()/hour)*hour,candles=Array.from({length:300},(_,i)=>({time:now-(300-i)*hour,open:100,high:101,low:99,close:100,volume:10}));
  ports.candles.mockResolvedValue(candles);
- ports.series.mockResolvedValue({candles:candles.map(c=>({...c,openTime:c.time,closeTime:c.time+hour,isClosed:true})),gaps:0,source:"kraken",origin:"live",quality:{validity:"valid",ageMs:0,missing:[]}});
+ ports.series.mockResolvedValue({candles:candles.map(c=>({...c,openTime:c.time,closeTime:c.time+hour,isClosed:true})),gaps:0,source:"kraken",origin:"live",quality:{validity:"valid",ageMs:Date.now()-now,missing:[]}});
  for(const pair of ["BTC/USD","ETH/USD"]){await repo.getAssetConfig(pair);await repo.upsertAssetConfig(pair,{enabled:true,vwapEnabled:false,entryMode:"assisted_entry",requireReboundConfirmation:false,trailingBuyEnabled:false,trailingBuyLevel1ConfigJson:{enabled:false}});engine.__setIdcaOhlcCacheForTest(pair,candles);}
 },90000);
 afterAll(async()=>{if(h)await h.close();},30000);
@@ -43,5 +43,21 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   expect((await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows).toEqual(before.orders);
   expect((await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows).toEqual(before.cycles);
   expect(await repo.getSimulationWallet()).toEqual(before.wallet);expect(ports.send).not.toHaveBeenCalled();
+ });
+ it("L1 uses the selected effective ladder trigger and restores through the Engine consumer",async()=>{
+  const {idcaLadderAtrpService}=await import("../IdcaLadderAtrpService");
+  const ladder=idcaLadderAtrpService.createLadderConfig("balanced",50);
+  await repo.upsertAssetConfig("ETH/USD",{ladderAtrpEnabled:true,ladderAtrpConfigJson:ladder,trailingBuyLevel1ConfigJson:{enabled:true,triggerLevel:0,triggerMode:"dip_pct",trailingMode:"rebound_pct",trailingValue:0.5,maxWaitMinutes:30,cancelOnRecovery:true,minVolumeCheck:false,confirmWithVwap:false}});
+  const config=await repo.getIdcaConfig(),asset=(await repo.getAssetConfig("ETH/USD"))!;
+  await engine.evaluatePairForTest("ETH/USD",config,"simulation");
+  const c=engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!;
+  const state=c.manager.getState("ETH/USD");expect(state?.armed).toBe(true);
+  const plan=(await engine.resolveV2AtrpLadderForEntryForTest("ETH/USD",config,asset,"simulation"))!;
+  expect(state!.activationPrice).toBeCloseTo(plan.levels.find(l=>l.level===0)!.triggerPrice,8);
+  expect(state!.referencePrice).toBeCloseTo(plan.marketContext.anchorPrice,8);
+  const record=(await repo.readEntrySignalState(c.key))!;expect(record.snapshot!.scope.route).toBe("level_1");expect(record.snapshot!.pending).toBe(false);
+  clearEntrySignalControllersForTest();await engine.recoverEntrySignals(config);
+  expect(engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!.manager.getState("ETH/USD")).toEqual(state);
+  expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='ETH/USD'")).rows[0].n).toBe(0);expect(ports.send).not.toHaveBeenCalled();
  });
 });

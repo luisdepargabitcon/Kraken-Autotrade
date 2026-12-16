@@ -5593,6 +5593,7 @@ export const checkPlusSafetyBuyForTest = checkPlusSafetyBuy;
 export const checkRecoveryActivationForTest = checkRecoveryActivation;
 export const checkRecoverySafetyBuyForTest = checkRecoverySafetyBuy;
 export const evaluatePairForTest = evaluatePair;
+export const resolveV2AtrpLadderForEntryForTest = resolveV2AtrpLadderForEntry;
 export function __setIdcaOhlcCacheForTest(pair: string, candles: TimestampedCandle[]): void {
   ohlcCache.set(pair, candles);
 }
