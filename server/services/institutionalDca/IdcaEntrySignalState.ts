@@ -103,7 +103,9 @@ export class EntrySignalController {
       if (this.snapshot?.pending) {
         await this.save({ ...this.snapshot, state });
       } else if (state) {
-        await this.save({ ...(this.snapshot ?? this.fresh(state)), state });
+        const previous = this.snapshot?.state;
+        const rearmed = previous && (previous.armedAt !== state.armedAt || previous.referencePrice !== state.referencePrice || JSON.stringify(previous.canonicalParams) !== JSON.stringify(state.canonicalParams));
+        await this.save({ ...(!this.snapshot || rearmed ? this.fresh(state) : this.snapshot), state });
       } else if (this.snapshot) await this.save(null);
     }
   }

@@ -109,4 +109,10 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     const s=scope(),c=await armed(s);s.effectiveConfig!.trailingPct=99;
     expect((await store.read(c.key))!.snapshot!.scope.effectiveConfig!.trailingPct).toBe(0.5);
   });
+  it("a renewed anchor creates a new signal instance, not a reused order identity",async()=>{
+    const s=scope(),c=await armed(s),before=(await store.read(c.key))!.snapshot!.signalId;
+    await c.run(async()=>{c.manager.disarm(s.pair);c.manager.arm(s.pair,110,90,{trailingPct:0.5});});
+    const after=(await store.read(c.key))!.snapshot!;
+    expect(after.signalId).not.toBe(before);expect(after.state!.referencePrice).toBe(110);expect(after.pending).toBe(false);
+  });
 });

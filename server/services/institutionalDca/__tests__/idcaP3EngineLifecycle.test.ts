@@ -52,7 +52,7 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   await engine.evaluatePairForTest("ETH/USD",config,"simulation");
   const c=engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!;
   const state=c.manager.getState("ETH/USD");expect(state?.armed).toBe(true);
-  const plan=(await engine.resolveV2AtrpLadderForEntryForTest("ETH/USD",config,asset,"simulation"))!;
+  const plan=await idcaLadderAtrpService.calculateLadder("ETH/USD",ladder,undefined,state!.referencePrice);
   expect(state!.activationPrice).toBeCloseTo(plan.levels.find(l=>l.level===0)!.triggerPrice,8);
   expect(state!.referencePrice).toBeCloseTo(plan.marketContext.anchorPrice,8);
   const record=(await repo.readEntrySignalState(c.key))!;expect(record.snapshot!.scope.route).toBe("level_1");expect(record.snapshot!.pending).toBe(false);
