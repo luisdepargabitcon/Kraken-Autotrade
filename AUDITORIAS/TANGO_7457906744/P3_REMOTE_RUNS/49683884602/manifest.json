@@ -1,0 +1,120 @@
+{
+  "run_id": 49683884602,
+  "head_sha": "59ccbc3faeb60b353880aa8d9371c7c0412ce62f",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 120,
+    "numPassedTests": 114,
+    "numFailedTests": 6,
+    "numPendingTests": 0
+  },
+  "scope_note": "REDWATCH/ARM diagnostico. Excepcion confluencia ya failclosed, test corregido a rechazo. Fixtures/typing ordinarios separados.",
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 protected financial symbol and hunk invariants",
+      "success"
+    ],
+    [
+      "P3 durable lifecycle retention and panel regression gates",
+      "failure"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "failure"
+    ],
+    [
+      "P1 TypeScript",
+      "failure"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "sha256": "c767d915907ec4804df5e4487db17c34bb732213f7ba0826e4cb1fbbb4299501",
+      "gzip_sha256": "de34ac04db32e394a46125b06aac59cbc9db53889a050356c443ff42b2e2d77e"
+    },
+    "p3-focal.json": {
+      "sha256": "327f9817e85aae65431ce310f6fa7eaa75962ae58ef5e62eb6765acdfffcb17c",
+      "gzip_sha256": "218718b629a39d9e6840a59664c7807b47e4b331c19b617c7a288869f4be3a39"
+    }
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "run_id": 49685960753,
+  "head_sha": "611b789c2985a510938af0888df01eed244eeed2",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 123,
+    "numPassedTests": 121,
+    "numFailedTests": 2,
+    "numPendingTests": 0
+  },
+  "scope_note": "RED consumidorreal: duplicaba ciclo tras ACK recuperado y L1 aplicaba doble distancia.",
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 protected financial symbol and hunk invariants",
+      "success"
+    ],
+    [
+      "P3 real Engine UTC provider and L1 trigger integration gates",
+      "failure"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "success"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "sha256": "4a69add5fbe12f85da35bcb548cb3e349f081cecf5db5bea14923a595988f8d7",
+      "gzip_sha256": "6e83113a9c8683a27969dcfc10a92bdde897e08cc4572ebd054732266fd23939"
+    },
+    "p3-focal.json": {
+      "sha256": "fb0edbeefd160f1ec918060b04a0ae6af62adcda302d390ec6343f430329327d",
+      "gzip_sha256": "577953a45f320a5a55a09e4b7f235d71fb311a868694be696d46cc5c34ea8912"
+    }
+  }
+}
