@@ -1646,7 +1646,11 @@ export function getEngineEntrySignalController(pair: string, config: Institution
   return getEntrySignalController({ engine: "institutional_dca:main", pair, mode, route, configHash: entrySignalConfigHash(config, asset), effectiveConfig: { policy: resolveIdcaEntryPolicy(config, mode), entryUi: config.entryUiJson, entryMode: asset.entryMode, requireReboundConfirmation: asset.requireReboundConfirmation, reboundMinPct: asset.reboundMinPct, vwapEnabled: asset.vwapEnabled, ladderEnabled: asset.ladderAtrpEnabled, ladder: asset.ladderAtrpConfigJson, trailingLevelOne: asset.trailingBuyLevel1ConfigJson, dynamicDistance: (asset as any).dynamicDistanceConfigJson, dynamicRebound: (asset as any).dynamicReboundConfigJson } }, { read: key => repo.readEntrySignalState(key), append: (scope, key, revision, snapshot) => repo.appendEntrySignalState(scope, key, revision, snapshot), reconcile: (scope, signalId) => repo.reconcileEntrySignalState(scope, signalId) });
 }
 export async function recoverEntrySignals(config: InstitutionalDcaConfigRow): Promise<void> {
-  if (config.mode !== "simulation" || resolveIdcaEntryPolicy(config, config.mode).version !== "v2_candidate") return;
+  if (config.mode !== "simulation") return;
+  for (const scope of await repo.listUnresolvedEntrySignalScopes("simulation")) {
+    await getEntrySignalController(scope, { read: key => repo.readEntrySignalState(key), append: (s, key, revision, snapshot) => repo.appendEntrySignalState(s, key, revision, snapshot), reconcile: (s, signalId) => repo.reconcileEntrySignalState(s, signalId) }).run(async () => {});
+  }
+  if (resolveIdcaEntryPolicy(config, config.mode).version !== "v2_candidate") return;
   for (const pair of INSTITUTIONAL_DCA_ALLOWED_PAIRS) {
     const asset = await repo.getAssetConfig(pair);
     if (asset) await getEngineEntrySignalController(pair, config, asset, config.mode)!.run(async () => {});
@@ -2480,6 +2484,7 @@ async function checkEntry(
 ): Promise<void> {
   const p3EntrySignal = getEngineEntrySignalController(pair, config, assetConfig, mode);
   const trailingBuyManager = p3EntrySignal?.manager ?? TrailingBuyManager;
+  if (mode === "simulation" && await repo.hasUnresolvedEntrySignal(pair, mode)) return;
   if (p3EntrySignal && !p3EntrySignal.isActive) {
     await p3EntrySignal.run(() => checkEntry(pair, currentPrice, config, assetConfig, mode, observeOnly, trailingBuyContext, trailingBuyEntry));
     return;
@@ -3006,9 +3011,12 @@ async function checkEntry(
     } : {}),
   });
   let liveEntryResult: { cycle: any; order: any; replayed: boolean } | null = null;
+  let simulatedEntryResult: { cycle: any; order: any; replayed: boolean } | null = null;
   const cycle = mode === "live"
     ? (liveEntryResult = await repo.applyBuyFillAccounting(provisionalCycleId, cycleValues as any, { qtyDelta: netBaseQty, costUsdDelta: executedUsd, buyCountDelta: 1 }, { accountingWriter: "IdcaEngine.checkEntry", mode, evidence: exchangeOrderId ?? undefined, orderData: buildEntryOrderData(provisionalCycleId) as any, fillIds: venueFillIds }), liveEntryResult!.cycle)
-    : await repo.createCycle(cycleValues as any);
+    : p3EntrySignal
+      ? (simulatedEntryResult = await repo.createSimulatedEntryHandoff(cycleValues as any, buildEntryOrderData(0) as any, { entrySignalId: p3EntrySignal.signalId!, debitUsd: executedUsd, accountingWriter: "IdcaEngine.checkEntry.simulatedAtomic" }), simulatedEntryResult!.cycle)
+      : await repo.createCycle(cycleValues as any);
 
 
   // ─── FASE 4: CYCLE_START snapshot — non-blocking, write-only
@@ -3026,10 +3034,10 @@ async function checkEntry(
 
   // Order record: in live it was already inserted atomically with the fill
   // inside the same transaction; simulation keeps the legacy direct insert.
-  const order = mode === "live" ? liveEntryResult!.order! : await repo.createOrder(buildEntryOrderData(cycle.id) as any);
+  const order = mode === "live" ? liveEntryResult!.order! : simulatedEntryResult?.order ?? await repo.createOrder(buildEntryOrderData(cycle.id) as any);
 
   // Update simulation wallet
-  if (mode === "simulation") {
+  if (mode === "simulation" && !simulatedEntryResult) {
     const wallet = await repo.getSimulationWallet();
     await repo.updateSimulationWallet({
       availableBalanceUsd: (parseFloat(String(wallet.availableBalanceUsd)) - executedUsd).toFixed(2),

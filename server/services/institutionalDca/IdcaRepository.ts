@@ -2171,9 +2171,53 @@ export async function appendEntrySignalState(scope: import("./IdcaEntrySignalSta
     return next;
   });
 }
+export async function createSimulatedEntryHandoff(
+  cycleData: InsertInstitutionalDcaCycle,
+  orderData: Omit<InsertInstitutionalDcaOrder, "cycleId">,
+  opts: { entrySignalId: string; debitUsd: number; accountingWriter: string },
+): Promise<{ cycle: InstitutionalDcaCycle; order: InstitutionalDcaOrder; replayed: boolean }> {
+  const signalId = String(opts.entrySignalId ?? "").trim();
+  const debitUsd = Number(opts.debitUsd);
+  if (cycleData.mode !== "simulation" || orderData.mode !== "simulation" || !signalId || !Number.isFinite(debitUsd) || debitUsd <= 0) throw new Error("IDCA_SIM_ENTRY_HANDOFF_INVALID");
+  return db.transaction(async (tx: any) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${signalId}))`);
+    const existing = await tx.execute(sql`SELECT c.id AS cycle_id, o.id AS order_id, o.raw_exchange_response_json->'simulationWalletHandoff' AS wallet_evidence FROM institutional_dca_cycles c JOIN institutional_dca_orders o ON o.cycle_id = c.id AND o.pair = c.pair AND o.mode = c.mode AND o.side = 'buy' AND o.order_type = 'base_buy' WHERE c.pair = ${cycleData.pair} AND c.mode = 'simulation' AND c.base_price_meta_json->>'entrySignalId' = ${signalId} AND o.execution_status = 'simulated' AND o.voided_at IS NULL AND o.needs_verification_reason IS NULL LIMIT 2`);
+    if (existing.rows.length > 0) {
+      if (existing.rows.length !== 1) throw new Error("entry_signal_handoff_ambiguous");
+      const evidence = existing.rows[0].wallet_evidence as any;
+      if (!evidence || evidence.entrySignalId !== signalId || Number(evidence.debitUsd) !== debitUsd || !Number.isFinite(Number(evidence.availableAfterUsd)) || !Number.isFinite(Number(evidence.usedAfterUsd))) throw new Error("entry_signal_handoff_wallet_evidence_invalid");
+      const [cycle] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id, existing.rows[0].cycle_id));
+      const [order] = await tx.select().from(institutionalDcaOrders).where(eq(institutionalDcaOrders.id, existing.rows[0].order_id));
+      return { cycle, order, replayed: true };
+    }
+    let walletRows = await tx.execute(sql`SELECT * FROM institutional_dca_simulation_wallet LIMIT 1 FOR UPDATE`);
+    if (!walletRows.rows.length) {
+      await tx.insert(institutionalDcaSimulationWallet).values({}).returning();
+      walletRows = await tx.execute(sql`SELECT * FROM institutional_dca_simulation_wallet LIMIT 1 FOR UPDATE`);
+    }
+    const before = walletRows.rows[0] as any;
+    const availableBefore = Number(before.available_balance_usd), usedBefore = Number(before.used_balance_usd);
+    if (!Number.isFinite(availableBefore) || !Number.isFinite(usedBefore) || availableBefore + 1e-8 < debitUsd) throw new Error("IDCA_SIM_ENTRY_WALLET_INSUFFICIENT");
+    const availableAfter = Number((availableBefore - debitUsd).toFixed(2)), usedAfter = Number((usedBefore + debitUsd).toFixed(2));
+    const ordersAfter = Number(before.total_orders_simulated) + 1, cyclesAfter = Number(before.total_cycles_simulated) + 1;
+    const [cycle] = await tx.insert(institutionalDcaCycles).values(cycleData as any).returning();
+    const [wallet] = await tx.update(institutionalDcaSimulationWallet).set({ availableBalanceUsd: availableAfter.toFixed(2), usedBalanceUsd: usedAfter.toFixed(2), totalOrdersSimulated: ordersAfter, totalCyclesSimulated: cyclesAfter, updatedAt: new Date() }).where(eq(institutionalDcaSimulationWallet.id, before.id)).returning();
+    const [order] = await tx.insert(institutionalDcaOrders).values({ ...orderData, cycleId: cycle.id, accountingWriter: opts.accountingWriter, availableQuoteBefore: availableBefore.toFixed(2), spendableQuote: availableBefore.toFixed(2), rawExchangeResponseJson: { simulationWalletHandoff: { entrySignalId: signalId, debitUsd, availableBeforeUsd: availableBefore, availableAfterUsd: availableAfter, usedBeforeUsd: usedBefore, usedAfterUsd: usedAfter, totalOrdersBefore: Number(before.total_orders_simulated), totalOrdersAfter: ordersAfter, totalCyclesBefore: Number(before.total_cycles_simulated), totalCyclesAfter: cyclesAfter, appliedAt: new Date().toISOString() } } } as any).returning();
+    return { cycle, order, wallet, replayed: false };
+  });
+}
+
+export async function listUnresolvedEntrySignalScopes(mode: string, pair?: string): Promise<import("./IdcaEntrySignalState").EntrySignalScope[]> {
+  const result = await db.execute(sql`SELECT DISTINCT ON (payload_json->>'scopeKey') payload_json->'snapshot' AS snapshot FROM institutional_dca_events WHERE event_type = 'entry_signal_checkpoint' AND mode = ${mode} ${pair ? sql`AND pair = ${pair}` : sql``} ORDER BY payload_json->>'scopeKey', id DESC`);
+  return result.rows.filter((row: any) => row.snapshot?.pending === true && row.snapshot?.scope?.mode === mode).map((row: any) => row.snapshot.scope);
+}
+export async function hasUnresolvedEntrySignal(pair: string, mode: string): Promise<boolean> {
+  const result = await db.execute(sql`SELECT DISTINCT ON (payload_json->>'scopeKey') payload_json->'snapshot' AS snapshot FROM institutional_dca_events WHERE event_type = 'entry_signal_checkpoint' AND pair = ${pair} AND mode = ${mode} ORDER BY payload_json->>'scopeKey', id DESC`);
+  return result.rows.some((row: any) => row.snapshot?.pending === true);
+}
 export async function reconcileEntrySignalState(scope: import("./IdcaEntrySignalState").EntrySignalScope, signalId: string): Promise<"filled" | "unknown"> {
   if (scope.mode !== "simulation") return "unknown";
-  const result = await db.execute(sql`SELECT c.id, c.status, c.buy_count, EXISTS (SELECT 1 FROM institutional_dca_orders o WHERE o.cycle_id = c.id AND o.pair = ${scope.pair} AND o.mode = ${scope.mode} AND o.side = 'buy' AND o.order_type = 'base_buy' AND o.execution_status = 'simulated' AND o.quantity > 0 AND o.executed_quantity >= o.intended_quantity AND o.intended_quantity > 0 AND o.voided_at IS NULL AND o.needs_verification_reason IS NULL) AS confirmed_buy FROM institutional_dca_cycles c WHERE c.pair = ${scope.pair} AND c.mode = ${scope.mode} AND c.base_price_meta_json->>'entrySignalId' = ${signalId} LIMIT 2`);
+  const result = await db.execute(sql`SELECT c.id, c.status, c.buy_count, EXISTS (SELECT 1 FROM institutional_dca_orders o WHERE o.cycle_id = c.id AND o.pair = ${scope.pair} AND o.mode = ${scope.mode} AND o.side = 'buy' AND o.order_type = 'base_buy' AND o.execution_status = 'simulated' AND o.quantity > 0 AND o.executed_quantity >= o.intended_quantity AND o.intended_quantity > 0 AND o.voided_at IS NULL AND o.needs_verification_reason IS NULL AND o.accounting_writer = 'IdcaEngine.checkEntry.simulatedAtomic' AND o.raw_exchange_response_json->'simulationWalletHandoff'->>'entrySignalId' = ${signalId} AND (o.raw_exchange_response_json->'simulationWalletHandoff'->>'debitUsd')::numeric = o.executed_usd) AS confirmed_buy FROM institutional_dca_cycles c WHERE c.pair = ${scope.pair} AND c.mode = ${scope.mode} AND c.base_price_meta_json->>'entrySignalId' = ${signalId} LIMIT 2`);
   const rows = result.rows as any[];
   return rows.length === 1 && rows[0].status !== "provisional" && Number(rows[0].buy_count) > 0 && rows[0].confirmed_buy === true ? "filled" : "unknown";
 }
