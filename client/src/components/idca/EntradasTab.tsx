@@ -21,6 +21,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertCircle, Settings, Play, Pause } from "lucide-react";
 import { 
+  useIdcaConfig,
+  useUpdateIdcaConfig,
+  useIdcaEffectiveEntryConfig,
   useLadderPreview, 
   useMarketContextPreview,
   useUpdateLadderAtrpConfig,
@@ -159,6 +162,7 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
 
   return (
     <div className="space-y-6">
+      <EntryPolicyControls pair={pair} />
       {ladderDraft.conflict && <div role="alert">La configuración ladder cambió en el servidor.<Button variant="outline" onClick={() => ladderDraft.reset()}>Descartar borrador ladder y recargar</Button></div>}
       {trailingDraft.conflict && <div role="alert">La configuración Trailing Buy cambió en el servidor.<Button variant="outline" onClick={() => trailingDraft.reset()}>Descartar borrador Trailing Buy y recargar</Button></div>}
       {/* Contexto de Mercado — movido a pestaña Resumen */}
@@ -608,4 +612,45 @@ export function EntradasTab({ assetConfig, pair }: EntradasTabProps) {
       </Card>
     </div>
   );
+}
+
+export function EntryPolicyControls({ pair }: { pair: string }) {
+  const config = useIdcaConfig(), effective = useIdcaEffectiveEntryConfig(), update = useUpdateIdcaConfig();
+  const raw = config.data?.entryUiJson?.entryPolicy;
+  const source = { version: raw?.enabled === false ? "legacy" : raw?.version ?? "legacy", reboundVariant: raw?.reboundVariant ?? "legacy", confluenceEnforcement: raw?.confluenceEnforcement ?? "diagnostic" };
+  const key = "global-entry-policy";
+  const draft = useIdcaPairDraft(key, source, JSON.stringify([config.data?.updatedAt, source]));
+  const p = effective.data?.pairs.find(item => item.pair === pair)?.entryPolicy;
+  const locked = config.data?.mode !== "simulation" || update.isPending;
+  const save = async () => {
+    if (locked || draft.conflict) return;
+    const submitted = { ...draft.value };
+    await update.mutateAsync({ entryUiJson: { entryPolicy: { ...submitted, enabled: submitted.version === "v2_candidate" } } });
+    draft.reset(key, submitted);
+  };
+  return <Card>
+    <CardHeader><CardTitle>Entradas V2 candidatas</CardTitle><CardDescription>Configuración global aplicada por par y ruta. Solo simulación; REAL mantiene legacy.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <Label htmlFor={`idca-policy-version-${pair}`}>Política solicitada</Label>
+      <Select value={draft.value.version} onValueChange={draft.field("version")} disabled={locked}>
+        <SelectTrigger id={`idca-policy-version-${pair}`} aria-label="Política de entrada"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="legacy">Legacy</SelectItem><SelectItem value="v2_candidate">V2 candidata</SelectItem></SelectContent>
+      </Select>
+      <Label htmlFor={`idca-policy-rebound-${pair}`}>Variante de rebote solicitada</Label>
+      <Select value={draft.value.reboundVariant} onValueChange={draft.field("reboundVariant")} disabled={locked || draft.value.version !== "v2_candidate"}>
+        <SelectTrigger id={`idca-policy-rebound-${pair}`} aria-label="Variante de rebote"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="legacy">Legacy</SelectItem><SelectItem value="a1a_wick_geometry">A1a: geometría de mecha</SelectItem><SelectItem value="a1b_slowing_real_fall">A1b: frenado de caída real</SelectItem><SelectItem value="a1c_combined">A1c: combinada</SelectItem></SelectContent>
+      </Select>
+      <Label htmlFor={`idca-policy-confluence-${pair}`}>Aplicación de confluencia</Label>
+      <Select value={draft.value.confluenceEnforcement} onValueChange={draft.field("confluenceEnforcement")} disabled={locked || draft.value.version !== "v2_candidate"}>
+        <SelectTrigger id={`idca-policy-confluence-${pair}`} aria-label="Aplicación de confluencia"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="diagnostic">Solo diagnóstico</SelectItem><SelectItem value="enforced">Aplicada en candidata</SelectItem></SelectContent>
+      </Select>
+      {draft.conflict && <div role="alert">La política cambió en el servidor.<Button variant="outline" onClick={() => draft.reset()}>Recargar política</Button></div>}
+      <Button disabled={locked || !draft.dirty || draft.conflict} onClick={() => { void save().catch(() => {}); }}>Guardar política candidata</Button>
+      {update.error && <div role="alert">No se guardó la política: {update.error.message}</div>}
+      <div role="status">{pair} · modo {config.data?.mode ?? "no disponible"} · ruta {p?.route ?? "no disponible"}<br />Solicitada: {p?.requested.version ?? "sin readback"} / {p?.requested.reboundVariant ?? "sin readback"}<br />Efectiva: {p?.effective.version ?? "sin readback"} / {p?.effective.reboundVariant ?? "sin readback"} / {p?.effective.confluenceEnforcement ?? "sin readback"}<br />Motivo: {p?.reason ?? "estado efectivo no disponible"}; señal: {p?.signal.status ?? "no disponible"} ({p?.signal.reason ?? "sin readback"})</div>
+      {(config.isError || effective.isError) && <div role="alert">No se pudo verificar la configuración efectiva.</div>}
+    </CardContent>
+  </Card>;
 }

@@ -61,7 +61,7 @@ export interface IdcaConfig {
   orderArchiveDays: number;
   dynamicTpConfigJson: Record<string, any>;
   plusConfigJson: Record<string, any>;
-  entryUiJson: Record<string, number> | null;
+  entryUiJson: { entryPatienceLevel?: number; reboundConfirmationLevel?: number; entryQualityLevel?: number; entrySizeAggressiveness?: number; smartAdjustmentEnabled?: boolean; entryPolicy?: { enabled?: boolean; version?: string; reboundVariant?: string; confluenceEnforcement?: string }; [key: string]: unknown } | null;
   telegramUiJson: Record<string, number> | null;
   executionFeesJson: Record<string, any> | null;
   [key: string]: any;
@@ -1641,5 +1641,13 @@ export function useIdcaPerformance(mode?: string) {
     },
     refetchInterval: 60000,
     staleTime: 30000,
+  });
+}
+
+export function useIdcaEffectiveEntryConfig() {
+  return useQuery<{ mode: string; pairs: { pair: string; entryPolicy?: { requested: { version: string; reboundVariant: string }; effective: { version: string; reboundVariant: string; confluenceEnforcement: string }; reason: string; route: string; signal: { status: string; reason: string } } }[] }>({
+    queryKey: ["idca", "config", "effective"],
+    queryFn: async () => { const res = await fetch(`${PREFIX}/config/effective`); if (!res.ok) throw new Error("Failed to fetch effective IDCA policy"); return res.json(); },
+    refetchInterval: 15000,
   });
 }
