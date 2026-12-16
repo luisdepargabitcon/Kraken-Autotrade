@@ -112,7 +112,8 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
   const adaptiveTrailingPct = atrPct != null && Number.isFinite(atrPct)
     ? computeDynamicTrailing({ atrPct, baseTrailingPct, minTrailingPct: 0.3, maxTrailingPct: 8 })
     : baseTrailingPct;
-  const peakPrice = Math.max(num(cycle.highestPriceAfterTp, 0), currentPrice, num(context.anchorPrice, 0));
+  // Peak must reflect post-entry highs only — never the pre-entry anchor reference.
+  const peakPrice = Math.max(num(cycle.highestPriceAfterTp, 0), currentPrice);
   const adaptiveStop = peakPrice > 0 ? peakPrice * (1 - adaptiveTrailingPct / 100) : 0;
   const chandelierStop = requested.chandelierEnabled !== false && candles.length >= 15 && atrPct != null
     ? Math.max(...candles.slice(-14).map(c => c.high)) - ((atrPct / 100) * currentPrice) * 3
