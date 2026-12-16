@@ -1,0 +1,120 @@
+{
+  "run_id": 49687671902,
+  "runtime_sha": "b135b0354894681cd9fbe56f019145451bfe424e",
+  "conclusion": "success",
+  "counts": {
+    "numTotalTests": 126,
+    "numPassedTests": 126,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 protected financial symbol and hunk invariants",
+      "success"
+    ],
+    [
+      "P3 frozen anchor restart and renewed instance gates",
+      "success"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "success"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "sha256": "37ee2bdfbbd91a694b149f1a7026f16fe4180a295cc2b7be891f170ff1a6e4ac",
+      "gzip_sha256": "3e1fd07738c0f4a233dee160e1df162d5de56ed0d8ead386f00a2b38233aca83"
+    },
+    "p3-focal.json": {
+      "sha256": "697c6370335f6fcc3cd14fd2e59c9d388a2706d5ea96156b03cc58c2e2ae6363",
+      "gzip_sha256": "8506d98f6051affa7b957efefeb21cd0ff5a674aa0e86fc5a3ce1405c296aa86"
+    }
+  },
+  "scope": "Focal tecnico P3, sin certificacion ni rentabilidad acreditada. General49687753596 pendiente."
+}
