@@ -60,8 +60,10 @@ import {
   __setIdcaOhlcCacheForTest,
   checkSafetyBuyForTest,
   performEntryCheckForTest,
+  getEngineEntrySignalController,
 } from "../IdcaEngine";
 import { MarketDataService } from "../../MarketDataService";
+import { clearEntrySignalControllersForTest } from "../IdcaEntrySignalState";
 import { TrailingBuyManager } from "../TrailingBuyManager";
 
 const HOUR_MS = 3_600_000;
@@ -169,6 +171,7 @@ describe("confluence enforcement IDCA", () => {
     vi.clearAllMocks();
     vi.useRealTimers();
     TrailingBuyManager.clearAll();
+    clearEntrySignalControllersForTest();
     __clearIdcaOhlcCacheForTest();
     const candles = makeCandles();
     __setIdcaOhlcCacheForTest("BTC/USD", candles);
@@ -242,8 +245,8 @@ describe("confluence enforcement IDCA", () => {
     const result = await runEntry(enforcedConfig());
     expect(result.allowed).toBe(false);
     expect(result.blockReasons.some(block => block.code === "confluence_arm_trailing")).toBe(true);
-    expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(true);
-    expect(TrailingBuyManager.getState("BTC/USD")?.canonicalParams?.mode).toBe("static");
+    expect(getEngineEntrySignalController("BTC/USD", enforcedConfig(), assetConfig(), "simulation")!.manager.isArmed("BTC/USD")).toBe(true);
+    expect(getEngineEntrySignalController("BTC/USD", enforcedConfig(), assetConfig(), "simulation")!.manager.getState("BTC/USD")?.canonicalParams?.mode).toBe("static");
   });
 
   it.each([
@@ -432,12 +435,12 @@ describe("confluence enforcement IDCA", () => {
     const config = { ...enforcedConfig(), maxModuleExposurePct: "0" };
     const result = await runEntry(config);
     expect(result.allowed).toBe(false);
-    expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(false);
+    expect(getEngineEntrySignalController("BTC/USD", config, assetConfig(), "simulation")!.manager.isArmed("BTC/USD")).toBe(false);
   });
   it("P3 an observe-only read cannot arm a signal", async () => {
     confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("ARM_TRAILING"));
     await performEntryCheckForTest("BTC/USD", 102, enforcedConfig(), assetConfig(), "simulation", undefined, true);
-    expect(TrailingBuyManager.isArmed("BTC/USD")).toBe(false);
+    expect(getEngineEntrySignalController("BTC/USD", enforcedConfig(), assetConfig(), "simulation")!.manager.isArmed("BTC/USD")).toBe(false);
   });
   it.each(["disabled", "unknown_mode", "shadow", "replay"])("P3 operative Engine rejects mode%s", async mode => {
     confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("NORMAL_ENTRY"));
