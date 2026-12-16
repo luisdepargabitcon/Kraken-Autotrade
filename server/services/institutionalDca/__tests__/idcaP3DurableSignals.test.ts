@@ -93,4 +93,13 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     expect((await store.read(c.key))?.snapshot?.pending).toBe(true);
     const remaining=await harness.raw.query("SELECT count(*)::int AS n FROM institutional_dca_events WHERE id=$1",[old.rows[0].id]);expect(remaining.rows[0].n).toBe(0);
   });
+  it("only the owning asynchronous Engine session may claim a send",async()=>{
+    const s=scope(),c=new EntrySignalController(s,store);
+    let entered!:()=>void,release!:()=>void;
+    const ready=new Promise<void>(resolve=>{entered=resolve;}),gate=new Promise<void>(resolve=>{release=resolve;});
+    const running=c.run(async()=>{expect(c.isActive).toBe(true);entered();await gate;expect(await c.claim()).toBe(true);});
+    await ready;
+    try {expect(c.isActive).toBe(false);expect(await c.claim()).toBe(false);}finally{release();await running;}
+    expect((await store.read(c.key))!.snapshot!.pending).toBe(true);
+  });
 });

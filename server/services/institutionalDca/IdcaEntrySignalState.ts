@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { TrailingBuyManagerClass, type TrailingBuyState } from "./TrailingBuyManager";
 
@@ -18,17 +19,18 @@ function stable(value: any): any {
 export function entrySignalConfigHash(config: unknown, asset: unknown): string {
   return createHash("sha256").update(JSON.stringify(stable({ config, asset }))).digest("hex");
 }
+const entrySignalSession = new AsyncLocalStorage<symbol>();
 export class EntrySignalController {
   readonly manager = new TrailingBuyManagerClass();
   readonly key: string;
   private revision = 0;
   private snapshot: EntrySignalSnapshot | null = null;
-  private active = false;
+  private activeToken?: symbol;
   private tail: Promise<unknown> = Promise.resolve();
   constructor(readonly scope: EntrySignalScope, private store: EntrySignalStore) {
     this.key = JSON.stringify([scope.engine, scope.pair, scope.mode]);
   }
-  get isActive() { return this.active; }
+  get isActive() { return this.activeToken !== undefined && entrySignalSession.getStore() === this.activeToken; }
   async inspect(): Promise<{ status: string; reason: string }> {
     const record = await this.store.read(this.key);
     const s = record?.snapshot;
@@ -51,7 +53,7 @@ export class EntrySignalController {
     return { version: 1, scope: { ...this.scope }, signalId: randomUUID(), pending: false, state };
   }
   async claim(): Promise<boolean> {
-    if (!this.active || this.snapshot?.pending) return false;
+    if (!this.isActive || this.snapshot?.pending) return false;
     const snapshot = this.snapshot ?? this.fresh(this.manager.serializeState(this.scope.pair) ?? null);
     await this.save({ ...snapshot, pending: true, state: this.manager.serializeState(this.scope.pair) ?? null });
     return true;
@@ -89,10 +91,11 @@ export class EntrySignalController {
         if (!this.manager.restoreState(this.scope.pair, snapshot.state)) { await this.save(null); return false; }
       }
     }
-    this.active = true;
-    try { await action(); return true; }
+    const token = Symbol("entry_signal_session");
+    this.activeToken = token;
+    try { await entrySignalSession.run(token, action); return true; }
     finally {
-      this.active = false;
+      this.activeToken = undefined;
       const state = this.manager.serializeState(this.scope.pair) ?? null;
       if (this.snapshot?.pending) {
         await this.save({ ...this.snapshot, state });
