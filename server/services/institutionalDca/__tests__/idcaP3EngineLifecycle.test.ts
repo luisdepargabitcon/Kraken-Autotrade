@@ -85,4 +85,30 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   const cold=await engineChildRestore("ETH/USD");expect(cold.realCalls).toBe(0);expect(cold.state).toEqual(state);expect(cold.route).toBe("vwap_anchor");expect(cold.signalId).toBe(record.signalId);
   expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='ETH/USD'")).rows[0].n).toBe(0);expect(ports.send).not.toHaveBeenCalled();
  },45000);
+ it("keeps an unresolved pending handoff blocked across V2 to legacy and back",async()=>{
+  await h.raw.query("DELETE FROM institutional_dca_events WHERE pair='BTC/USD' AND mode='simulation' AND event_type='entry_signal_checkpoint'");
+  await h.raw.query("DELETE FROM institutional_dca_orders WHERE pair='BTC/USD' AND mode='simulation'");await h.raw.query("DELETE FROM institutional_dca_cycles WHERE pair='BTC/USD' AND mode='simulation'");
+  const config=await repo.getIdcaConfig(),asset=(await repo.getAssetConfig("BTC/USD"))!;clearEntrySignalControllersForTest();
+  const c=engine.getEngineEntrySignalController("BTC/USD",config,asset,"simulation")!;await c.run(async()=>{await c.claim();});const signalId=c.signalId!;
+  const cycle=await repo.createCycle({pair:"BTC/USD",strategy:"institutional_dca_v1",mode:"simulation",status:"active",capitalReservedUsd:"50",capitalUsedUsd:"50",totalCostBasisUsd:"50",totalQuantity:"0.5",avgEntryPrice:"100",currentPrice:"100",buyCount:1,basePrice:"100",basePriceType:"cycle_start_price",basePriceMetaJson:{entrySignalId:signalId}} as any);
+  await repo.createOrder({cycleId:cycle.id,pair:"BTC/USD",mode:"simulation",orderType:"base_buy",buyIndex:1,side:"buy",price:"100",quantity:"0.5",grossValueUsd:"50",feesUsd:"0",slippageUsd:"0",netValueUsd:"50",executionStatus:"simulated",intendedQuantity:"0.5",intendedUsd:"50",executedQuantity:"0.5",executedUsd:"50",avgFillPrice:"100"} as any);
+  await repo.updateIdcaConfig({entryUiJson:{entryPolicy:{version:"legacy",reboundVariant:"legacy",enabled:false}}});const legacy=await repo.getIdcaConfig();await engine.recoverEntrySignals(legacy);
+  expect((await repo.readEntrySignalState(c.key))!.snapshot!.pending).toBe(true);const before=await repo.getSimulationWallet();
+  await engine.checkEntryForTest("BTC/USD",92,legacy,asset,"simulation");expect(await repo.getSimulationWallet()).toEqual(before);
+  await repo.updateIdcaConfig({entryUiJson:{entryPolicy:{version:"v2_candidate",reboundVariant:"a1c_combined",confluenceEnforcement:"diagnostic",enabled:true}}});const v2=await repo.getIdcaConfig();clearEntrySignalControllersForTest();await engine.recoverEntrySignals(v2);
+  expect((await repo.readEntrySignalState(c.key))!.snapshot!.pending).toBe(true);await engine.checkEntryForTest("BTC/USD",92,v2,asset,"simulation");
+  expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='BTC/USD' AND mode='simulation'")).rows[0].n).toBe(1);expect(await repo.getSimulationWallet()).toEqual(before);
+ },45000);
+ it("applies simulated entry handoff atomically, idempotently and across concurrent pairs",async()=>{
+  await h.raw.query("DELETE FROM institutional_dca_orders WHERE mode='simulation'");await h.raw.query("DELETE FROM institutional_dca_cycles WHERE mode='simulation'");await repo.updateSimulationWallet({availableBalanceUsd:"1000",usedBalanceUsd:"0",totalOrdersSimulated:0,totalCyclesSimulated:0});
+  const cycleData=(pair:string,signal:string)=>({pair,strategy:"institutional_dca_v1",mode:"simulation",status:"active",capitalReservedUsd:"50",capitalUsedUsd:"50",totalCostBasisUsd:"50",totalQuantity:"0.5",avgEntryPrice:"100",currentPrice:"100",buyCount:1,basePrice:"100",basePriceType:"cycle_start_price",basePriceMetaJson:{entrySignalId:signal}})as any;
+  const orderData=(pair:string)=>({pair,mode:"simulation",orderType:"base_buy",buyIndex:1,side:"buy",price:"100",quantity:"0.5",grossValueUsd:"50",feesUsd:"0",slippageUsd:"0",netValueUsd:"50",executionStatus:"simulated",intendedQuantity:"0.5",intendedUsd:"50",executedQuantity:"0.5",executedUsd:"50",avgFillPrice:"100"})as any;
+  const first=await repo.createSimulatedEntryHandoff(cycleData("BTC/USD","signal-atomic-a"),orderData("BTC/USD"),{entrySignalId:"signal-atomic-a",debitUsd:50,accountingWriter:"IdcaEngine.checkEntry.simulatedAtomic"});
+  const replay=await repo.createSimulatedEntryHandoff(cycleData("BTC/USD","signal-atomic-a"),orderData("BTC/USD"),{entrySignalId:"signal-atomic-a",debitUsd:50,accountingWriter:"IdcaEngine.checkEntry.simulatedAtomic"});
+  expect(replay.replayed).toBe(true);expect(replay.cycle.id).toBe(first.cycle.id);expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("50.00");
+  await Promise.all([repo.createSimulatedEntryHandoff(cycleData("BTC/USD","signal-atomic-b"),orderData("BTC/USD"),{entrySignalId:"signal-atomic-b",debitUsd:10,accountingWriter:"IdcaEngine.checkEntry.simulatedAtomic"}),repo.createSimulatedEntryHandoff(cycleData("ETH/USD","signal-atomic-c"),orderData("ETH/USD"),{entrySignalId:"signal-atomic-c",debitUsd:20,accountingWriter:"IdcaEngine.checkEntry.simulatedAtomic"})]);
+  const wallet=await repo.getSimulationWallet();expect(wallet.availableBalanceUsd).toBe("920.00");expect(wallet.usedBalanceUsd).toBe("80.00");expect(wallet.totalOrdersSimulated).toBe(3);expect(wallet.totalCyclesSimulated).toBe(3);
+  await expect(repo.createSimulatedEntryHandoff(cycleData("ETH/USD","signal-atomic-short"),orderData("ETH/USD"),{entrySignalId:"signal-atomic-short",debitUsd:2000,accountingWriter:"IdcaEngine.checkEntry.simulatedAtomic"})).rejects.toThrow("IDCA_SIM_ENTRY_WALLET_INSUFFICIENT");
+  expect(await repo.getSimulationWallet()).toEqual(wallet);expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_cycles WHERE base_price_meta_json->>'entrySignalId'='signal-atomic-short'")).rows[0].n).toBe(0);
+ },45000);
 });
