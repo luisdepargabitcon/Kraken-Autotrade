@@ -107,7 +107,7 @@ jobs:
       - name: P3 protected financial symbol and hunk invariants
         if: ${{ contains(github.event.head_commit.message, '[p3]') }}
         run: npx tsx scripts/idca_p3_protection.ts
-      - name: P3 frozen anchor restart and renewed instance gates
+      - name: P3 real Engine initial L1 VWAP cold process gates
         env:
           P3_ENGINE_ONLY: ${{ contains(github.event.head_commit.message, '[engine-process]') }}
         if: ${{ contains(github.event.head_commit.message, '[p3]') }}

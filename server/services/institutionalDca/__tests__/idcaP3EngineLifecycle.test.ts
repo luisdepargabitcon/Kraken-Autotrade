@@ -71,4 +71,18 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   expect(engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!.manager.getState("ETH/USD")).toEqual(state);
   expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='ETH/USD'")).rows[0].n).toBe(0);expect(ports.send).not.toHaveBeenCalled();
  },45000);
+ it("VWAP candidate route arms the real manager and restores in a new Engine process",async()=>{
+  await repo.upsertAssetConfig("ETH/USD",{vwapEnabled:true,trailingBuyEnabled:true,ladderAtrpEnabled:false,trailingBuyLevel1ConfigJson:{enabled:false}});
+  const config=await repo.getIdcaConfig(),asset=(await repo.getAssetConfig("ETH/USD"))!;
+  const c=engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!;
+  const old=(await repo.readEntrySignalState(c.key))!.snapshot!.signalId;
+  await engine.evaluatePairForTest("ETH/USD",config,"simulation");
+  expect(c.manager.isArmed("ETH/USD")).toBe(false);
+  await engine.evaluatePairForTest("ETH/USD",config,"simulation");
+  const state=c.manager.serializeState("ETH/USD");expect(state?.armed).toBe(true);
+  const record=(await repo.readEntrySignalState(c.key))!.snapshot!;
+  expect(record.scope.route).toBe("vwap_anchor");expect(record.signalId).not.toBe(old);expect(record.pending).toBe(false);
+  const cold=await engineChildRestore("ETH/USD");expect(cold.realCalls).toBe(0);expect(cold.state).toEqual(state);expect(cold.route).toBe("vwap_anchor");expect(cold.signalId).toBe(record.signalId);
+  expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='ETH/USD'")).rows[0].n).toBe(0);expect(ports.send).not.toHaveBeenCalled();
+ },45000);
 });
