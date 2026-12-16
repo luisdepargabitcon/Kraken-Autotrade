@@ -18,14 +18,21 @@
   "startScheduler",
   "resolveV2AtrpLadderForEntry",
   "handleActiveState",
-  "handleTrailingState"
+  "handleTrailingState",
+  "handleTpArmedState",
+  "executeExit",
+  "executeTrailingExit",
+  "executeBreakevenExit"
  ],
  "allowedHunks": [
   "entry orchestration only",
   "scoped signal manager and recovery lifecycle",
   "entrySignalId metadata only, no financial parameter changes",
   "closed input and hard-gate/ARM revalidation",
-  "candidate ATRP fail closed"
+  "candidate ATRP fail closed",
+  "simulation close accounting parity: zero capitalUsedUsd + realizedCostBasisUsd on certified close writers (EXIT_FIELDS already registered; no writer contract change)",
+  "executeExit: single-authority revalidation + sim close accounting via existing IdcaExitExecutor.updateCycleAfterSell writer tag + one-time wallet credit (P5 durable close defect)",
+  "handleTpArmedState: pass freshly updated row to handleTrailingState so unified/candidate arbitration sees trailing_active (contract B tp_armed transition)"
  ],
  "protected": "all other original functions; Repository existing functions exact; finance calls/arguments exact except additive signal metadata; ExitExecutor/accounting/schema/migrations untouched",
  "permittedNonFinancialRepositorySymbols": {

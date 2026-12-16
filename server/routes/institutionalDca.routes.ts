@@ -6,6 +6,7 @@
 import type { Express } from "express";
 import { InvalidIdcaConfigPatch, parseIdcaConfigPatch, preserveIdcaJsonPatch } from "./idcaConfigPatch";
 import { describeIdcaEntryPolicy } from "../services/institutionalDca/IdcaEntryPolicy";
+import { resolveIdcaExitPolicy, getIdcaCandidateLastDiagnostics } from "../services/institutionalDca/IdcaSmartExitPolicy";
 import * as repo from "../services/institutionalDca/IdcaRepository";
 import * as engine from "../services/institutionalDca/IdcaEngine";
 import * as telegram from "../services/institutionalDca/IdcaTelegramNotifier";
@@ -168,9 +169,26 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
         const controller = policy.effective.version === "v2_candidate" && assetConfig ? engine.getEngineEntrySignalController(pair, config, assetConfig, config.mode) : undefined;
         const signal = controller ? await controller.inspect() : { status: "legacy", reason: policy.reason };
         const route = (assetConfig?.trailingBuyLevel1ConfigJson as any)?.enabled ? "level_1" : assetConfig?.vwapEnabled ? "vwap_anchor" : "initial_entry";
+        // Contract D — real exit-policy readback: resolved by the same engine
+        // code the consumer uses (resolveIdcaExitPolicy over the persisted row),
+        // with the last candidate diagnostics when they exist in this process.
+        // Never fabricated: absent diagnostics are reported as unavailable.
+        const exitResolved = resolveIdcaExitPolicy(config, config.mode);
+        const exitDiag = getIdcaCandidateLastDiagnostics(pair);
+        const exitPolicy = {
+          persisted: ((config.entryUiJson ?? {}) as any).exitPolicy ?? null,
+          effective: exitResolved.effective,
+          version: exitResolved.version,
+          reasons: exitResolved.reasons,
+          asOf: new Date().toISOString(),
+          source: "resolveIdcaExitPolicy:institutional_dca_config.entryUiJson",
+          diagnostics: exitDiag ?? null,
+          diagnosticsAvailable: exitDiag != null,
+        };
         return {
           pair,
           entryPolicy: { ...policy, pair, route, signal },
+          exitPolicy,
           source: policy.effective.version === "v2_candidate" && assetConfig?.ladderAtrpEnabled ? "atrp_candidate" : "sliders",
           entryUi,
           derived,

@@ -6,7 +6,7 @@ import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Target, TrendingUp, AlertTriangle, Info } from 'lucide-react';
-import { useIdcaConfig, useUpdateAssetConfig, useUpdateIdcaConfig } from '@/hooks/useInstitutionalDca';
+import { useIdcaConfig, useUpdateAssetConfig, useUpdateIdcaConfig, useIdcaEffectiveEntryConfig } from '@/hooks/useInstitutionalDca';
 
 interface SalidasTabProps {
   pair: string;
@@ -55,7 +55,11 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
     feeBandPct: String(sx.feeBandPct ?? ''),
   });
   const globalMode = (globalConfig as any)?.mode ?? 'disabled';
-  const effectivePolicy = policyEnabled && globalMode === 'simulation' ? 'candidate (simulation only)' : 'legacy';
+  // Draft (local toggles) vs persisted+engine-effective (server readback).
+  const draftEffective = policyEnabled && globalMode === 'simulation' ? 'candidate (simulation only)' : 'legacy';
+  const { data: effectiveCfg } = useIdcaEffectiveEntryConfig();
+  const exitReadback = effectiveCfg?.pairs?.find(p => p.pair === pair)?.exitPolicy;
+  const sxDiag = (exitReadback?.diagnostics ?? null) as any;
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
   const paramRow = (label: string, key: keyof typeof form) => (
@@ -266,12 +270,37 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
               onCheckedChange={setSmartEnabled}
             />
           </div>
-          <div className="text-xs">
-            <span className="text-muted-foreground">Effective policy: </span>
-            <span className="font-mono">{effectivePolicy}</span>
-            {policyEnabled && globalMode !== 'simulation' && (
-              <span className="text-amber-300"> — blocked in {globalMode}: candidate runs only in simulation; REAL stays legacy.</span>
+          <div className="text-xs space-y-1">
+            <div>
+              <span className="text-muted-foreground">Draft policy: </span>
+              <span className="font-mono">{draftEffective}</span>
+              {policyEnabled && globalMode !== 'simulation' && (
+                <span className="text-amber-300"> — blocked in {globalMode}: candidate runs only in simulation; REAL stays legacy.</span>
+              )}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Engine effective (readback): </span>
+              {exitReadback ? (
+                <span className="font-mono">{exitReadback.effective} ({exitReadback.version})</span>
+              ) : (
+                <span className="text-muted-foreground">unavailable — engine readback not reported</span>
+              )}
+            </div>
+            {exitReadback?.reasons?.length ? (
+              <div className="text-muted-foreground">Reasons: <span className="font-mono">{exitReadback.reasons.join(', ')}</span></div>
+            ) : null}
+            {exitReadback?.diagnosticsAvailable && sxDiag ? (
+              <div className="text-muted-foreground font-mono text-[11px]">
+                floor={sxDiag.effectiveProtectiveFloor != null ? String(sxDiag.effectiveProtectiveFloor) : '—'}
+                {' · '}pnl={typeof sxDiag.pnlPct === 'number' ? sxDiag.pnlPct.toFixed(2) + '%' : '—'}
+                {' · '}data={typeof sxDiag.dataQuality === 'object' && sxDiag.dataQuality ? String((sxDiag.dataQuality as any).reason ?? 'ok') : '—'}
+                {sxDiag.smartExit ? ` · score=${String(sxDiag.smartExit.score)}/${String(sxDiag.smartExit.threshold)} ${String(sxDiag.smartExit.regime)} conf=${String(sxDiag.smartExit.confirmationProgress)}/${String(sxDiag.smartExit.confirmationRequired)}` : ''}
+                {sxDiag.durableFloor ? ` · durable=${String((sxDiag.durableFloor as any).reason)}` : ''}
+              </div>
+            ) : (
+              <div className="text-muted-foreground">Engine diagnostics: unavailable (no candidate evaluation yet in this process)</div>
             )}
+            {exitReadback && <div className="text-muted-foreground">asOf: <span className="font-mono">{exitReadback.asOf}</span></div>}
           </div>
           <div className="space-y-2 rounded border border-gray-800 p-3">
             <div className="text-xs font-medium text-muted-foreground">Candidate protective variants — executable only with explicit parameters (otherwise advisory)</div>

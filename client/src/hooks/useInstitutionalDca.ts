@@ -1645,7 +1645,7 @@ export function useIdcaPerformance(mode?: string) {
 }
 
 export function useIdcaEffectiveEntryConfig() {
-  return useQuery<{ mode: string; pairs: { pair: string; entryPolicy?: { requested: { version: string; reboundVariant: string }; effective: { version: string; reboundVariant: string; confluenceEnforcement: string }; reason: string; route: string; signal: { status: string; reason: string } } }[] }>({
+  return useQuery<{ mode: string; pairs: { pair: string; entryPolicy?: { requested: { version: string; reboundVariant: string }; effective: { version: string; reboundVariant: string; confluenceEnforcement: string }; reason: string; route: string; signal: { status: string; reason: string } }; exitPolicy?: { persisted: unknown; effective: string; version: string; reasons: string[]; asOf: string; source: string; diagnostics: Record<string, unknown> | null; diagnosticsAvailable: boolean } }[] }>({
     queryKey: ["idca", "config", "effective"],
     queryFn: async () => { const res = await fetch(`${PREFIX}/config/effective`); if (!res.ok) throw new Error("Failed to fetch effective IDCA policy"); return res.json(); },
     refetchInterval: 15000,

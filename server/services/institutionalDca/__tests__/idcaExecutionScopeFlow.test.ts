@@ -25,12 +25,13 @@ const mocks = vi.hoisted(() => {
     repo: {
       getIdcaConfig: vi.fn(),
       getCycleById: vi.fn(),
+      getOrdersByCycle: vi.fn(async () => []),
       getAllActiveCycles: vi.fn(),
-      updateCycle: vi.fn(async () => ({})),
+      updateCycle: vi.fn(async (..._a: any[]) => ({})),
       applyBuyFillAccounting: vi.fn(async (id: any, patch: any, _fill: any, opts: any) => ({ cycle: await (mocks.repo.updateCycle as any)(id, patch, opts), order: null, replayed: false })),
-      createOrder: vi.fn(async () => ({})),
+      createOrder: vi.fn(async (..._a: any[]) => ({})),
       createEvent: vi.fn(async () => ({})),
-      getSimulationWallet: vi.fn(),
+      getSimulationWallet: vi.fn(async (): Promise<any> => ({ availableBalanceUsd: "0", usedBalanceUsd: "0", realizedPnlUsd: "0" })),
       updateSimulationWallet: vi.fn(async () => ({})),
     },
     exitRepo: {
@@ -103,7 +104,7 @@ vi.mock("../IdcaExecutionManager", () => ({ idcaExecutionManager: {} }));
 vi.mock("../IdcaLiveOrderReconciler", async (importOriginal) => {
   // Mantiene la semántica real de cierre (sellPermitsClosure/sellBlocksClosure/
   // isReplayedSellOutcome/validateFillAggregation); solo se sustituye la sumisión.
-  const actual = await importOriginal();
+  const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, submitAndReconcile: mocks.reconciler.submitAndReconcile };
 });
 vi.mock("../IdcaMigrationService", () => ({ idcaMigrationService: {} }));

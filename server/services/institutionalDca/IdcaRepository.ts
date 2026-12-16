@@ -1445,6 +1445,60 @@ export async function getEventsCount(options: Omit<Parameters<typeof getEvents>[
   return Number(result[0]?.count) || 0;
 }
 
+// ─── Exit protection checkpoint (P4 contract A) ─────────────────────────────
+// Durable protective-floor state for the IDCA candidate exit policy. Stored as
+// a signal checkpoint event (same retention class as entry_signal_checkpoint —
+// never purged). NOT accounting: no orders, fills, wallet or ledger writes.
+
+export async function getLatestExitProtectionCheckpoint(cycleId: number): Promise<
+  { floor: number; economicKey: string; configFingerprint: string; recordedAt?: string } | undefined
+> {
+  const [row] = await db
+    .select()
+    .from(institutionalDcaEvents)
+    .where(and(eq(institutionalDcaEvents.cycleId, cycleId), eq(institutionalDcaEvents.eventType, 'exit_protection_checkpoint')))
+    .orderBy(desc(institutionalDcaEvents.createdAt), desc(institutionalDcaEvents.id))
+    .limit(1);
+  const p = (row?.payloadJson ?? {}) as Record<string, unknown>;
+  const floor = Number(p.floor);
+  if (!row || !Number.isFinite(floor) || floor <= 0) return undefined;
+  return {
+    floor,
+    economicKey: String(p.economicKey ?? ""),
+    configFingerprint: String(p.configFingerprint ?? ""),
+    recordedAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+  };
+}
+
+export async function recordExitProtectionCheckpoint(data: {
+  cycleId: number;
+  pair: string;
+  mode: string;
+  floor: number;
+  economicKey: string;
+  configFingerprint: string;
+  dominant?: string;
+}): Promise<InstitutionalDcaEvent> {
+  const [created] = await db
+    .insert(institutionalDcaEvents)
+    .values({
+      cycleId: data.cycleId,
+      pair: data.pair,
+      mode: data.mode,
+      eventType: 'exit_protection_checkpoint',
+      severity: 'debug',
+      message: `IDCA candidate protection floor ${data.floor} (${data.dominant ?? 'unknown'})`,
+      payloadJson: {
+        floor: data.floor,
+        economicKey: data.economicKey,
+        configFingerprint: data.configFingerprint,
+        dominant: data.dominant,
+      },
+    })
+    .returning();
+  return created;
+}
+
 export async function purgeOldEvents(retentionDays: number, batchSize: number = 500): Promise<number> {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
   let totalDeleted = 0;
@@ -1454,7 +1508,7 @@ export async function purgeOldEvents(retentionDays: number, batchSize: number = 
     const toDelete = await db
       .select({ id: institutionalDcaEvents.id })
       .from(institutionalDcaEvents)
-      .where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint'`))
+      .where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint' AND ${institutionalDcaEvents.eventType} <> 'exit_protection_checkpoint'`))
       .limit(batchSize);
 
     if (toDelete.length === 0) break;

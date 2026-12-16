@@ -126,6 +126,76 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
     }
   }, 90000);
 
+  it("restart: durable protection-floor checkpoint is persisted and restores after cold memory wipe", async () => {
+    const cfg = await repo.updateIdcaConfig({ entryUiJson: { exitPolicy: EXIT_POLICY } } as any);
+    const cycle = await repo.createCycle({
+      pair: "BTC/USD", strategy: "institutional_dca_v1", mode: "simulation", status: "trailing_active",
+      capitalReservedUsd: "50", capitalUsedUsd: "50", totalCostBasisUsd: "50",
+      totalQuantity: "0.5", avgEntryPrice: "100", currentPrice: "112", buyCount: 1,
+      basePrice: "100", basePriceType: "cycle_start_price",
+      protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
+      trailingActiveAt: new Date(Date.now() - 1800_000), highestPriceAfterTp: "110", tpArmedAt: new Date(Date.now() - 1900_000),
+    } as any);
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    // Warm evaluation at a safe price: computes and persists the floor checkpoint.
+    await engine.handleTrailingStateForTest(cycle as any, 112, cfg, asset, "simulation");
+    const cp = await h.raw.query(
+      "SELECT payload_json FROM institutional_dca_events WHERE cycle_id=$1 AND event_type='exit_protection_checkpoint' ORDER BY id DESC LIMIT 1", [cycle.id]);
+    expect(cp.rows.length).toBe(1);
+    const floor = Number((cp.rows[0].payload_json as any).floor);
+    expect(floor).toBeGreaterThan(0);
+
+    // Cold "new process": wipe every in-memory protection state, keep PG intact.
+    const { idcaExitManager } = await import("../IdcaExitManager");
+    const { resetIdcaCandidateExitState } = await import("../IdcaSmartExitPolicy");
+    idcaExitManager.clearExitState(cycle.id);
+    resetIdcaCandidateExitState();
+
+    // Price between the durable floor and a weak recomputed floor → the durable
+    // checkpoint must restore protection and exit exactly once.
+    const refetched = (await h.raw.query("SELECT * FROM institutional_dca_cycles WHERE id=$1", [cycle.id])).rows[0] as any;
+    await engine.handleTrailingStateForTest({ ...refetched, id: cycle.id } as any, floor - 0.01, cfg, asset, "simulation");
+    const sells = await h.raw.query("SELECT * FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell'", [cycle.id]);
+    expect(sells.rows.length).toBe(1);
+  }, 90000);
+
+  it("tp_armed→trailing_active transition evaluates the unified arbitration (no skipped protections)", async () => {
+    const cfg = await repo.getIdcaConfig();
+    const cycle = await repo.createCycle({
+      pair: "ETH/USD", strategy: "institutional_dca_v1", mode: "simulation", status: "tp_armed",
+      capitalReservedUsd: "50", capitalUsedUsd: "50", totalCostBasisUsd: "50",
+      totalQuantity: "0.5", avgEntryPrice: "100", currentPrice: "105", buyCount: 1,
+      basePrice: "100", basePriceType: "cycle_start_price",
+      tpArmedAt: new Date(Date.now() - 600_000), highestPriceAfterTp: "110",
+      protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
+    } as any);
+    const asset = (await repo.getAssetConfig("ETH/USD"))!;
+    // Price under the durable protection stop → transition to trailing_active
+    // must still arbitrate and exit through the unified path.
+    await engine.handleTpArmedStateForTest(cycle as any, 100.2, cfg, asset, "simulation");
+    const row = (await h.raw.query("SELECT status, close_reason FROM institutional_dca_cycles WHERE id=$1", [cycle.id])).rows[0];
+    expect(row.status).toBe("closed");
+  }, 90000);
+
+  it("concurrent exit invocations never duplicate a sell", async () => {
+    const cfg = await repo.getIdcaConfig();
+    const cycle = await repo.createCycle({
+      pair: "BTC/USD", strategy: "institutional_dca_v1", mode: "simulation", status: "trailing_active",
+      capitalReservedUsd: "50", capitalUsedUsd: "50", totalCostBasisUsd: "50",
+      totalQuantity: "0.5", avgEntryPrice: "100", currentPrice: "105", buyCount: 1,
+      basePrice: "100", basePriceType: "cycle_start_price",
+      protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
+      trailingActiveAt: new Date(Date.now() - 1800_000), highestPriceAfterTp: "110",
+    } as any);
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await Promise.all([
+      engine.handleTrailingStateForTest(cycle as any, 100.1, cfg, asset, "simulation"),
+      engine.handleTrailingStateForTest(cycle as any, 100.1, cfg, asset, "simulation"),
+    ]);
+    const sells = await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell'", [cycle.id]);
+    expect(sells.rows[0].n).toBe(1);
+  }, 90000);
+
   it("legacy policy: durable armed fields do NOT arm protections (pre-P4 isolation)", async () => {
     const cfg = await repo.updateIdcaConfig({ entryUiJson: { exitPolicy: { enabled: false, version: "legacy" } } } as any);
     const cycle = await repo.createCycle({

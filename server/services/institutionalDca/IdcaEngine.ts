@@ -179,6 +179,23 @@ function computeLiveSellQtyWithDustTolerance(
 const sellFailedCooldown = new Map<string, number>();
 const SELL_FAILED_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes
 
+// Per-cycle serialization of terminal exit writes (contract B): concurrent
+// evaluations over a stale/active snapshot must never duplicate a sell.
+const cycleExitLocks = new Map<number, Promise<void>>();
+async function serializedEval<T>(cycleId: number, fn: () => Promise<T>): Promise<T> {
+  const prev = cycleExitLocks.get(cycleId) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>(r => (release = r));
+  const tail = prev.then(() => mine);
+  cycleExitLocks.set(cycleId, tail);
+  try { await prev; } catch { /* predecessor failed — continue */ }
+  try { return await fn(); }
+  finally {
+    release();
+    if (cycleExitLocks.get(cycleId) === tail) cycleExitLocks.delete(cycleId);
+  }
+}
+
 function shouldSendSellFailedAlert(cycleId: number, errorKey: string): boolean {
   const key = `${cycleId}:sell_failed:${errorKey}`;
   const last = sellFailedCooldown.get(key) || 0;
@@ -502,12 +519,26 @@ export async function executeExit(
     }
 
     if (!isLiveMode) {
+      // Contract B (single authority): revalidate the durable cycle immediately
+      // before the terminal write — a stale/concurrent snapshot must never emit
+      // a second sell or re-close a finished cycle.
+      const freshCycle = await repo.getCycleById(cycle.id);
+      if (!freshCycle || freshCycle.status === "closed") return;
+      const priorSells = await repo.getOrdersByCycle(cycle.id);
+      if (priorSells.some(o => o.side === "sell")) return;
       // La contabilidad live la aplica una sola vez IdcaLiveOrderReconciler.
+      // Sim close: same accounting contract as IdcaExitExecutor.updateCycleAfterSell
+      // — position zeroed atomically with the close so a closed row never keeps
+      // open capital, and the simulated wallet is credited exactly once.
       await repo.updateCycle(cycle.id, {
         status: "closed",
         closeReason: signal.exitType,
         closedAt: new Date(),
-      });
+        totalQuantity: "0",
+        capitalUsedUsd: "0",
+        realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
+        realizedPnlUsd: (parseFloat(String(cycle.realizedPnlUsd || "0")) + netValueUsd - parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
+      }, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell", mode: "simulation" });
       await repo.createOrder({
         cycleId: cycle.id,
         pair,
@@ -521,6 +552,12 @@ export async function executeExit(
         exchangeOrderId: sellOrder.orderId || sellOrder.txid || null,
         triggerReason: signal.exitType,
         humanReason: `Exit: ${signal.exitType} - ${signal.exitReason}`,
+      });
+      const walletSim = await repo.getSimulationWallet();
+      await repo.updateSimulationWallet({
+        availableBalanceUsd: (parseFloat(String(walletSim.availableBalanceUsd)) + netValueUsd).toFixed(2),
+        usedBalanceUsd: Math.max(0, parseFloat(String(walletSim.usedBalanceUsd)) - grossValueUsd).toFixed(2),
+        realizedPnlUsd: (parseFloat(String(walletSim.realizedPnlUsd)) + netValueUsd - parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
       });
     }
 
@@ -3458,10 +3495,13 @@ async function handleTpArmedState(
   mode: IdcaMode
 ): Promise<void> {
   // TP Armed is a brief transitional state before trailing activates.
-  // If partial sell already happened, move to trailing_active.
+  // If partial sell already happened, move to trailing_active. The updated row
+  // is passed downstream so the unified exit arbitration (incl. the candidate
+  // policy) sees the real status — a stale "tp_armed" snapshot would silently
+  // skip candidate protections during the transition (contract B).
   if (cycle.tpArmedAt) {
-    await repo.updateCycle(cycle.id, { status: "trailing_active", trailingActiveAt: new Date() });
-    await handleTrailingState(cycle, currentPrice, config, assetConfig, mode);
+    const updated = await repo.updateCycle(cycle.id, { status: "trailing_active", trailingActiveAt: new Date() });
+    await handleTrailingState((updated as InstitutionalDcaCycle) ?? { ...cycle, status: "trailing_active", trailingActiveAt: new Date() }, currentPrice, config, assetConfig, mode);
   }
 }
 
@@ -3485,7 +3525,7 @@ async function handleActiveState(
   // Procesar señales de salida
   for (const signal of exitSignals) {
     if (signal.shouldExit) {
-      await executeExit(cycle, signal, config, assetConfig, mode);
+      await serializedEval(cycle.id, () => executeExit(cycle, signal, config, assetConfig, mode));
       return; // Solo procesar la primera señal (OCO lógico ya aplicado)
     }
   }
@@ -3624,7 +3664,10 @@ async function handleActiveState(
   }
 
   // 3. PROTECTION STOP HIT (price fell back to break-even after protection was armed)
-  if (isProtectionArmed && protectionStopPrice > 0 && currentPrice <= protectionStopPrice) {
+  // Under the candidate policy the unified OCO decision above is the single
+  // authority — the durable stop is already a consolidated candidate floor
+  // executed via executeExit; this legacy path stays only for legacy cycles.
+  if (!isIdcaCandidatePolicyActive(config, cycle.mode) && isProtectionArmed && protectionStopPrice > 0 && currentPrice <= protectionStopPrice) {
     await executeBreakevenExit(cycle, currentPrice, config, mode);
     return;
   }
@@ -4202,7 +4245,7 @@ async function handleTrailingState(
     const exitSignals = await idcaExitManager.evaluateExitSignals(cycle, assetConfig, currentPrice, config, ohlcCache.get(pair));
     for (const signal of exitSignals) {
       if (signal.shouldExit) {
-        await executeExit(cycle, signal, config, assetConfig, mode);
+        await serializedEval(cycle.id, () => executeExit(cycle, signal, config, assetConfig, mode));
         return; // OCO already applied — single exit decision per evaluation
       }
     }
@@ -4231,7 +4274,7 @@ async function handleTrailingState(
   if (dropFromHigh >= trailingPct) {
     console.log(`${TAG}[EXIT_EVAL] #${cycle.id} ${pair} | trailing_EXIT: drop=${dropFromHigh.toFixed(3)}% >= ${trailingPct}% → SELLING at $${currentPrice.toFixed(2)}`);
     // Trailing exit — sell remaining
-    await executeTrailingExit(cycle, currentPrice, config, mode);
+    await serializedEval(cycle.id, () => executeTrailingExit(cycle, currentPrice, config, mode));
   } else {
     console.log(`${TAG}[EXIT_EVAL] #${cycle.id} ${pair} | trailing: drop=${dropFromHigh.toFixed(3)}% < ${trailingPct}% — holding`);
   }
@@ -4402,6 +4445,8 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     status: "closed",
     closeReason: "trailing_exit",
     totalQuantity: "0",
+    capitalUsedUsd: "0",
+    realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + capitalUsedForPnl).toFixed(2),
     realizedPnlUsd: trailingNetProfitUsd.toFixed(2),
     closedAt,
     ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
@@ -4612,6 +4657,8 @@ async function executeBreakevenExit(
     status: "closed",
     closeReason: "breakeven_exit",
     totalQuantity: "0",
+    capitalUsedUsd: "0",
+    realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + capitalUsedForBe).toFixed(2),
     realizedPnlUsd: beNetProfitUsd.toFixed(2),
     closedAt: new Date(),
     ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
@@ -5628,6 +5675,8 @@ export const executeBreakevenExitForTest = executeBreakevenExit;
 export const closePlusCycleForTest = closePlusCycle;
 // TANGO-P4: alias de prueba para el arbitraje candidato en trailing_active.
 export const handleTrailingStateForTest = handleTrailingState;
+export const handleTpArmedStateForTest = handleTpArmedState;
+export const handleActiveStateForTest = handleActiveState;
 export const closeRecoveryCycleForTest = closeRecoveryCycle;
 export const getReboundStrengthForTest = getReboundStrength;
 export const selectReboundCandlesForTest = selectReboundCandles;

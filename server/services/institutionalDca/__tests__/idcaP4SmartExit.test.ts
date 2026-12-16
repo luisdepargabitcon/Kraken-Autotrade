@@ -1,7 +1,7 @@
 // P4 — IDCA candidate exit policy (SMART EXIT + intelligent exits) tests.
 // Pure-policy tests use no DB/network; manager tests mock MarketContextService.
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { evaluateIdcaCandidateExit, resolveIdcaExitPolicy, assessCandidateCandles } from "../IdcaSmartExitPolicy";
+import { evaluateIdcaCandidateExit, resolveIdcaExitPolicy, assessCandidateCandles, resetIdcaCandidateExitState } from "../IdcaSmartExitPolicy";
 import type { TimestampedCandle } from "../IdcaSmartLayer";
 
 const HOUR = 3_600_000;
@@ -344,6 +344,146 @@ describe("IdcaExitManager integration (OCO arbitration)", () => {
       expect(sig[0].triggeredBy === "candidate_smart_exit" || sig[0].metadata.triggeredBy === "candidate_smart_exit").toBe(true);
     } finally {
       vi.useRealTimers();
+    }
+  });
+});
+
+describe("contract A — durable protection floor (restart retention)", () => {
+  beforeEach(() => resetIdcaCandidateExitState());
+  const PROT = { enabled: true, version: "idca_exit_v4_candidate", adaptiveTrailingEnabled: true, trailingAtrMinPct: 0.5, trailingAtrMaxPct: 4 };
+  it("persists floor via floorCheckpoint and restores it after a cold reset (price between floors exits with durable reason)", () => {
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" });
+    // Observation 1: low ATR → tight trailing → high raw floor.
+    const d1 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 112, context: { ...CTX, atrPct: 0.5 }, candles: candles(BEARISH), nowMs: NOW });
+    const cp1 = d1!.diagnostics.floorCheckpoint as any;
+    expect(cp1.floor).toBeGreaterThan(0);
+    // Cold restart: all in-memory state gone (new process equivalent).
+    resetIdcaCandidateExitState();
+    // Observation 2: high ATR → wide trailing → raw floor BELOW the durable one;
+    // price between them must still exit via the restored durable floor.
+    const d2 = evaluateIdcaCandidateExit({
+      cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT),
+      currentPrice: cp1.floor - 0.01, context: { ...CTX, atrPct: 4.0 },
+      candles: candles(BEARISH), nowMs: NOW, durableFloor: { floor: cp1.floor, economicKey: cp1.economicKey, configFingerprint: cp1.configFingerprint },
+    });
+    expect(d2!.shouldExit).toBe(true);
+    expect(d2!.diagnostics.durableFloor).toMatchObject({ applied: true, reason: "applied_durable_max" });
+    expect(d2!.triggeredBy).toBe("durable_protection_floor");
+  });
+  it("ignores stale checkpoints on economic-state or config change (no dragged floor)", () => {
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" });
+    const d1 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 112, context: { ...CTX, atrPct: 0.5 }, candles: candles(BEARISH), nowMs: NOW });
+    const cp1 = d1!.diagnostics.floorCheckpoint as any;
+    resetIdcaCandidateExitState();
+    // New safety buy → different economic key → checkpoint must NOT apply.
+    const c2 = { ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02", buyCount: 2 };
+    const d2 = evaluateIdcaCandidateExit({ cycle: c2, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 90, context: { ...CTX, atrPct: 4.0 }, candles: candles(BEARISH), nowMs: NOW, durableFloor: { floor: cp1.floor, economicKey: cp1.economicKey, configFingerprint: cp1.configFingerprint } });
+    expect((d2!.diagnostics.durableFloor as any).reason).toBe("economic_state_changed");
+    // Variant retired → fingerprint changes → no dragged floor either.
+    const d3 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg({ ...PROT, adaptiveTrailingEnabled: false }), currentPrice: 90, context: { ...CTX, atrPct: 4.0 }, candles: candles(BEARISH), nowMs: NOW, durableFloor: { floor: cp1.floor, economicKey: cp1.economicKey, configFingerprint: cp1.configFingerprint } });
+    expect((d3!.diagnostics.durableFloor as any).reason).toBe("config_changed");
+    expect(d3!.shouldExit).toBe(false);
+  });
+});
+
+describe("contract B — candidate/legacy isolation and single authority", () => {
+  beforeEach(() => vi.resetModules());
+  async function mkManager2(ctx: any) {
+    vi.doMock("../IdcaMarketContextService", () => ({
+      idcaMarketContextService: { getMarketContext: vi.fn(async () => ctx) },
+    }));
+    return await import("../IdcaExitManager");
+  }
+  it("legacy does NOT reconcile avg/qty/high mid-session; candidate does (same cycle, selector alternation)", async () => {
+    const { IdcaExitManager } = await mkManager2(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000" });
+    // Legacy evaluation first (no globalConfig → legacy).
+    await m.evaluateExitSignals(c, ASSET, 104);
+    const c2 = { ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02" };
+    await m.evaluateExitSignals(c2, ASSET, 103);
+    let st = m.getExitState(c.id);
+    // Legacy: avgEntry frozen at initialize-time value (pre-P4 semantics).
+    expect(st.avgEntryPrice).toBe(100);
+    // Alternation: same manager now evaluates the SAME cycle under candidate.
+    await m.evaluateExitSignals(c2, ASSET, 103, gcfg(CAND));
+    st = m.getExitState(c.id);
+    expect(st.avgEntryPrice).toBe(98);
+    expect(st.totalQuantity).toBe(1.02);
+    // Back to legacy: reconcile stops again — state is not dragged further.
+    const c3 = { ...c2, avgEntryPrice: "97.00000000" };
+    await m.evaluateExitSignals(c3, ASSET, 103);
+    st = m.getExitState(c.id);
+    expect(st.avgEntryPrice).toBe(98);
+  });
+  it("candidate: legacy BE/trailing evaluators are skipped inside OCO (single authority)", async () => {
+    const { IdcaExitManager } = await mkManager2(CTX) as any;
+    const m = new IdcaExitManager();
+    // Armed durable BE stop; price below it → candidate floor fires exactly once.
+    const c = freshCycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000", avgEntryPrice: "100.00000000" });
+    const sig = await m.evaluateExitSignals(c, ASSET, 100.4, gcfg(CAND));
+    expect(sig.filter((s: any) => s.exitType === "break_even").length).toBe(1);
+    expect(sig.length).toBe(1);
+  });
+});
+
+describe("contract C — confirmations, observation causality and config contract", () => {
+  beforeEach(() => resetIdcaCandidateExitState());
+  const SMART_ONLY = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true, smartExit: SMART_CFG };
+  it("rejects a REGRESSED (older) observation — strictly increasing chain", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    const older = candles(BEARISH, {}, NOW - 30 * 60_000); // last candle NOW-90min: older than previous (NOW-60min) but still fresh
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 105, context: { ...CTX, currentPrice: 105 }, candles: older, nowMs: NOW + 45 * 60_000 });
+    expect(d!.diagnostics.smartExitStatus).toBe("stale_observation_rejected");
+    expect((d!.diagnostics.smartExitConfirmation as number)).toBe(1); // not advanced, not lost
+  });
+  it("invalid config mid-sequence resets confirmations (safe, non-enabling)", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    // Config breaks: missing minPositionAgeSec → advisory + confirmation reset.
+    const broken = { ...SMART_ONLY, smartExit: { ...SMART_CFG, minPositionAgeSec: undefined } };
+    const d1 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(broken), currentPrice: 105, context: { ...CTX, currentPrice: 105 }, candles: candles(BEARISH, {}, NOW + HOUR), nowMs: NOW + HOUR });
+    expect(d1!.diagnostics.smartExitStatus).toBe("config_incomplete");
+    // Restored config with a NEW observation must restart at 1, not continue at 2.
+    const d2 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 104, context: { ...CTX, currentPrice: 104 }, candles: candles(BEARISH, {}, NOW + 2 * HOUR), nowMs: NOW + 2 * HOUR });
+    expect((d2!.diagnostics.smartExit as any).confirmationProgress).toBe(1);
+    expect(d2!.shouldExit).toBe(false);
+  });
+  it("degraded data mid-sequence resets confirmations", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    const stale = candles(BEARISH, {}, NOW - 5 * HOUR);
+    const d1 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 105, context: { ...CTX, currentPrice: 105 }, candles: stale, nowMs: NOW + HOUR });
+    expect(String(d1!.diagnostics.smartExitStatus)).toContain("insufficient_candle_quality");
+    const d2 = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 104, context: { ...CTX, currentPrice: 104 }, candles: candles(BEARISH, {}, NOW + HOUR), nowMs: NOW + HOUR });
+    expect((d2!.diagnostics.smartExit as any).confirmationProgress).toBe(1);
+  });
+  it("economic-base change (safety buy) resets confirmations", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    const c2 = { ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02", buyCount: 2 };
+    const d = evaluateIdcaCandidateExit({ cycle: c2, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 104, context: { ...CTX, currentPrice: 104 }, candles: candles(BEARISH, {}, NOW + HOUR), nowMs: NOW + HOUR });
+    expect((d!.diagnostics.smartExit as any).confirmationProgress).toBe(1);
+  });
+  it("policy OFF→ON starts confirmations from zero (no inherited progress)", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    const off = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg({ ...SMART_ONLY, enabled: false }), currentPrice: 105, context: { ...CTX, currentPrice: 105 }, candles: candles(BEARISH, {}, NOW + HOUR), nowMs: NOW + HOUR });
+    expect(off).toBeNull(); // policy off → legacy, no candidate decision
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 104, context: { ...CTX, currentPrice: 104 }, candles: candles(BEARISH, {}, NOW + HOUR), nowMs: NOW + HOUR });
+    expect((d!.diagnostics.smartExit as any).confirmationProgress).toBe(1);
+  });
+  it("explicit full contract required: threshold 0 or missing params → advisory, never exit", () => {
+    const c = freshCycle();
+    for (const bad of [
+      { ...SMART_CFG, exitScoreThresholdBase: 0 },
+      { ...SMART_CFG, minPositionAgeSec: undefined },
+      { ...SMART_CFG, regimeThresholds: { TREND: 3, CHOP: 2 } },
+    ]) {
+      const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg({ ...SMART_ONLY, smartExit: bad }), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+      expect(d!.shouldExit).toBe(false);
+      expect(d!.diagnostics.smartExitStatus).toBe("config_incomplete");
     }
   });
 });

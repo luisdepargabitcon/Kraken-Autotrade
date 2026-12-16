@@ -10,13 +10,21 @@ const old=(file:string)=>execFileSync("git",["show",`${base}:${file}`],{maxBuffe
 const parse=(text:string)=>ts.createSourceFile("scope.ts",text,ts.ScriptTarget.ES2022,true);
 function functions(text:string){return new Map(parse(text).statements.filter(ts.isFunctionDeclaration).filter(n=>n.name).map(n=>[n.name!.text,n]));}
 const printer=ts.createPrinter({removeComments:true});
-function normalized(n:ts.Node,strip=false):string {
+function normalized(n:ts.Node,strip=false,stripClose=false):string {
   const transformer:ts.TransformerFactory<ts.Node>=context=>{
     const visit:ts.Visitor=node=>{
       if(strip && ts.isVariableStatement(node) && node.declarationList.declarations.some(d=>ts.isIdentifier(d.name)&&["p3EntrySignal","trailingBuyManager","simulatedEntryResult"].includes(d.name.text)))return undefined;
       if(strip && ts.isIfStatement(node) && (node.expression.getText().includes("p3EntrySignal") || node.expression.getText().includes("hasUnresolvedEntrySignal")))return undefined;
       if(strip && ts.isExpressionStatement(node) && node.getText().includes("await p3EntrySignal?.complete()"))return undefined;
       if(strip && ts.isSpreadAssignment(node) && node.getText().includes("entrySignalId") && node.getText().includes("p3EntrySignal"))return undefined;
+      // P5 close-accounting carve-out (authorized hunk): single-authority
+      // revalidation + wallet credit statements and the added close-patch
+      // fields. Everything else in these writers must match base textually.
+      if(stripClose && ts.isVariableStatement(node) && ["freshCycle","priorSells","getSimulationWallet"].some(t=>node.getText().includes(t)))return undefined;
+      if(stripClose && ts.isExpressionStatement(node) && node.getText().includes("updateSimulationWallet"))return undefined;
+      if(stripClose && ts.isIfStatement(node) && (node.expression.getText().includes("freshCycle") || node.expression.getText().includes("priorSells")))return undefined;
+      if(stripClose && ts.isPropertyAssignment(node) && ["totalQuantity","capitalUsedUsd","realizedPnlUsd","realizedCostBasisUsd"].includes(node.name.getText()))return undefined;
+      if(stripClose && ts.isCallExpression(node)){const visited=ts.visitEachChild(node,visit,context);const callee=ts.isPropertyAccessExpression(visited.expression)?visited.expression.name.text:visited.expression.getText();if(callee==="updateCycle"&&visited.arguments.length>2)return ts.factory.updateCallExpression(visited,visited.expression,visited.typeArguments,visited.arguments.slice(0,2));return visited;}
       if(ts.isConditionalExpression(node) && node.condition.getText()==="p3EntrySignal") return ts.visitNode(node.whenFalse,visit);
       if(ts.isBinaryExpression(node) && node.getText().includes("simulatedEntryResult?.order")) return ts.visitNode(node.right,visit);
       if(ts.isBinaryExpression(node) && node.getText().includes("!simulatedEntryResult")) return ts.visitNode(node.left,visit);
@@ -38,10 +46,11 @@ for(const filename of ["IdcaEngine.ts","IdcaRepository.ts"]){
   modified.push(`${filename}:${name}`);
   if(filename==="IdcaRepository.ts"){
    assert.equal(name,"purgeOldEvents","only nonfinancial checkpoint retention may change in existing repository functions");
-   assert.equal(b.getText().replace(".where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint'`))",".where(lt(institutionalDcaEvents.createdAt, cutoff))"),a.getText());
+   assert.equal(b.getText().replace(".where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint' AND ${institutionalDcaEvents.eventType} <> 'exit_protection_checkpoint'`))",".where(lt(institutionalDcaEvents.createdAt, cutoff))"),a.getText());
   }else{
    assert.ok(scope.permittedEngineSymbols.includes(name),`unapproved_hunk:${name}`);
    if(name==="checkEntry") assert.equal(normalized(b,true).replace(/\s+/g," "),normalized(a,true).replace(/\s+/g," "),"financial entry body changed beyond approved orchestration/metadata");
+   else if(["executeExit","executeTrailingExit","executeBreakevenExit"].includes(name)) assert.equal(normalized(b,true,true).replace(/\s+/g," "),normalized(a,true,true).replace(/\s+/g," "),`close writer body changed beyond approved P5 close-accounting hunk:${name}`);
    else assert.deepEqual(financialCalls(b),financialCalls(a),`financial_calls_changed:${name}`);
   }
  }

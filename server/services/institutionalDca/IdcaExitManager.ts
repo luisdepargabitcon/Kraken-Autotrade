@@ -188,27 +188,28 @@ export class IdcaExitManager {
       state = await this.initializeExitState(cycle, assetConfig, candidateActive);
     }
 
-    // Reconcile with the durable cycle EVERY evaluation: avg cost and quantity
-    // change after safety buys/fees. Single durable source — no resurrected stops.
-    const freshAvg = parseFloat(String(cycle.avgEntryPrice));
-    if (Number.isFinite(freshAvg) && freshAvg > 0 && freshAvg !== state.avgEntryPrice) {
-      state.avgEntryPrice = freshAvg;
-      state.failSafeTriggerPrice = freshAvg * (1 - config.failSafeTriggerPct / 100);
-      // Durable protectionStopPrice remains authoritative while armed; only the
-      // estimated (non-armed) floor is recomputed against the new cost basis.
-      if (!(state.breakEvenArmed && cycle.protectionStopPrice)) {
-        state.breakEvenPrice = freshAvg * (1 + config.breakEvenBufferPct / 100);
-      }
-    }
-    const freshQty = parseFloat(String(cycle.totalQuantity));
-    if (Number.isFinite(freshQty)) state.totalQuantity = freshQty;
+    // Candidate-only reconciliation: the durable cycle is the single source for
+    // avg cost, quantity and high-water (safety buys/fees change them). Legacy
+    // state stays frozen at initialize-time values — byte-equivalent to P3.
     const durableHigh = cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : 0;
-    // High-water is monotonic while trailing is armed; floors never ratchet down.
-    if (state.trailingArmed && durableHigh > (state.trailingLocalHigh ?? 0)) {
-      state.trailingLocalHigh = durableHigh;
-      state.trailingStopPrice = Math.max(state.trailingStopPrice ?? 0, durableHigh * (1 - config.trailingMarginPct / 100));
-    }
     if (candidateActive) {
+      const freshAvg = parseFloat(String(cycle.avgEntryPrice));
+      if (Number.isFinite(freshAvg) && freshAvg > 0 && freshAvg !== state.avgEntryPrice) {
+        state.avgEntryPrice = freshAvg;
+        state.failSafeTriggerPrice = freshAvg * (1 - config.failSafeTriggerPct / 100);
+        // Durable protectionStopPrice remains authoritative while armed; only
+        // the estimated (non-armed) floor is recomputed on the new cost basis.
+        if (!(state.breakEvenArmed && cycle.protectionStopPrice)) {
+          state.breakEvenPrice = freshAvg * (1 + config.breakEvenBufferPct / 100);
+        }
+      }
+      const freshQty = parseFloat(String(cycle.totalQuantity));
+      if (Number.isFinite(freshQty)) state.totalQuantity = freshQty;
+      // High-water is monotonic while trailing is armed; floors never ratchet down.
+      if (state.trailingArmed && durableHigh > (state.trailingLocalHigh ?? 0)) {
+        state.trailingLocalHigh = durableHigh;
+        state.trailingStopPrice = Math.max(state.trailingStopPrice ?? 0, durableHigh * (1 - config.trailingMarginPct / 100));
+      }
       if (!state.breakEvenArmed && cycle.protectionArmedAt) {
         state.breakEvenArmed = true;
         const durableStop = cycle.protectionStopPrice ? parseFloat(String(cycle.protectionStopPrice)) : 0;
@@ -242,14 +243,16 @@ export class IdcaExitManager {
       if (tpSignal) signals.push(tpSignal);
     }
     
-    // 3. Evaluar Trailing (si está armado)
-    if (config.trailingEnabled && state.trailingArmed) {
+    // 3. Evaluar Trailing (si está armado) — under the candidate policy the
+    // consolidated floor is the single exit authority; no dual trailing/BE
+    // evaluators compete inside the OCO arbitration (contract B).
+    if (config.trailingEnabled && state.trailingArmed && !candidateActive) {
       const trailingSignal = this.evaluateTrailing(state, config, context);
       if (trailingSignal) signals.push(trailingSignal);
     }
-    
-    // 4. Evaluar Break-Even
-    if (config.breakEvenEnabled) {
+
+    // 4. Evaluar Break-Even — same single-authority rule as above.
+    if (config.breakEvenEnabled && !candidateActive) {
       const beSignal = this.evaluateBreakEven(state, config, context);
       if (beSignal) signals.push(beSignal);
     }
@@ -267,7 +270,34 @@ export class IdcaExitManager {
     // 7. Política candidata P4: una señal adicional del mismo arbitraje OCO.
     // Fuera de simulation o sin solicitud explícita permanece en legacy.
     if (candidateActive && typeof evaluateIdcaCandidateExit === "function") {
-      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig: globalConfig!, currentPrice, context, candles });
+      // Contract A: restore the durable protection-floor checkpoint BEFORE
+      // evaluating (process restart → memory floor lost, durable floor wins),
+      // and persist the updated floor after — checkpoint identity binds engine
+      // + cycle + pair + mode + version + economic state + config fingerprint.
+      let durableFloor;
+      try {
+        const repo = await import("./IdcaRepository");
+        durableFloor = typeof repo.getLatestExitProtectionCheckpoint === "function"
+          ? await repo.getLatestExitProtectionCheckpoint(cycle.id)
+          : undefined;
+      } catch { durableFloor = undefined; }
+      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig: globalConfig!, currentPrice, context, candles, durableFloor });
+      if (candidate) {
+        const cp = candidate.diagnostics.floorCheckpoint as { floor: number; economicKey: string; configFingerprint: string } | undefined;
+        if (cp && Number.isFinite(cp.floor) && cp.floor > 0
+          && (!durableFloor || cp.floor !== durableFloor.floor || cp.economicKey !== durableFloor.economicKey || cp.configFingerprint !== durableFloor.configFingerprint)) {
+          try {
+            const repo = await import("./IdcaRepository");
+            if (typeof repo.recordExitProtectionCheckpoint === "function") {
+              await repo.recordExitProtectionCheckpoint({
+                cycleId: cycle.id, pair: cycle.pair, mode: cycle.mode,
+                floor: cp.floor, economicKey: cp.economicKey, configFingerprint: cp.configFingerprint,
+                dominant: ((candidate.diagnostics.activeFloors as { name: string }[] | undefined)?.[0]?.name),
+              });
+            }
+          } catch { /* durable checkpoint write must never break the exit path */ }
+        }
+      }
       if (candidate?.shouldExit) {
         signals.push({
           shouldExit: true,

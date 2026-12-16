@@ -72,6 +72,9 @@ export interface IdcaCandidateExitInput {
   context: MarketContext;
   candles?: TimestampedCandle[];
   nowMs?: number;
+  /** Durable protective floor checkpoint (contract A): applied only when its
+   * economicKey AND configFingerprint match the current cycle/config exactly. */
+  durableFloor?: { floor: number; economicKey: string; configFingerprint: string; recordedAt?: string };
 }
 
 export interface IdcaCandidateExitDecision {
@@ -91,13 +94,40 @@ const CANDLE_MAX_AGE_MS = 2 * CANDLE_INTERVAL_MS;
 const MIN_DISCRETIONARY_CANDLES = 30; // SmartExitEngine needs >=26 for MACD, >=30 for regime
 
 // Dedicated SmartExitEngine instance for the IDCA candidate policy only.
-// Its confirmation map is keyed "idca:{cycleId}" and never shared with other engines.
-// In-memory state is fail-closed: a restart resets confirmations (safe, non-enabling).
+// Its confirmation map is keyed by the FULL scope
+// "idca:{pair}:{cycleId}:{mode}:{version}" — never shared with other engines,
+// pairs, modes or policy versions. In-memory state is fail-closed: a restart
+// resets confirmations (safe, non-enabling).
 const idcaSmartExitEngine = new SmartExitEngine();
 const lastObservationMs = new Map<string, number>();
-// Highest protective floor seen per cycle for the same economic state (avgEntry).
-// Monotonic while avgEntryPrice is unchanged; a new buy resets the economic state.
-const protectiveFloorMemory = new Map<string, { avgEntryPrice: number; floor: number }>();
+// Highest protective floor seen per scoped key, bound to the full economic
+// state (avgEntry|qty|buyCount|costBasis) and the exact policy fingerprint.
+// Monotonic only while BOTH match; a new buy or a config change starts a new
+// state — stale floors are never dragged across variants (contract A/B).
+const protectiveFloorMemory = new Map<string, { economicKey: string; configFingerprint: string; floor: number }>();
+// Last per-pair decision diagnostics — the real readback source for the
+// /config/effective endpoint (contract D). In-memory only; when absent the
+// endpoint must report diagnostics as unavailable, never fabricate them.
+const lastCandidateDiagnostics = new Map<string, Record<string, unknown>>();
+
+export function getIdcaCandidateLastDiagnostics(pair: string): Record<string, unknown> | undefined {
+  return lastCandidateDiagnostics.get(pair);
+}
+
+/** Test/process-reset hook: clears ALL in-memory candidate state (floors,
+ * observations, confirmations, diagnostics). Mirrors a cold process restart. */
+export function resetIdcaCandidateExitState(): void {
+  lastObservationMs.clear();
+  protectiveFloorMemory.clear();
+  lastCandidateDiagnostics.clear();
+}
+
+function stableStringify(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o).sort().map(k => `${JSON.stringify(k)}:${stableStringify(o[k])}`).join(",")}}`;
+}
 
 function num(v: unknown, fallback: number): number {
   const n = Number(v);
@@ -208,14 +238,21 @@ function finiteRange(v: unknown, min: number, max: number): number | null {
 
 function smartExitConfigOk(cfg: IdcaSmartExitEngineConfig | undefined): boolean {
   if (!cfg) return false;
+  // Contract C: EVERY decision-affecting parameter must be explicit — the engine
+  // getConfig() fills general defaults, but a partial contract may not decide.
+  // Threshold 0 / absent contributions never authorize a sell.
+  const thresholdOk = cfg.exitScoreThresholdBase !== undefined
+    && finiteRange(cfg.exitScoreThresholdBase, Number.MIN_VALUE, 100) !== null
+    && (cfg.exitScoreThresholdBase as number) > 0;
+  const regimeOk = cfg.regimeThresholds !== undefined
+    && finiteRange(cfg.regimeThresholds.TREND, 0.000001, 100) !== null
+    && finiteRange(cfg.regimeThresholds.CHOP, 0.000001, 100) !== null
+    && finiteRange(cfg.regimeThresholds.VOLATILE, 0.000001, 100) !== null;
   const confirmOk = finiteInt(cfg.confirmationCycles, 1, 50) !== null;
   const feeOk = finiteRange(cfg.feeBandPct, 0, 10) !== null;
-  const thresholdOk = finiteRange(cfg.exitScoreThresholdBase, 0, 50) !== null
-    || (cfg.regimeThresholds !== undefined
-      && finiteRange(cfg.regimeThresholds.TREND, 0, 50) !== null
-      && finiteRange(cfg.regimeThresholds.CHOP, 0, 50) !== null
-      && finiteRange(cfg.regimeThresholds.VOLATILE, 0, 50) !== null);
-  return confirmOk && feeOk && thresholdOk;
+  const ageOk = cfg.minPositionAgeSec !== undefined
+    && finiteRange(cfg.minPositionAgeSec, 0, Number.MAX_SAFE_INTEGER) !== null;
+  return thresholdOk && regimeOk && confirmOk && feeOk && ageOk;
 }
 
 function advisory(
@@ -228,14 +265,26 @@ function advisory(
 
 export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCandidateExitDecision | null {
   const { cycle, assetConfig, currentPrice, context } = input;
+  // Full isolation scope: engine instance + pair + cycle + mode + policy version.
+  const cycleKey = `idca:${cycle.pair}:${cycle.id}:${cycle.mode}:${EXIT_POLICY_VERSION}`;
   const policy = resolveIdcaExitPolicy(input.globalConfig, cycle.mode);
-  if (policy.effective !== "candidate") return null;
+  if (policy.effective !== "candidate") {
+    // Policy OFF / legacy: pending candidate confirmations are reset safely —
+    // a later re-enable must start from zero, never inherit stale progress.
+    idcaSmartExitEngine.resetConfirmation(cycleKey);
+    lastObservationMs.delete(cycleKey);
+    protectiveFloorMemory.delete(cycleKey);
+    return null;
+  }
 
   const avgEntry = num(cycle.avgEntryPrice, 0);
   if (avgEntry <= 0 || currentPrice <= 0) return null;
   const requested = policy.requested;
   const nowMs = input.nowMs ?? Date.now();
-  const cycleKey = `idca:${cycle.id}`;
+  // Economic identity: cost basis, quantity, buy count and cost total — a safety
+  // buy / partial / fee change starts a NEW protection+confirmation state.
+  const economicKey = `${avgEntry}|${num(cycle.totalQuantity, 0)}|${num(cycle.buyCount, 0)}|${num((cycle as any).totalCostBasisUsd ?? (cycle as any).capitalUsedUsd, 0)}`;
+  const configFingerprint = stableStringify(requested);
 
   const { candles, quality } = assessCandidateCandles(input.candles, nowMs);
   const closes = candles.map(c => c.close);
@@ -324,21 +373,58 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
     }
   }
 
-  // Monotonic protective floor for the same economic state: never ratchets
-  // down when ATR/candles shift. A new buy (avgEntry change) resets the state.
+  // Monotonic protective floor bound to the FULL economic identity AND the
+  // policy fingerprint. A new buy (economic key change) or a config/variant
+  // change starts a fresh state — stale floors never cross those boundaries.
   const mem = protectiveFloorMemory.get(cycleKey);
+  const sameEconomicState = mem !== undefined && mem.economicKey === economicKey && mem.configFingerprint === configFingerprint;
   let effectiveFloor = Math.max(0, ...floors.map(f => f.price));
-  if (mem && Math.abs(mem.avgEntryPrice - avgEntry) < 1e-8) {
-    effectiveFloor = Math.max(mem.floor, effectiveFloor);
+  if (sameEconomicState) effectiveFloor = Math.max(mem!.floor, effectiveFloor);
+  // State transition that invalidates confirmations: a pre-existing state whose
+  // identity changed (new buy / config edit) resets SMART EXIT confirmations
+  // safely — never an enabling event.
+  if (mem !== undefined && !sameEconomicState) {
+    idcaSmartExitEngine.resetConfirmation(cycleKey);
+    lastObservationMs.delete(cycleKey);
   }
-  protectiveFloorMemory.set(cycleKey, { avgEntryPrice: avgEntry, floor: effectiveFloor });
+  // Durable floor restore (contract A): applies ONLY under identical economic
+  // identity AND config fingerprint. Otherwise ignored with explicit reason —
+  // a retired variant's floor must not authorize a new exit.
+  const durable = input.durableFloor;
+  let durableApplied = false;
+  let durableReason = "no_checkpoint";
+  if (durable && Number.isFinite(durable.floor) && durable.floor > 0) {
+    if (durable.economicKey !== economicKey) durableReason = "economic_state_changed";
+    else if (durable.configFingerprint !== configFingerprint) durableReason = "config_changed";
+    else {
+      durableReason = durable.floor > effectiveFloor ? "applied_durable_max" : "durable_below_current";
+      durableApplied = durable.floor > effectiveFloor;
+      effectiveFloor = Math.max(effectiveFloor, durable.floor);
+    }
+  }
+  protectiveFloorMemory.set(cycleKey, { economicKey, configFingerprint, floor: effectiveFloor });
+  diagnostics.economicKey = economicKey;
   diagnostics.effectiveProtectiveFloor = effectiveFloor || null;
+  diagnostics.durableFloor = {
+    applied: durableApplied,
+    reason: durableReason,
+    checkpointFloor: durable?.floor ?? null,
+    recordedAt: durable?.recordedAt ?? null,
+  };
+  // Payload the manager persists as the next durable checkpoint (contract A).
+  diagnostics.floorCheckpoint = { floor: effectiveFloor, economicKey, configFingerprint };
   diagnostics.activeFloors = floors.map(f => ({ name: f.name, price: f.price }));
   diagnostics.advisory = advisoryNotes;
 
-  if (effectiveFloor > 0 && currentPrice <= effectiveFloor && floors.length > 0) {
-    const dominant = floors.reduce((a, b) => (b.price >= a.price ? b : a));
+  if (effectiveFloor > 0 && currentPrice <= effectiveFloor && (floors.length > 0 || durableApplied)) {
+    const maxComputed = floors.length > 0 ? Math.max(...floors.map(f => f.price)) : 0;
+    const dominant = durableApplied && durable!.floor >= maxComputed
+      ? { name: "durable_protection_floor", price: effectiveFloor }
+      : floors.length > 0
+        ? floors.reduce((a, b) => (b.price >= a.price ? b : a))
+        : { name: "durable_protection_floor", price: effectiveFloor };
     const isBe = dominant.name === "candidate_net_break_even";
+    lastCandidateDiagnostics.set(cycle.pair, diagnostics);
     return {
       shouldExit: true,
       exitType: isBe ? "break_even" : "trailing",
@@ -378,20 +464,31 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
   // ─── SMART EXIT — real SmartExitEngine core: score, regime threshold,
   //     consecutive-candle confirmations and fee-band suppression. ──────────
   if (requested.smartExitEnabled === true) {
+    // Contract C: invalid config or degraded data RESETS pending confirmations
+    // (safe, non-enabling) — stale progress must never survive a discontinuity.
     if (!smartExitConfigOk(requested.smartExit)) {
+      idcaSmartExitEngine.resetConfirmation(cycleKey);
+      lastObservationMs.delete(cycleKey);
       diagnostics.smartExitStatus = "config_incomplete";
+      lastCandidateDiagnostics.set(cycle.pair, diagnostics);
       return advisory("candidate_advisory", currentPrice, diagnostics);
     }
     if (!quality.sufficient) {
+      idcaSmartExitEngine.resetConfirmation(cycleKey);
+      lastObservationMs.delete(cycleKey);
       diagnostics.smartExitStatus = `insufficient_candle_quality:${quality.reason}`;
+      lastCandidateDiagnostics.set(cycle.pair, diagnostics);
       return advisory("candidate_advisory", currentPrice, diagnostics);
     }
-    // One confirmation per distinct valid observation: only a newly closed
-    // candle advances the engine. Same-tick repeats do not double count.
+    // One confirmation per distinct STRICTLY-NEWER observation: only a newly
+    // closed candle advances the engine. Same-tick repeats AND stale/older
+    // series are rejected (strictly increasing causal chain).
     const lastCandleTime = candles[candles.length - 1].time;
-    if (lastObservationMs.get(cycleKey) === lastCandleTime) {
-      diagnostics.smartExitStatus = "no_new_observation";
+    const prevObservation = lastObservationMs.get(cycleKey);
+    if (prevObservation !== undefined && lastCandleTime <= prevObservation) {
+      diagnostics.smartExitStatus = prevObservation === lastCandleTime ? "no_new_observation" : "stale_observation_rejected";
       diagnostics.smartExitConfirmation = idcaSmartExitEngine.getConfirmationState(cycleKey)?.consecutiveCycles ?? 0;
+      lastCandidateDiagnostics.set(cycle.pair, diagnostics);
       return advisory("candidate_advisory", currentPrice, diagnostics);
     }
     lastObservationMs.set(cycleKey, lastCandleTime);
@@ -428,7 +525,10 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
       suppressedByFeeBand: decision.suppressedByFeeBand,
       positionAgeSec: decision.positionAgeSec,
     };
-    if (decision.shouldExit) {
+    // Contract C: a decision without contributions or at zero threshold can
+    // never authorize a sell — even if the engine were to return one.
+    if (decision.shouldExit && decision.contributions.length > 0 && decision.threshold > 0) {
+      lastCandidateDiagnostics.set(cycle.pair, diagnostics);
       return {
         shouldExit: true,
         exitType: "smart_exit",
@@ -440,8 +540,10 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
       };
     }
     diagnostics.smartExitStatus = decision.suppressedByFeeBand ? "suppressed_by_fee_band" : "confirmed_below_threshold";
+    lastCandidateDiagnostics.set(cycle.pair, diagnostics);
     return advisory("candidate_advisory", currentPrice, diagnostics);
   }
 
+  lastCandidateDiagnostics.set(cycle.pair, diagnostics);
   return advisory("candidate_advisory", currentPrice, diagnostics);
 }
