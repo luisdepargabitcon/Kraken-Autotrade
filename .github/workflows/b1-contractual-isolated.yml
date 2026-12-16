@@ -120,7 +120,7 @@ jobs:
       - name: P3 strict impacted test and runtime TypeScript
         if: ${{ always() && contains(github.event.head_commit.message, '[p3]') }}
         run: |
-          node -e 'require("fs").writeFileSync("tsconfig.p3-impact.json", JSON.stringify({extends:"./tsconfig.json",include:["server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts","server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts","server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts","server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts"],exclude:["node_modules"],compilerOptions:{incremental:false}}))'
+          node -e 'require("fs").writeFileSync("tsconfig.p3-impact.json", JSON.stringify({extends:"./tsconfig.json",include:["scripts/idca_p3_protection.ts","scripts/idca_replay_ports.ts","server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts","server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts","server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts","server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts"],exclude:["node_modules"],compilerOptions:{incremental:false}}))'
           npx tsc --noEmit -p tsconfig.p3-impact.json
       - name: P1 TypeScript
         if: ${{ always() && !contains(github.event.head_commit.message, '[p2]') }}

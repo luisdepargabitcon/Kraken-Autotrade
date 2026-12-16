@@ -74,7 +74,7 @@ export class EntrySignalController {
     this.manager.clearAll();
     const snapshot = this.snapshot;
     if (snapshot) {
-      if (snapshot.version !== 1 || typeof snapshot.signalId !== "string" || !snapshot.signalId || typeof snapshot.pending !== "boolean" || !snapshot.scope || snapshot.scope.engine !== this.scope.engine || snapshot.scope.pair !== this.scope.pair || snapshot.scope.mode !== this.scope.mode) throw new Error("entry_signal_identity_invalid");
+      if (!Object.hasOwn(snapshot, "state") || !snapshot.scope || typeof snapshot.scope.route !== "string" || !snapshot.scope.route || typeof snapshot.scope.configHash !== "string" || !snapshot.scope.configHash || snapshot.version !== 1 || typeof snapshot.signalId !== "string" || !snapshot.signalId || typeof snapshot.pending !== "boolean" || !snapshot.scope || snapshot.scope.engine !== this.scope.engine || snapshot.scope.pair !== this.scope.pair || snapshot.scope.mode !== this.scope.mode) throw new Error("entry_signal_identity_invalid");
       if (snapshot.pending) {
         const authority = await this.store.reconcile(this.scope, snapshot.signalId);
         if (authority === "filled") { await this.save(null); return false; }
