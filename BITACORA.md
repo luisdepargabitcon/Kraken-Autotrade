@@ -8721,3 +8721,21 @@ Subsanación autorizada únicamente sobre el handoff de entrada simulada candida
 ### Límites
 Suite general sigue roja por deuda histórica compartida: 42 failed y 16 pending. El gate demuestra handoff durable SIM, no certifica economía ni autoriza REAL. Sin merge, despliegue, VPS/NAS/producción/ORIÓN ni órdenes reales.
 NEXT_ACTION: revisión independiente TANGO de este delta; P4 salidas/SMART EXIT no iniciado.
+
+## P4 IDCA — IMPLEMENTACIÓN EN CURSO — 16/12/2026 (P3 CERTIFICADA)
+
+**P3 CERTIFICADA EN CANDIDATO** por TANGO (orden 7772876121; NO producción). HEAD protegido `b943f32b`; runtime `5362a8ac`.
+
+### Delta implementado (candidato, runtime `9287a924`)
+- `IdcaSmartExitPolicy.ts` (nuevo, no financiero): política `entryUiJson.exitPolicy` versionada `idca_exit_v4_candidate`; efectiva SOLO en simulation — legacy en live/disabled/desconocido. BE neto inteligente, trailing adaptativo ATR (`computeDynamicTrailing` existente), Chandelier (highest-high−3·ATR), profit lock progresivo, momentum (EMA20 cross-down) + estructura (ruptura de soporte) → SMART EXIT; order flow gated `unavailable_reliable_source` (sin datos inventados).
+- `IdcaExitManager`: estado sembrado desde campos durables del ciclo (`protectionArmedAt`/`protectionStopPrice`/`trailingActiveAt`/`highestPriceAfterTp`) — protección sobrevive reinicio; señal candidata entra al OCO existente (una sola decisión por evaluación, fail-safe gana).
+- `IdcaEngine`: pasa `config`+`ohlcCache` al manager. Writers/executor/schema/099–103 intactos.
+- Panel: `SalidasTab` con toggle de política candidata + SMART EXIT persistido vía `entryUiJson.exitPolicy` (PATCH merge-preserving, sin schema); etiquetado experimental/simulation-only.
+- `idcaConfigPatch.ts`: schema `exitPolicy` validado.
+
+### Validación local
+- `idcaP4SmartExit.test.ts` 22/22; impacto: residualExitCaller 9/9, unifiedSellPaths 35/35, executionScopeFlow 44/44, P0 writers 32/32 — todo verde.
+- tsc impacto exit 0.
+
+### Pendiente
+Gate focal remoto `[p4]` **49817414943 SUCCESS**: 215/215 tests, exit 0; protección por función/blob PASS (ExitManager añadido como blob deliberado); tsc impacto+general y build exit 0. Pendiente: general `[p4-general]` vs P3 certificado; entrega Issue29. Order flow sin fuente fiable = diagnóstico documentado.

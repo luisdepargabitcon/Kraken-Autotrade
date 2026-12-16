@@ -1,4 +1,5 @@
 name: B1 Contractual Isolated Validation
+# p4-general marker: compares candidate vs certified P3 b943f32b
 
 on:
   push:
