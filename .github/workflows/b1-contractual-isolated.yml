@@ -148,7 +148,7 @@ jobs:
           free -h
 
   general-comparable:
-    if: ${{ contains(github.event.head_commit.message, '[general]') || contains(github.event.head_commit.message, '[candidate-only]') }}
+    if: ${{ contains(github.event.head_commit.message, '[general]') || contains(github.event.head_commit.message, '[p3-final]') || contains(github.event.head_commit.message, '[candidate-only]') }}
     name: General ${{ matrix.label }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
