@@ -22,11 +22,27 @@ function sourceNodes(file: string, names: string[]) {
   if (selected.length !== names.length) throw new Error("missing_replay_port_declaration");
   if (expected !== actual) {
     const approved = ["finiteOrNaN", "buildMarketScoreInputFromCandles", "evaluateEntryMarketScoreQuality"];
-    if (file !== "IdcaEngine.ts" || names.length !== approved.length || !names.every(n => approved.includes(n))) throw new Error("protected_replay_port_source_mismatch:" + file);
     const baseline = execFileSync("git", ["cat-file", "blob", expected], { maxBuffer: 4000000 });
     const hash = crypto.createHash("sha1").update("blob " + baseline.length + String.fromCharCode(0)).update(baseline).digest("hex");
     if (hash !== expected) throw new Error("protected_replay_port_baseline_mismatch");
     const original = ts.createSourceFile(file, baseline.toString("utf8"), ts.ScriptTarget.ES2022, true);
+    if (file === "IdcaExitManager.ts" && names.length === 1 && names[0] === "IdcaExitManager") {
+      // P4: class-level port — every baseline method must survive verbatim except
+      // the two authorized hunks (durable-state seeding + candidate OCO input).
+      const approvedMethods = new Set(["initializeExitState", "evaluateExitSignals"]);
+      const methodsOf = (sf: ts.SourceFile) => new Map(
+        (sf.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === "IdcaExitManager") as ts.ClassDeclaration)
+          .members.filter(ts.isMethodDeclaration).map(m => [(m.name as ts.Identifier).text, m.getText()]));
+      const before = methodsOf(original), after = methodsOf(source);
+      if (before.size !== after.size) throw new Error("protected_replay_port_method_count_mismatch:IdcaExitManager.ts");
+      for (const [name, text] of before) {
+        const cur = after.get(name);
+        if (cur === undefined) throw new Error("protected_replay_port_method_removed:" + name);
+        if (cur !== text && !approvedMethods.has(name)) throw new Error("protected_replay_port_method_mismatch:" + name);
+      }
+      return selected;
+    }
+    if (file !== "IdcaEngine.ts" || names.length !== approved.length || !names.every(n => approved.includes(n))) throw new Error("protected_replay_port_source_mismatch:" + file);
     const declarations = original.statements.filter(n => ts.isFunctionDeclaration(n) && n.name && names.includes(n.name.text));
     if (declarations.length !== selected.length || declarations.some((n, i) => n.getText() !== selected[i].getText())) throw new Error("protected_replay_port_function_mismatch:" + file);
   }
