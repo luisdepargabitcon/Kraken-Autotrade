@@ -1,0 +1,116 @@
+{
+  "status": "NO_NEW_REGRESSIONS",
+  "generalSuiteGreen": false,
+  "baselineRun": 49687753596,
+  "baselineJob": 153054119198,
+  "baselineRevision": "5de659fd4c3c2a19ffad6b285bf675ca5c0ed1b6",
+  "candidateRevision": "e0cea118530b982392844fecf48bf6c628105c9d",
+  "run": 49693277320,
+  "job": 153072142103,
+  "baselineCounts": {
+    "numTotalTests": 7821,
+    "numPassedTests": 7763,
+    "numFailedTests": 42,
+    "numPendingTests": 16
+  },
+  "candidateCounts": {
+    "numTotalTests": 7891,
+    "numPassedTests": 7833,
+    "numFailedTests": 42,
+    "numPendingTests": 16
+  },
+  "newFailures": [],
+  "newPending": [],
+  "absent": [],
+  "newFailedFiles": [],
+  "unhandled": [],
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Record comparable isolated revision and resources",
+      "success"
+    ],
+    [
+      "Equivalent quiescence-only P0 harness without changing assertions or writers",
+      "success"
+    ],
+    [
+      "Locked dependencies",
+      "success"
+    ],
+    [
+      "P1 static trailing serialization consumers without runtime mutation",
+      "skipped"
+    ],
+    [
+      "P3 financial symbol preservation on comparable candidate",
+      "success"
+    ],
+    [
+      "Full Vitest suite with one worker for every revision",
+      "failure"
+    ],
+    [
+      "Comparable TypeScript check after closed UTC VWAP",
+      "success"
+    ],
+    [
+      "Comparable production build without deployment",
+      "success"
+    ],
+    [
+      "Preserve resource and runtime hashes",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "candidate.log": {
+      "sha256": "03e77cabd04c6bbaecdcd7885cb53702e74d3f269a14d520720a92ebe1e3f7f1",
+      "gzipSha256": "00868c6c437b4cea3875f68bdedab888278ce22fb20f2b841e7d0ed9214b5be1"
+    },
+    "candidate.json": {
+      "sha256": "a82ca05e20fe7c455ac394bded6f231ab39b1be53c3606a865b259d3c0a2b33f",
+      "gzipSha256": "05e77392c1e7cb7b36bf0192e84c70bc07e23a41b0b651c9414e7f12b7560b43"
+    }
+  },
+  "algorithm": "Multiset relativePath/fullName/status, multiplicity preserved.9same failed files without assertions remain historical debt."
+}
