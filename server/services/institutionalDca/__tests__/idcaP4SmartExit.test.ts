@@ -1,14 +1,15 @@
 // P4 — IDCA candidate exit policy (SMART EXIT + intelligent exits) tests.
 // Pure-policy tests use no DB/network; manager tests mock MarketContextService.
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { evaluateIdcaCandidateExit, resolveIdcaExitPolicy } from "../IdcaSmartExitPolicy";
+import { evaluateIdcaCandidateExit, resolveIdcaExitPolicy, assessCandidateCandles } from "../IdcaSmartExitPolicy";
 import type { TimestampedCandle } from "../IdcaSmartLayer";
 
+const HOUR = 3_600_000;
 const NOW = 1_760_000_000_000; // fixed clock
-function candles(closes: number[], opts: { highs?: number[] } = {}): TimestampedCandle[] {
+function candles(closes: number[], opts: { highs?: number[]; vols?: number[] } = {}, endMs = NOW): TimestampedCandle[] {
   return closes.map((c, i) => ({
-    time: NOW - (closes.length - i) * 3_600_000,
-    open: c, high: opts.highs?.[i] ?? c * 1.005, low: c * 0.995, close: c, volume: 100,
+    time: endMs - (closes.length - i) * HOUR,
+    open: c, high: opts.highs?.[i] ?? c * 1.005, low: c * 0.995, close: c, volume: opts.vols?.[i] ?? 100,
   }));
 }
 function cycle(over: any = {}): any {
@@ -17,6 +18,7 @@ function cycle(over: any = {}): any {
     avgEntryPrice: "100.00000000", currentPrice: "104.00000000",
     totalQuantity: "0.5", capitalUsedUsd: "50",
     unrealizedPnlPct: "4.0", buyCount: 1,
+    startedAt: new Date(NOW - 72 * HOUR),
     ...over,
   };
 }
@@ -29,7 +31,26 @@ const CTX: any = { currentPrice: 104, atrPct: 2.0, dataQuality: "good", pair: "B
 function gcfg(exitPolicy: any): any {
   return { entryUiJson: { exitPolicy } };
 }
-const CAND = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true };
+// Fully-parameterized candidate policy — every executable variant declares its
+// explicit economic contract (no invented defaults).
+const SMART_CFG = {
+  exitScoreThresholdBase: 2, regimeThresholds: { TREND: 3, CHOP: 2, VOLATILE: 3 },
+  confirmationCycles: 2, feeBandPct: 0.5, minPositionAgeSec: 0,
+};
+const CAND = {
+  enabled: true, version: "idca_exit_v4_candidate",
+  smartExitEnabled: true, smartExit: SMART_CFG,
+  adaptiveTrailingEnabled: true, trailingAtrMinPct: 0.5, trailingAtrMaxPct: 4,
+  chandelierEnabled: true, chandelierLookback: 14, chandelierAtrMult: 3,
+  profitLockEnabled: true, profitLockStartPct: 4, profitLockLockPct: 60,
+  momentumExitEnabled: true, momentumLookback: 5,
+  marketStructureExitEnabled: true, structureLookback: 20,
+};
+// Bearish reversal candles: sustained rise then sharp drop → ema10<ema20 and
+// MACD bearish → score ≥3 via the real engine across all regimes below.
+const BEARISH = [...Array.from({ length: 30 }, (_, i) => 100 + i), 126, 122, 118, 113, 108];
+const UID = { n: 900 };
+function freshCycle(over: any = {}): any { return cycle({ id: ++UID.n, ...over }); }
 
 describe("resolveIdcaExitPolicy", () => {
   it("defaults to legacy when nothing configured", () => {
@@ -57,117 +78,194 @@ describe("resolveIdcaExitPolicy", () => {
   });
 });
 
-describe("evaluateIdcaCandidateExit — guards", () => {
+describe("assessCandidateCandles — data quality", () => {
+  it("drops invalid OHLC, duplicates and open candles; reports counts", () => {
+    const cd = candles(Array.from({ length: 40 }, (_, i) => 100 + i * 0.1));
+    cd[0] = { ...cd[0], high: cd[0].low - 1 }; // invalid OHLC at series start (no gap)
+    cd.push({ ...cd[10] }); // duplicate timestamp
+    cd.push({ time: NOW - 1000, open: 200, high: 200, low: 200, close: 200, volume: 1 }); // open
+    const { candles: out, quality } = assessCandidateCandles(cd, NOW);
+    expect(quality.droppedInvalid).toBe(1);
+    expect(quality.duplicateDropped).toBe(1);
+    expect(quality.count).toBe(39);
+    expect(quality.sufficient).toBe(true);
+    expect(out.every((c, i) => i === 0 || c.time > out[i - 1].time)).toBe(true);
+  });
+  it("flags stale and gapped series as insufficient for discretionary decisions", () => {
+    const stale = assessCandidateCandles(candles(BEARISH, {}, NOW - 5 * HOUR), NOW).quality;
+    expect(stale.sufficient).toBe(false);
+    expect(stale.reason).toBe("stale_candles");
+    const gapped = candles(BEARISH); gapped[20] = { ...gapped[20], time: gapped[20].time + 10 * HOUR };
+    const g = assessCandidateCandles(gapped, NOW + 10 * HOUR).quality;
+    expect(g.gapCount).toBeGreaterThan(0);
+    expect(g.sufficient).toBe(false);
+  });
+});
+
+describe("evaluateIdcaCandidateExit — guards & policy contract", () => {
   it("returns null in legacy and in live mode", () => {
     expect(evaluateIdcaCandidateExit({ cycle: cycle(), assetConfig: ASSET, globalConfig: gcfg(null), currentPrice: 104, context: CTX })).toBeNull();
     expect(evaluateIdcaCandidateExit({ cycle: cycle({ mode: "live" }), assetConfig: ASSET, globalConfig: gcfg(CAND), currentPrice: 104, context: CTX })).toBeNull();
   });
   it("candidate enabled: benign price → advisory shouldExit=false", () => {
-    const d = evaluateIdcaCandidateExit({ cycle: cycle(), assetConfig: ASSET, globalConfig: gcfg(CAND), currentPrice: 104, context: CTX });
+    const d = evaluateIdcaCandidateExit({ cycle: freshCycle(), assetConfig: ASSET, globalConfig: gcfg(CAND), currentPrice: 104, context: CTX, nowMs: NOW });
     expect(d).not.toBeNull();
     expect(d!.shouldExit).toBe(false);
     expect(d!.diagnostics.effectivePolicy).toBe("candidate");
   });
+  it("discretionary variants without explicit params stay advisory (no invented economics)", () => {
+    const pol = { enabled: true, version: "idca_exit_v4_candidate", adaptiveTrailingEnabled: true, chandelierEnabled: true, profitLockEnabled: true };
+    const c = freshCycle({ highestPriceAfterTp: "112.00000000", trailingActiveAt: new Date(NOW - HOUR) });
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(pol), currentPrice: 108, context: { ...CTX, currentPrice: 108 }, candles: candles(BEARISH), nowMs: NOW });
+    expect(d!.shouldExit).toBe(false);
+    const notes = d!.diagnostics.advisory as string[];
+    expect(notes).toContain("adaptive_trailing_missing_params");
+    expect(notes).toContain("chandelier_missing_params");
+    expect(notes).toContain("profit_lock_missing_params");
+  });
+  it("break-even floor is NOT computed when breakevenEnabled=false", () => {
+    const d = evaluateIdcaCandidateExit({
+      cycle: freshCycle({ protectionArmedAt: new Date(NOW - HOUR), protectionStopPrice: "100.30000000" }),
+      assetConfig: { ...ASSET, breakevenEnabled: false }, globalConfig: gcfg(CAND),
+      currentPrice: 100.2, context: { ...CTX, currentPrice: 100.2 }, nowMs: NOW,
+    });
+    const floors = d!.diagnostics.activeFloors as { name: string }[];
+    expect(floors.some(f => f.name === "candidate_net_break_even")).toBe(false);
+  });
 });
 
-describe("evaluateIdcaCandidateExit — triggers", () => {
-  const POL = { ...CAND };
-  it("net break-even: armed cycle, price returns to net floor → fires", () => {
-    const c = cycle({ protectionArmedAt: new Date(NOW - 3600e3), protectionStopPrice: "100.30000000" });
-    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(POL), currentPrice: 100.2, context: { ...CTX, currentPrice: 100.2 }, nowMs: NOW });
+describe("evaluateIdcaCandidateExit — consolidated protective floor", () => {
+  const PROT = { enabled: true, version: "idca_exit_v4_candidate", adaptiveTrailingEnabled: true, trailingAtrMinPct: 0.5, trailingAtrMaxPct: 4, chandelierEnabled: true, chandelierLookback: 14, chandelierAtrMult: 3, profitLockEnabled: true, profitLockStartPct: 4, profitLockLockPct: 60 };
+  it("net break-even: armed cycle, price returns to durable stop → break_even", () => {
+    const c = freshCycle({ protectionArmedAt: new Date(NOW - 3600e3), protectionStopPrice: "100.30000000" });
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 100.2, context: { ...CTX, currentPrice: 100.2 }, nowMs: NOW });
     expect(d!.shouldExit).toBe(true);
     expect(d!.exitType).toBe("break_even");
     expect(d!.triggeredBy).toBe("candidate_net_break_even");
   });
-  it("unarmed cycle at same low price → BE does NOT fire (intelligence gate)", () => {
-    const c = cycle(); // never armed
-    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(POL), currentPrice: 100.2, context: { ...CTX, currentPrice: 100.2 }, nowMs: NOW });
+  it("unarmed cycle at same low price → floor does NOT fire", () => {
+    const d = evaluateIdcaCandidateExit({ cycle: freshCycle(), assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 100.2, context: { ...CTX, currentPrice: 100.2 }, nowMs: NOW });
     expect(d!.shouldExit).toBe(false);
   });
-  it("adaptive trailing: peak via highestPriceAfterTp, price below adaptive stop", () => {
-    const c = cycle({ highestPriceAfterTp: "110.00000000" }); // peak +10%
+  it("adaptive trailing: armed high-water, price below adaptive stop → trailing", () => {
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" }); // peak +10% ≥ activation
+    const adaptiveOnly = { ...PROT, chandelierEnabled: false, profitLockEnabled: false };
     const d = evaluateIdcaCandidateExit({
-      cycle: c, assetConfig: ASSET, globalConfig: gcfg(POL),
+      cycle: c, assetConfig: ASSET, globalConfig: gcfg(adaptiveOnly),
       currentPrice: 108.0, context: { ...CTX, currentPrice: 108, atrPct: 3.0 },
-      nowMs: NOW,
+      candles: candles(BEARISH), nowMs: NOW,
     });
-    // peak 110, atrPct=3 → atrNorm=1 → stop=110*(1-1.5%)=108.35 → 108.0 ≤ 108.35 fires
     expect(d!.shouldExit).toBe(true);
     expect(d!.exitType).toBe("trailing");
     expect(d!.triggeredBy).toBe("candidate_adaptive_trailing");
   });
-  it("chandelier: ATR-based stop above adaptive wins when higher", () => {
-    // Rising highs; last price pulls under chandelier stop.
-    const cl = Array.from({ length: 20 }, (_, i) => 100 + i * 0.5); // rising closes ~109.5 last
-    const highs = cl.map(c => c * 1.02);
-    const cd = candles(cl, { highs });
-    // atr ~ (high-low)/close ~2% → chandelier = maxHigh(≈111.69) - 3*atr*cur
-    const d = evaluateIdcaCandidateExit({
-      cycle: cycle({ avgEntryPrice: "100.00000000", highestPriceAfterTp: "112.00000000" }),
-      assetConfig: ASSET, globalConfig: gcfg(POL),
-      currentPrice: 106.0, context: { ...CTX, currentPrice: 106 },
-      candles: cd, nowMs: NOW,
-    });
-    expect(d!.shouldExit).toBe(true);
-    expect(d!.exitType).toBe("trailing");
-    expect(d!.diagnostics.chandelierStop).not.toBeNull();
-  });
-  it("profit lock: peak ≥ start, price under lock floor", () => {
-    const pol = { ...CAND, profitLockStartPct: 4, profitLockLockPct: 60, adaptiveTrailingEnabled: false };
-    const c = cycle({ highestPriceAfterTp: "110.00000000" }); // peak +10% → lock 6% → floor 106
+  it("chandelier: dominant floor is named when chandelier exceeds adaptive stop", () => {
+    // Rising highs; current price pulls under chandelier but above adaptive stop.
+    const cl = Array.from({ length: 40 }, (_, i) => 95 + i * 0.5);
+    const highs = cl.map(c => c * 1.03); // high ATR → chandelier far below
+    const pol = { ...PROT, trailingAtrMinPct: 1.5, trailingAtrMaxPct: 1.5, chandelierAtrMult: 0.6 };
+    const c = freshCycle({ highestPriceAfterTp: "114.00000000" });
     const d = evaluateIdcaCandidateExit({
       cycle: c, assetConfig: ASSET, globalConfig: gcfg(pol),
+      currentPrice: 113.0, context: { ...CTX, currentPrice: 113 },
+      candles: candles(cl, { highs }), nowMs: NOW,
+    });
+    expect(d!.diagnostics.chandelierStop).not.toBeNull();
+    expect(d!.shouldExit).toBe(true);
+    expect(d!.triggeredBy).toBe("candidate_chandelier_exit");
+  });
+  it("profit lock: peak ≥ start, price under lock floor", () => {
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" }); // peak +10% → lock 6% → floor 106
+    const d = evaluateIdcaCandidateExit({
+      cycle: c, assetConfig: ASSET, globalConfig: gcfg({ ...PROT, adaptiveTrailingEnabled: false, chandelierEnabled: false }),
       currentPrice: 105.0, context: { ...CTX, currentPrice: 105 }, nowMs: NOW,
     });
     expect(d!.shouldExit).toBe(true);
     expect(d!.triggeredBy).toBe("candidate_profit_lock");
   });
-  it("smart exit: EMA20 cross-down fires when smartExitEnabled", () => {
-    // 40 candles rising then sharp drop crossing EMA20 down.
-    const cl = [...Array.from({ length: 30 }, (_, i) => 100 + i), 128, 120];
-    // last close 120, prior 128; check ema cross
-    const d = evaluateIdcaCandidateExit({
-      cycle: cycle({ avgEntryPrice: "100.00000000" }),
-      assetConfig: ASSET, globalConfig: gcfg(POL),
-      currentPrice: 121, context: { ...CTX, currentPrice: 121 },
-      candles: candles(cl), nowMs: NOW,
-    });
-    if (d!.diagnostics.momentumExit === true || d!.diagnostics.structureExit === true) {
-      expect(d!.shouldExit).toBe(true);
-      expect(d!.exitType).toBe("smart_exit");
-    }
+  it("protective floor is monotonic for the same cost basis; resets on new buys", () => {
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" });
+    const cd = candles(BEARISH);
+    const first = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 112, context: { ...CTX, atrPct: 4.0 }, candles: cd, nowMs: NOW });
+    const floor1 = first!.diagnostics.effectiveProtectiveFloor as number;
+    // Lower ATR context → computed floor would drop, but memory keeps it.
+    const second = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 112.5, context: { ...CTX, atrPct: 0.5 }, candles: cd, nowMs: NOW });
+    expect(second!.diagnostics.effectiveProtectiveFloor as number).toBeGreaterThanOrEqual(floor1);
+    // New buy changes cost basis → economic state resets.
+    const third = evaluateIdcaCandidateExit({ cycle: { ...c, avgEntryPrice: "108.00000000" }, assetConfig: ASSET, globalConfig: gcfg(PROT), currentPrice: 112.5, context: { ...CTX, atrPct: 0.5 }, candles: cd, nowMs: NOW });
+    expect(third!.diagnostics.avgEntryPrice).toBe(108);
   });
-  it("smart exit OFF by default request → momentum/structure only advisory", () => {
-    const pol = { enabled: true, version: "idca_exit_v4_candidate" }; // smartExitEnabled absent
-    const cl = [...Array.from({ length: 30 }, (_, i) => 100 + i), 128, 100.5]; // crash through support
-    const d = evaluateIdcaCandidateExit({
-      cycle: cycle(), assetConfig: ASSET, globalConfig: gcfg(pol),
-      currentPrice: 101, context: { ...CTX, currentPrice: 101 },
-      candles: candles(cl), nowMs: NOW,
-    });
-    expect(d!.shouldExit).toBe(false); // smart off → momentum/structure stay advisory
-    expect(d!.triggeredBy).toBe("candidate_advisory");
+});
+
+describe("evaluateIdcaCandidateExit — SMART EXIT via real SmartExitEngine", () => {
+  const SMART_ONLY = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true, smartExit: SMART_CFG };
+  it("fires after configured confirmations on distinct observations (score + regime + threshold)", () => {
+    const c = freshCycle();
+    const cd = candles(BEARISH);
+    const first = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: cd, nowMs: NOW });
+    expect(first!.shouldExit).toBe(false); // confirmation 1/2
+    const sx = first!.diagnostics.smartExit as any;
+    expect(sx.score).toBeGreaterThan(0);
+    expect(sx.confirmationProgress).toBe(1);
+    expect(sx.contributions.length).toBeGreaterThan(0);
+    // Same tick / same last candle → no double confirmation.
+    const same = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: cd, nowMs: NOW + 60_000 });
+    expect(same!.diagnostics.smartExitStatus).toBe("no_new_observation");
+    // New closed candle → second confirmation → exit.
+    const cd2 = candles(BEARISH, {}, NOW + 60 * 60_000 + 60_000);
+    const second = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 105, context: { ...CTX, currentPrice: 105 }, candles: cd2, nowMs: NOW + 60 * 60_000 + 60_000 });
+    expect(second!.shouldExit).toBe(true);
+    expect(second!.exitType).toBe("smart_exit");
+    expect(second!.triggeredBy).toBe("candidate_smart_exit");
+    const sx2 = second!.diagnostics.smartExit as any;
+    expect(sx2.confirmationProgress).toBeGreaterThanOrEqual(2);
+    expect(["TREND", "CHOP", "VOLATILE"]).toContain(sx2.regime);
   });
-  it("order flow: enabled but no reliable source → never fires, diagnostic records gate", () => {
-    const pol = { ...CAND, orderFlowExitEnabled: true };
-    const d = evaluateIdcaCandidateExit({
-      cycle: cycle(), assetConfig: ASSET, globalConfig: gcfg(pol),
-      currentPrice: 104, context: CTX, nowMs: NOW,
-    });
+  it("confirmation resets when the signal disappears", () => {
+    const c = freshCycle();
+    evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 106, context: { ...CTX, currentPrice: 106 }, candles: candles(BEARISH), nowMs: NOW });
+    // Bullish observation → score drops below threshold → reset.
+    const bull = candles(Array.from({ length: 41 }, (_, i) => 95 + i), {}, NOW + HOUR);
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(SMART_ONLY), currentPrice: 140, context: { ...CTX, currentPrice: 140 }, candles: bull, nowMs: NOW + HOUR });
+    const sx = d!.diagnostics.smartExit as any;
+    expect(sx.confirmationProgress).toBeLessThan(2);
+  });
+  it("fee-band suppression: flat pnl inside band requires stronger score", () => {
+    // pnl ≈ -0.19% inside 0.5% band → effective = base(2)+loss(1)=3, fee band → 4.
+    // Bearish candles give score 3 (EMA 2 + MACD 1) → below fee-band → suppressed.
+    const cfg = { ...SMART_CFG, regimeThresholds: { TREND: 2, CHOP: 2, VOLATILE: 2 }, stagnationMinPnlPct: 0.1 };
+    const c = freshCycle({ avgEntryPrice: "106.00000000" });
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg({ ...SMART_ONLY, smartExit: cfg }), currentPrice: 105.8, context: { ...CTX, currentPrice: 105.8 }, candles: candles(BEARISH), nowMs: NOW });
     expect(d!.shouldExit).toBe(false);
-    expect(d!.diagnostics.orderFlowStatus).toBe("unavailable_reliable_source");
+    const sx = d!.diagnostics.smartExit as any;
+    expect(sx.suppressedByFeeBand).toBe(true);
+    expect(sx.threshold).toBeGreaterThan(sx.score);
+    expect(d!.diagnostics.smartExitStatus).toBe("suppressed_by_fee_band");
   });
-  it("stale/open candles are excluded from signal computation", () => {
-    const cl = Array.from({ length: 20 }, (_, i) => 100 + i);
-    const cd = candles(cl);
-    cd.push({ time: NOW - 1000, open: 200, high: 200, low: 200, close: 200, volume: 1 }); // open candle, excluded
-    const d = evaluateIdcaCandidateExit({
-      cycle: cycle({ highestPriceAfterTp: "120.00000000" }),
-      assetConfig: ASSET, globalConfig: gcfg(CAND),
-      currentPrice: 118, context: { ...CTX, currentPrice: 118 },
-      candles: cd, nowMs: NOW,
-    });
-    expect(d!.diagnostics.candleCount).toBe(20);
+  it("smartExitEnabled without explicit engine config → advisory, never exit", () => {
+    const pol = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true };
+    const d = evaluateIdcaCandidateExit({ cycle: freshCycle(), assetConfig: ASSET, globalConfig: gcfg(pol), currentPrice: 104, context: CTX, candles: candles(BEARISH), nowMs: NOW });
+    expect(d!.shouldExit).toBe(false);
+    expect(d!.diagnostics.smartExitStatus).toBe("config_incomplete");
+  });
+  it("insufficient candle quality never blocks the protective floor", () => {
+    const pol = { ...SMART_ONLY, adaptiveTrailingEnabled: true, trailingAtrMinPct: 0.5, trailingAtrMaxPct: 4 };
+    const c = freshCycle({ highestPriceAfterTp: "110.00000000" });
+    const stale = candles(BEARISH, {}, NOW - 5 * HOUR);
+    const d = evaluateIdcaCandidateExit({ cycle: c, assetConfig: ASSET, globalConfig: gcfg(pol), currentPrice: 108.0, context: { ...CTX, currentPrice: 108, atrPct: 3.0 }, candles: stale, nowMs: NOW });
+    // Price is under the adaptive protective floor → exit fires despite degraded
+    // discretionary data. Protection is never gated on indicator quality.
+    expect(d!.shouldExit).toBe(true);
+    expect(d!.exitType).toBe("trailing");
+    expect((d!.diagnostics.dataQuality as any).sufficient).toBe(false);
+  });
+  it("momentum/structure evidence stays advisory — never bypasses score", () => {
+    const pol = { enabled: true, version: "idca_exit_v4_candidate", momentumExitEnabled: true, momentumLookback: 5, marketStructureExitEnabled: true, structureLookback: 20 };
+    const cl = [...Array.from({ length: 30 }, (_, i) => 100 + i), 128, 100.5];
+    const d = evaluateIdcaCandidateExit({ cycle: freshCycle(), assetConfig: ASSET, globalConfig: gcfg(pol), currentPrice: 101, context: { ...CTX, currentPrice: 101 }, candles: candles(cl), nowMs: NOW });
+    expect(d!.shouldExit).toBe(false);
+    expect(d!.triggeredBy).toBe("candidate_advisory");
+    expect(d!.diagnostics.structureExit).toBe(true);
   });
 });
 
@@ -179,33 +277,65 @@ describe("IdcaExitManager integration (OCO arbitration)", () => {
     }));
     return await import("../IdcaExitManager");
   }
-  it("candidate signal joins OCO arbitration; fail-safe outranks it", async () => {
-    const { IdcaExitManager } = await mkManager(CTX) as any;
-    const m = new IdcaExitManager();
-    const sig = await m.evaluateExitSignals(
-      cycle(), ASSET, 104, gcfg(CAND), candles([100, 101, 102, 103]),
-    );
-    // no fire expected at +4% benign, but ensure no crash & array shape
-    expect(Array.isArray(sig)).toBe(true);
-  });
-  it("fail_safe critical beats simultaneous smart_exit", async () => {
-    const { IdcaExitManager } = await mkManager(CTX) as any;
-    const m = new IdcaExitManager();
-    // price -20% → fail_safe fires; also craft candidate trigger
-    const cl = [...Array.from({ length: 30 }, (_, i) => 100 + i), 130, 80];
-    const sig = await m.evaluateExitSignals(
-      cycle({ avgEntryPrice: "100.00000000" }), ASSET, 80, gcfg(CAND), candles(cl),
-    );
-    expect(sig[0].exitType).toBe("fail_safe");
-    expect(sig.length).toBe(1); // OCO: exactly one decision
-  });
-  it("state seeded from durable cycle: armed BE fires on touch (restart-surviving)", async () => {
+  it("legacy: durable armed fields are NOT seeded (pre-P4 semantics restored)", async () => {
     const { IdcaExitManager } = await mkManager(CTX) as any;
     const m = new IdcaExitManager();
     const c = cycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000", avgEntryPrice: "100.00000000" });
-    const sig = await m.evaluateExitSignals(c, ASSET, 100.4, gcfg(null));
+    const sig = await m.evaluateExitSignals(c, ASSET, 100.4); // no globalConfig → legacy
+    expect(sig.filter((s: any) => s.exitType === "break_even")).toHaveLength(0);
+    const st = m.getExitState(c.id);
+    expect(st.breakEvenArmed).toBe(false);
+    expect(st.trailingArmed).toBe(false);
+    expect(st.tpArmed).toBe(false);
+  });
+  it("candidate: durable protection seeds the state and fires on touch", async () => {
+    const { IdcaExitManager } = await mkManager(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000", avgEntryPrice: "100.00000000" });
+    const sig = await m.evaluateExitSignals(c, ASSET, 100.4, gcfg(CAND));
     expect(sig.length).toBe(1);
     expect(sig[0].exitType).toBe("break_even");
+  });
+  it("candidate state reconciles avg cost basis after a new safety buy", async () => {
+    const { IdcaExitManager } = await mkManager(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000" });
+    await m.evaluateExitSignals(c, ASSET, 104, gcfg(CAND));
+    // New buy at lower price → avg drops to 98; durable stop stays authoritative.
+    const c2 = { ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02" };
+    await m.evaluateExitSignals(c2, ASSET, 103, gcfg(CAND));
+    const st = m.getExitState(c.id);
+    expect(st.avgEntryPrice).toBe(98);
+    expect(st.totalQuantity).toBe(1.02);
+    expect(st.breakEvenPrice).toBe(100.5); // durable protectionStopPrice wins
+  });
+  it("fail_safe critical beats simultaneous armed smart_exit", async () => {
+    const { IdcaExitManager } = await mkManager(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle({ avgEntryPrice: "100.00000000" });
+    const now = Date.now();
+    // Arm smart: two distinct bearish observations through the real engine.
+    await m.evaluateExitSignals(c, ASSET, 106, gcfg(CAND), candles(BEARISH, {}, now - 3 * HOUR));
+    await m.evaluateExitSignals(c, ASSET, 105, gcfg(CAND), candles(BEARISH, {}, now - 2 * HOUR));
+    // Now -20% → fail-safe must outrank any simultaneous smart signal.
+    const sig = await m.evaluateExitSignals(c, ASSET, 80, gcfg(CAND), candles(BEARISH, {}, now - HOUR));
+    expect(sig[0].exitType).toBe("fail_safe");
+    expect(sig[0].urgency).toBe("critical");
+    expect(sig.length).toBe(1);
+  });
+  it("smart_exit joins OCO arbitration as a single medium-urgency signal", async () => {
+    const { IdcaExitManager } = await mkManager(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle();
+    const now = Date.now();
+    const pol = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true, smartExit: SMART_CFG };
+    // Prices ~1%: below TP arm (4%) and trailing activation (3.5%) → only the
+    // smart signal can fire → OCO returns exactly the candidate decision.
+    await m.evaluateExitSignals(c, ASSET, 101, gcfg(pol), candles(BEARISH, {}, now - 2 * HOUR));
+    const sig = await m.evaluateExitSignals(c, ASSET, 100.8, gcfg(pol), candles(BEARISH, {}, now - HOUR));
+    expect(sig.length).toBe(1);
+    expect(sig[0].exitType).toBe("smart_exit");
+    expect(sig[0].triggeredBy === "candidate_smart_exit" || sig[0].metadata.triggeredBy === "candidate_smart_exit").toBe(true);
   });
 });
 
@@ -213,22 +343,30 @@ describe("IdcaExitManager integration (OCO arbitration)", () => {
 import { parseIdcaConfigPatch, preserveIdcaJsonPatch } from "../../../routes/idcaConfigPatch";
 
 describe("config patch: exitPolicy persistence", () => {
-  it("accepts exitPolicy block and preserves untouched entryUi keys", () => {
+  it("accepts full exitPolicy block incl. smartExit engine config and preserves untouched keys", () => {
     const patch = parseIdcaConfigPatch(
-      { entryUiJson: { exitPolicy: { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true } } },
+      { entryUiJson: { exitPolicy: { ...CAND, orderFlowExitEnabled: false } } },
       "global",
     );
     const current = { entryUiJson: { entryPatienceLevel: 70, entryPolicy: { enabled: false, version: "legacy" } } };
     const merged = preserveIdcaJsonPatch(current, patch as any, "global") as any;
     expect(merged.entryUiJson.exitPolicy.version).toBe("idca_exit_v4_candidate");
-    expect(merged.entryUiJson.entryPatienceLevel).toBe(70);      // untouched key preserved
-    expect(merged.entryUiJson.entryPolicy.version).toBe("legacy"); // sibling block preserved
+    expect(merged.entryUiJson.exitPolicy.smartExit.confirmationCycles).toBe(2);
+    expect(merged.entryUiJson.exitPolicy.trailingAtrMaxPct).toBe(4);
+    expect(merged.entryUiJson.entryPatienceLevel).toBe(70);
+    expect(merged.entryUiJson.entryPolicy.version).toBe("legacy");
   });
-  it("rejects malformed exitPolicy types", () => {
+  it("rejects malformed exitPolicy types and out-of-range engine params", () => {
     expect(() => parseIdcaConfigPatch(
       { entryUiJson: { exitPolicy: { version: "evil_version" } } }, "global")).toThrow();
     expect(() => parseIdcaConfigPatch(
       { entryUiJson: { exitPolicy: { profitLockLockPct: 999 } } }, "global")).toThrow();
+    expect(() => parseIdcaConfigPatch(
+      { entryUiJson: { exitPolicy: { smartExit: { confirmationCycles: 0 } } } }, "global")).toThrow();
+    expect(() => parseIdcaConfigPatch(
+      { entryUiJson: { exitPolicy: { smartExit: { feeBandPct: 99 } } } }, "global")).toThrow();
+    expect(() => parseIdcaConfigPatch(
+      { entryUiJson: { exitPolicy: { chandelierAtrMult: 0 } } }, "global")).toThrow();
   });
   it("partial exitPolicy edit merges without wiping siblings", () => {
     const patch = parseIdcaConfigPatch(

@@ -34,6 +34,37 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
   const [policyEnabled, setPolicyEnabled] = useState(candidateEnabled);
   const [smartEnabled, setSmartEnabled] = useState(exitPolicy.smartExitEnabled === true);
   const [policyError, setPolicyError] = useState<string | null>(null);
+  const sx = (exitPolicy.smartExit ?? {}) as Record<string, unknown>;
+  const ep = (k: string, d: string) => String(exitPolicy[k] ?? d);
+  const [form, setForm] = useState({
+    adaptiveTrailingEnabled: exitPolicy.adaptiveTrailingEnabled === true,
+    trailingAtrMinPct: ep('trailingAtrMinPct', ''),
+    trailingAtrMaxPct: ep('trailingAtrMaxPct', ''),
+    chandelierEnabled: exitPolicy.chandelierEnabled === true,
+    chandelierLookback: ep('chandelierLookback', ''),
+    chandelierAtrMult: ep('chandelierAtrMult', ''),
+    profitLockEnabled: exitPolicy.profitLockEnabled === true,
+    profitLockStartPct: ep('profitLockStartPct', ''),
+    profitLockLockPct: ep('profitLockLockPct', ''),
+    momentumExitEnabled: exitPolicy.momentumExitEnabled === true,
+    momentumLookback: ep('momentumLookback', ''),
+    marketStructureExitEnabled: exitPolicy.marketStructureExitEnabled === true,
+    structureLookback: ep('structureLookback', ''),
+    exitScoreThresholdBase: String(sx.exitScoreThresholdBase ?? ''),
+    confirmationCycles: String(sx.confirmationCycles ?? ''),
+    feeBandPct: String(sx.feeBandPct ?? ''),
+  });
+  const globalMode = (globalConfig as any)?.mode ?? 'disabled';
+  const effectivePolicy = policyEnabled && globalMode === 'simulation' ? 'candidate (simulation only)' : 'legacy';
+  const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const paramRow = (label: string, key: keyof typeof form) => (
+    <div className="flex items-center justify-between" key={key}>
+      <label className="text-sm text-gray-400">{label}</label>
+      <input type="number" step="any" className="w-24 rounded border border-gray-700 bg-transparent px-2 py-1 text-sm font-mono"
+        value={form[key] as string} onChange={set(key)} disabled={isLoading} />
+    </div>
+  );
 
   const handleSave = async () => {
     if (saving.current || conflict || !assetConfig || !Number.isFinite(localConfig.takeProfitPct)) return;
@@ -227,7 +258,7 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
           <div className="flex items-center justify-between">
             <div>
               <div className="font-medium">SMART EXIT</div>
-              <div className="text-sm text-gray-500">Momentum + structure deterioration composite</div>
+              <div className="text-sm text-gray-500">Score + regime thresholds + confirmations + fee-band</div>
             </div>
             <Switch
               disabled={isLoading || !policyEnabled}
@@ -235,6 +266,49 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
               onCheckedChange={setSmartEnabled}
             />
           </div>
+          <div className="text-xs">
+            <span className="text-muted-foreground">Effective policy: </span>
+            <span className="font-mono">{effectivePolicy}</span>
+            {policyEnabled && globalMode !== 'simulation' && (
+              <span className="text-amber-300"> — blocked in {globalMode}: candidate runs only in simulation; REAL stays legacy.</span>
+            )}
+          </div>
+          <div className="space-y-2 rounded border border-gray-800 p-3">
+            <div className="text-xs font-medium text-muted-foreground">Candidate protective variants — executable only with explicit parameters (otherwise advisory)</div>
+            <div className="flex items-center justify-between">
+              <div className="text-sm">Adaptive trailing (ATR)</div>
+              <Switch disabled={isLoading || !policyEnabled} checked={form.adaptiveTrailingEnabled} onCheckedChange={v => setForm(f => ({ ...f, adaptiveTrailingEnabled: v }))} />
+            </div>
+            {form.adaptiveTrailingEnabled && <>{paramRow('Trailing min % (ATR floor)', 'trailingAtrMinPct')}{paramRow('Trailing max % (ATR cap)', 'trailingAtrMaxPct')}</>}
+            <div className="flex items-center justify-between">
+              <div className="text-sm">Chandelier Exit</div>
+              <Switch disabled={isLoading || !policyEnabled} checked={form.chandelierEnabled} onCheckedChange={v => setForm(f => ({ ...f, chandelierEnabled: v }))} />
+            </div>
+            {form.chandelierEnabled && <>{paramRow('Lookback (candles)', 'chandelierLookback')}{paramRow('ATR multiplier', 'chandelierAtrMult')}</>}
+            <div className="flex items-center justify-between">
+              <div className="text-sm">Profit Lock (progressive)</div>
+              <Switch disabled={isLoading || !policyEnabled} checked={form.profitLockEnabled} onCheckedChange={v => setForm(f => ({ ...f, profitLockEnabled: v }))} />
+            </div>
+            {form.profitLockEnabled && <>{paramRow('Activation peak %', 'profitLockStartPct')}{paramRow('Locked share of peak %', 'profitLockLockPct')}</>}
+            <div className="flex items-center justify-between">
+              <div className="text-sm">Momentum evidence (advisory)</div>
+              <Switch disabled={isLoading || !policyEnabled} checked={form.momentumExitEnabled} onCheckedChange={v => setForm(f => ({ ...f, momentumExitEnabled: v }))} />
+            </div>
+            {form.momentumExitEnabled && paramRow('Lookback (candles)', 'momentumLookback')}
+            <div className="flex items-center justify-between">
+              <div className="text-sm">Market structure evidence (advisory)</div>
+              <Switch disabled={isLoading || !policyEnabled} checked={form.marketStructureExitEnabled} onCheckedChange={v => setForm(f => ({ ...f, marketStructureExitEnabled: v }))} />
+            </div>
+            {form.marketStructureExitEnabled && paramRow('Lookback (candles)', 'structureLookback')}
+          </div>
+          {smartEnabled && (
+            <div className="space-y-2 rounded border border-gray-800 p-3">
+              <div className="text-xs font-medium text-muted-foreground">SMART EXIT engine parameters — required for execution (missing → advisory only)</div>
+              {paramRow('Exit score threshold (base)', 'exitScoreThresholdBase')}
+              {paramRow('Confirmation cycles', 'confirmationCycles')}
+              {paramRow('Fee band %', 'feeBandPct')}
+            </div>
+          )}
           {policyError && <Alert variant="destructive"><AlertDescription>{policyError}</AlertDescription></Alert>}
           <Button
             variant="outline"
@@ -251,6 +325,25 @@ export const SalidasTab: React.FC<SalidasTabProps> = ({ pair, assetConfig, onCon
                       enabled: policyEnabled,
                       version: policyEnabled ? 'idca_exit_v4_candidate' : 'legacy',
                       smartExitEnabled: smartEnabled,
+                      smartExit: {
+                        ...(existing.exitPolicy?.smartExit ?? {}),
+                        exitScoreThresholdBase: num(form.exitScoreThresholdBase),
+                        confirmationCycles: num(form.confirmationCycles),
+                        feeBandPct: num(form.feeBandPct),
+                      },
+                      adaptiveTrailingEnabled: form.adaptiveTrailingEnabled,
+                      trailingAtrMinPct: num(form.trailingAtrMinPct),
+                      trailingAtrMaxPct: num(form.trailingAtrMaxPct),
+                      chandelierEnabled: form.chandelierEnabled,
+                      chandelierLookback: num(form.chandelierLookback),
+                      chandelierAtrMult: num(form.chandelierAtrMult),
+                      profitLockEnabled: form.profitLockEnabled,
+                      profitLockStartPct: num(form.profitLockStartPct),
+                      profitLockLockPct: num(form.profitLockLockPct),
+                      momentumExitEnabled: form.momentumExitEnabled,
+                      momentumLookback: num(form.momentumLookback),
+                      marketStructureExitEnabled: form.marketStructureExitEnabled,
+                      structureLookback: num(form.structureLookback),
                       orderFlowExitEnabled: false,
                     },
                   },

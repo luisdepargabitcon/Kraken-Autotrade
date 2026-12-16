@@ -24,6 +24,7 @@ import { OhlcCandle, computeATRPct } from "./IdcaSmartLayer";
 import { formatIdcaMessage, formatOrderReason, type FormatContext } from "./IdcaMessageFormatter";
 import { idcaMigrationService } from "./IdcaMigrationService";
 import { idcaExitManager } from "./IdcaExitManager";
+import { isIdcaCandidatePolicyActive } from "./IdcaSmartExitPolicy";
 import { idcaExecutionManager } from "./IdcaExecutionManager";
 import * as exitRepo from "./IdcaExitInstructionRepository";
 import { processTriggeredExitInstructions } from "./IdcaExitExecutor";
@@ -4186,8 +4187,26 @@ async function handleTrailingState(
   mode: IdcaMode
 ): Promise<void> {
   const pair = cycle.pair;
+  // Guard: a closed cycle must never sell again (direct-invocation safety; the
+  // scheduler already filters terminal states). tp_armed→trailing delegation
+  // legitimately passes the transitional status — only terminal states block.
+  if (cycle.status === "closed") return;
   const highestPrice = parseFloat(String(cycle.highestPriceAfterTp || currentPrice));
   const trailingPct = parseFloat(String(cycle.trailingPct || assetConfig.trailingMarginPct));
+
+  // P4 candidate policy: unified OCO protections (smart exit, profit lock,
+  // adaptive floors) must not disappear when the cycle is in trailing_active.
+  // Same single-execution path — the durable cycle-level trailing below stays
+  // as fallback; legacy policy never reaches this branch.
+  if (cycle.status === "trailing_active" && isIdcaCandidatePolicyActive(config, cycle.mode)) {
+    const exitSignals = await idcaExitManager.evaluateExitSignals(cycle, assetConfig, currentPrice, config, ohlcCache.get(pair));
+    for (const signal of exitSignals) {
+      if (signal.shouldExit) {
+        await executeExit(cycle, signal, config, assetConfig, mode);
+        return; // OCO already applied — single exit decision per evaluation
+      }
+    }
+  }
 
   // ─── TRAILING DIAGNOSTIC TRACE ────────────────────────────────
   const dropFromHigh = highestPrice > 0 ? ((highestPrice - currentPrice) / highestPrice) * 100 : 0;
@@ -5607,6 +5626,8 @@ export const armTakeProfitForTest = armTakeProfit;
 export const executeTrailingExitForTest = executeTrailingExit;
 export const executeBreakevenExitForTest = executeBreakevenExit;
 export const closePlusCycleForTest = closePlusCycle;
+// TANGO-P4: alias de prueba para el arbitraje candidato en trailing_active.
+export const handleTrailingStateForTest = handleTrailingState;
 export const closeRecoveryCycleForTest = closeRecoveryCycle;
 export const getReboundStrengthForTest = getReboundStrength;
 export const selectReboundCandlesForTest = selectReboundCandles;

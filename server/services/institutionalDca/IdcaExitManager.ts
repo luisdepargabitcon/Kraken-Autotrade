@@ -10,7 +10,7 @@
  */
 import { InstitutionalDcaCycle, InstitutionalDcaAssetConfigRow, InstitutionalDcaConfigRow } from "@shared/schema";
 import { idcaMarketContextService, MarketContext } from "./IdcaMarketContextService";
-import { evaluateIdcaCandidateExit } from "./IdcaSmartExitPolicy";
+import { evaluateIdcaCandidateExit, isIdcaCandidatePolicyActive } from "./IdcaSmartExitPolicy";
 import type { TimestampedCandle } from "./IdcaSmartLayer";
 
 export interface ExitConfig {
@@ -118,27 +118,30 @@ export class IdcaExitManager {
    */
   async initializeExitState(
     cycle: InstitutionalDcaCycle,
-    assetConfig: InstitutionalDcaAssetConfigRow
+    assetConfig: InstitutionalDcaAssetConfigRow,
+    candidateActive: boolean = false
   ): Promise<ExitState> {
     const config = this.createExitConfig(assetConfig);
     const context = await idcaMarketContextService.getMarketContext(cycle.pair);
-    
+
+    // Durable protection fields are seeded ONLY for the candidate policy —
+    // legacy semantics (all flags cold) stay byte-equivalent to pre-P4.
     const state: ExitState = {
       cycleId: cycle.id,
       pair: cycle.pair,
       mode: cycle.mode,
-      
+
       currentPrice: parseFloat(String(cycle.currentPrice)),
       avgEntryPrice: parseFloat(String(cycle.avgEntryPrice)),
       unrealizedPnlPct: parseFloat(String(cycle.unrealizedPnlPct || "0")),
       totalQuantity: parseFloat(String(cycle.totalQuantity)),
-      
+
       failSafeArmed: false,
-      breakEvenArmed: !!cycle.protectionArmedAt,
-      breakEvenPrice: cycle.protectionStopPrice ? parseFloat(String(cycle.protectionStopPrice)) : undefined,
-      trailingArmed: !!cycle.trailingActiveAt,
-      trailingLocalHigh: cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : undefined,
-      tpArmed: !!cycle.tpArmedAt,
+      breakEvenArmed: candidateActive && !!cycle.protectionArmedAt,
+      breakEvenPrice: candidateActive && cycle.protectionStopPrice ? parseFloat(String(cycle.protectionStopPrice)) : undefined,
+      trailingArmed: candidateActive && !!cycle.trailingActiveAt,
+      trailingLocalHigh: candidateActive && cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : undefined,
+      tpArmed: candidateActive && !!cycle.tpArmedAt,
       
       lastUpdated: new Date(),
     };
@@ -174,12 +177,51 @@ export class IdcaExitManager {
     candles?: TimestampedCandle[]
   ): Promise<ExitSignal[]> {
     const config = this.createExitConfig(assetConfig);
+    // `typeof` guard: the offline replay port compiles this class standalone
+    // without the candidate policy module — unresolved identifiers must not throw.
+    const candidateActive = globalConfig !== undefined
+      && typeof isIdcaCandidatePolicyActive === "function"
+      && isIdcaCandidatePolicyActive(globalConfig, cycle.mode);
     let state = this.exitStates.get(cycle.id);
-    
+
     if (!state) {
-      state = await this.initializeExitState(cycle, assetConfig);
+      state = await this.initializeExitState(cycle, assetConfig, candidateActive);
     }
-    
+
+    // Reconcile with the durable cycle EVERY evaluation: avg cost and quantity
+    // change after safety buys/fees. Single durable source — no resurrected stops.
+    const freshAvg = parseFloat(String(cycle.avgEntryPrice));
+    if (Number.isFinite(freshAvg) && freshAvg > 0 && freshAvg !== state.avgEntryPrice) {
+      state.avgEntryPrice = freshAvg;
+      state.failSafeTriggerPrice = freshAvg * (1 - config.failSafeTriggerPct / 100);
+      // Durable protectionStopPrice remains authoritative while armed; only the
+      // estimated (non-armed) floor is recomputed against the new cost basis.
+      if (!(state.breakEvenArmed && cycle.protectionStopPrice)) {
+        state.breakEvenPrice = freshAvg * (1 + config.breakEvenBufferPct / 100);
+      }
+    }
+    const freshQty = parseFloat(String(cycle.totalQuantity));
+    if (Number.isFinite(freshQty)) state.totalQuantity = freshQty;
+    const durableHigh = cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : 0;
+    // High-water is monotonic while trailing is armed; floors never ratchet down.
+    if (state.trailingArmed && durableHigh > (state.trailingLocalHigh ?? 0)) {
+      state.trailingLocalHigh = durableHigh;
+      state.trailingStopPrice = Math.max(state.trailingStopPrice ?? 0, durableHigh * (1 - config.trailingMarginPct / 100));
+    }
+    if (candidateActive) {
+      if (!state.breakEvenArmed && cycle.protectionArmedAt) {
+        state.breakEvenArmed = true;
+        const durableStop = cycle.protectionStopPrice ? parseFloat(String(cycle.protectionStopPrice)) : 0;
+        if (durableStop > 0) state.breakEvenPrice = durableStop;
+      }
+      if (!state.trailingArmed && cycle.trailingActiveAt) {
+        state.trailingArmed = true;
+        state.trailingLocalHigh = durableHigh > 0 ? durableHigh : state.currentPrice;
+        state.trailingStopPrice = state.trailingLocalHigh * (1 - config.trailingMarginPct / 100);
+      }
+      if (!state.tpArmed && cycle.tpArmedAt) state.tpArmed = true;
+    }
+
     // Actualizar estado
     state.currentPrice = currentPrice;
     state.unrealizedPnlPct = ((currentPrice - state.avgEntryPrice) / state.avgEntryPrice) * 100;
@@ -224,8 +266,8 @@ export class IdcaExitManager {
 
     // 7. Política candidata P4: una señal adicional del mismo arbitraje OCO.
     // Fuera de simulation o sin solicitud explícita permanece en legacy.
-    if (globalConfig) {
-      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig, currentPrice, context, candles });
+    if (candidateActive && typeof evaluateIdcaCandidateExit === "function") {
+      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig: globalConfig!, currentPrice, context, candles });
       if (candidate?.shouldExit) {
         signals.push({
           shouldExit: true,

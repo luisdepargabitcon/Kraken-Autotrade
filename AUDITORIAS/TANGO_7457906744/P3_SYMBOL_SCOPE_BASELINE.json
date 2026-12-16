@@ -17,7 +17,8 @@
   "performEntryCheck",
   "startScheduler",
   "resolveV2AtrpLadderForEntry",
-  "handleActiveState"
+  "handleActiveState",
+  "handleTrailingState"
  ],
  "allowedHunks": [
   "entry orchestration only",
