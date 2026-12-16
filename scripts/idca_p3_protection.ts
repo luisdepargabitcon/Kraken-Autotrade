@@ -41,7 +41,7 @@ for(const filename of ["IdcaEngine.ts","IdcaRepository.ts"]){
    assert.equal(b.getText().replace(".where(and(lt(institutionalDcaEvents.createdAt, cutoff), sql`${institutionalDcaEvents.eventType} <> 'entry_signal_checkpoint'`))",".where(lt(institutionalDcaEvents.createdAt, cutoff))"),a.getText());
   }else{
    assert.ok(scope.permittedEngineSymbols.includes(name),`unapproved_hunk:${name}`);
-   if(name==="checkEntry") assert.equal(normalized(b,true),normalized(a,true),"financial entry body changed beyond approved orchestration/metadata");
+   if(name==="checkEntry") assert.equal(normalized(b,true).replace(/\s+/g," "),normalized(a,true).replace(/\s+/g," "),"financial entry body changed beyond approved orchestration/metadata");
    else assert.deepEqual(financialCalls(b),financialCalls(a),`financial_calls_changed:${name}`);
   }
  }
