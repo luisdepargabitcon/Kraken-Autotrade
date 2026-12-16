@@ -8690,3 +8690,7 @@ Implementado, validado por impacto, comprometido y subido a candidata; NOdespleg
 - `server/services/institutionalDca/IdcaEntrySignalState.ts`
 - `server/services/institutionalDca/IdcaRepository.ts`
 - `server/services/institutionalDca/TrailingBuyManager.ts`
+
+## Publicación final P3 verificada
+Informe íntegro y evidencias en Issue29: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7756080540
+General final49693277320:7891/7833/42/16; sin nuevas regresiones. Próxima acción:TANGOcertificación independiente; P4 no iniciado. Runtime validado fd177cde; revisión general e0cea118. Sin merge ni despliegue. Esta publicación supersede los NEXT_ACTION de implementación previos.

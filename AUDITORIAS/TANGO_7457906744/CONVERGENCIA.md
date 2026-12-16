@@ -1,3 +1,8 @@
+
+## Publicación final P3 verificada
+Informe íntegro y evidencias en Issue29: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7756080540
+General final49693277320:7891/7833/42/16; sin nuevas regresiones. Próxima acción:TANGOcertificación independiente; P4 no iniciado. Runtime validado fd177cde; revisión general e0cea118. Sin merge ni despliegue. Esta publicación supersede los NEXT_ACTION de implementación previos.
+
 # P3 IDCA — ENTRADAS INTEGRADAS EN CANDIDATO — PENDIENTE DE CERTIFICACIÓN TANGO
 Entrega funcional, no producción. Supersede estados pendientes anteriores conservados debajo. Rama integration/idca-p0-r6-20261210, base ac0b0f22. Runtime final fd177cde5242fa433b91bbb866c272dc889da605; revisión general e0cea118530b982392844fecf48bf6c628105c9d; evidencia final0e7d3b46. Sin cambios funcionales posteriores.
 
