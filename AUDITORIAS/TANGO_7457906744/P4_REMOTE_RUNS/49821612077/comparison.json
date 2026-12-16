@@ -1,0 +1,36 @@
+{
+ "candidate": {
+  "job": 153505225503,
+  "sha256": "ae90894f0d7399e73752df6df773d71f070ca54b4d9542cf5cd090adbb9a3d52",
+  "stats": {
+   "numTotalTests": 7915,
+   "numPassedTests": 7857,
+   "numFailedTests": 42,
+   "numPendingTests": 16
+  }
+ },
+ "certifiedP3": {
+  "job": 153505225690,
+  "sha256": "fe7a9845ab860df474b69ec0bea8820f9ebdc2e55822298a5594b027d191dfa5",
+  "stats": {
+   "numTotalTests": 7893,
+   "numPassedTests": 7835,
+   "numFailedTests": 42,
+   "numPendingTests": 16
+  }
+ },
+ "comparison": "0 new failed/pending/skipped/missing/failed-files vs certifiedP3; +22 tests all passed",
+ "focal": {
+  "run": 49817414943,
+  "tests": "215/215",
+  "exit": 0,
+  "protection": "passed",
+  "tsc": "ok",
+  "build": "ok"
+ },
+ "run": {
+  "id": 49821612077,
+  "candidate": "871d895d",
+  "certifiedP3": "b943f32bff6f550f047ab11386129bbff9a299e1"
+ }
+}

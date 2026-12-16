@@ -8722,7 +8722,7 @@ Subsanación autorizada únicamente sobre el handoff de entrada simulada candida
 Suite general sigue roja por deuda histórica compartida: 42 failed y 16 pending. El gate demuestra handoff durable SIM, no certifica economía ni autoriza REAL. Sin merge, despliegue, VPS/NAS/producción/ORIÓN ni órdenes reales.
 NEXT_ACTION: revisión independiente TANGO de este delta; P4 salidas/SMART EXIT no iniciado.
 
-## P4 IDCA — IMPLEMENTACIÓN EN CURSO — 16/12/2026 (P3 CERTIFICADA)
+## P4 IDCA — SALIDAS INTELIGENTES Y SMART EXIT INTEGRADOS EN CANDIDATO — PENDIENTE DE CERTIFICACIÓN TANGO — 16/12/2026 (P3 CERTIFICADA)
 
 **P3 CERTIFICADA EN CANDIDATO** por TANGO (orden 7772876121; NO producción). HEAD protegido `b943f32b`; runtime `5362a8ac`.
 
@@ -8738,4 +8738,7 @@ NEXT_ACTION: revisión independiente TANGO de este delta; P4 salidas/SMART EXIT 
 - tsc impacto exit 0.
 
 ### Pendiente
-Gate focal remoto `[p4]` **49817414943 SUCCESS**: 215/215 tests, exit 0; protección por función/blob PASS (ExitManager añadido como blob deliberado); tsc impacto+general y build exit 0. Pendiente: general `[p4-general]` vs P3 certificado; entrega Issue29. Order flow sin fuente fiable = diagnóstico documentado.
+Gate focal remoto `[p4]` **49817414943 SUCCESS**: 215/215 tests, exit 0; protección PASS; tsc+build ok.
+- Bug corregido en curso: peak price solo altos post-entry (`9414b79e`); replay port con aprobación por método para hunks ExitManager (`871d895d`, 32/32 replay tests).
+- General comparativa **49821612077**: candidato `7915/7857/42/16` vs P3 certificado `7893/7835/42/16` — **0 nuevos failed/pending/skips/ausentes/archivos fallidos**; +22 tests todos passed. SHA candidate `ae90894f…`, P3 `fe7a9845…`. Brutos en `P4_REMOTE_RUNS/49821612077/`.
+- Deuda histórica visible: 42 fail + 16 pending compartidos. Order flow sin fuente fiable = diagnóstico documentado, nunca inventado.

@@ -1,7 +1,7 @@
 
 ## P3 CERTIFICADA EN CANDIDATO — P4 EN IMPLEMENTACIÓN
 TANGO certificó P3 en candidato (NO producción) en orden 7772876121; HEAD protegido b943f32bff6f550f047ab11386129bbff9a299e1, runtime 5362a8ac, cierre handoff publicado 7767438639. Limitaciones TANGO registradas: pending sin evidencia sigue bloqueado; no se certifica recuperación de toda corrupción ni concurrencia de todos los escritores SIM históricos.
-P4 autorizada y en curso sobre HEAD b943f32b: salidas inteligentes + SMART EXIT integrados vía IdcaExitManager existente (sin segundo motor ni writers). Runtime P4 f2c7f581; focal 49817414943 SUCCESS 215/215, protección PASS, tsc/build ok. Pendiente general vs P3 y entrega Issue29. Veredicto objetivo: P4 IDCA — SALIDAS INTELIGENTES Y SMART EXIT INTEGRADOS EN CANDIDATO — PENDIENTE DE CERTIFICACIÓN TANGO.
+P4 ENTREGADA sobre HEAD b943f32b+: runtime 871d895d. Focal 49817414943 SUCCESS 215/215 + protección PASS + tsc/build ok. General 49821612077: candidato 7915/7857/42/16 vs P3 7893/7835/42/16, 0 nuevos fail/skip/ausentes/archivos fallidos; +22 passed. Evidencia P4_REMOTE_RUNS/49821612077. NEXT_ACTION: certificación TANGO; P5 no iniciado. Veredicto objetivo: P4 IDCA — SALIDAS INTELIGENTES Y SMART EXIT INTEGRADOS EN CANDIDATO — PENDIENTE DE CERTIFICACIÓN TANGO.
 
 ## Publicación final P3 verificada
 Informe íntegro y evidencias en Issue29: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7756080540
