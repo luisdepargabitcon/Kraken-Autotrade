@@ -331,11 +331,20 @@ describe("IdcaExitManager integration (OCO arbitration)", () => {
     const pol = { enabled: true, version: "idca_exit_v4_candidate", smartExitEnabled: true, smartExit: SMART_CFG };
     // Prices ~1%: below TP arm (4%) and trailing activation (3.5%) → only the
     // smart signal can fire → OCO returns exactly the candidate decision.
-    await m.evaluateExitSignals(c, ASSET, 101, gcfg(pol), candles(BEARISH, {}, now - 2 * HOUR));
-    const sig = await m.evaluateExitSignals(c, ASSET, 100.8, gcfg(pol), candles(BEARISH, {}, now - HOUR));
-    expect(sig.length).toBe(1);
-    expect(sig[0].exitType).toBe("smart_exit");
-    expect(sig[0].triggeredBy === "candidate_smart_exit" || sig[0].metadata.triggeredBy === "candidate_smart_exit").toBe(true);
+    // A distinct observation requires a NEW closed 1h candle; advancing the
+    // clock 2h makes the next hourly candle actually close (last candle time =
+    // endMs - HOUR, freshness ≤ 2 intervals).
+    await m.evaluateExitSignals(c, ASSET, 101, gcfg(pol), candles(BEARISH, {}, now - 45 * 60_000));
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(now + 2 * HOUR);
+      const sig = await m.evaluateExitSignals(c, ASSET, 100.8, gcfg(pol), candles(BEARISH, {}, now + 2 * HOUR - 45 * 60_000));
+      expect(sig.length).toBe(1);
+      expect(sig[0].exitType).toBe("smart_exit");
+      expect(sig[0].triggeredBy === "candidate_smart_exit" || sig[0].metadata.triggeredBy === "candidate_smart_exit").toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
