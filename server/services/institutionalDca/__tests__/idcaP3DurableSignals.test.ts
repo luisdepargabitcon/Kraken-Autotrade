@@ -73,7 +73,7 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     const order=await harness.raw.query("INSERT INTO institutional_dca_orders(cycle_id,pair,mode,order_type,side,price,quantity,gross_value_usd,net_value_usd,execution_status,intended_quantity,executed_quantity) VALUES($1,$2,$3,'base_buy','buy',100,0.1,10,10,'partial',0.1,0.05) RETURNING id",[cycle.rows[0].id,s.pair,s.mode]);
     expect(await repo.reconcileEntrySignalState(s,id)).toBe("unknown");
     expect(await childRestore(s)).toMatchObject({executed:false});
-    await harness.raw.query("UPDATE institutional_dca_orders SET execution_status='simulated',executed_quantity=0.1 WHERE id=$1",[order.rows[0].id]);
+    await harness.raw.query("UPDATE institutional_dca_orders SET execution_status='simulated',executed_quantity=0.1,accounting_writer='IdcaEngine.checkEntry.simulatedAtomic',raw_exchange_response_json=$2 WHERE id=$1",[order.rows[0].id,JSON.stringify({simulationWalletHandoff:{entrySignalId:id,debitUsd:10,availableBeforeUsd:100,availableAfterUsd:90,usedBeforeUsd:0,usedAfterUsd:10,totalOrdersBefore:0,totalOrdersAfter:1,totalCyclesBefore:0,totalCyclesAfter:1}})]);
     expect(await repo.reconcileEntrySignalState(s,id)).toBe("filled");
     expect(await childRestore(s)).toMatchObject({executed:false}); expect((await store.read(c.key))!.snapshot).toBeNull();
     expect(await childRestore(s)).toMatchObject({executed:true,state:null});
