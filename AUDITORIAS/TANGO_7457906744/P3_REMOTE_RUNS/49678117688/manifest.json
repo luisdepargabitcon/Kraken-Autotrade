@@ -1,0 +1,176 @@
+{
+  "run_id": 49678117688,
+  "head_sha": "64d1a9b08896e6118fba79ba5c3a1948c7e86fe0",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 52,
+    "numPassedTests": 42,
+    "numFailedTests": 10,
+    "numPendingTests": 0
+  },
+  "failed_assertions": [
+    [
+      "confluence enforcement IDCA P3 ARM cannot arm through an existing capital hard gate",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:435:51\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "confluence enforcement IDCA P3 an observe-only read cannot arm a signal",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:440:51\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "confluence enforcement IDCA P3 operative Engine rejects modedisabled",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:445:28\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "confluence enforcement IDCA P3 operative Engine rejects modeunknown_mode",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:445:28\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "confluence enforcement IDCA P3 operative Engine rejects modeshadow",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:445:28\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "confluence enforcement IDCA P3 operative Engine rejects modereplay",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts:445:28\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "P3 explicitly disabled candidate policy remains legacy",
+      [
+        "AssertionError: expected { version: 'v2_candidate', …(2) } to deeply equal { version: 'legacy', …(2) }\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts:144:182\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:145:11\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:26\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1243:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1209:10)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:37\n    at Traces.$ (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/traces.CCmnQaNT.js:142:27)\n    at trace (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/test.B8ej_ZHS.js:239:21)\n    at runTest (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:12)"
+      ]
+    ],
+    [
+      "P3 existing trailing manager restore contract rejects a snapshot belonging to another pair",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts:8:66\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:145:11\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:26\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1243:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1209:10)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:37\n    at Traces.$ (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/traces.CCmnQaNT.js:142:27)\n    at trace (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/test.B8ej_ZHS.js:239:21)\n    at runTest (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:12)"
+      ]
+    ],
+    [
+      "P3 existing trailing manager restore contract rejects corrupt numeric state",
+      [
+        "AssertionError: expected true to be false // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts:13:88\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:145:11\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:26\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1243:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1209:10)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:37\n    at Traces.$ (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/traces.CCmnQaNT.js:142:27)\n    at trace (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/test.B8ej_ZHS.js:239:21)\n    at runTest (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:12)"
+      ]
+    ],
+    [
+      "P3 existing trailing manager restore contract retains pending uncertainty beyond signal TTL rather than permitting a new signal",
+      [
+        "AssertionError: expected false to be true // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts:19:85\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:145:11\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:26\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1243:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1209:10)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:37\n    at Traces.$ (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/traces.CCmnQaNT.js:142:27)\n    at trace (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/vitest/dist/chunks/test.B8ej_ZHS.js:239:21)\n    at runTest (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:1653:12)"
+      ]
+    ]
+  ],
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 entry consumer integration gates",
+      "failure"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "raw_sha256": "c0a723457fdd93c8edb500e67981c3764a808564e5f1b65a1f2c75dca7121d42",
+      "gzip_sha256": "0ebd4f0c2d18260449be78ad9e02039a25d459c0dfcb3a94bb2c37bb217f441b",
+      "bytes": 256250
+    },
+    "p3-focal.json": {
+      "raw_sha256": "f903da476a9f6e34d401b3f27019beaa9d440e95aa2280910317468f7d09064c",
+      "gzip_sha256": "1ef0b05f2d9314ad864b1928e03992552238c1d14de0e002d3caff38b85a8dac",
+      "bytes": 24196
+    }
+  },
+  "scope": "P3 in progress, synthetic/public evidence only, not certification or delivery"
+}

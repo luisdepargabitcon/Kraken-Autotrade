@@ -1,0 +1,132 @@
+{
+  "run_id": 49681066361,
+  "head_sha": "1eb79451a3f1c2cedc8bf62176c324e4714f9d8d",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 65,
+    "numPassedTests": 63,
+    "numFailedTests": 2,
+    "numPendingTests": 0
+  },
+  "failed_assertions": [
+    [
+      "P3 actual durable PostgreSQL signal lifecycle holds a partial fill and clears only a proved complete synthetic order without resending",
+      [
+        "AssertionError: expected { executed: true } to match object { executed: true, state: null }\n    at Proxy.<anonymous> (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/expect/dist/index.js:1216:10)\n    at Proxy.<anonymous> (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/expect/dist/index.js:1090:14)\n    at Proxy.methodWrapper (file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/chai/index.js:1700:25)\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts:78:35\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ],
+    [
+      "P3 actual durable PostgreSQL signal lifecycle retains uncertain signal checkpoints when historical diagnostics expire",
+      [
+        "AssertionError: expected undefined to be true // Object.is equality\n    at /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts:93:58\n    at processTicksAndRejections (node:internal/process/task_queues:105:5)\n    at file:///home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/node_modules/@vitest/runner/dist/index.js:915:20"
+      ]
+    ]
+  ],
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 durable lifecycle and retention regression gates",
+      "failure"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "failure"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "raw_sha256": "a97902f252cc9640b794796c1523e981e56bba6a055520f4f60ed4e3352443fa",
+      "gzip_sha256": "a3f1369b44fde2040f821e054450c261a0ad89b56fdd0c02b45e905f484632f0",
+      "bytes": 246057
+    },
+    "p3-focal.json": {
+      "raw_sha256": "5d2a023b057ca469ab4a25183f180cd419ca1da8e9604c56f7111c7e05bc2d9e",
+      "gzip_sha256": "b13d583c9b3302a4f425c9d5e0c62c49a646e6eb8fa81bea9c7dc772c8491baf",
+      "bytes": 22338
+    }
+  },
+  "scope": "P3 in progress, synthetic/public evidence only, not certification or delivery"
+}

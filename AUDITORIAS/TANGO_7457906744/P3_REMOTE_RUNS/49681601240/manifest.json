@@ -1,0 +1,119 @@
+{
+  "run_id": 49681601240,
+  "head_sha": "6d811e963dd3a8006361d1ae9d04c29b2b3d3e64",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 65,
+    "numPassedTests": 65,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "failed_assertions": [],
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 durable lifecycle retention and panel regression gates",
+      "success"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "success"
+    ],
+    [
+      "P1 TypeScript",
+      "failure"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ],
+  "hashes": {
+    "job.log": {
+      "raw_sha256": "05e8decd3923e8587e0b1bea3874a603deff38c122bef2e15987eee2a5b0e5f1",
+      "gzip_sha256": "26321cea2ca371bc5b74427cd45d64622daed47492dd225eadff44d4b41f364f",
+      "bytes": 241139
+    },
+    "p3-focal.json": {
+      "raw_sha256": "d468eac5c7cf1ac43c6a788ed4a565f4bbbb11b6c3b4dd51bfb09d2eb2a234ec",
+      "gzip_sha256": "542a5cedde13c7c253d466c084bb3168e55343249466776d4a8ac90b10721604",
+      "bytes": 21042
+    }
+  },
+  "scope": "P3 in progress, synthetic/public evidence only, not certification or delivery"
+}
