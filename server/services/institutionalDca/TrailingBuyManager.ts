@@ -263,7 +263,7 @@ export class TrailingBuyManagerClass {
       return { triggered: false, buyPrice: 0, localLow: 0, bouncePct: 0, reason: "not_armed" };
     }
 
-    if (state.pendingTrigger) return { triggered: false, buyPrice: 0, localLow: state.localLow, bouncePct: 0, reason: "pending_authoritative_reconciliation" };
+    if (state.pendingTrigger) return { triggered: false, buyPrice: 0, localLow: state.localLow, bouncePct: 0, reason: "trigger_in_progress" };
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) return { triggered: false, buyPrice: 0, localLow: state.localLow, bouncePct: 0, reason: "invalid_price" };
     const now = Date.now();
     state.lastPrice = currentPrice;

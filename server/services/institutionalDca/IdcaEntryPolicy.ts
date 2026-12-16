@@ -104,6 +104,6 @@ export function describeIdcaEntryPolicy(config: unknown, mode: string) {
   const raw = readEntryPolicy(config);
   const effective = resolveIdcaEntryPolicy(config, mode as PolicyMode, () => {});
   const requested = { enabled: raw?.enabled !== false, version: raw?.version ?? "legacy", reboundVariant: raw?.reboundVariant ?? "legacy", confluenceEnforcement: raw?.confluenceEnforcement ?? "diagnostic" };
-  const reason = requested.enabled === false ? "explicitly_disabled" : requested.version === "v2_candidate" && !EXPERIMENTAL_MODES.has(mode) ? "mode_not_experimental" : requested.version === "v2_candidate" && effective.version !== "v2_candidate" ? "invalid_policy" : effective.version === "v2_candidate" ? "experimental_only" : "legacy_default";
+  const reason = requested.enabled === false ? "explicitly_disabled" : requested.version === "v2_candidate" && !EXPERIMENTAL_MODES.has(mode as PolicyMode) ? "mode_not_experimental" : requested.version === "v2_candidate" && effective.version !== "v2_candidate" ? "invalid_policy" : effective.version === "v2_candidate" ? "experimental_only" : "legacy_default";
   return { requested, effective, reason, mode };
 }

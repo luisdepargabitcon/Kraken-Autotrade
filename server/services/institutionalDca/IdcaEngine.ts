@@ -5428,6 +5428,9 @@ async function performEntryCheck(
     });
 
     logIdcaConfluence(TAG, pair, confluenceResult);
+    if (resolveIdcaEntryPolicy(config, mode).version === "v2_candidate" && confluenceEnforcement === "diagnostic" && !["NORMAL_ENTRY", "HIGH_CONFIDENCE_ENTRY"].includes(confluenceResult.decisionClass)) {
+      blocks.push({ code: "confluence_signal_not_admitted", message: `Candidate signal ${confluenceResult.decisionClass} is not an execution admission`, timestamp: now });
+    }
 
     // Aplicar hard blockers de confluencia a blocks (deduplicando)
     if (confluenceResult.hardBlocked) {
@@ -5503,7 +5506,7 @@ async function performEntryCheck(
     // call site: el ajuste inteligente de distancia es diagnóstico en Sprint 1b.
     // En modo enforced no se aplica ningún ajuste de distancia porque la
     // confluencia no puede relajar ni reemplazar el gate de precio existente.
-    if (!atrpBaseLevel && confluenceEnforcement !== "enforced" && confluenceResult.finalRequiredDistancePct !== minDip) {
+    if (resolveIdcaEntryPolicy(config, mode).version === "legacy" && !atrpBaseLevel && confluenceEnforcement !== "enforced" && confluenceResult.finalRequiredDistancePct !== minDip) {
       minDip = confluenceResult.finalRequiredDistancePct;
       // Re-evaluar insufficient_dip con el nuevo minDip
       const insuffIdx = blocks.findIndex(b => b.code === "insufficient_dip");

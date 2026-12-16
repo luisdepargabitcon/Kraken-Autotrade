@@ -156,7 +156,7 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     const { resolveIdcaRequiredDistance } = await import("../institutionalDca/IdcaDistanceResolver");
     for (const pair of ["BTC/USD", "ETH/USD"]) {
       for (const usedFor of ["initial_entry", "trailing_buy_entry", "reentry"] as const) {
-        const resolved = resolveIdcaRequiredDistance({ pair, usedFor, activeEntryMode: "assisted_entry", referencePrice: 100, atrPct: 2, entryGlobalConfig: persisted, buyCount: 0, marketScore: 50, candleCount: 100, capitalUsedUsd: 0, capitalReservedUsd: 0 });
+        const resolved = resolveIdcaRequiredDistance({ pair, usedFor, activeEntryMode: "assisted_entry", referencePrice: 100, atrPct: 2, entryGlobalConfig: persisted, dynamicDistanceConfig: (await import("../institutionalDca/IdcaDynamicDistanceService")).parseDynamicDistanceConfig(null), buyCount: 0, marketScore: 50, candleCount: 100, capitalUsedUsd: 0, capitalReservedUsd: 0 });
         expect(resolved.requiredDistancePct).toBe(getEffectiveEntryConfig(persisted, pair).effectiveMinDipPct);
         expect(resolved.source).toBe("assisted_entry_sliders");
       }

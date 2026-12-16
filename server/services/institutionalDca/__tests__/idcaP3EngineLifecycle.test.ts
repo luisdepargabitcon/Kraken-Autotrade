@@ -1,8 +1,8 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
 import { clearEntrySignalControllersForTest } from "../IdcaEntrySignalState";
-const ports=vi.hoisted(()=>({series:vi.fn(async()=>({})),price:vi.fn(async()=>92),send:vi.fn(()=>{throw new Error("P3_REAL_ORDER_FORBIDDEN");}),ack:vi.fn(async()=>{})}));
-vi.mock("../../MarketDataService",()=>({MarketDataService:{getPrice:ports.price,getCandles:vi.fn(async()=>[]),getCandleSeries:ports.series}}));
+const ports=vi.hoisted(()=>({series:vi.fn(async()=>({})),price:vi.fn(async()=>92),candles:vi.fn(async()=>[] as any[]),send:vi.fn(()=>{throw new Error("P3_REAL_ORDER_FORBIDDEN");}),ack:vi.fn(async()=>{})}));
+vi.mock("../../MarketDataService",()=>({MarketDataService:{getPrice:ports.price,getCandles:ports.candles,getCandleSeries:ports.series}}));
 vi.mock("../../exchanges/ExchangeFactory",()=>({ExchangeFactory:{getTradingExchange:()=>({placeOrder:ports.send,createOrder:ports.send}),getDataExchange:()=>({isInitialized:()=>false}),getDataExchangeType:()=>"kraken",getTradingExchangeType:()=>"kraken"}}));
 vi.mock("../IdcaTelegramNotifier",()=>({getNearZoneThresholdPct:()=>1,alertCycleStarted:ports.ack,alertBuyExecuted:vi.fn(async()=>{}),alertTrailingBuyExecuted:vi.fn(async()=>{}),alertApproachingBuy:vi.fn(async()=>{}),alertBuyBlocked:vi.fn(async()=>{}),alertTrailingBuyArmed:vi.fn(async()=>{})}));
 let h:Awaited<ReturnType<typeof startP1Database>>;
@@ -21,6 +21,7 @@ beforeAll(async()=>{
  await repo.getIdcaConfig();await repo.updateIdcaConfig({mode:"simulation",enabled:true,allocatedCapitalUsd:"1000",smartModeEnabled:true,simulationInitialBalanceUsd:"1000",entryUiJson:{entryPolicy:{version:"v2_candidate",reboundVariant:"a1c_combined",confluenceEnforcement:"diagnostic"}}});
  await repo.getSimulationWallet();await repo.updateSimulationWallet({availableBalanceUsd:"1000",usedBalanceUsd:"0",totalOrdersSimulated:0,totalCyclesSimulated:0});
  const now=Date.now(),hour=3600000,candles=Array.from({length:300},(_,i)=>({time:now-(300-i)*hour,open:100,high:101,low:99,close:100,volume:10}));
+ ports.candles.mockResolvedValue(candles);
  ports.series.mockResolvedValue({candles:candles.map(c=>({...c,openTime:c.time,closeTime:c.time+hour,isClosed:true})),gaps:0,source:"kraken",origin:"live",quality:{validity:"valid",ageMs:0,missing:[]}});
  for(const pair of ["BTC/USD","ETH/USD"]){await repo.getAssetConfig(pair);await repo.upsertAssetConfig(pair,{enabled:true,vwapEnabled:false,entryMode:"assisted_entry",requireReboundConfirmation:false,trailingBuyEnabled:false,trailingBuyLevel1ConfigJson:{enabled:false}});engine.__setIdcaOhlcCacheForTest(pair,candles);}
 },90000);

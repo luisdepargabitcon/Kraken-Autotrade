@@ -455,6 +455,11 @@ describe("confluence enforcement IDCA", () => {
   });
   it("P3 unavailable confluence fails closed for a candidate", async () => {
     confluenceMock.evaluateIdcaEntryConfluence.mockImplementationOnce(()=>{throw new Error("P3_SYNTHETIC_CONFLUENCE_UNAVAILABLE");});
-    expect((await runEntry(enforcedConfig())).allowed).toBe(false);
+    await expect(runEntry(enforcedConfig())).rejects.toThrow("P3_SYNTHETIC_CONFLUENCE_UNAVAILABLE");
+  });
+  it("P3 diagnostic confluence cannot relax the candidate price gate",async()=>{
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("NORMAL_ENTRY",{finalRequiredDistancePct:0}));
+    const result=await runEntry(baseConfig({version:"v2_candidate",confluenceEnforcement:"diagnostic"}),109);
+    expect(result.allowed).toBe(false);expect(result.blockReasons.some(b=>b.code==="insufficient_dip")).toBe(true);
   });
 });
