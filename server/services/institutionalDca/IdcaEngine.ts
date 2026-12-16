@@ -1624,7 +1624,7 @@ async function resolveV2AtrpLadderForEntry(
       vwapAnchorMemory.get(pair)?.anchorPrice,
       { includeInactiveLevels: true },
     );
-    if (!ladder.levels.some(level => level.level === 0) || ladder.levels.some(level => !Number.isFinite(level.triggerPrice) || level.triggerPrice <= 0 || !Number.isFinite(level.sizePct) || level.sizePct < 0)) throw new Error("invalid_atrp_entry_plan");
+    if (!ladder.levels.some(level => level.level === 0 && level.isActive !== false) || ladder.levels.some(level => !Number.isFinite(level.triggerPrice) || level.triggerPrice <= 0 || !Number.isFinite(level.sizePct) || level.sizePct < 0)) throw new Error("invalid_atrp_entry_plan");
     return {
       ...ladder,
       levels: normalizeAtrpLevelWeightsTo100(ladder.levels),
@@ -2194,20 +2194,29 @@ async function evaluatePair(
 
           // Get ladder ATRP levels if available
           let triggerPrice: number | undefined;
+          let effectiveL1Reference: number | undefined;
+          let effectiveL1Dip: number | undefined;
           if (assetConfig.ladderAtrpEnabled && assetConfig.ladderAtrpConfigJson) {
             // Use ladder ATRP to determine trigger price
             try {
               const { idcaLadderAtrpService } = await import('./IdcaLadderAtrpService');
               const frozenAnchor = vwapAnchorMemory.get(pair);
-              const ladder = await idcaLadderAtrpService.calculateLadder(
-                pair,
-                assetConfig.ladderAtrpConfigJson as import('./IdcaTypes').LadderAtrpConfig,
-                undefined,
-                frozenAnchor?.anchorPrice
-              );
-              const level = ladder.levels.find(l => l.level === triggerLevel);
+              const ladder = p3EntrySignal
+                ? await resolveV2AtrpLadderForEntry(pair, config, assetConfig, mode)
+                : await idcaLadderAtrpService.calculateLadder(
+                  pair,
+                  assetConfig.ladderAtrpConfigJson as import('./IdcaTypes').LadderAtrpConfig,
+                  undefined,
+                  frozenAnchor?.anchorPrice
+                );
+              if (!ladder) throw new Error("atrp_plan_unavailable");
+              const level = ladder.levels.find(l => l.level === triggerLevel && (!p3EntrySignal || l.isActive !== false));
               if (level) {
                 triggerPrice = level.triggerPrice;
+                if (p3EntrySignal) {
+                  effectiveL1Reference = ladder.marketContext.anchorPrice;
+                  effectiveL1Dip = level.dipPct;
+                }
                 console.log(`${TAG}[TRAILING_BUY_L1] ${pair}: using ladder level ${triggerLevel}, triggerPrice=${triggerPrice.toFixed(2)}`);
               } else {
                 console.warn(`${TAG}[TRAILING_BUY_L1] ${pair}: ladder level ${triggerLevel} not found in ladder (totalLevels=${ladder.totalLevels})`);
@@ -2245,9 +2254,9 @@ async function evaluatePair(
             //   → WATCHING si currentPrice > buyThreshold
             //   → ARMED    si currentPrice <= buyThreshold (y no armado aún)
             const frozenAnchor$ = vwapAnchorMemory.get(pair);
-            const effectiveEntryReference = frozenAnchor$?.anchorPrice && frozenAnchor$.anchorPrice > 0
+            const effectiveEntryReference = effectiveL1Reference ?? (frozenAnchor$?.anchorPrice && frozenAnchor$.anchorPrice > 0
               ? frozenAnchor$.anchorPrice
-              : triggerPrice; // fallback al precio del nivel ladder
+              : triggerPrice); // fallback al precio del nivel ladder
             // Resolver de distancia: fuente de verdad para umbral de trailing buy L1
             const derived = getEffectiveEntryConfig(config, pair); // mantener para maxOvershootPct y otros
             const tbL1EntryMode = (assetConfig.entryMode ?? "assisted_entry") as IdcaEntryMode;
@@ -2267,8 +2276,8 @@ async function evaluatePair(
               tbPath: "level_1",
             });
             logDistanceResolution(TAG, pair, tbL1DistanceResult, { referencePrice: effectiveEntryReference, currentPrice });
-            const effectiveMinDipPct = tbL1DistanceResult.requiredDistancePct;
-            const buyThreshold = effectiveEntryReference * (1 - effectiveMinDipPct / 100);
+            const effectiveMinDipPct = effectiveL1Dip ?? tbL1DistanceResult.requiredDistancePct;
+            const buyThreshold = effectiveL1Dip !== undefined ? triggerPrice : effectiveEntryReference * (1 - effectiveMinDipPct / 100);
             const maxOvershootPct = derived.maxExecutionOvershootPct;
             const maxExecutionPrice = buyThreshold * (1 + maxOvershootPct / 100);
 
@@ -2784,7 +2793,13 @@ async function checkEntry(
   // de precio/cantidad; un crash tras el fill es recuperable porque la
   // reconciliación aplica fills al ciclo provisional y la promoción es un
   // simple cambio de estado con todos los parámetros de estrategia ya persistidos.
-  if (p3EntrySignal && !await p3EntrySignal.claim()) return;
+  if (p3EntrySignal) {
+    if ((await repo.getAllActiveCyclesForPair(pair, mode)).length > 0) {
+      if (trailingBuyEntry) trailingBuyManager.releasePendingTrigger(pair);
+      return;
+    }
+    if (!await p3EntrySignal.claim()) return;
+  }
   let provisionalCycleId = 0;
   if (mode === "live") {
     const provisional = await repo.createCycle({
