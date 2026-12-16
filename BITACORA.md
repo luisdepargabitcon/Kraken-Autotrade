@@ -8694,3 +8694,30 @@ Implementado, validado por impacto, comprometido y subido a candidata; NOdespleg
 ## Publicación final P3 verificada
 Informe íntegro y evidencias en Issue29: https://github.com/luisdepargabitcon/Kraken-Autotrade/issues/29#issuecomment-7756080540
 General final49693277320:7891/7833/42/16; sin nuevas regresiones. Próxima acción:TANGOcertificación independiente; P4 no iniciado. Runtime validado fd177cde; revisión general e0cea118. Sin merge ni despliegue. Esta publicación supersede los NEXT_ACTION de implementación previos.
+
+
+## P3 — CIERRE DE HANDOFF DURABLE SIM VALIDADO — PENDIENTE DE CERTIFICACIÓN TANGO — 16/12/2026
+
+Subsanación autorizada únicamente sobre el handoff de entrada simulada candidata. No se repitieron P0/R6/B1/P1/P2, ni 288 backtests ni auditorías completas.
+
+| Contrato | Resultado |
+| --- | --- |
+| Atomicidad SIM | `createSimulatedEntryHandoff` hace ciclo+orden+debito+counters+evidencia en una transacción PostgreSQL con lock por `entrySignalId`; replay idéntico es no-op verificado por evidencia. |
+| Evidencia autoritativa | La reconciliación ya no acepta ciclo+orden como prueba: exige writer `IdcaEngine.checkEntry.simulatedAtomic` y `simulationWalletHandoff` completo en la orden. Orden sin evidencia permanece unknown. |
+| Cambio de política | Pending incierto se recupera aunque V2 cambie a legacy/disabled y vuelva; permanece bloqueado y no permite nueva compra ni débito. |
+| Concurrencia | BTC/ETH sobre la misma wallet se serializan por fila bloqueada; counters y balances reconcilian exactamente; insuficiencia revierte todo. |
+| Alcance | Solo camino SIM/candidato nuevo. LIVE/REAL, salidas, escritores certificados, FIFO/ledger, schema y migraciones 099–103 intactos. |
+
+### Validación
+- Focal remoto 49772699879: **129/129 PASS, exit0**; incluye 3 consumidores reales P3, ACK perdido/reinicio/proceso nuevo, pending V2→legacy→V2, atomicidad/idempotencia y concurrencia BTC/ETH. TypeScript impactado/general y build correctos.
+- Protección por función: status `passed`; 172 funciones originales verificadas, 6 funciones de orquestación en alcance, 4 blobs protegidos deliberadamente modificados. Schema/migraciones intactos.
+- General comparativa 49773809958: P1 `7821/7763/42/16`; P3 previo `7891/7833/42/16`; candidato `7893/7835/42/16`.
+- Comparación multiconjunto contra ambos controles: **0 nuevos failed, 0 nuevos pending/skips, 0 ausentes, 0 archivos fallidos nuevos**. Los +2 tests son passed: handoff atómico/concurrencia y pending bajo cambio de política.
+- SHA256 brutos: focal `c914b897e80793fa09a350464124b266ff26b974da1f77abb4b30df3dab18795`; general P1 `d199be29393e4a12318efc201d304bfa880708bc744a3b2c2a1e8ebc73594c97`; P3 previo `f71c76dbcd8817743fb85ad7829d11fdf5c014ad42f72a0624dc415220a73196`; candidato `78297e50f7344ef2050f8c700455513f8eca5178066903cb4893b8ac04e1a8a9`.
+
+### Commits principales
+`366c39e2` handoff atómico/pending; `51ba47ac` casos RED/GREEN; `5362a8ac` evidencia de reconciliación; `f0cb7b08` fixture con evidencia; `f6be14e7`/`348ff466` invariante AST acotada; `478658df` matriz general. Runtime funcional final contenido en `5362a8ac`; HEAD documental/workflow se informa en la entrega.
+
+### Límites
+Suite general sigue roja por deuda histórica compartida: 42 failed y 16 pending. El gate demuestra handoff durable SIM, no certifica economía ni autoriza REAL. Sin merge, despliegue, VPS/NAS/producción/ORIÓN ni órdenes reales.
+NEXT_ACTION: revisión independiente TANGO de este delta; P4 salidas/SMART EXIT no iniciado.
