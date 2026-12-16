@@ -260,7 +260,7 @@ jobs:
             python3 -c 'import base64,gzip,hashlib,json;d=open("b1-general.json","rb").read();j=json.loads(d);print("B1_GENERAL_STATS",{k:j[k] for k in ["numTotalTests","numPassedTests","numFailedTests","numPendingTests"]});e=base64.b64encode(gzip.compress(d,mtime=0)).decode();print("B1_REPORT_BEGIN:${{ matrix.label }}:"+hashlib.sha256(d).hexdigest());[print("B1_REPORT:${{ matrix.label }}:"+str(i//24000)+":"+e[i:i+24000]) for i in range(0,len(e),24000)];print("B1_REPORT_END:${{ matrix.label }}")'
           fi
           exit "$result"
-      - name: Comparable TypeScript check
+      - name: Comparable TypeScript check after closed UTC VWAP
         if: always()
         run: npm run check
       - name: Comparable production build without deployment
