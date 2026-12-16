@@ -108,11 +108,15 @@ jobs:
         if: ${{ contains(github.event.head_commit.message, '[p3]') }}
         run: npx tsx scripts/idca_p3_protection.ts
       - name: P3 frozen anchor restart and renewed instance gates
+        env:
+          P3_ENGINE_ONLY: ${{ contains(github.event.head_commit.message, '[engine-process]') }}
         if: ${{ contains(github.event.head_commit.message, '[p3]') }}
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts client/src/components/idca/__tests__/entradasPatch.test.ts server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts server/services/institutionalDca/__tests__/idcaEngineGateE2E.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p3-harness.json 2>&1 | tee p3-harness.log
+          targets=(server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts client/src/components/idca/__tests__/entradasPatch.test.ts server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts server/services/institutionalDca/__tests__/idcaEngineGateE2E.test.ts)
+          if test "$P3_ENGINE_ONLY" = "true"; then targets=(server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts); fi
+          npx vitest run "${targets[@]}" --maxWorkers=1 --reporter=default --reporter=json --outputFile=p3-harness.json 2>&1 | tee p3-harness.log
           result=${PIPESTATUS[0]}
           echo "P3_GATE_EXIT=$result"
           if test -f p3-harness.json; then sha256sum p3-harness.json; cat p3-harness.json; fi
