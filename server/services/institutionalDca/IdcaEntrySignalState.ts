@@ -29,6 +29,17 @@ export class EntrySignalController {
     this.key = JSON.stringify([scope.engine, scope.pair, scope.mode]);
   }
   get isActive() { return this.active; }
+  async inspect(): Promise<{ status: string; reason: string }> {
+    const record = await this.store.read(this.key);
+    const s = record?.snapshot;
+    if (!s) return { status: "absent", reason: "no_durable_signal" };
+    if (s.version !== 1 || !s.scope || !s.signalId || s.scope.engine !== this.scope.engine || s.scope.pair !== this.scope.pair || s.scope.mode !== this.scope.mode) return { status: "invalid", reason: "entry_signal_identity_invalid" };
+    if (s.pending) return { status: "pending", reason: "authoritative_reconciliation_required" };
+    if (s.scope.route !== this.scope.route || s.scope.configHash !== this.scope.configHash) return { status: "incompatible", reason: "scope_or_config_changed" };
+    if (s.state && !new TrailingBuyManagerClass().restoreState(this.scope.pair, { ...s.state, pendingTrigger: true })) return { status: "invalid", reason: "entry_signal_state_corrupt" };
+    if (s.state && !new TrailingBuyManagerClass().restoreState(this.scope.pair, s.state)) return { status: "expired", reason: "entry_signal_expired" };
+    return { status: s.state ? "armed" : "idle", reason: "validated_signal_only" };
+  }
   get signalId() { return this.snapshot?.signalId; }
   private async save(snapshot: EntrySignalSnapshot | null) {
     const revision = await this.store.append(this.scope, this.key, this.revision, snapshot);

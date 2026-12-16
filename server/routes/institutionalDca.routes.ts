@@ -5,6 +5,7 @@
  */
 import type { Express } from "express";
 import { InvalidIdcaConfigPatch, parseIdcaConfigPatch, preserveIdcaJsonPatch } from "./idcaConfigPatch";
+import { describeIdcaEntryPolicy } from "../services/institutionalDca/IdcaEntryPolicy";
 import * as repo from "../services/institutionalDca/IdcaRepository";
 import * as engine from "../services/institutionalDca/IdcaEngine";
 import * as telegram from "../services/institutionalDca/IdcaTelegramNotifier";
@@ -163,9 +164,14 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
           assetConfig?.vwapEnabled && assetConfig?.vwapDynamicSafetyEnabled
         );
 
+        const policy = describeIdcaEntryPolicy(config, config.mode);
+        const controller = policy.effective.version === "v2_candidate" && assetConfig ? engine.getEngineEntrySignalController(pair, config, assetConfig, config.mode) : undefined;
+        const signal = controller ? await controller.inspect() : { status: "legacy", reason: policy.reason };
+        const route = (assetConfig?.trailingBuyLevel1ConfigJson as any)?.enabled ? "level_1" : assetConfig?.vwapEnabled ? "vwap_anchor" : "initial_entry";
         return {
           pair,
-          source: "sliders",
+          entryPolicy: { ...policy, pair, route, signal },
+          source: policy.effective.version === "v2_candidate" && assetConfig?.ladderAtrpEnabled ? "atrp_candidate" : "sliders",
           entryUi,
           derived,
           legacy: {

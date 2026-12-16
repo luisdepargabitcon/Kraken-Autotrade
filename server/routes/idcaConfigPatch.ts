@@ -3,7 +3,8 @@ import { z } from "zod";
 export class InvalidIdcaConfigPatch extends Error {}
 const block = z.record(z.unknown());
 const level = z.number().finite().min(0).max(100).optional();
-const entryUi = z.object({ entryPatienceLevel: level, reboundConfirmationLevel: level, entryQualityLevel: level, entrySizeAggressiveness: level, smartAdjustmentEnabled: z.boolean().optional() }).passthrough();
+const entryPolicy = z.object({ enabled: z.boolean().optional(), version: z.enum(["legacy", "v2_candidate"]).optional(), reboundVariant: z.enum(["legacy", "a1a_wick_geometry", "a1b_slowing_real_fall", "a1c_combined"]).optional(), confluenceEnforcement: z.enum(["diagnostic", "enforced"]).optional() }).passthrough();
+const entryUi = z.object({ entryPolicy: entryPolicy.nullable().optional(), entryPatienceLevel: level, reboundConfirmationLevel: level, entryQualityLevel: level, entrySizeAggressiveness: level, smartAdjustmentEnabled: z.boolean().optional() }).passthrough();
 const fees = z.object({ makerFeePct: z.number().finite().nonnegative().optional(), takerFeePct: z.number().finite().nonnegative().optional(), includeEntryFeeInCostBasis: z.boolean().optional(), includeExitFeeInNetPnlEstimate: z.boolean().optional(), useRealFeesWhenAvailable: z.boolean().optional() }).passthrough();
 const schemas = {
   global: z.object({ mode: z.enum(["disabled", "simulation", "live"]).optional(), entryUiJson: entryUi.nullable().optional(), executionFeesJson: fees.nullable().optional() }).passthrough(),
