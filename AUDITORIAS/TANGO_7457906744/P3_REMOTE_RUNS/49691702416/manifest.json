@@ -1,0 +1,120 @@
+{
+  "runId": 49691702416,
+  "headSha": "7985d42959a3601e691b9e9a70b38eae381951d4",
+  "conclusion": "failure",
+  "counts": {
+    "numTotalTests": 3,
+    "numPassedTests": 2,
+    "numFailedTests": 1,
+    "numPendingTests": 0
+  },
+  "cause": "VWAP candidate real producer retains23closed1h bars in fractional Date.now-24h window, gate24blocksarming. No threshold relaxed. Fixfd177cde alignscandidate window tolatestclosedUTC andexcludesforming.",
+  "hashes": {
+    "job.log": {
+      "sha256": "2a58b1bcf25684aeb74738889b38ed677c5d6c549b0eca1e8874e542e46488ec",
+      "gzipSha256": "1c93a8736887113020586e30832ab08a5edb4a5a5b796baddfaae8b0864c6736"
+    },
+    "p3-engine-process.json": {
+      "sha256": "214e08470706723f38e0a70f9011e06e12ec2981e269bdf90af8d2f88bbd6ae6",
+      "gzipSha256": "1c6dd4d5a96a9d3e656dfb8b367b162bd7a692f99b8d1d1eee77bdbcb7301c3a"
+    }
+  },
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 protected financial symbol and hunk invariants",
+      "success"
+    ],
+    [
+      "P3 real Engine initial L1 VWAP cold process gates",
+      "failure"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "success"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "skipped"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ]
+}
