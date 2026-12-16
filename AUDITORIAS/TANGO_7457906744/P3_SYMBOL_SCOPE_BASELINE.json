@@ -20,5 +20,8 @@
     "closed input and hard-gate/ARM revalidation",
     "candidate ATRP fail closed"
   ],
-  "protected": "all other original functions; Repository existing functions exact; finance calls/arguments exact except additive signal metadata; ExitExecutor/accounting/schema/migrations untouched"
+  "protected": "all other original functions; Repository existing functions exact; finance calls/arguments exact except additive signal metadata; ExitExecutor/accounting/schema/migrations untouched",
+  "permittedNonFinancialRepositorySymbols": {
+    "purgeOldEvents": "Only exclude newly introduced entry_signal_checkpoint type; ordinary and historical diagnostic retention unchanged. Required adjacent durability fix, no accounting query/writer modified."
+  }
 }

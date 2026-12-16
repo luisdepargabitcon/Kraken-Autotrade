@@ -86,4 +86,12 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     expect(a.snapshot!.signalId).not.toBe(b.snapshot!.signalId);expect(b.revision).toBeGreaterThan(a.revision);
     const rows=await harness.raw.query("SELECT count(*)::int AS n FROM institutional_dca_events WHERE event_type='entry_signal_checkpoint' AND payload_json->>'scopeKey'=$1 AND cycle_id IS NOT NULL",[c.key]);expect(rows.rows[0].n).toBe(0);
   });
+  it("retains uncertain signal checkpoints when historical diagnostics expire", async () => {
+    const s=scope(),c=new EntrySignalController(s,store);await c.run(async()=>{await c.claim();});
+    await harness.raw.query("UPDATE institutional_dca_events SET created_at='2000-01-01' WHERE event_type='entry_signal_checkpoint' AND payload_json->>'scopeKey'=$1",[c.key]);
+    const old=await harness.raw.query("INSERT INTO institutional_dca_events(pair,mode,event_type,message,created_at) VALUES($1,$2,'synthetic_old_diagnostic','Synthetic old diagnostic','2000-01-01') RETURNING id",[s.pair,s.mode]);
+    await repo.purgeOldEvents(1);
+    expect((await store.read(c.key))?.snapshot?.pending).toBe(true);
+    const remaining=await harness.raw.query("SELECT count(*)::int AS n FROM institutional_dca_events WHERE id=$1",[old.rows[0].id]);expect(remaining.rows[0].n).toBe(0);
+  });
 });
