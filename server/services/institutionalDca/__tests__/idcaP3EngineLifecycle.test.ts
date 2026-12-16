@@ -1,0 +1,46 @@
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
+import { clearEntrySignalControllersForTest } from "../IdcaEntrySignalState";
+const ports=vi.hoisted(()=>({series:vi.fn(async()=>({})),price:vi.fn(async()=>92),send:vi.fn(()=>{throw new Error("P3_REAL_ORDER_FORBIDDEN");}),ack:vi.fn(async()=>{})}));
+vi.mock("../../MarketDataService",()=>({MarketDataService:{getPrice:ports.price,getCandles:vi.fn(async()=>[]),getCandleSeries:ports.series}}));
+vi.mock("../../exchanges/ExchangeFactory",()=>({ExchangeFactory:{getTradingExchange:()=>({placeOrder:ports.send,createOrder:ports.send}),getDataExchange:()=>({isInitialized:()=>false}),getDataExchangeType:()=>"kraken",getTradingExchangeType:()=>"kraken"}}));
+vi.mock("../IdcaTelegramNotifier",()=>({getNearZoneThresholdPct:()=>1,alertCycleStarted:ports.ack,alertBuyExecuted:vi.fn(async()=>{}),alertTrailingBuyExecuted:vi.fn(async()=>{}),alertApproachingBuy:vi.fn(async()=>{}),alertBuyBlocked:vi.fn(async()=>{}),alertTrailingBuyArmed:vi.fn(async()=>{})}));
+let h:Awaited<ReturnType<typeof startP1Database>>;
+let repo:typeof import("../IdcaRepository"),engine:typeof import("../IdcaEngine");
+beforeAll(async()=>{
+ h=await startP1Database();
+ const fs=await import("node:fs"),{getTableName,getTableColumns}=await import("drizzle-orm"),schema=await import("../../../../shared/schema");
+ const lines=fs.readFileSync("db/migrations/019_institutional_dca.sql","utf8").split(String.fromCharCode(10));
+ for(const table of [schema.institutionalDcaConfig,schema.institutionalDcaAssetConfigs,schema.institutionalDcaSimulationWallet]){
+  const name=getTableName(table),a=lines.findIndex(l=>l.startsWith(`CREATE TABLE IF NOT EXISTS ${name} `)),b=lines.findIndex((l,i)=>i>a&&l.trim()===");");
+  if(a<0||b<0)throw new Error(`P3_MISSING_AUTHENTIC_TABLE:${name}`);
+  await h.raw.query(lines.slice(a,b+1).join(String.fromCharCode(10)));
+  for(const c of Object.values(getTableColumns(table))as any[])await h.raw.query(`ALTER TABLE ${name} ADD COLUMN IF NOT EXISTS "${c.name}" ${c.getSQLType()}`);
+ }
+ repo=await import("../IdcaRepository");engine=await import("../IdcaEngine");
+ await repo.getIdcaConfig();await repo.updateIdcaConfig({mode:"simulation",enabled:true,allocatedCapitalUsd:"1000",smartModeEnabled:true,simulationInitialBalanceUsd:"1000",entryUiJson:{entryPolicy:{version:"v2_candidate",reboundVariant:"a1c_combined",confluenceEnforcement:"diagnostic"}}});
+ await repo.getSimulationWallet();await repo.updateSimulationWallet({availableBalanceUsd:"1000",usedBalanceUsd:"0",totalOrdersSimulated:0,totalCyclesSimulated:0});
+ const now=Date.now(),hour=3600000,candles=Array.from({length:300},(_,i)=>({time:now-(300-i)*hour,open:100,high:101,low:99,close:100,volume:10}));
+ ports.series.mockResolvedValue({candles:candles.map(c=>({...c,openTime:c.time,closeTime:c.time+hour,isClosed:true})),gaps:0,source:"kraken",origin:"live",quality:{validity:"valid",ageMs:0,missing:[]}});
+ for(const pair of ["BTC/USD","ETH/USD"]){await repo.getAssetConfig(pair);await repo.upsertAssetConfig(pair,{enabled:true,vwapEnabled:false,entryMode:"assisted_entry",requireReboundConfirmation:false,trailingBuyEnabled:false,trailingBuyLevel1ConfigJson:{enabled:false}});engine.__setIdcaOhlcCacheForTest(pair,candles);}
+},90000);
+afterAll(async()=>{if(h)await h.close();},30000);
+describe("P3 actual Engine entry port with durable signal storage",()=>{
+ it("recovers a lost callback after a synthetic buy without another order or wallet debit",async()=>{
+  const config=await repo.getIdcaConfig(),asset=(await repo.getAssetConfig("BTC/USD"))!;
+  const check=await engine.performEntryCheckForTest("BTC/USD",92,config,asset,"simulation");
+  expect(check.blockReasons).toEqual([]);expect(check.allowed).toBe(true);
+  ports.ack.mockRejectedValueOnce(new Error("P3_SYNTHETIC_LOST_ACK"));
+  await expect(engine.checkEntryForTest("BTC/USD",92,config,asset,"simulation")).rejects.toThrow("P3_SYNTHETIC_LOST_ACK");
+  const controller=engine.getEngineEntrySignalController("BTC/USD",config,asset,"simulation")!;
+  expect((await repo.readEntrySignalState(controller.key))!.snapshot!.pending).toBe(true);
+  const before={orders:(await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows,wallet:await repo.getSimulationWallet(),cycles:(await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows};
+  expect(before.orders).toHaveLength(1);expect(before.orders[0].execution_status).toBe("simulated");
+  clearEntrySignalControllersForTest();await engine.recoverEntrySignals(config);
+  expect((await repo.readEntrySignalState(controller.key))!.snapshot).toBeNull();
+  await engine.checkEntryForTest("BTC/USD",92,config,asset,"simulation");
+  expect((await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows).toEqual(before.orders);
+  expect((await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows).toEqual(before.cycles);
+  expect(await repo.getSimulationWallet()).toEqual(before.wallet);expect(ports.send).not.toHaveBeenCalled();
+ });
+});

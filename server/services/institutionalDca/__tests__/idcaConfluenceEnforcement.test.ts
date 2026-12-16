@@ -448,4 +448,13 @@ describe("confluence enforcement IDCA", () => {
     expect(result.allowed).toBe(false);
     expect(result.blockReasons.some(b => b.code === "mode_not_executable")).toBe(true);
   });
+  it.each(["WATCH","ARM_TRAILING"])("P3 V2 diagnostic cannot execute an unadmitted %s signal", async decisionClass => {
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult(decisionClass));
+    const result=await runEntry(baseConfig({version:"v2_candidate",confluenceEnforcement:"diagnostic"}));
+    expect(result.allowed).toBe(false);
+  });
+  it("P3 unavailable confluence fails closed for a candidate", async () => {
+    confluenceMock.evaluateIdcaEntryConfluence.mockImplementationOnce(()=>{throw new Error("P3_SYNTHETIC_CONFLUENCE_UNAVAILABLE");});
+    expect((await runEntry(enforcedConfig())).allowed).toBe(false);
+  });
 });
