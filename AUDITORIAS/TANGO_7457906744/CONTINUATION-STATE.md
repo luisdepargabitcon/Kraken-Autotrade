@@ -940,3 +940,28 @@ Subsanación autorizada únicamente sobre el handoff de entrada simulada candida
 ### Límites
 Suite general sigue roja por deuda histórica compartida: 42 failed y 16 pending. El gate demuestra handoff durable SIM, no certifica economía ni autoriza REAL. Sin merge, despliegue, VPS/NAS/producción/ORIÓN ni órdenes reales.
 NEXT_ACTION: revisión independiente TANGO de este delta; P4 salidas/SMART EXIT no iniciado.
+
+
+## CONTINUIDAD P4 SUBSANACIÓN — CONTRATO DE SALIDAS Y SMART EXIT — 17/12/2026
+
+Orden TANGO 7776343261; HEAD protegido `fe10a34a`. Cuatro contratos subsanados; runtime funcional `ebf7f4b0` (política `273bb9bf` + tests). P4 previo queda SUPERSEDED.
+
+| Contrato | Resultado |
+| --- | --- |
+| SMART EXIT real | `IdcaSmartExitPolicy` delega en `SmartExitEngine.evaluate` (score/régimen/umbral efectivo/fee-band/confirmaciones); scope aislado `idca:<pair>:<cycleId>:v4`. Sin motor ni indicadores duplicados; `SmartExitEngine`/StateManager intactos. |
+| Pisos consolidados | `computeProtectiveFloor` = max(BE neto, Chandelier, trailing adaptativo ATR vía `computeDynamicTrailing`, profit-lock armado, `protectionStopPrice` durable); monotónico; parámetros solo explícitos (sin defaults económicos). |
+| Persistencia | Seeding durable SOLO para candidato; avgEntry/totalQuantity reconciliados cada evaluación; recompra actualiza pisos. Legacy OFF/live no siembra. |
+| Aislamiento | Candidato solo simulation; live/desconocido → legacy. Order flow gated `unavailable_reliable_source` (nunca inventado). |
+| Panel/PATCH | Parámetros admitidos del contrato en `SalidasTab` (etiqueta EXPERIMENTAL·sim-only, estado efectivo, REAL=legacy); `idcaConfigPatch` valida rangos. |
+| Calidad datos | `assessCandidateCandles` (cerradas, OHLC finito, sin dup/gaps, regular, ≤2h); degradado suprime SOLO discrecional, nunca protección ni fail-safe. |
+
+### Validación
+- Focal remoto 49849734249: **SUCCESS, 226/226, exit 0**; protección por función PASS; tsc impacto/general y build PASS.
+- Consumidor real `idcaP4ExitConsumer.test.ts` 2/2: PG desechable + Engine real — PATCH→pg→readback→`handleTrailingState`→`executeExit` vende 1× exacto; legacy no dispara.
+- RED→GREEN remoto: 49847985626 (TS2304), 49848630594 (fixture no determinista → fake clock).
+- General comparativa `49850301046`: candidato `7926/7868/42/16` vs P3 `7893/7835/42/16` — **0 nuevos failed/ausentes/pending/files-fallidos**; +33 passed. Brutos archivados `P4_REMOTE_RUNS/49850301046/`.
+- HEAD remoto final `d07430b6`; runtime funcional `ebf7f4b0`.
+
+### Límites
+SMART EXIT no sustituye fail-safe ni protecciones (OCO existente, fail-safe siempre gana). Cero confirmaciones persistidas → reset post-restart no autoriza salida. Economics no re-evaluados (orden prohíbe repetir 288). Sin merge/despliegue/REAL.
+NEXT_ACTION: extraer comparación general, archivar brutos, publicar Issue 29; veredicto PENDIENTE DE CERTIFICACIÓN TANGO. P5 no iniciado.

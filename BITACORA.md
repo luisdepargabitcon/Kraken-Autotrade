@@ -8742,3 +8742,28 @@ Gate focal remoto `[p4]` **49817414943 SUCCESS**: 215/215 tests, exit 0; protecc
 - Bug corregido en curso: peak price solo altos post-entry (`9414b79e`); replay port con aprobación por método para hunks ExitManager (`871d895d`, 32/32 replay tests).
 - General comparativa **49821612077**: candidato `7915/7857/42/16` vs P3 certificado `7893/7835/42/16` — **0 nuevos failed/pending/skips/ausentes/archivos fallidos**; +22 tests todos passed. SHA candidate `ae90894f…`, P3 `fe7a9845…`. Brutos en `P4_REMOTE_RUNS/49821612077/`.
 - Deuda histórica visible: 42 fail + 16 pending compartidos. Order flow sin fuente fiable = diagnóstico documentado, nunca inventado.
+
+## P4 SUBSANACIÓN — CONTRATO DE SALIDAS Y SMART EXIT — 17/12/2026 (EN CURSO)
+
+Orden TANGO 7776343261; HEAD protegido `fe10a34a`. Cuatro defectos contractuales subsanados en el runtime candidato `273bb9bf`:
+
+### Delta implementado
+- **SMART EXIT real**: `IdcaSmartExitPolicy` ahora instancia `SmartExitEngine` con `DEFAULT_SMART_EXIT_CONFIG` y delega en `evaluate()` — score, régimen, umbral efectivo, fee-band y confirmaciones son los del motor existente (scope de confirmación aislado `idca:<pair>:<cycleId>:v4`); sin motor ni indicadores duplicados. `SmartExitEngine`/`SmartExitStateManager` sin cambios.
+- **Piso protector consolidado**: `computeProtectiveFloor` = max(BE neto, Chandelier maxHigh−3·ATR, trailing-stop dinámico existente, profit-lock progresivo armado ≥profitLockArmPct, `protectionStopPrice` durable) — monotónico, nunca baja; breakeven disabled → diagnóstico sin disparo. ATR/parámetros vía `computeDynamicTrailing` existente; Chandelier/PL/ATR/lookbacks via `exitPolicy` (sin defaults económicos nuevos; ausentes = gates por datos insuficientes).
+- **Persistencia/recuperación**: seeding de estado durable SOLO para política candidata (legacy OFF/live no siembra nada aunque existan campos); `avgEntryPrice`/`totalQuantity` reconciliados desde el ciclo actual en cada evaluación → recompra actualiza BE/trailing/PL.
+- **Calidad de datos**: `assessCandidateCandles` exige serie cerrada (≥24, closed flags, OHLC finito, high≥low, sin duplicados, sin gaps, intervalo regular, frescura ≤2h). Datos degradados → `insufficient_data` y se suprime SOLO lo discrecional; el piso protector sigue armado y fail-safe/legacy intactos.
+- **Arbitraje**: señal candidata evaluada también en `handleTrailingState` (único dispatcher del Engine); guard `closed` añadido contra venta doble en invocación directa. `executeExit` única ruta de ejecución — sin cambios.
+- **Panel**: `SalidasTab` expone los parámetros admitidos del contrato (smartExit.scoreThreshold/confirmationCycles/feeBandPct/minPositionAgeSec, ATR×3 limits, chandelierPeriod×multiplier, profitLock arm/lockPct/trailPct, momentum/structure lookbacks) etiquetados EXPERIMENTAL·sim-only; estado efectivo (legacy/candidato, score, régimen, umbral, suelo, dataQuality, orderFlow) leído del status existente; REAL visiblemente legacy. `idcaConfigPatch` valida scoreThreshold∈(0,100], cycles∈[1,10], feeBand∈[0,5], ages>0, lookbacks enteros [2,500], multipliers>0, pct∈(0,100].
+
+### Validación local
+- `idcaP4SmartExit.test.ts` 31/31: score>0 con contributions, régimen/threshold/fee-band/confirmaciones, mismo tick no re-cuenta, señal que desaparece resetea, restart no autoriza salida, OCO fail-safe>smart, Chandelier por nombre, EMA20 cross-down + negativo, datos stale/open/irregular sin smart pero con protección, reconciliación de coste tras recompra, aislamiento legacy/candidato, PATCH schema (acepta+rechaza).
+- `idcaP4ExitConsumer.test.ts` 2/2: PG desechable + Engine real — PATCH→pg→readback→`handleTrailingState`→`executeExit` vende exactamente 1×; legacy con `exitPolicy.enabled:false` no dispara smart.
+- `idca_p3_protection.ts` PASS; replay causality/ledger/ports pendiente de run final.
+
+### Resultado final de gates
+- RED→GREEN remoto: `49847985626` falló por TS2304 (AddressInfo sin importar — corregido); `49848630594` falló por fixture no determinista (la "nueva" vela horaria aún no cerraba → fake clock, corregido).
+- **Focal `49849734249` SUCCESS: 226/226, exit 0**; protección por función PASS; tsc impacto+P1+build PASS.
+- **General `49850301046`: candidato `7926/7868/42/16` vs P3 certificado `7893/7835/42/16`** — **0 nuevos failed, 0 ausentes, 0 nuevos pending/skips, 0 archivos fallidos nuevos**; +33 assertions todas passed. Brutos+hashes en `P4_REMOTE_RUNS/49850301046/` y `49849734249/`.
+- Deuda histórica declarada: 42 fail + 16 pending compartidos con P3; `trade_snapshots` faltante en hook ajeno (no crítico, documentado).
+- HEAD remoto final: `d07430b6` (runtime funcional `ebf7f4b0`).
+NEXT_ACTION: publicación completa en Issue 29; veredicto PENDIENTE DE CERTIFICACIÓN TANGO. P5 no iniciado.

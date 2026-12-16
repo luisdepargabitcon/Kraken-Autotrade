@@ -1,0 +1,25 @@
+{
+ "runs": {
+  "focal": 49849734249,
+  "general": 49850301046
+ },
+ "certifiedP3": {
+  "total": 7893,
+  "passed": 7835,
+  "failed": 42,
+  "pending": 16
+ },
+ "candidate": {
+  "total": 7926,
+  "passed": 7868,
+  "failed": 42,
+  "pending": 16
+ },
+ "delta": {
+  "newFailed": 0,
+  "missing": 0,
+  "newPendingOrSkipped": 0,
+  "newFailedFiles": 0,
+  "newPassed": 33
+ }
+}
