@@ -1,4 +1,5 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { spawn } from "node:child_process";
 import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
 import { clearEntrySignalControllersForTest } from "../IdcaEntrySignalState";
 const ports=vi.hoisted(()=>({series:vi.fn(async()=>({})),price:vi.fn(async()=>92),candles:vi.fn(async()=>[] as any[]),send:vi.fn(()=>{throw new Error("P3_REAL_ORDER_FORBIDDEN");}),ack:vi.fn(async()=>{})}));
@@ -7,6 +8,14 @@ vi.mock("../../exchanges/ExchangeFactory",()=>({ExchangeFactory:{getTradingExcha
 vi.mock("../IdcaTelegramNotifier",()=>({getNearZoneThresholdPct:()=>1,alertCycleStarted:ports.ack,alertBuyExecuted:vi.fn(async()=>{}),alertTrailingBuyExecuted:vi.fn(async()=>{}),alertApproachingBuy:vi.fn(async()=>{}),alertBuyBlocked:vi.fn(async()=>{}),alertTrailingBuyArmed:vi.fn(async()=>{})}));
 let h:Awaited<ReturnType<typeof startP1Database>>;
 let repo:typeof import("../IdcaRepository"),engine:typeof import("../IdcaEngine");
+function engineChildRestore(pair:string):Promise<any>{
+ const script=`let realCalls=0;const deny=()=>{realCalls++;throw new Error('P3_CHILD_REAL_IO_FORBIDDEN');};for(const name of ['node:http','node:https']){const h=await import(name);h.default.request=deny;h.default.get=deny;}globalThis.fetch=deny;(await import('node:module')).syncBuiltinESMExports();const {ExchangeFactory}=await import('./server/services/exchanges/ExchangeFactory.ts');ExchangeFactory.getTradingExchange=deny;ExchangeFactory.getDataExchange=deny;const engine=await import('./server/services/institutionalDca/IdcaEngine.ts');const repo=await import('./server/services/institutionalDca/IdcaRepository.ts');const {pool}=await import('./server/db.ts');try{const cfg=await repo.getIdcaConfig();await engine.recoverEntrySignals(cfg);const pair=process.argv[1],asset=await repo.getAssetConfig(pair),c=engine.getEngineEntrySignalController(pair,cfg,asset,'simulation');console.log('P3_ENGINE_CHILD:'+JSON.stringify({state:c.manager.serializeState(pair)??null,signalId:c.signalId,route:c.scope.route,realCalls}));}finally{await pool.end();}`;
+ return new Promise((resolve,reject)=>{
+  const p=spawn(process.execPath,["--import","tsx","--input-type=module","--eval",script,pair],{env:{...process.env,NODE_ENV:"test"},timeout:30000});
+  let out="",err="";p.stdout.on("data",b=>out+=b);p.stderr.on("data",b=>err+=b);p.on("error",reject);
+  p.on("close",code=>{if(code!==0)return reject(new Error(`P3 Engine child ${code}: ${err} ${out}`));const line=out.split(String.fromCharCode(10)).find(l=>l.startsWith("P3_ENGINE_CHILD:"));if(!line)return reject(new Error("P3 Engine child missing proof"));resolve(JSON.parse(line.slice("P3_ENGINE_CHILD:".length)));});
+ });
+}
 beforeAll(async()=>{
  h=await startP1Database();
  const fs=await import("node:fs"),{getTableName,getTableColumns}=await import("drizzle-orm"),schema=await import("../../../../shared/schema");
@@ -37,13 +46,14 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   expect((await repo.readEntrySignalState(controller.key))!.snapshot!.pending).toBe(true);
   const before={orders:(await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows,wallet:await repo.getSimulationWallet(),cycles:(await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows};
   expect(before.orders).toHaveLength(1);expect(before.orders[0].execution_status).toBe("simulated");
+  const cold=await engineChildRestore("BTC/USD");expect(cold.realCalls).toBe(0);expect(cold.state).toBeNull();
   clearEntrySignalControllersForTest();await engine.recoverEntrySignals(config);
   expect((await repo.readEntrySignalState(controller.key))!.snapshot).toBeNull();
   await engine.checkEntryForTest("BTC/USD",92,config,asset,"simulation");
   expect((await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows).toEqual(before.orders);
   expect((await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows).toEqual(before.cycles);
   expect(await repo.getSimulationWallet()).toEqual(before.wallet);expect(ports.send).not.toHaveBeenCalled();
- });
+ },45000);
  it("L1 uses the selected effective ladder trigger and restores through the Engine consumer",async()=>{
   const {idcaLadderAtrpService}=await import("../IdcaLadderAtrpService");
   const ladder=idcaLadderAtrpService.createLadderConfig("balanced",50);
@@ -56,8 +66,9 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   expect(state!.activationPrice).toBeCloseTo(plan.levels.find(l=>l.level===0)!.triggerPrice,8);
   expect(state!.referencePrice).toBeCloseTo(plan.marketContext.anchorPrice,8);
   const record=(await repo.readEntrySignalState(c.key))!;expect(record.snapshot!.scope.route).toBe("level_1");expect(record.snapshot!.pending).toBe(false);
+  const cold=await engineChildRestore("ETH/USD");expect(cold.realCalls).toBe(0);expect(cold.state).toEqual(state);expect(cold.signalId).toBe(record.snapshot!.signalId);expect(cold.route).toBe("level_1");
   clearEntrySignalControllersForTest();await engine.recoverEntrySignals(config);
   expect(engine.getEngineEntrySignalController("ETH/USD",config,asset,"simulation")!.manager.getState("ETH/USD")).toEqual(state);
   expect((await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE pair='ETH/USD'")).rows[0].n).toBe(0);expect(ports.send).not.toHaveBeenCalled();
- });
+ },45000);
 });
