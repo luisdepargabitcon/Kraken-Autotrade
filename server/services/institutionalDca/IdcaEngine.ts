@@ -8,6 +8,7 @@ import { exposureIncreaseBlockReason } from "./IdcaCanonicalAccounting";
 import { db } from "../../db";
 import { sql } from "drizzle-orm";
 import { TrailingBuyManager } from "./TrailingBuyManager";
+import { getEntrySignalController, entrySignalConfigHash } from "./IdcaEntrySignalState";
 import * as telegram from "./IdcaTelegramNotifier";
 import { getNearZoneThresholdPct } from "./IdcaTelegramNotifier";
 import * as tbState from "./IdcaTrailingBuyTelegramState";
@@ -1267,6 +1268,7 @@ export async function startScheduler(): Promise<void> {
   }
 
   const config = await repo.getIdcaConfig();
+  await recoverEntrySignals(config).catch(error => console.error(`${TAG}[ENTRY_SIGNAL_RECOVERY] ${String(error)}; entries remain fail-closed`));
   const idle = (config as any).schedulerIdleSeconds ?? 900;
   const active = (config as any).schedulerActiveSeconds ?? 300;
   const protectedSec = (config as any).schedulerProtectedSeconds ?? 120;
@@ -1638,24 +1640,43 @@ async function resolveV2AtrpLadderForEntry(
 
 // ─── Pair Evaluation ───────────────────────────────────────────────
 
+export function getEngineEntrySignalController(pair: string, config: InstitutionalDcaConfigRow, asset: InstitutionalDcaAssetConfigRow, mode: IdcaMode) {
+  if (mode !== "simulation" || resolveIdcaEntryPolicy(config, mode).version !== "v2_candidate") return undefined;
+  const route = (asset.trailingBuyLevel1ConfigJson as any)?.enabled ? "level_1" : asset.vwapEnabled ? "vwap_anchor" : "initial_entry";
+  return getEntrySignalController({ engine: "institutional_dca:main", pair, mode, route, configHash: entrySignalConfigHash(config, asset) }, { read: repo.readEntrySignalState, append: repo.appendEntrySignalState, reconcile: repo.reconcileEntrySignalState });
+}
+export async function recoverEntrySignals(config: InstitutionalDcaConfigRow): Promise<void> {
+  if (config.mode !== "simulation" || resolveIdcaEntryPolicy(config, config.mode).version !== "v2_candidate") return;
+  for (const pair of INSTITUTIONAL_DCA_ALLOWED_PAIRS) {
+    const asset = await repo.getAssetConfig(pair);
+    if (asset) await getEngineEntrySignalController(pair, config, asset, config.mode)!.run(async () => {});
+  }
+}
+
 async function evaluatePair(
   pair: string,
   config: InstitutionalDcaConfigRow,
-  mode: IdcaMode
+  mode: IdcaMode,
+  signalSession = false,
+  providedAsset?: InstitutionalDcaAssetConfigRow,
 ): Promise<void> {
+  if (mode !== "live" && mode !== "simulation") return;
   const evaluationNowMs = Date.now();
   console.log(`${TAG}[EVAL_START] pair=${pair}`);
-  const assetConfig = await repo.getAssetConfig(pair);
+  const assetConfig = providedAsset ?? await repo.getAssetConfig(pair);
   if (!assetConfig) {
     console.warn(`${TAG}[EVAL_SKIP] ${pair}: no assetConfig in DB`);
     return;
   }
+  const p3EntrySignal = getEngineEntrySignalController(pair, config, assetConfig, mode);
+  const trailingBuyManager = p3EntrySignal?.manager ?? TrailingBuyManager;
+  const useLevelOne = !!p3EntrySignal && (assetConfig.trailingBuyLevel1ConfigJson as any)?.enabled === true;
   // ─── EXIT-ONLY MODE: Si par desactivado, gestionar salidas pero no compras ───
   const pairDisabled = !assetConfig.enabled;
   if (pairDisabled) {
     // Limpiar trailing buy si el par se desactivó
-    if (TrailingBuyManager.isArmed(pair)) {
-      TrailingBuyManager.disarm(pair);
+    if (trailingBuyManager.isArmed(pair)) {
+      trailingBuyManager.disarm(pair);
       tbState.resetTrailingBuyTelegramState(pair, mode, "asset_disabled");
     }
     // Log throttled: solo emitir cada 4 horas por par
@@ -1832,12 +1853,16 @@ async function evaluatePair(
       }
     }
   } else {
+    if (p3EntrySignal && !signalSession) {
+      await p3EntrySignal.run(() => evaluatePair(pair, config, mode, true, assetConfig));
+      return;
+    }
     // Check for orphaned bot subcycles (plus/recovery without a main)
     const hasAny = await repo.hasActiveBotCycleForPair(pair, mode);
     const hasImported = (await repo.getActiveImportedCycles(pair, mode)).length > 0;
     // Cleanup: disarm trailing buy if cycle exists but was armed before deploy
-    if ((hasAny || hasImported) && TrailingBuyManager.isArmed(pair)) {
-      TrailingBuyManager.disarm(pair);
+    if ((hasAny || hasImported) && trailingBuyManager.isArmed(pair)) {
+      trailingBuyManager.disarm(pair);
       tbState.resetTrailingBuyTelegramState(pair, mode, "cycle_active_cleanup");
     }
     if (!hasAny && !hasImported && !pairDisabled) {
@@ -1864,7 +1889,7 @@ async function evaluatePair(
       }
 
       // ── Entry check with VWAP logic ────────────────────────────────
-      if (assetConfig.vwapEnabled) {
+      if (assetConfig.vwapEnabled || useLevelOne) {
         // ── Trailing Buy (VWAP-driven) ─────────────────────────────
         // Trailing buy manages the ARM/DISARM state and gates the actual purchase.
         // checkEntry() is ALWAYS called so that entry_check_blocked events are
@@ -1876,7 +1901,7 @@ async function evaluatePair(
         let trailingBuyTriggerData: { localLow: number; bouncePct: number; buyThreshold: number; maxExecutionPrice: number } | undefined;
 
         const MIN_VWAP_CANDLES_FOR_ENTRY = 24;
-        if (tbCandles.length >= 7) {
+        if (tbCandles.length >= 7 && !useLevelOne) {
           const anchor24h = Date.now() - 24 * 60 * 60 * 1000;
           const tbVwap = smart.computeVwapAnchored(tbCandles, anchor24h);
           if (tbVwap.isReliable) {
@@ -1919,8 +1944,8 @@ async function evaluatePair(
             // If trailing buy was armed BEFORE a dynamic anchor renewal, its snapshot
             // of referencePrice is stale. Disarm + let arm block re-arm with new ref.
             // Skip if: no active cycle (checked by caller), diff ≤ 0.25% (noise), or not armed.
-            if (TrailingBuyManager.isArmed(pair)) {
-              const tbStaleState = TrailingBuyManager.getState(pair);
+            if (trailingBuyManager.isArmed(pair)) {
+              const tbStaleState = trailingBuyManager.getState(pair);
               if (tbStaleState) {
                 const tbStaleRefDiff = tbStaleState.referencePrice > 0
                   ? Math.abs(tbEffectiveRef - tbStaleState.referencePrice) / tbStaleState.referencePrice
@@ -1933,7 +1958,7 @@ async function evaluatePair(
                     ` old=${oldRef.toFixed(2)} new=${tbEffectiveRef.toFixed(2)}` +
                     ` reason=dynamic_anchor_renewed activeCycle=false`
                   );
-                  TrailingBuyManager.disarm(pair);
+                  trailingBuyManager.disarm(pair);
                   tbState.resetTrailingBuyTelegramState(pair, mode, "reference_refreshed");
                   await createHumanEvent({
                     pair, mode,
@@ -1955,7 +1980,7 @@ async function evaluatePair(
             }
 
             // Arm: precio entra en zona VWAP Y toca buyThreshold real Y VWAP tiene datos maduros
-            if (inInterestZone && vwapReliableForEntry && currentPrice <= tbBuyThreshold && !TrailingBuyManager.isArmed(pair)) {
+            if (inInterestZone && vwapReliableForEntry && currentPrice <= tbBuyThreshold && !trailingBuyManager.isArmed(pair)) {
               const reboundMinPct = tbDerived.reboundPct;
               const drawdownFromReferencePct = tbEffectiveRef > 0
                 ? ((tbEffectiveRef - currentPrice) / tbEffectiveRef) * 100
@@ -1995,8 +2020,8 @@ async function evaluatePair(
                 });
               }
 
-              TrailingBuyManager.arm(pair, tbEffectiveRef, currentPrice, armOpts);
-              const tbArmedState = TrailingBuyManager.getState(pair);
+              trailingBuyManager.arm(pair, tbEffectiveRef, currentPrice, armOpts);
+              const tbArmedState = trailingBuyManager.getState(pair);
               const reboundTriggerPrice = tbArmedState?.localLow
                 ? tbArmedState.localLow * (1 + tbArmedState.trailingPct / 100)
                 : currentPrice * (1 + reboundMinPct / 100);
@@ -2034,9 +2059,9 @@ async function evaluatePair(
             }
 
             // Update: si está armado, seguir el mínimo y notificar con throttle
-            if (TrailingBuyManager.isArmed(pair)) {
-              const tbManagerState = TrailingBuyManager.getState(pair);
-              const tbResult = TrailingBuyManager.update(pair, currentPrice);
+            if (trailingBuyManager.isArmed(pair)) {
+              const tbManagerState = trailingBuyManager.getState(pair);
+              const tbResult = trailingBuyManager.update(pair, currentPrice);
 
               // Notificar tracking throttled (no en cada tick)
               if (tbManagerState && !tbResult.triggered) {
@@ -2085,7 +2110,7 @@ async function evaluatePair(
                   // TB already disarmed by update(); stale guard on next tick will re-arm with new ref
                 } else {
                 // Trailing confirmó rebote → permitir ejecución de compra
-                const tbState$ = TrailingBuyManager.getState(pair); // puede ser undefined ya (disarmed)
+                const tbState$ = trailingBuyManager.getState(pair); // puede ser undefined ya (disarmed)
                 const tbBuyThreshold = tbResult.buyThreshold ?? tbState$?.buyThreshold ?? currentPrice;
                 const tbMaxExecutionPrice = tbResult.maxExecutionPrice ?? tbState$?.maxExecutionPrice ?? currentPrice * 1.01;
                 trailingBuyTriggerData = {
@@ -2137,11 +2162,11 @@ async function evaluatePair(
             }
 
             // Disarm: precio vuelve a zona neutral sin haber comprado
-            if (inNeutralOrAbove && TrailingBuyManager.isArmed(pair)) {
+            if (inNeutralOrAbove && trailingBuyManager.isArmed(pair)) {
               // Histéresis: acumular ticks antes de cancelar por zona neutral
               const doCancel = tbState.cancelIncrement(pair, mode);
               if (doCancel) {
-                TrailingBuyManager.disarm(pair);
+                trailingBuyManager.disarm(pair);
                 await createHumanEvent({
                   pair, mode,
                   eventType: "trailing_buy_reset",
@@ -2154,7 +2179,7 @@ async function evaluatePair(
               } else {
                 console.log(`${TAG}[TRAILING_BUY] ${pair} returned to neutral tick 1/${2} (histéresis) — waiting`);
               }
-            } else if (!inNeutralOrAbove && TrailingBuyManager.isArmed(pair)) {
+            } else if (!inNeutralOrAbove && trailingBuyManager.isArmed(pair)) {
               // Precio sigue en zona de interés — resetear contador histéresis
               tbState.cancelReset(pair, mode);
             }
@@ -2249,8 +2274,8 @@ async function evaluatePair(
 
             // ─── HOTFIX: Stale reference guard (Level 1 path) ───────────────────────
             // Same as VWAP path: if TB armed before anchor renewal, disarm and re-arm.
-            if (TrailingBuyManager.isArmed(pair)) {
-              const tbL1StaleState = TrailingBuyManager.getState(pair);
+            if (trailingBuyManager.isArmed(pair)) {
+              const tbL1StaleState = trailingBuyManager.getState(pair);
               if (tbL1StaleState) {
                 const tbL1RefDiff = tbL1StaleState.referencePrice > 0
                   ? Math.abs(effectiveEntryReference - tbL1StaleState.referencePrice) / tbL1StaleState.referencePrice
@@ -2263,7 +2288,7 @@ async function evaluatePair(
                     ` old=${oldRefL1.toFixed(2)} new=${effectiveEntryReference.toFixed(2)}` +
                     ` reason=dynamic_anchor_renewed activeCycle=false path=level1`
                   );
-                  TrailingBuyManager.disarm(pair);
+                  trailingBuyManager.disarm(pair);
                   tbState.resetTrailingBuyTelegramState(pair, mode, "reference_refreshed");
                   await createHumanEvent({
                     pair, mode,
@@ -2298,7 +2323,7 @@ async function evaluatePair(
               telegram.alertTrailingBuyWatching(pair, mode, currentPrice, effectiveEntryReference, buyThreshold)
                 .catch(e => console.warn(`${TAG}[TELEGRAM] alertTrailingBuyWatching failed: ${e.message}`));
 
-            } else if (!TrailingBuyManager.isArmed(pair)) {
+            } else if (!trailingBuyManager.isArmed(pair)) {
               // ── ARMED: precio llegó al nivel de activación ──
               const atrPct = await getAtrPctForPair(pair);
               // Para rebound_pct: usar reboundPct derivado de slider (override del valor técnico)
@@ -2309,7 +2334,7 @@ async function evaluatePair(
               const trailingPct = trailingBuyLevel1Config.trailingMode === "rebound_pct"
                 ? sliderReboundPct
                 : effectiveTrailingValue * (atrPct ?? 1);
-              const armLevelOpts: Parameters<typeof TrailingBuyManager.armLevel>[5] = {
+              const armLevelOpts: Parameters<typeof trailingBuyManager.armLevel>[5] = {
                 trailingMode: trailingBuyLevel1Config.trailingMode,
                 trailingValue: effectiveTrailingValue,
                 maxWaitMinutes: trailingBuyLevel1Config.maxWaitMinutes,
@@ -2341,7 +2366,7 @@ async function evaluatePair(
                 });
               }
 
-              TrailingBuyManager.armLevel(pair, effectiveEntryReference, buyThreshold, currentPrice, triggerLevel, armLevelOpts);
+              trailingBuyManager.armLevel(pair, effectiveEntryReference, buyThreshold, currentPrice, triggerLevel, armLevelOpts);
 
               const reboundTriggerPrice = currentPrice * (1 + trailingPct / 100);
 
@@ -2366,6 +2391,14 @@ async function evaluatePair(
               telegram.alertTrailingBuyArmed(pair, mode, currentPrice, effectiveEntryReference, buyThreshold, reboundTriggerPrice, maxExecutionPrice)
                 .catch(e => console.warn(`${TAG}[TELEGRAM] alertTrailingBuyArmed L1 failed: ${e.message}`));
             }
+          }
+        }
+
+        if (useLevelOne && trailingBuyManager.isArmed(pair)) {
+          const result = trailingBuyManager.update(pair, currentPrice);
+          if (result.triggered) {
+            trailingAllowsEntry = true;
+            trailingBuyTriggerData = { localLow: result.localLow, bouncePct: result.bouncePct, buyThreshold: result.buyThreshold!, maxExecutionPrice: result.maxExecutionPrice! };
           }
         }
 
@@ -2434,9 +2467,15 @@ async function checkEntry(
   trailingBuyContext?: { localLow: number; bouncePct: number },
   trailingBuyEntry?: { localLow: number; buyThreshold: number; maxExecutionPrice: number }
 ): Promise<void> {
+  const p3EntrySignal = getEngineEntrySignalController(pair, config, assetConfig, mode);
+  const trailingBuyManager = p3EntrySignal?.manager ?? TrailingBuyManager;
+  if (p3EntrySignal && !p3EntrySignal.isActive) {
+    await p3EntrySignal.run(() => checkEntry(pair, currentPrice, config, assetConfig, mode, observeOnly, trailingBuyContext, trailingBuyEntry));
+    return;
+  }
   const check = await performEntryCheck(pair, currentPrice, config, assetConfig, mode, trailingBuyEntry, observeOnly);
   if (trailingBuyEntry && !check.allowed) {
-    TrailingBuyManager.releasePendingTrigger(pair);
+    trailingBuyManager.releasePendingTrigger(pair);
   }
 
   if (!check.allowed) {
@@ -2493,13 +2532,13 @@ async function checkEntry(
       // Suprimir si TB ya está activo (WATCHING/ARMED/TRACKING) — Op.B gestiona sus propios avisos
       const nearZoneThresholdPct = getNearZoneThresholdPct(pair);
       if (distToBuyPct >= 0 && distToBuyPct <= nearZoneThresholdPct && check.vwapContext) {
-        const tbActiveNow = TrailingBuyManager.isArmed(pair);
+        const tbActiveNow = trailingBuyManager.isArmed(pair);
         telegram.alertApproachingBuy(pair, mode, currentPrice, buyTriggerPrice, distToBuyPct, check.vwapContext.zone, tbActiveNow)
           .catch(e => console.warn(`${TAG}[TELEGRAM] alertApproachingBuy failed: ${e.message}`));
       }
 
-      const trailingBuyArmed = TrailingBuyManager.isArmed(pair);
-      const trailingBuyLocalLow = TrailingBuyManager.getState(pair)?.localLow ?? null;
+      const trailingBuyArmed = trailingBuyManager.isArmed(pair);
+      const trailingBuyLocalLow = trailingBuyManager.getState(pair)?.localLow ?? null;
       const trailingBuyTriggerAt = trailingBuyLocalLow
         ? trailingBuyLocalLow * (1 + parseFloat(String(assetConfig.reboundMinPct ?? "0.50")) / 100)
         : null;
@@ -2509,8 +2548,8 @@ async function checkEntry(
       const anchorAge = frozenAnchor ? Math.round((Date.now() - frozenAnchor.setAt) / (1000 * 60 * 60) * 10) / 10 : 0;
       const buyPrice = effectiveBasePrice * (1 - minDip / 100);
       const distToBuy = ((currentPrice - buyPrice) / buyPrice) * 100;
-      const trailingArmed = TrailingBuyManager.isArmed(pair);
-      const localLow = TrailingBuyManager.getState(pair)?.localLow ?? null;
+      const trailingArmed = trailingBuyManager.isArmed(pair);
+      const localLow = trailingBuyManager.getState(pair)?.localLow ?? null;
       const reboundPct = parseFloat(String(assetConfig.reboundMinPct ?? "0.50"));
       const trailingBuyAt = localLow ? localLow * (1 + reboundPct / 100) : null;
 
@@ -2562,7 +2601,7 @@ async function checkEntry(
         ``,
         (() => {
           if (!trailingArmed) return `⚪ Trailing Buy en vigilancia (precio no ha alcanzado zona de activación)`;
-          const tbStateNow = TrailingBuyManager.getState(pair);
+          const tbStateNow = trailingBuyManager.getState(pair);
           const tbBuyThreshNow = tbStateNow ? tbStateNow.buyThreshold : 0;
           const priceAboveThreshold = tbBuyThreshNow > 0 && currentPrice > tbBuyThreshNow;
           if (priceAboveThreshold) {
@@ -2633,7 +2672,7 @@ async function checkEntry(
         pair, mode,
         eventType: "entry_observed",
         severity: "info",
-        message: `[OBSERVE] Condición detectada, sin acción — ${TrailingBuyManager.isArmed(pair) ? "trailing buy en vigilancia" : "ciclo activo"}. BasePrice=$${bp.price.toFixed(2)} (${bp.type}), EntryDip=${check.entryDipPct?.toFixed(2)}%, Score=${check.marketScore}`,
+        message: `[OBSERVE] Condición detectada, sin acción — ${trailingBuyManager.isArmed(pair) ? "trailing buy en vigilancia" : "ciclo activo"}. BasePrice=$${bp.price.toFixed(2)} (${bp.type}), EntryDip=${check.entryDipPct?.toFixed(2)}%, Score=${check.marketScore}`,
         payloadJson: { observeOnly: true, marketScore: check.marketScore, entryDipPct: check.entryDipPct, sizeProfile: check.sizeProfile, basePrice: bp, vwapContext: check.vwapContext ?? null, effectiveBasePrice: check.effectiveBasePrice, effectiveMinDip: check.effectiveMinDip, basePriceMethod: check.basePriceMethod, weeklyTrend: check.weeklyTrend, monthlyBias: check.monthlyBias },
       }, { eventType: "entry_observed", pair, mode, entryDipPct: check.entryDipPct, entryBasePrice: bp.price, entryBasePriceType: bp.type, marketScore: check.marketScore, sizeProfile: check.sizeProfile });
     }
@@ -2745,6 +2784,7 @@ async function checkEntry(
   // de precio/cantidad; un crash tras el fill es recuperable porque la
   // reconciliación aplica fills al ciclo provisional y la promoción es un
   // simple cambio de estado con todos los parámetros de estrategia ya persistidos.
+  if (p3EntrySignal && !await p3EntrySignal.claim()) return;
   let provisionalCycleId = 0;
   if (mode === "live") {
     const provisional = await repo.createCycle({
@@ -2774,6 +2814,7 @@ async function checkEntry(
       basePriceWindowMinutes: bp.windowMinutes,
       basePriceTimestamp: bp.timestamp,
       basePriceMetaJson: {
+        ...(p3EntrySignal?.signalId ? { entrySignalId: p3EntrySignal.signalId } : {}),
         ...(bp.meta || {}),
         ...(assetConfig.vwapEnabled && vc ? { vwapBands: { lowerBand2: vc.lowerBand2, lowerBand3: vc.lowerBand3 } } : {}),
         provisionalPlanned: { quantity, baseBuyUsd, entryDipPct: check.entryDipPct || 0 },
@@ -2835,7 +2876,7 @@ async function checkEntry(
         payloadJson: { intendedQty: quantity, intendedUsd: baseBuyUsd, currentPrice, reason: rr, provisionalCycleId },
       }, { eventType: "initial_buy_failed", pair, mode, price: currentPrice, quantity });
       if (trailingBuyEntry) {
-        TrailingBuyManager.releasePendingTrigger(pair);
+        trailingBuyManager.releasePendingTrigger(pair);
       }
       return; // Abortar - ciclo ya resuelto según la regla anterior
     }
@@ -2901,6 +2942,7 @@ async function checkEntry(
     basePriceWindowMinutes: bp.windowMinutes,
     basePriceTimestamp: bp.timestamp,
     basePriceMetaJson: {
+        ...(p3EntrySignal?.signalId ? { entrySignalId: p3EntrySignal.signalId } : {}),
       ...(bp.meta || {}),
       ...(assetConfig.vwapEnabled && vc ? { vwapBands: { lowerBand2: vc.lowerBand2, lowerBand3: vc.lowerBand3 } } : {}),
     },
@@ -3021,8 +3063,9 @@ async function checkEntry(
     executedAmount: mode === "live" ? netBaseQty : executedQty,
   });
 
+  await p3EntrySignal?.complete();
   if (trailingBuyEntry) {
-    TrailingBuyManager.confirmPendingTrigger(pair);
+    trailingBuyManager.confirmPendingTrigger(pair);
   }
 
   // Si esta compra vino de trailing buy, notificar específicamente
@@ -4699,6 +4742,7 @@ async function performEntryCheck(
   trailingBuyEntry?: { localLow: number; buyThreshold: number; maxExecutionPrice: number },
   observeOnly?: boolean
 ): Promise<IdcaEntryCheckResult> {
+  const trailingBuyManager = getEngineEntrySignalController(pair, config, assetConfig, mode)?.manager ?? TrailingBuyManager;
   const blocks: IdcaBlockReason[] = [];
   const now = new Date();
   if (mode !== "live" && mode !== "simulation") return { allowed: false, blockReasons: [{ code: "mode_not_executable", message: "Only the existing live/simulation execution scopes are operative", timestamp: now }] };
@@ -4835,8 +4879,8 @@ async function performEntryCheck(
       if (resetCheck.shouldReset) {
         vwapAnchorMemory.delete(pair);
         console.log(`${TAG}[VWAP_ANCHOR] ${pair}: RESET — ${resetCheck.reason}`);
-        if (TrailingBuyManager.isArmed(pair)) {
-          TrailingBuyManager.disarm(pair);
+        if (trailingBuyManager.isArmed(pair)) {
+          trailingBuyManager.disarm(pair);
           telegram.alertTrailingBuyCancelled(pair, mode, currentPrice, "reference_changed")
             .catch(e => console.warn(`${TAG}[TELEGRAM] alertTrailingBuyCancelled(anchor_reset) failed: ${e.message}`));
         }
@@ -5184,7 +5228,7 @@ async function performEntryCheck(
     vwapContext,
     minCandlesForEntry: MIN_VWAP_CANDLES_FOR_ENTRY_DEFAULT,
     hasActiveCycle: hasActiveCycleForContext,
-    trailingArmed: TrailingBuyManager.isArmed(pair),
+    trailingArmed: trailingBuyManager.isArmed(pair),
   });
 
   console.log(
@@ -5368,7 +5412,7 @@ async function performEntryCheck(
       vwapReliable: vwapContext?.isReliable ?? false,
       reboundConfirmed,
       requireReboundConfirmation: !!assetConfig.requireReboundConfirmation,
-      trailingBuyArmed: TrailingBuyManager.isArmed(pair),
+      trailingBuyArmed: trailingBuyManager.isArmed(pair),
       priceInActivationZone: entryDipPct >= minDip,
       shortMomentum,
       hasRecoveryCandle,
@@ -5421,10 +5465,10 @@ async function performEntryCheck(
           });
         }
       } else if (enforcedClass === "ARM_TRAILING") {
-        if (!trailingBuyEntry && !observeOnly && blocks.length === 0 && confluenceResult.canArmTrailingBuy !== false && !TrailingBuyManager.isArmed(pair)) {
+        if (!trailingBuyEntry && !observeOnly && blocks.length === 0 && confluenceResult.canArmTrailingBuy !== false && !trailingBuyManager.isArmed(pair)) {
           const reboundMin = parseFloat(String(assetConfig.reboundMinPct ?? "0.30"));
           const activationPrice = effectiveBasePrice * (1 - minDip / 100);
-          TrailingBuyManager.arm(pair, effectiveBasePrice, currentPrice, {
+          trailingBuyManager.arm(pair, effectiveBasePrice, currentPrice, {
             trailingPct: reboundMin,
             activationPrice,
             canonicalParams: resolveEngineTrailingBuyCanonicalParams({
@@ -5484,7 +5528,7 @@ async function performEntryCheck(
     effectiveBasePrice, basePriceMethod,
     observeOnly,
     entryDistanceResult.mode, entryDistanceResult.source,
-    TrailingBuyManager.isArmed(pair)
+    trailingBuyManager.isArmed(pair)
   );
 
   return {

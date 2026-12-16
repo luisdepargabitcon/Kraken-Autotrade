@@ -28,6 +28,7 @@ export class EntrySignalController {
   constructor(readonly scope: EntrySignalScope, private store: EntrySignalStore) {
     this.key = JSON.stringify([scope.engine, scope.pair, scope.mode]);
   }
+  get isActive() { return this.active; }
   get signalId() { return this.snapshot?.signalId; }
   private async save(snapshot: EntrySignalSnapshot | null) {
     const revision = await this.store.append(this.scope, this.key, this.revision, snapshot);
