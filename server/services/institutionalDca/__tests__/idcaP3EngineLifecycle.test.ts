@@ -46,6 +46,9 @@ describe("P3 actual Engine entry port with durable signal storage",()=>{
   expect((await repo.readEntrySignalState(controller.key))!.snapshot!.pending).toBe(true);
   const before={orders:(await h.raw.query("SELECT * FROM institutional_dca_orders ORDER BY id")).rows,wallet:await repo.getSimulationWallet(),cycles:(await h.raw.query("SELECT * FROM institutional_dca_cycles ORDER BY id")).rows};
   expect(before.orders).toHaveLength(1);expect(before.orders[0].execution_status).toBe("simulated");
+  expect((before.cycles[0]as any).base_price_meta_json.entrySignalId).toBe(controller.signalId);
+  expect((before.orders[0]as any).raw_exchange_response_json.simulationWalletHandoff.entrySignalId).toBe(controller.signalId);
+  expect(await repo.reconcileEntrySignalState(controller.scope,controller.signalId!)).toBe("filled");
   const cold=await engineChildRestore("BTC/USD");expect(cold.realCalls).toBe(0);expect(cold.state).toBeNull();
   clearEntrySignalControllersForTest();await engine.recoverEntrySignals(config);
   expect((await repo.readEntrySignalState(controller.key))!.snapshot).toBeNull();
