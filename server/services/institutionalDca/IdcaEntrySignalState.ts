@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { TrailingBuyManagerClass, type TrailingBuyState } from "./TrailingBuyManager";
 
-export interface EntrySignalScope { engine: string; pair: string; mode: string; route: string; configHash: string; }
+export interface EntrySignalScope { engine: string; pair: string; mode: string; route: string; configHash: string; effectiveConfig?: Record<string, unknown>; }
 export interface EntrySignalSnapshot { version: 1; scope: EntrySignalScope; signalId: string; pending: boolean; state: TrailingBuyState | null; }
 export interface EntrySignalRecord { revision: number; snapshot: EntrySignalSnapshot | null; }
 export interface EntrySignalStore {

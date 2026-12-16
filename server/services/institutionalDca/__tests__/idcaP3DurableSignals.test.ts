@@ -11,7 +11,7 @@ beforeAll(async () => {
   store = { read: key => repo.readEntrySignalState(key), append: (s,k,r,v) => repo.appendEntrySignalState(s,k,r,v), reconcile: (s,id) => repo.reconcileEntrySignalState(s,id) };
 }, 60000);
 afterAll(async () => { if (harness) await harness.close(); }, 30000);
-function scope(patch: Partial<EntrySignalScope> = {}): EntrySignalScope { return { engine: `p3-synthetic:${randomUUID()}`, pair: "BTC/USD", mode: "simulation", route: "vwap_anchor", configHash: "synthetic-config-v1", ...patch }; }
+function scope(patch: Partial<EntrySignalScope> = {}): EntrySignalScope { return { engine: `p3-synthetic:${randomUUID()}`, pair: "BTC/USD", mode: "simulation", route: "vwap_anchor", configHash: "synthetic-config-v1", effectiveConfig: { policy: "synthetic-explicit", trailingPct: 0.5 }, ...patch }; }
 async function armed(s: EntrySignalScope) {
   const c = new EntrySignalController(s, store);
   await c.run(async () => { c.manager.arm(s.pair,100,90); c.manager.update(s.pair,85); });
@@ -29,7 +29,7 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
   it("restores the existing manager after a real process restart", async () => {
     const s=scope(), c=await armed(s); const before=await store.read(c.key);
     const restored=await childRestore(s);
-    expect(restored.executed).toBe(true); expect(restored.state.pair).toBe(s.pair); expect(restored.state.localLow).toBe(85); expect(restored.state.referencePrice).toBe(100); expect(restored.signalId).toBe(before!.snapshot!.signalId);
+    expect(restored.executed).toBe(true); expect(restored.state.pair).toBe(s.pair); expect(restored.state.localLow).toBe(85); expect(restored.state.referencePrice).toBe(100); expect(restored.signalId).toBe(before!.snapshot!.signalId); expect((await store.read(c.key))!.snapshot!.scope.effectiveConfig).toEqual(s.effectiveConfig);
   },45000);
   it.each([{pair:"ETH/USD"},{mode:"shadow"}])("isolates pair and mode %j", async patch => {
     const s=scope(); await armed(s); const other=new EntrySignalController({...s,...patch},store);
