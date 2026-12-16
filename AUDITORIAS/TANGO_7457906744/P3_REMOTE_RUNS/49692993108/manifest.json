@@ -1,0 +1,119 @@
+{
+  "run": 49692993108,
+  "headSha": "fd177cde5242fa433b91bbb866c272dc889da605",
+  "conclusion": "success",
+  "counts": {
+    "numTotalTests": 3,
+    "numPassedTests": 3,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "hashes": {
+    "job.log": {
+      "sha256": "b83d64a09d30fc5d5d8a8c8cd5e644ecd2f66f6feed8e2a5f84930bd5ae0e681",
+      "gzipSha256": "86b09972fbe681da649f99c298899fa4f38a298633c3b0a1f1c8e31986d4812a"
+    },
+    "p3-engine-process.json": {
+      "sha256": "6ede1f6b787a278c1f01e6ebc16a143d26f3e4222c1c046b83fc8db3e3a9376a",
+      "gzipSha256": "489cf93e678d1907f712ef275d58c705362627deeee0343c557e0801323460d4"
+    }
+  },
+  "steps": [
+    [
+      "Set up job",
+      "success"
+    ],
+    [
+      "Initialize containers",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Verify protected runtime and overlay only contractual tests",
+      "success"
+    ],
+    [
+      "Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Verify isolated resources and PostgreSQL 18",
+      "success"
+    ],
+    [
+      "Install locked dependencies",
+      "success"
+    ],
+    [
+      "P2 final32 source/regime invariants and strict fixture typing",
+      "skipped"
+    ],
+    [
+      "P2 replay scoped TypeScript",
+      "skipped"
+    ],
+    [
+      "P2 root TypeScript and build without deployment",
+      "skipped"
+    ],
+    [
+      "P3 protected financial symbol and hunk invariants",
+      "success"
+    ],
+    [
+      "P3 closed UTC window initial L1 VWAP cold process gates",
+      "success"
+    ],
+    [
+      "P3 strict impacted test and runtime TypeScript",
+      "success"
+    ],
+    [
+      "P1 TypeScript",
+      "success"
+    ],
+    [
+      "P1 production build without deployment",
+      "success"
+    ],
+    [
+      "P2 execute frozen public reference replay only",
+      "skipped"
+    ],
+    [
+      "P2 independently reconcile and attribute all existing public curves",
+      "skipped"
+    ],
+    [
+      "Record resource state",
+      "success"
+    ],
+    [
+      "Post Run actions/setup-node@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Post Run actions/checkout@v4",
+      "success"
+    ],
+    [
+      "Stop containers",
+      "success"
+    ],
+    [
+      "Complete job",
+      "success"
+    ]
+  ]
+}
