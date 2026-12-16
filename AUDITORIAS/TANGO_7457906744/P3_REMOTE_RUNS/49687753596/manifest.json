@@ -1,0 +1,210 @@
+{
+  "runId": 49687753596,
+  "headSha": "8e75d0f1ce30e14c58ce282e3482feeeda598d22",
+  "conclusion": "failure",
+  "jobs": [
+    {
+      "id": 153054119198,
+      "name": "General baselineP1",
+      "conclusion": "failure",
+      "steps": [
+        [
+          "Set up job",
+          "success"
+        ],
+        [
+          "Initialize containers",
+          "success"
+        ],
+        [
+          "Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@v4",
+          "success"
+        ],
+        [
+          "Record comparable isolated revision and resources",
+          "success"
+        ],
+        [
+          "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "success"
+        ],
+        [
+          "Locked dependencies",
+          "success"
+        ],
+        [
+          "P1 static trailing serialization consumers without runtime mutation",
+          "skipped"
+        ],
+        [
+          "P3 financial symbol preservation on comparable candidate",
+          "skipped"
+        ],
+        [
+          "Full Vitest suite with one worker for every revision",
+          "failure"
+        ],
+        [
+          "Comparable TypeScript check",
+          "success"
+        ],
+        [
+          "Comparable production build without deployment",
+          "success"
+        ],
+        [
+          "Preserve resource and runtime hashes",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@v4",
+          "skipped"
+        ],
+        [
+          "Post Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Stop containers",
+          "success"
+        ],
+        [
+          "Complete job",
+          "success"
+        ]
+      ],
+      "artifacts": {
+        "log": {
+          "sha256": "6aa1ac9cd7380e31fac7fde530870012ad420a923935b23206733994ddb2f309",
+          "gzipSha256": "b23f8e7fff9d8564a141710358d9205c8eb6e9f66891b1e1643f14c1647652ae",
+          "bytes": 2548687
+        },
+        "report": {
+          "sha256": "0ec03a68bcce81bfc661512f80c9c0340c823661ade256246b0fad927ea16f0b",
+          "gzipSha256": "bf1506b13c044567c9c6b6fb2c8732053f58bdef91483747bc84d3775872dd5e",
+          "bytes": 2752661
+        }
+      },
+      "counts": {
+        "numTotalTests": 7821,
+        "numPassedTests": 7763,
+        "numFailedTests": 42,
+        "numPendingTests": 16
+      }
+    },
+    {
+      "id": 153054120275,
+      "name": "General candidate",
+      "conclusion": "failure",
+      "steps": [
+        [
+          "Set up job",
+          "success"
+        ],
+        [
+          "Initialize containers",
+          "success"
+        ],
+        [
+          "Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Run actions/setup-node@v4",
+          "success"
+        ],
+        [
+          "Record comparable isolated revision and resources",
+          "success"
+        ],
+        [
+          "Equivalent quiescence-only P0 harness without changing assertions or writers",
+          "success"
+        ],
+        [
+          "Locked dependencies",
+          "success"
+        ],
+        [
+          "P1 static trailing serialization consumers without runtime mutation",
+          "skipped"
+        ],
+        [
+          "P3 financial symbol preservation on comparable candidate",
+          "success"
+        ],
+        [
+          "Full Vitest suite with one worker for every revision",
+          "failure"
+        ],
+        [
+          "Comparable TypeScript check",
+          "success"
+        ],
+        [
+          "Comparable production build without deployment",
+          "success"
+        ],
+        [
+          "Preserve resource and runtime hashes",
+          "success"
+        ],
+        [
+          "Post Run actions/setup-node@v4",
+          "skipped"
+        ],
+        [
+          "Post Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Stop containers",
+          "success"
+        ],
+        [
+          "Complete job",
+          "success"
+        ]
+      ],
+      "artifacts": {
+        "log": {
+          "sha256": "89320b087b707687c0a1f833ad139766fc6c1d1db20acfefa2f3aaf55b528ab7",
+          "gzipSha256": "e935f981c3ede997cf6ec7fe90bb127c855f714c2bcfa40a19153f39d10cca74",
+          "bytes": 2665653
+        },
+        "report": {
+          "sha256": "5a4744ad87301ff4fe6610238a0994de9c813a8bc28a20dfb3b34d0dbefffeb9",
+          "gzipSha256": "087709be5f9a9e59f47f5a2b4c23866f50d97fc18f8385fcfefaf8f26cd801c0",
+          "bytes": 2777128
+        }
+      },
+      "counts": {
+        "numTotalTests": 7887,
+        "numPassedTests": 7828,
+        "numFailedTests": 43,
+        "numPendingTests": 16
+      }
+    }
+  ],
+  "scopeNote": "Primera comparacion:baseline7821/7763/42/16,candidato7887/7828/43/16,0ausentes0nuevosSkips.1flaky clock test candle_not_closed;helperidenticoP1 SHA2568e4e07348483c70fde31b2ae3db780051f65e0d812c82fe16711291200e6d19a,tolerancia60s preservada. Fixturemidbar yfronteras fbbdf997. Resultadofinal pendiente reruncandidato SOLO."
+}

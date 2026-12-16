@@ -1,0 +1,52 @@
+{
+  "runId": 49689747876,
+  "headSha": "9a3092909fe874bb32d803299b533005724beaff",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 153060115050,
+      "name": "p3-existing-public-results",
+      "conclusion": "success",
+      "steps": [
+        [
+          "Set up job",
+          "success"
+        ],
+        [
+          "Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Attribute unchanged public results without a new simulation",
+          "success"
+        ],
+        [
+          "Post Run actions/checkout@v4",
+          "success"
+        ],
+        [
+          "Complete job",
+          "success"
+        ]
+      ],
+      "artifacts": {
+        "log": {
+          "sha256": "d40de24af5bd3ed8d831844f3b1b15fdbd6ed1e00b4ac24f33c0a7752548a7f7",
+          "gzipSha256": "e8f4c7c358d6e636bfb0986dd1f350f1ad71359aedc1e24c62e7d9cf62eac08a",
+          "bytes": 106679
+        },
+        "report": {
+          "sha256": "50ae670a9ca4c583d6d26706b34dd8b3697811e7df622fbca0e0ff87daa70908",
+          "gzipSha256": "fca7dde054ddf57edbca4a1d8eeae502b1ff9caaaba885f9561faf72d322a397",
+          "bytes": 1219617
+        }
+      },
+      "reconciliation": {
+        "cases": 288,
+        "maximumAbsoluteResidualUsd": 7.815970093361102e-14,
+        "toleranceUsd": 1e-08
+      },
+      "selfTests": 3
+    }
+  ]
+}
