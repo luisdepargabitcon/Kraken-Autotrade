@@ -245,7 +245,7 @@ jobs:
                   if re.search(r'\b(?:serializeState|restoreState)\b',line): print('P1_TRAILING_STATIC',name,n,line.strip())
           P1CONSUMERS
       - name: P3 financial symbol preservation on comparable candidate
-        if: ${{ matrix.label == 'candidate' && contains(github.event.head_commit.message, '[p3-general]') }}
+        if: ${{ matrix.label == 'candidate' && (contains(github.event.head_commit.message, '[p3-general]') || contains(github.event.head_commit.message, '[p3-final]')) }}
         run: npx tsx scripts/idca_p3_protection.ts
       - name: Full Vitest suite with one worker for every revision
         run: |
