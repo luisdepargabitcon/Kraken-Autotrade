@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   environment-and-regression:
-    if: ${{ github.repository == 'luisdepargabitcon/Kraken-Autotrade' && !contains(github.event.head_commit.message, '[general]') }}
+    if: ${{ github.repository == 'luisdepargabitcon/Kraken-Autotrade' && !contains(github.event.head_commit.message, '[general]') && !contains(github.event.head_commit.message, '[p3-diagnose]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -269,3 +269,29 @@ jobs:
           git ls-files server shared db | xargs sha256sum
           df -h .
           free -h
+
+  p3-existing-public-results:
+    if: ${{ github.repository == 'luisdepargabitcon/Kraken-Autotrade' && contains(github.event.head_commit.message, '[p3-diagnose]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: runtime
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/idca_p3_diagnose_existing.py
+            AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/49540563305/public-proxy-report.json.gz
+            AUDITORIAS/TANGO_7457906744/P2_REMOTE_RUNS/49544308081/regime-attribution.json.gz
+      - name: Attribute unchanged public results without a new simulation
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/integration/idca-p0-r6-20261210"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 --version
+          python3 scripts/idca_p3_diagnose_existing.py
