@@ -1,3 +1,47 @@
+# P3 IDCA — ENTRADAS INTEGRADAS EN CANDIDATO — PENDIENTE DE CERTIFICACIÓN TANGO
+Entrega funcional, no producción. Supersede estados pendientes anteriores conservados debajo. Rama integration/idca-p0-r6-20261210, base ac0b0f22. Runtime final fd177cde5242fa433b91bbb866c272dc889da605; revisión general e0cea118530b982392844fecf48bf6c628105c9d; evidencia final0e7d3b46. Sin cambios funcionales posteriores.
+
+## Integración y cobertura real
+| Ruta/componente | Implementado y comprobado |
+|---|---|
+| V2/confluencia | performEntryCheck/checkEntry/evaluatePair reales; WATCH no compra, ARM solo arma, revalidación de ciclo antes de claim. Resolvers/SmartLayer/Confluence existentes, variantes verificadas por helpers reales y cableado, sin nuevo motor ni fórmulas. |
+| Inicial | Consumidor real, ACK perdido y arranque Node nuevo: sin segundo ciclo/orden/débito. |
+| L1 | Nivel ATRP elegido, referencia/trigger congelados, sin segunda distancia; ladder habilitada sin nivel bloquea. Armado y restauración por Engine real en proceso nuevo. |
+| VWAP | Armado/restauración por consumidor real. RED23/24velas corregido SOLOcandidato con ventana24horasUTCcerradas, excluye forming y mantiene mínimo24. |
+| Durable | Manager original, journal versionado en IDCAevents existente, identidad engine/par/modo/ruta/instancia/config; anchor/mínimo/trigger/máximo/expiry/pending. CAS+locks y reconciliación autoritativa; incertidumbre bloquea y no libera obligación ni reenvía. Reinicio, parcial, replay, concurrencia y aislamiento cubiertos por PostgreSQL/proceso nuevo; no persistencia ficticia en memoria/archivos/Telegram. |
+| Panel | EntradasTab/hook→PATCH→PG→readback→consumidor; solicitada/efectiva/motivo por par/ruta/modo. Guardado real, candidato bloqueado en REAL. TWAP/child/adaptive no activos. |
+| Límites operativos | Legacy/live/REAL preservados; disabled/desconocido no admitido. Replay/Shadow aislados no crean un modo operativo nuevo ni órdenes reales. Gates precio/datos/capital/exposición/fees/cooldown/minorder/pendingExit/maker existentes prevalecen. |
+
+## Validación y evidencia
+- Foco126/126:49687671902, TS scoped/root/build/protección correctos.
+- Ampliación consumidores reales3/3 exit0:49692993108, inicial/ACK, L1, VWAP y Node nuevo conPGdurable; HTTP/exchange prohibidos, contador0. TS/build/protección correctos. RED49691702416 preservado.
+- General FINAL49693277320:7891 total /7833PASS /42FAIL /16pendientes, frente a P1 7821/7763/42/16 (49687753596). Comparación por identidad/multiplicidad: CERO nuevos fallos, skips, ausentes, archivos fallidos y errores no gestionados detectados. TS/build/protección correctos.
+- GENERAL NO VERDE:42fallos,16pendientes y9archivos fallidos sin assertions compartidos. No se reabren ámbitos ajenos.
+- Flaky temporal corregido SOLOenfixture: reloj mediohora y60001/60000/59999ms; assessExitCandles idéntico P1, margen60s intacto.
+- Protección final:172funciones originales intactas,6modificadas de alcance,4blobs protegidos deliberadamente cambiados; NOafirmar64idénticos. Excepción adyacente NOcontable explícita:purgeOldEvents excluye SOLO nuevo checkpoint, retención histórica equivalente. Writers/FIFO/ledger/ExitExecutor/schema/099–103 sin cambios. Sin nueva migración.
+Brutos, SHA256, comparison.json y protection.json: AUDITORIAS/TANGO_7457906744/P3_REMOTE_RUNS/49693277320/. Focos yREDs en directorios porrun vecinos.
+
+## Economía y límites
+Diagnóstico49689747876:3selftests,288balances P2EXISTENTES reconciliados, residual máximo7.82e-14USD; NOrepetición288backtests ni tuning, atribución por régimen reutilizada. A0_PROXY Bitstamp/cartera200USD:TP+44.7179(19),trailing+31.0975(20),fail-safe−114.5814(8),abierto−2.2647,total−41.0307USD. A1c−48.8908:menos pérdidas fail-safe también menos beneficios y más pérdida abierta. No retirar fail-safe ni elegir ganador. Son motivos del modelo, no PnLvenue ni validación económica del runtime recién conectado. Sensibilidades no independientes; ventanasKraken/Bitstamp distintas no identifican efecto venue.
+A0_REAL BLOQUEADO_DATOS por acceso/canal privado no autorizado, NOpor inexistencia de archivos. No repetir exportación masiva. Datos1h no acreditan ticks/TB económico ni BE/TPdinámico/ATRP/hybrid/PLUS/recovery completos del adaptador. Economía NOconcluyente; ninguna promoción REAL.
+
+## NEXT_ACTION
+Revisión independiente TANGO de P3. Tras autorización:P4salidas/SMART EXIT por puerto existente, P5combinación/Shadow, P6cierre integral; NOiniciados. Si se requiere A0real:únicamente autorización y ubicación/canal privado aislado del subconjunto ya archivado. Nada privado enrepo/Actions.
+Implementado, validado por impacto, comprometido y subido a candidata; NOdesplegado ni mergeado. Sin VPS/NAS/producción/ORIÓN, órdenes reales ni datos privados.
+
+### Archivos runtime/UI/config modificados (diff contra base)
+- `client/src/components/idca/EntradasTab.tsx`
+- `client/src/hooks/useInstitutionalDca.ts`
+- `server/routes/idcaConfigPatch.ts`
+- `server/routes/institutionalDca.routes.ts`
+- `server/services/institutionalDca/IdcaEngine.ts`
+- `server/services/institutionalDca/IdcaEntryPolicy.ts`
+- `server/services/institutionalDca/IdcaEntrySignalState.ts`
+- `server/services/institutionalDca/IdcaRepository.ts`
+- `server/services/institutionalDca/TrailingBuyManager.ts`
+
+---
+HISTORIAL SUPERSEDIDO:
 ## P3 ACTUAL - IMPLEMENTADO, ULTIMA COMPARACION RUNTIME PENDIENTE
 Supersede checkpoints anteriores. Rama integration/idca-p0-r6-20261210; base ac0b0f22. CodigoVWAPcorregido fd177cde. Foco49692993108 SUCCESS3/3, TSscoped/root/build yproteccionPASS: Engine real+Repo+Manager, inicialACKperdido/L1/VWAP, cold Node procesos contraPGdurable, HTTP/exchangeprohibidos contador0. Brutos P3_REMOTE_RUNS/49692993108. AnteriorRED49691702416preservado: ventana fraccional24h solo23cerradas. AhoraSOLOcandidate ordena/excluyeforming, ancla ventana24h alultimo cierre; minimo24ylegacySINrelajar.
 NEXT_ACTION UNICA validacion: ver GHA head e0cea118530b982392844fecf48bf6c628105c9d [general][candidate-only][p3-final]. BaselinecompletoNOrepetir:49687753596 job153054119198 7821/7763/42/16. UltimogeneralPREVWAPfix49691046402=7890/7832/42/16 ceroNuevosfail/skips/ausentes/files/unhandled, tsc/buildPASS, comparisonJSON f0d51869. CandidatoACTUAL incluye1casoVWAPnuevo:esperado7891 peroNOafirmarhastaresultado. Comparar bags(path,fullName,status,multiplicidad) conbaseline; arreglarordinarios. Concurrencyworkflow1pending no reemplazarotro pending. TrascomparacionOKarchivarraw/hash/proteccion/comparison, actualizarcabecera3docs,publicarentregaIssue29 conpermalinkpersistido. NOiniciarP4.
