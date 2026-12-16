@@ -116,7 +116,7 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
   }
   beforeAll(async () => {
     vi.resetModules();
-    vi.doMock("../institutionalDca/IdcaEngine", () => ({ handleModeTransition: () => { throw new Error("P1_NO_MODE_TRANSITION"); } }));
+    vi.doMock("../institutionalDca/IdcaEngine", async () => ({ ...await vi.importActual<typeof import("../institutionalDca/IdcaEngine")>("../institutionalDca/IdcaEngine"), handleModeTransition: () => { throw new Error("P1_NO_MODE_TRANSITION"); } }));
     const { startP1Database } = await import("./p1IsolatedPostgres");
     isolated = await startP1Database();
     const { readFileSync } = await import("fs");
@@ -262,4 +262,43 @@ describe("P1 HTTP real → PostgreSQL → resolver efectivo", () => {
     }
   });
 
+  it("P3 visible policy hook PATCH persists and real effective consumer isolates REAL", async () => {
+    const repo = await import("../institutionalDca/IdcaRepository");
+    const oldMode = (await request("/config")).body.mode;
+    await repo.updateIdcaConfig({mode:"simulation"});
+    const policy = {version:"v2_candidate",reboundVariant:"a1c_combined",confluenceEnforcement:"enforced",future:{keep:true}};
+    expect((await request("/config",{entryUiJson:{entryPolicy:policy}})).status).toBe(200);
+    const React=await import("react"),{QueryClient,QueryClientProvider}=await import("@tanstack/react-query"),{renderToString}=await import("react-dom/server");
+    const {EntryPolicyControls}=await import("../../../client/src/components/idca/EntradasTab");
+    const {useUpdateIdcaConfig}=await import("../../../client/src/hooks/useInstitutionalDca");
+    const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+    let mutation!:ReturnType<typeof useUpdateIdcaConfig>;
+    function Driver(){mutation=useUpdateIdcaConfig();return null;}
+    renderToString(React.createElement(QueryClientProvider,{client},React.createElement(Driver)));
+    const nativeFetch=globalThis.fetch.bind(globalThis),origin=new URL(base).origin;
+    const storage=new Map([["nexa.authv2.session",JSON.stringify({token:"p3-synthetic-session",csrf:"p3-synthetic-csrf",roles:["owner"],expiresAt:Date.now()+3600000})]]);
+    vi.stubGlobal("sessionStorage",{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>{storage.set(k,v);},removeItem:(k:string)=>{storage.delete(k);}});
+    vi.stubGlobal("fetch",(input:string|URL|Request,init?:RequestInit)=>{const url=new URL(String(input),origin);if(url.origin!==origin)throw new Error("P3_OUTBOUND_FORBIDDEN");return nativeFetch(url,init);});
+    try {
+      await mutation.mutateAsync({entryUiJson:{entryPolicy:{reboundVariant:"a1b_slowing_real_fall"}}});
+      const persisted=(await request("/config")).body;
+      expect(persisted.entryUiJson.entryPolicy).toMatchObject({...policy,reboundVariant:"a1b_slowing_real_fall"});
+      for(const invalid of [{version:"future_v9"},{enabled:"true"},{reboundVariant:"bad"},{confluenceEnforcement:"unsafe"}])expect((await request("/config",{entryUiJson:{entryPolicy:invalid}})).status).toBe(400);
+      const e=(await request("/config/effective")).body;
+      for(const pair of ["BTC/USD","ETH/USD"]){
+        const p=e.pairs.find((p:any)=>p.pair===pair).entryPolicy;
+        expect(p.effective).toMatchObject({version:"v2_candidate",reboundVariant:"a1b_slowing_real_fall",confluenceEnforcement:"enforced"});expect(p.pair).toBe(pair);expect(p.mode).toBe("simulation");expect(p.route).toBeTruthy();
+      }
+      client.setQueryData(["idca","config"],persisted);client.setQueryData(["idca","config","effective"],e);
+      const html=renderToString(React.createElement(QueryClientProvider,{client},React.createElement(EntryPolicyControls,{pair:"BTC/USD"})));
+      expect(html).toContain("Guardar política candidata");expect(html).toContain("a1b_slowing_real_fall");expect(html).toContain("simulation");
+      await repo.updateIdcaConfig({mode:"live"});
+      const live=(await request("/config")).body,le=(await request("/config/effective")).body;
+      for(const p of le.pairs){expect(p.entryPolicy.requested.version).toBe("v2_candidate");expect(p.entryPolicy.effective.version).toBe("legacy");expect(p.entryPolicy.reason).toBe("mode_not_experimental");}
+      client.setQueryData(["idca","config"],live);client.setQueryData(["idca","config","effective"],le);
+      const locked=renderToString(React.createElement(QueryClientProvider,{client},React.createElement(EntryPolicyControls,{pair:"BTC/USD"})));
+      expect(locked).toContain("disabled");expect(locked).toContain("mode_not_experimental");
+      const orders=await isolated.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders");expect(orders.rows[0].n).toBe(0);
+    } finally {vi.unstubAllGlobals();client.clear();await repo.updateIdcaConfig({mode:oldMode});}
+  });
 });
