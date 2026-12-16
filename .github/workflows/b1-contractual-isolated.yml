@@ -108,7 +108,7 @@ jobs:
         run: |
           set -uo pipefail
           set +e
-          npx vitest run server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p3-harness.json 2>&1 | tee p3-harness.log
+          npx vitest run server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile=p3-harness.json 2>&1 | tee p3-harness.log
           result=${PIPESTATUS[0]}
           echo "P3_GATE_EXIT=$result"
           if test -f p3-harness.json; then sha256sum p3-harness.json; cat p3-harness.json; fi
