@@ -1,27 +1,33 @@
 {
-  "base": "ac0b0f2246210c0e1a8e84280c5fb97593d9d638",
-  "baseBlobs": {
-    "server/services/institutionalDca/IdcaEngine.ts": "3352bcb3b8687599ae8c5d4fda4091a3cd0483e9",
-    "server/services/institutionalDca/IdcaRepository.ts": "8f8b68a49792eee6b188c68291449e66d2c2daee",
-    "server/services/institutionalDca/TrailingBuyManager.ts": "921b91b4108f41ff279780f41974f5b934469b83",
-    "server/services/institutionalDca/IdcaEntryPolicy.ts": "299ebac16f9e05c9b18d14ac30d83ee55e76b30d"
-  },
-  "permittedEngineSymbols": [
-    "evaluatePair",
-    "checkEntry",
-    "performEntryCheck",
-    "startScheduler",
-    "resolveV2AtrpLadderForEntry"
-  ],
-  "allowedHunks": [
-    "entry orchestration only",
-    "scoped signal manager and recovery lifecycle",
-    "entrySignalId metadata only, no financial parameter changes",
-    "closed input and hard-gate/ARM revalidation",
-    "candidate ATRP fail closed"
-  ],
-  "protected": "all other original functions; Repository existing functions exact; finance calls/arguments exact except additive signal metadata; ExitExecutor/accounting/schema/migrations untouched",
-  "permittedNonFinancialRepositorySymbols": {
-    "purgeOldEvents": "Only exclude newly introduced entry_signal_checkpoint type; ordinary and historical diagnostic retention unchanged. Required adjacent durability fix, no accounting query/writer modified."
+ "base": "ac0b0f2246210c0e1a8e84280c5fb97593d9d638",
+ "baseBlobs": {
+  "server/services/institutionalDca/IdcaEngine.ts": "3352bcb3b8687599ae8c5d4fda4091a3cd0483e9",
+  "server/services/institutionalDca/IdcaRepository.ts": "8f8b68a49792eee6b188c68291449e66d2c2daee",
+  "server/services/institutionalDca/TrailingBuyManager.ts": "921b91b4108f41ff279780f41974f5b934469b83",
+  "server/services/institutionalDca/IdcaEntryPolicy.ts": "299ebac16f9e05c9b18d14ac30d83ee55e76b30d",
+  "server/services/institutionalDca/IdcaExitManager.ts": {
+   "before": "35686a56fb091c2944db9ffe092abbbefd31197e",
+   "after": "4078e2658238023daec6c4fdbbc37f92d2f2985c",
+   "reason": "P4: durable-state seeding + candidate signal into existing OCO arbitration (no financial calls changed)"
   }
+ },
+ "permittedEngineSymbols": [
+  "evaluatePair",
+  "checkEntry",
+  "performEntryCheck",
+  "startScheduler",
+  "resolveV2AtrpLadderForEntry",
+  "handleActiveState"
+ ],
+ "allowedHunks": [
+  "entry orchestration only",
+  "scoped signal manager and recovery lifecycle",
+  "entrySignalId metadata only, no financial parameter changes",
+  "closed input and hard-gate/ARM revalidation",
+  "candidate ATRP fail closed"
+ ],
+ "protected": "all other original functions; Repository existing functions exact; finance calls/arguments exact except additive signal metadata; ExitExecutor/accounting/schema/migrations untouched",
+ "permittedNonFinancialRepositorySymbols": {
+  "purgeOldEvents": "Only exclude newly introduced entry_signal_checkpoint type; ordinary and historical diagnostic retention unchanged. Required adjacent durability fix, no accounting query/writer modified."
+ }
 }
