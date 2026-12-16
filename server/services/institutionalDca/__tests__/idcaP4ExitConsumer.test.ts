@@ -3,6 +3,7 @@
 // External side effects (exchange/telegram/network) are stubbed; the Engine,
 // repository, exit arbitration and accounting writers are the real modules.
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import type { AddressInfo } from "node:net";
 import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
 
 const ports = vi.hoisted(() => ({
