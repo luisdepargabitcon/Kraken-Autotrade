@@ -1896,13 +1896,15 @@ async function evaluatePair(
         // generated every tick for ALL pairs (BTC/USD included) regardless of
         // trailing state. Without this, pairs with vwapEnabled=true in neutral
         // zone would never produce any UI events.
-        const tbCandles = ohlcCache.get(pair) || [];
+        const tbNow = Date.now();
+        const cachedTbCandles = ohlcCache.get(pair) || [];
+        const tbCandles = p3EntrySignal ? cachedTbCandles.filter(c => c.time + REBOUND_CANDLE_TIMEFRAME_MS <= tbNow).sort((a,b) => a.time-b.time) : cachedTbCandles;
         let trailingAllowsEntry = false; // true only when trailing buy fires
         let trailingBuyTriggerData: { localLow: number; bouncePct: number; buyThreshold: number; maxExecutionPrice: number } | undefined;
 
         const MIN_VWAP_CANDLES_FOR_ENTRY = 24;
         if (tbCandles.length >= 7 && !useLevelOne) {
-          const anchor24h = Date.now() - 24 * 60 * 60 * 1000;
+          const anchor24h = (p3EntrySignal ? tbCandles[tbCandles.length-1].time + REBOUND_CANDLE_TIMEFRAME_MS : tbNow) - 24 * 60 * 60 * 1000;
           const tbVwap = smart.computeVwapAnchored(tbCandles, anchor24h);
           if (tbVwap.isReliable) {
             const tbZone = smart.getVwapBandPosition(currentPrice, tbVwap).zone;
