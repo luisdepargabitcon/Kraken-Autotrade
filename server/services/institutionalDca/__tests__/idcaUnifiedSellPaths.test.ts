@@ -353,7 +353,7 @@ describe("contexto de venta — frescura verificable de velas", () => {
   });
 
   it("última vela aún sin cerrar → candle_not_closed", () => {
-    const now = Date.now();
+    const now = Math.floor(Date.now() / H1) * H1 + H1 / 2;
     const lastOpen = Math.floor(now / H1) * H1; // vela en formación
     const r = assessExitCandles(series(lastOpen), now);
     expect(r.fresh).toBe(false);
@@ -383,5 +383,11 @@ describe("contexto de venta — frescura verificable de velas", () => {
     const r = assessExitCandles(series(lastOpen, 10), now);
     expect(r.fresh).toBe(false);
     expect(r.reason).toBe("insufficient_candles");
+  });
+  it.each([60_001,60_000,59_999])("margen existente de cierre preservado con %i ms restantes", remainingMs => {
+    const lastOpen = Date.UTC(2026,0,1,12);
+    const result = assessExitCandles(series(lastOpen),lastOpen+H1-remainingMs);
+    expect(result.fresh).toBe(remainingMs<=60_000);
+    expect(result.reason).toBe(remainingMs>60_000?"candle_not_closed":undefined);
   });
 });
