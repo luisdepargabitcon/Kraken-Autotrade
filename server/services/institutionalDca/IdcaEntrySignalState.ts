@@ -17,7 +17,8 @@ function stable(value: any): any {
   return value;
 }
 export function entrySignalConfigHash(config: unknown, asset: unknown): string {
-  return createHash("sha256").update(JSON.stringify(stable({ config, asset }))).digest("hex");
+  const parameters = (value: unknown) => value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "id" && key !== "updatedAt")) : value;
+  return createHash("sha256").update(JSON.stringify(stable({ config: parameters(config), asset: parameters(asset) }))).digest("hex");
 }
 const entrySignalSession = new AsyncLocalStorage<symbol>();
 export class EntrySignalController {
@@ -28,6 +29,8 @@ export class EntrySignalController {
   private activeToken?: symbol;
   private tail: Promise<unknown> = Promise.resolve();
   constructor(readonly scope: EntrySignalScope, private store: EntrySignalStore) {
+    if (!scope.effectiveConfig || typeof scope.effectiveConfig !== "object" || Array.isArray(scope.effectiveConfig)) throw new Error("entry_signal_missing_effective_config");
+    this.scope = JSON.parse(JSON.stringify(scope));
     this.key = JSON.stringify([scope.engine, scope.pair, scope.mode]);
   }
   get isActive() { return this.activeToken !== undefined && entrySignalSession.getStore() === this.activeToken; }
@@ -35,7 +38,7 @@ export class EntrySignalController {
     const record = await this.store.read(this.key);
     const s = record?.snapshot;
     if (!s) return { status: "absent", reason: "no_durable_signal" };
-    if (s.version !== 1 || !s.scope || !s.signalId || s.scope.engine !== this.scope.engine || s.scope.pair !== this.scope.pair || s.scope.mode !== this.scope.mode) return { status: "invalid", reason: "entry_signal_identity_invalid" };
+    if (s.version !== 1 || !s.scope?.effectiveConfig || typeof s.scope.effectiveConfig !== "object" || Array.isArray(s.scope.effectiveConfig) || !s.scope || !s.signalId || s.scope.engine !== this.scope.engine || s.scope.pair !== this.scope.pair || s.scope.mode !== this.scope.mode) return { status: "invalid", reason: "entry_signal_identity_invalid" };
     if (s.pending) return { status: "pending", reason: "authoritative_reconciliation_required" };
     if (s.scope.route !== this.scope.route || s.scope.configHash !== this.scope.configHash) return { status: "incompatible", reason: "scope_or_config_changed" };
     if (s.state && !new TrailingBuyManagerClass().restoreState(this.scope.pair, { ...s.state, pendingTrigger: true })) return { status: "invalid", reason: "entry_signal_state_corrupt" };
@@ -50,7 +53,7 @@ export class EntrySignalController {
     this.snapshot = snapshot;
   }
   private fresh(state: TrailingBuyState | null): EntrySignalSnapshot {
-    return { version: 1, scope: { ...this.scope }, signalId: randomUUID(), pending: false, state };
+    return { version: 1, scope: JSON.parse(JSON.stringify(this.scope)), signalId: randomUUID(), pending: false, state };
   }
   async claim(): Promise<boolean> {
     if (!this.isActive || this.snapshot?.pending) return false;
@@ -76,7 +79,7 @@ export class EntrySignalController {
     this.manager.clearAll();
     const snapshot = this.snapshot;
     if (snapshot) {
-      if (!Object.hasOwn(snapshot, "state") || !snapshot.scope || typeof snapshot.scope.route !== "string" || !snapshot.scope.route || typeof snapshot.scope.configHash !== "string" || !snapshot.scope.configHash || snapshot.version !== 1 || typeof snapshot.signalId !== "string" || !snapshot.signalId || typeof snapshot.pending !== "boolean" || !snapshot.scope || snapshot.scope.engine !== this.scope.engine || snapshot.scope.pair !== this.scope.pair || snapshot.scope.mode !== this.scope.mode) throw new Error("entry_signal_identity_invalid");
+      if (!Object.hasOwn(snapshot, "state") || !snapshot.scope?.effectiveConfig || typeof snapshot.scope.effectiveConfig !== "object" || Array.isArray(snapshot.scope.effectiveConfig) || !snapshot.scope || typeof snapshot.scope.route !== "string" || !snapshot.scope.route || typeof snapshot.scope.configHash !== "string" || !snapshot.scope.configHash || snapshot.version !== 1 || typeof snapshot.signalId !== "string" || !snapshot.signalId || typeof snapshot.pending !== "boolean" || !snapshot.scope || snapshot.scope.engine !== this.scope.engine || snapshot.scope.pair !== this.scope.pair || snapshot.scope.mode !== this.scope.mode) throw new Error("entry_signal_identity_invalid");
       if (snapshot.pending) {
         const authority = await this.store.reconcile(this.scope, snapshot.signalId);
         if (authority === "filled") { await this.save(null); return false; }

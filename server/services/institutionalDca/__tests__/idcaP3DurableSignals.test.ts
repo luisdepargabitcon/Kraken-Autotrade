@@ -2,7 +2,7 @@ import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
-import { EntrySignalController, type EntrySignalScope, type EntrySignalStore } from "../IdcaEntrySignalState";
+import { EntrySignalController, entrySignalConfigHash, type EntrySignalScope, type EntrySignalStore } from "../IdcaEntrySignalState";
 let harness: Awaited<ReturnType<typeof startP1Database>>;
 let repo: typeof import("../IdcaRepository");
 let store: EntrySignalStore;
@@ -47,11 +47,12 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     const pending=new EntrySignalController(s,store); await pending.run(async()=>{expect(await pending.claim()).toBe(true);});
     expect(await childRestore(s)).toMatchObject({executed:false,state:null});
   },45000);
-  it.each(["version","corrupt_price","missing_identity"])("fails closed without erasing %s", async kind => {
+  it.each(["version","corrupt_price","missing_identity","missing_config"])("fails closed without erasing %s", async kind => {
     const s=scope(),c=await armed(s),r=(await store.read(c.key))!; const snapshot=structuredClone(r.snapshot!) as any;
     if(kind==="version") snapshot.version=99;
     if(kind==="corrupt_price") snapshot.state.localLow=null;
     if(kind==="missing_identity") delete snapshot.signalId;
+    if(kind==="missing_config") delete snapshot.scope.effectiveConfig;
     await store.append(s,c.key,r.revision,snapshot);
     let calls=0; await expect(new EntrySignalController(s,store).run(async()=>{calls++;})).rejects.toThrow(/entry_signal_/);
     expect(calls).toBe(0);expect((await store.read(c.key))!.snapshot).not.toBeNull();
@@ -101,5 +102,11 @@ describe("P3 actual durable PostgreSQL signal lifecycle", () => {
     await ready;
     try {expect(c.isActive).toBe(false);expect(await c.claim()).toBe(false);}finally{release();await running;}
     expect((await store.read(c.key))!.snapshot!.pending).toBe(true);
+  });
+  it("provenance freezes values and ignores only transport row metadata",async()=>{
+    expect(entrySignalConfigHash({id:1,updatedAt:1,entryUiJson:{entryPatienceLevel:50}},{enabled:true})).toBe(entrySignalConfigHash({id:2,updatedAt:2,entryUiJson:{entryPatienceLevel:50}},{enabled:true}));
+    expect(entrySignalConfigHash({entryUiJson:{entryPatienceLevel:51}},{enabled:true})).not.toBe(entrySignalConfigHash({entryUiJson:{entryPatienceLevel:50}},{enabled:true}));
+    const s=scope(),c=await armed(s);s.effectiveConfig!.trailingPct=99;
+    expect((await store.read(c.key))!.snapshot!.scope.effectiveConfig!.trailingPct).toBe(0.5);
   });
 });
