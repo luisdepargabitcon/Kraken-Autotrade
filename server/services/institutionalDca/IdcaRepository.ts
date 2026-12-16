@@ -2173,7 +2173,7 @@ export async function appendEntrySignalState(scope: import("./IdcaEntrySignalSta
 }
 export async function reconcileEntrySignalState(scope: import("./IdcaEntrySignalState").EntrySignalScope, signalId: string): Promise<"filled" | "unknown"> {
   if (scope.mode !== "simulation") return "unknown";
-  const result = await db.execute(sql`SELECT c.id, c.status, c.buy_count, EXISTS (SELECT 1 FROM institutional_dca_orders o WHERE o.cycle_id = c.id AND o.pair = ${scope.pair} AND o.mode = ${scope.mode} AND o.side = 'buy' AND o.quantity > 0) AS confirmed_buy FROM institutional_dca_cycles c WHERE c.pair = ${scope.pair} AND c.mode = ${scope.mode} AND c.base_price_meta_json->>'entrySignalId' = ${signalId} LIMIT 2`);
+  const result = await db.execute(sql`SELECT c.id, c.status, c.buy_count, EXISTS (SELECT 1 FROM institutional_dca_orders o WHERE o.cycle_id = c.id AND o.pair = ${scope.pair} AND o.mode = ${scope.mode} AND o.side = 'buy' AND o.order_type = 'base_buy' AND o.execution_status = 'simulated' AND o.quantity > 0 AND o.executed_quantity >= o.intended_quantity AND o.intended_quantity > 0 AND o.voided_at IS NULL AND o.needs_verification_reason IS NULL) AS confirmed_buy FROM institutional_dca_cycles c WHERE c.pair = ${scope.pair} AND c.mode = ${scope.mode} AND c.base_price_meta_json->>'entrySignalId' = ${signalId} LIMIT 2`);
   const rows = result.rows as any[];
   return rows.length === 1 && rows[0].status !== "provisional" && Number(rows[0].buy_count) > 0 && rows[0].confirmed_buy === true ? "filled" : "unknown";
 }

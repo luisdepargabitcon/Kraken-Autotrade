@@ -434,6 +434,8 @@ export class TrailingBuyManagerClass {
     if (!state?.armed || state.pair !== pair) return false;
     const positive = [state.armedAt, state.referencePrice, state.activationPrice, state.buyThreshold, state.maxExecutionPrice, state.localLow, state.localLowAt, state.lastPrice, state.lastUpdateAt, state.maxDurationMs];
     if (positive.some(value => !Number.isFinite(value) || value <= 0) || !Number.isFinite(state.trailingPct) || state.trailingPct < 0 || !Number.isFinite(nowMs) || state.armedAt > nowMs || state.lastUpdateAt > nowMs) return false;
+    const c = state.canonicalParams;
+    if (c && (![c.minPrice, c.reference?.price, c.maxExecutablePrice, c.validUntil].every(value => Number.isFinite(value) && value > 0) || !Number.isFinite(c.effectiveThresholdPct) || c.effectiveThresholdPct < 0 || !["static", "dynamic"].includes(c.mode))) return false;
     if (state.pendingTrigger) {
       this.states.set(pair, JSON.parse(JSON.stringify(state)) as TrailingBuyState);
       return true;

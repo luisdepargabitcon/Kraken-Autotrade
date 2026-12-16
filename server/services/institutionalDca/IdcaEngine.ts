@@ -1643,7 +1643,7 @@ async function resolveV2AtrpLadderForEntry(
 export function getEngineEntrySignalController(pair: string, config: InstitutionalDcaConfigRow, asset: InstitutionalDcaAssetConfigRow, mode: IdcaMode) {
   if (mode !== "simulation" || resolveIdcaEntryPolicy(config, mode).version !== "v2_candidate") return undefined;
   const route = (asset.trailingBuyLevel1ConfigJson as any)?.enabled ? "level_1" : asset.vwapEnabled ? "vwap_anchor" : "initial_entry";
-  return getEntrySignalController({ engine: "institutional_dca:main", pair, mode, route, configHash: entrySignalConfigHash(config, asset) }, { read: repo.readEntrySignalState, append: repo.appendEntrySignalState, reconcile: repo.reconcileEntrySignalState });
+  return getEntrySignalController({ engine: "institutional_dca:main", pair, mode, route, configHash: entrySignalConfigHash(config, asset) }, { read: key => repo.readEntrySignalState(key), append: (scope, key, revision, snapshot) => repo.appendEntrySignalState(scope, key, revision, snapshot), reconcile: (scope, signalId) => repo.reconcileEntrySignalState(scope, signalId) });
 }
 export async function recoverEntrySignals(config: InstitutionalDcaConfigRow): Promise<void> {
   if (config.mode !== "simulation" || resolveIdcaEntryPolicy(config, config.mode).version !== "v2_candidate") return;

@@ -74,6 +74,7 @@ export class EntrySignalController {
       if (snapshot.scope.configHash !== this.scope.configHash || snapshot.scope.route !== this.scope.route) { await this.save(null); return false; }
       if (snapshot.state) {
         if (snapshot.state.pair !== this.scope.pair || snapshot.state.pendingTrigger) throw new Error("entry_signal_state_invalid");
+        if (!new TrailingBuyManagerClass().restoreState(this.scope.pair, { ...snapshot.state, pendingTrigger: true })) throw new Error("entry_signal_state_corrupt");
         if (!this.manager.restoreState(this.scope.pair, snapshot.state)) { await this.save(null); return false; }
       }
     }
