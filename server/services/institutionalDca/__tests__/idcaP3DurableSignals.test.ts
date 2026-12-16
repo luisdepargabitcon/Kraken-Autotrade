@@ -22,8 +22,7 @@ function childRestore(s: EntrySignalScope): Promise<any> {
   return new Promise((resolve,reject) => {
     const p = spawn(process.execPath,["--import","tsx","--input-type=module","--eval",script,JSON.stringify(s)],{env:{...process.env,NODE_ENV:"test"},timeout:30000});
     let out="",err=""; p.stdout.on("data",b=>out+=b);p.stderr.on("data",b=>err+=b);p.on("error",reject);
-    p.on("close",code=>{ if(code!==0) return reject(new Error(`P3 child ${code}: ${err}`)); const line=out.split("
-").find(l=>l.startsWith("P3_RESULT:")); if(!line) return reject(new Error("P3 child missing result")); resolve(JSON.parse(line.slice(10))); });
+    p.on("close",code=>{ if(code!==0) return reject(new Error(`P3 child ${code}: ${err}`)); const line=out.split(String.fromCharCode(10)).find(l=>l.startsWith("P3_RESULT:")); if(!line) return reject(new Error("P3 child missing result")); resolve(JSON.parse(line.slice(10))); });
   });
 }
 describe("P3 actual durable PostgreSQL signal lifecycle", () => {
