@@ -219,7 +219,7 @@ describe("confluence enforcement IDCA", () => {
     expect(result.blockReasons.some(block => block.code === code)).toBe(true);
   });
 
-  it("enforced ARM_TRAILING requires a newly admitted decision even after a trigger", async () => {
+  it("enforced ARM_TRAILING no bloquea la ejecución cuando el trailing ya gatilló", async () => {
     confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("ARM_TRAILING"));
     const result = await performEntryCheckForTest(
       "BTC/USD",
@@ -231,6 +231,10 @@ describe("confluence enforcement IDCA", () => {
     );
     expect(result.blockReasons.some(block => block.code === "confluence_arm_trailing")).toBe(true);
     expect(result.allowed).toBe(false);
+    confluenceMock.evaluateIdcaEntryConfluence.mockReturnValue(confluenceResult("NORMAL_ENTRY"));
+    const admitted = await performEntryCheckForTest("BTC/USD", 102, enforcedConfig(), assetConfig(), "simulation", { localLow: 100, buyThreshold: 106, maxExecutionPrice: 108 });
+    expect(admitted.blockReasons.some(block => block.code === "confluence_arm_trailing")).toBe(false);
+    expect(admitted.allowed).toBe(true);
   });
 
   it.each(["NORMAL_ENTRY", "HIGH_CONFIDENCE_ENTRY"] as const)("enforced simulation no bloquea %s", async decisionClass => {
