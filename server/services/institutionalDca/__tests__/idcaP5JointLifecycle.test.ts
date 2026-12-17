@@ -239,7 +239,7 @@ async function setPolicies(entryPolicy: any, exitPolicy: any) {
  * process has no candle cache, so discretionary smart exits cannot score —
  * only durable hard protection fires).
  */
-function engineChildInspect(cycleIds: number[], reevals?: { cycleId: number; price: number }[]): Promise<any> {
+function engineChildInspect(cycleIds: number[], reevals?: { pair?: string; cycleId: number; price: number }[]): Promise<any> {
   const script = `let realCalls=0;const deny=()=>{realCalls++;throw new Error('P6_CHILD_REAL_IO_FORBIDDEN');};
 for(const name of ['node:http','node:https']){const h=await import(name);h.default.request=deny;h.default.get=deny;}
 globalThis.fetch=deny;(await import('node:module')).syncBuiltinESMExports();
@@ -373,7 +373,7 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     const controller = engine.getEngineEntrySignalController("BTC/USD", cfg, asset, "simulation")!;
     engine.__setIdcaOhlcCacheForTest("BTC/USD", flatCandles(110));
     const price: Record<string, number> = { "BTC/USD": 100, "ETH/USD": 100 };
-    ports.price.mockImplementation(async (pair: string) => price[pair] ?? 100);
+    (ports.price as any).mockImplementation(async (pair: string) => price[pair] ?? 100);
 
     const equity = async () => {
       const w = await repo.getSimulationWallet();
@@ -428,10 +428,10 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     // ─── Safety orders are MANDATORY in this scenario (TANGO), both pairs ───
     for (const [cyc, asst] of [[cycle!, asset], [ethCycle!, ethAsset]] as const) {
       await h.raw.query("UPDATE institutional_dca_cycles SET last_buy_at = $1 WHERE id = $2", [new Date(Date.now() - 24 * HOUR), cyc.id]);
-      const cur1 = await repo.getCycleById(cyc.id);
-      const { after: postSafety } = await realSafetyBuy(cur1, parseFloat(cur1.avgEntryPrice) * 0.93);
+      const cur1 = (await repo.getCycleById(cyc.id))!;
+      const { after: postSafety } = await realSafetyBuy(cur1, parseFloat(String(cur1.avgEntryPrice)) * 0.93);
       expect(postSafety).not.toBeNull();
-      expect(Number(postSafety.buyCount)).toBe(Number(cur1.buyCount) + 1);
+      expect(Number(postSafety!.buyCount)).toBe(Number(cur1.buyCount) + 1);
       const buys = (await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=$1 AND side='buy'", [cyc.id])).rows[0].n;
       expect(buys).toBe(2);
       step = await equity();

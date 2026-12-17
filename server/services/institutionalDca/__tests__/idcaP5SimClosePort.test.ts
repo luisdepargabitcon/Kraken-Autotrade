@@ -284,8 +284,8 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     expect(Number(sells[0].net_value_usd)).toBe(76.23);
     const cur = (await repo.getCycleById(btc.id))!;
     expect(cur.status).toBe("closed");
-    expect(parseFloat(cur.capitalUsedUsd)).toBe(0);
-    expect(parseFloat(cur.realizedPnlUsd)).toBeCloseTo(76.23 - 70, 2);
+    expect(parseFloat(String(cur.capitalUsedUsd))).toBe(0);
+    expect(parseFloat(String(cur.realizedPnlUsd))).toBeCloseTo(76.23 - 70, 2);
     const w = await repo.getSimulationWallet();
     expect(w.usedBalanceUsd).toBe("0.00");
     expect(w.availableBalanceUsd).toBe("1006.23"); // 930 + 76.23
