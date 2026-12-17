@@ -6,6 +6,7 @@
 // Full cycle per arm: BUY → safety order → protection/TP arm → trailing →
 // SMART/protection SELL → PnL/fees/wallet → restart → new cycle.
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { spawn } from "node:child_process";
 import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
 import { clearEntrySignalControllersForTest } from "../IdcaEntrySignalState";
 
@@ -231,6 +232,59 @@ async function setPolicies(entryPolicy: any, exitPolicy: any) {
   return repo.updateIdcaConfig({ entryUiJson: { entryPolicy, exitPolicy }, ...ZERO_FEES } as any);
 }
 
+/**
+ * TANGO P6: a brand-new Node process attached to the SAME disposable PG —
+ * the strongest restart proof: zero shared memory, all state must come from
+ * durable rows. All real IO is denied; market data is patched empty (a cold
+ * process has no candle cache, so discretionary smart exits cannot score —
+ * only durable hard protection fires).
+ */
+function engineChildInspect(cycleIds: number[], reevals?: { cycleId: number; price: number }[]): Promise<any> {
+  const script = `let realCalls=0;const deny=()=>{realCalls++;throw new Error('P6_CHILD_REAL_IO_FORBIDDEN');};
+for(const name of ['node:http','node:https']){const h=await import(name);h.default.request=deny;h.default.get=deny;}
+globalThis.fetch=deny;(await import('node:module')).syncBuiltinESMExports();
+const {ExchangeFactory}=await import('./server/services/exchanges/ExchangeFactory.ts');
+ExchangeFactory.getTradingExchange=deny;ExchangeFactory.getDataExchange=deny;
+const {MarketDataService}=await import('./server/services/MarketDataService.ts');
+const rv0=process.argv[2]?JSON.parse(process.argv[2]):[];MarketDataService.getPrice=async(pair)=>(rv0.find(r=>r.pair===pair)?.price)??rv0[0]?.price??0;MarketDataService.getCandles=async()=>[];MarketDataService.getCandleSeries=async()=>({candles:[],gaps:0,source:'none',origin:'cold',quality:{validity:'insufficient',ageMs:0,missing:['cold_process']}});
+const engine=await import('./server/services/institutionalDca/IdcaEngine.ts');
+const repo=await import('./server/services/institutionalDca/IdcaRepository.ts');
+const {pool}=await import('./server/db.ts');
+try{
+ const cfg=await repo.getIdcaConfig();
+ const ids=JSON.parse(process.argv[1]);
+ const out={cycles:{},checkpoints:{},sells:{},wallet:null,realCalls:0,sellsAfterReeval:null,cycleAfterReeval:null};
+ for(const id of ids){
+  const c=await repo.getCycleById(id);
+  out.cycles[id]=c?{pair:c.pair,status:c.status,closeReason:c.closeReason,totalQuantity:String(c.totalQuantity),capitalUsedUsd:String(c.capitalUsedUsd),avgEntryPrice:String(c.avgEntryPrice),buyCount:c.buyCount,totalCostBasisUsd:String(c.totalCostBasisUsd),realizedPnlUsd:String(c.realizedPnlUsd),protectionArmedAt:!!c.protectionArmedAt}:null;
+  out.checkpoints[id]=(await repo.getLatestExitProtectionCheckpoint(id,c?.pair,c?.mode))??null;
+  out.sells[id]=(await pool.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell'",[id])).rows[0].n;
+ }
+ out.wallet=await repo.getSimulationWallet();
+ const rvs=process.argv[2]?JSON.parse(process.argv[2]):[];
+ out.afterReeval={};
+ for(const rv of rvs){
+  const c=await repo.getCycleById(rv.cycleId);const a=await repo.getAssetConfig(c.pair);
+  await engine.handleTrailingStateForTest(c,rv.price,cfg,a,'simulation');
+  const after=await repo.getCycleById(rv.cycleId);
+  out.afterReeval[rv.cycleId]={status:after.status,closeReason:after.closeReason,capitalUsedUsd:String(after.capitalUsedUsd),realizedPnlUsd:String(after.realizedPnlUsd),sells:(await pool.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell'",[rv.cycleId])).rows[0].n};
+ }
+ out.realCalls=realCalls;
+ console.log('P6_CHILD:'+JSON.stringify(out));
+}finally{await pool.end();}`;
+  return new Promise((resolve, reject) => {
+    const p = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", script, JSON.stringify(cycleIds), reevals ? JSON.stringify(reevals) : ""], { env: { ...process.env, NODE_ENV: "test" }, timeout: 90000 });
+    let out = "", err = "";
+    p.stdout.on("data", b => out += b); p.stderr.on("data", b => err += b); p.on("error", reject);
+    p.on("close", code => {
+      if (code !== 0) return reject(new Error(`P6 child ${code}: ${err} ${out}`));
+      const line = out.split(String.fromCharCode(10)).find(l => l.startsWith("P6_CHILD:"));
+      if (!line) return reject(new Error(`P6 child missing proof: ${out} ${err}`));
+      resolve(JSON.parse(line.slice("P6_CHILD:".length)));
+    });
+  });
+}
+
 describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
   it("combo legacy/legacy: full BTC cycle through real entry + dispatcher exits", async () => {
     await resetState();
@@ -302,4 +356,182 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     expect(parseFloat((await repo.getSimulationWallet()).usedBalanceUsd)).toBeGreaterThan(0);
     expect(ports.send).not.toHaveBeenCalled();
   }, 180000);
+
+  it("combo V2/V4: REAL Trailing Buy L1 arm+confirm, mandatory safety, new Node process pre/post commit, non-zero fees", async () => {
+    await resetState();
+    clearEntrySignalControllersForTest();
+    await setPolicies(V2_ENTRY, V4_POLICY);
+    // TANGO: entry and exit fees must be non-zero in this scenario.
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 }, maxAssetExposurePct: "80" } as any);
+    await repo.upsertAssetConfig("BTC/USD", {
+      trailingBuyEnabled: true,
+      trailingBuyLevel1ConfigJson: { enabled: true, triggerLevel: 0, triggerMode: "dip_pct", trailingMode: "rebound_pct", trailingValue: 0.5, maxWaitMinutes: 30, cancelOnRecovery: true, minVolumeCheck: false, confirmWithVwap: false },
+    } as any);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await engine.recoverEntrySignals(cfg);
+    const controller = engine.getEngineEntrySignalController("BTC/USD", cfg, asset, "simulation")!;
+    engine.__setIdcaOhlcCacheForTest("BTC/USD", flatCandles(110));
+    const price: Record<string, number> = { "BTC/USD": 100, "ETH/USD": 100 };
+    ports.price.mockImplementation(async (pair: string) => price[pair] ?? 100);
+
+    const equity = async () => {
+      const w = await repo.getSimulationWallet();
+      return { avail: parseFloat(w.availableBalanceUsd), used: parseFloat(w.usedBalanceUsd), realized: parseFloat(w.realizedPnlUsd ?? "0") };
+    };
+
+    // ─── Trailing Buy L1: ARM at the activation zone (no buy yet) ───
+    await engine.evaluatePairForTest("BTC/USD", cfg, "simulation");
+    const armed = controller.manager.getState("BTC/USD");
+    expect(armed?.armed).toBe(true);
+    expect(await repo.getActiveCycle("BTC/USD", "simulation")).toBeFalsy();
+
+    // ─── ETH enters concurrently on the SAME shared wallet (BTC/ETH scenario).
+    //     Must enter BEFORE the BTC dip deepens past 10% — the real
+    //     btc_breakdown_blocks_eth guard would (correctly) block it. ───
+    engine.__setIdcaOhlcCacheForTest("ETH/USD", flatCandles(110));
+    const ethCheck = await engine.performEntryCheckForTest("ETH/USD", 100, cfg, (await repo.getAssetConfig("ETH/USD"))!, "simulation");
+    expect(ethCheck.allowed).toBe(true);
+    await engine.checkEntryForTest("ETH/USD", 100, cfg, (await repo.getAssetConfig("ETH/USD"))!, "simulation");
+    const ethCycle = await repo.getActiveCycle("ETH/USD", "simulation");
+    expect(ethCycle).not.toBeNull();
+    const ethAsset = (await repo.getAssetConfig("ETH/USD"))!;
+    // Same no-TZ artifact: ETH must also see a mature position/cooldown.
+    await h.raw.query("UPDATE institutional_dca_cycles SET started_at = $1, last_buy_at = $2 WHERE id = $3", [new Date(Date.now() - 3 * HOUR), new Date(Date.now() - 24 * HOUR), ethCycle!.id]);
+
+    // ─── Keep falling: localLow tracks down ───
+    price["BTC/USD"] = 98;
+    await engine.evaluatePairForTest("BTC/USD", cfg, "simulation");
+    expect(controller.manager.isArmed("BTC/USD")).toBe(true);
+    expect(controller.manager.getState("BTC/USD")?.localLow).toBeCloseTo(98, 4);
+
+    // ─── Rebound ≥ trailingValue (0.5%): trailing CONFIRMS → real buy ───
+    price["BTC/USD"] = 98.6;
+    await engine.evaluatePairForTest("BTC/USD", cfg, "simulation");
+    const cycle = await repo.getActiveCycle("BTC/USD", "simulation");
+    expect(cycle).not.toBeNull();
+    // Same no-TZ artifact as started_at: last_buy_at parses ~1h ahead → the
+    // safety cooldown sees a "future" buy and blocks. Backdate both.
+    await h.raw.query("UPDATE institutional_dca_cycles SET started_at = $1, last_buy_at = $2 WHERE id = $3", [new Date(Date.now() - 3 * HOUR), new Date(Date.now() - 24 * HOUR), cycle!.id]);
+
+    let step = await equity();
+    expect(step.used).toBeGreaterThan(0);
+    // Conservation with non-zero entry fee: the fee debits inside `used`.
+    expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
+    const buy0 = (await h.raw.query("SELECT * FROM institutional_dca_orders WHERE cycle_id=$1 AND side='buy' ORDER BY id", [cycle!.id])).rows;
+    expect(buy0.length).toBe(1);
+    expect(parseFloat(buy0[0].fees_usd)).toBeGreaterThan(0);
+    expect((cycle!.basePriceMetaJson as any)?.entrySignalId).toBeTruthy();
+    step = await equity();
+    expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
+
+    // ─── Safety orders are MANDATORY in this scenario (TANGO), both pairs ───
+    for (const [cyc, asst] of [[cycle!, asset], [ethCycle!, ethAsset]] as const) {
+      await h.raw.query("UPDATE institutional_dca_cycles SET last_buy_at = $1 WHERE id = $2", [new Date(Date.now() - 24 * HOUR), cyc.id]);
+      const cur1 = await repo.getCycleById(cyc.id);
+      const { after: postSafety } = await realSafetyBuy(cur1, parseFloat(cur1.avgEntryPrice) * 0.93);
+      expect(postSafety).not.toBeNull();
+      expect(Number(postSafety.buyCount)).toBe(Number(cur1.buyCount) + 1);
+      const buys = (await h.raw.query("SELECT count(*)::int AS n FROM institutional_dca_orders WHERE cycle_id=$1 AND side='buy'", [cyc.id])).rows[0].n;
+      expect(buys).toBe(2);
+      step = await equity();
+      expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
+    }
+
+    // ─── Rise: protection arms, trailing activates on BOTH cycles ───
+    const drive = async (cyc: any, asst: any) => {
+      let cur: any = await repo.getCycleById(cyc.id);
+      const avg = parseFloat(cur.avgEntryPrice);
+      const trail = (p: number) => avg * (1 + p / 100);
+      await engine.handleActiveStateForTest(cur, trail(1.5), pnl(avg, trail(1.5)), cfg, asst, "simulation");
+      await engine.handleActiveStateForTest(cur, trail(4), pnl(avg, trail(4)), cfg, asst, "simulation");
+      await engine.handleActiveStateForTest(cur, trail(8), pnl(avg, trail(8)), cfg, asst, "simulation");
+      cur = await repo.getCycleById(cyc.id);
+      expect(cur.status).toBe("trailing_active");
+      return { cur, avg, trail };
+    };
+    const btc = await drive(cycle!, asset);
+    const eth = await drive(ethCycle!, ethAsset);
+
+    // ─── NEW NODE PROCESS #1 (pre-commit): durable checkpoint must carry the
+    //     CURRENT economic identity (post-safety qty/cost/buyCount) per cycle. ───
+    const cold1 = await engineChildInspect([cycle!.id, ethCycle!.id]);
+    expect(cold1.realCalls).toBe(0);
+    for (const cid of [cycle!.id, ethCycle!.id]) {
+      expect(cold1.cycles[cid].status).toBe("trailing_active");
+      const cp = cold1.checkpoints[cid];
+      expect(cp).not.toBeNull();
+      expect(cp.floor).toBeGreaterThan(0);
+      const ek = `${Number(cold1.cycles[cid].avgEntryPrice)}|${Number(cold1.cycles[cid].totalQuantity)}|${Number(cold1.cycles[cid].buyCount)}|${Number(cold1.cycles[cid].totalCostBasisUsd)}`;
+      expect(cp.economicKey).toBe(ek);
+    }
+
+    // ─── Durable read AND write failures each block a NEW discretionary
+    //     decision (fail-closed): deteriorating tape where only smart_exit
+    //     could fire above the armed floors. ───
+    const tape = choppyBearishCandles();
+    engine.__setIdcaOhlcCacheForTest("BTC/USD", tape);
+    ports.candles.mockResolvedValue(tape);
+    await engine.handleTrailingStateForTest(btc.cur, btc.trail(10), cfg, asset, "simulation"); // peak: lifts the hard floor
+    let cur: any = await repo.getCycleById(cycle!.id);
+    const readSpy = vi.spyOn(repo, "getLatestExitProtectionCheckpoint").mockRejectedValue(new Error("P6_DURABLE_READ_DOWN"));
+    try {
+      await engine.handleTrailingStateForTest(cur, btc.trail(9.4), cfg, asset, "simulation");
+      cur = await repo.getCycleById(cycle!.id);
+      expect(cur.status).not.toBe("closed"); // smart suppressed; price above hard floors
+    } finally { readSpy.mockRestore(); }
+    const writeSpy = vi.spyOn(repo, "recordExitProtectionCheckpoint").mockRejectedValue(new Error("P6_DURABLE_WRITE_DOWN"));
+    try {
+      // A higher checkpoint floor forces the write path; its failure must
+      // suppress discretionary smart_exit while price stays above hard floors.
+      await engine.handleTrailingStateForTest(cur, btc.trail(9.7), cfg, asset, "simulation");
+      cur = await repo.getCycleById(cycle!.id);
+      expect(cur.status).not.toBe("closed"); // writeUncertain suppresses discretionary too
+    } finally { writeSpy.mockRestore(); }
+
+    // ETH gets its own peak so the durable hard floor sits above the re-eval
+    // price (same protective-trailing geometry as BTC).
+    await engine.handleTrailingStateForTest(eth.cur, eth.trail(10), cfg, ethAsset, "simulation");
+
+    // ─── NEW NODE PROCESS #2 commits the protective exits: the fresh process
+    //     restores hard protection purely from durable rows and sells ONCE
+    //     per cycle on the shared wallet. ───
+    const cold2 = await engineChildInspect([cycle!.id, ethCycle!.id], [
+      { pair: "BTC/USD", cycleId: cycle!.id, price: btc.trail(7.5) },
+      { pair: "ETH/USD", cycleId: ethCycle!.id, price: eth.trail(7.5) },
+    ]);
+    expect(cold2.realCalls).toBe(0);
+    for (const cid of [cycle!.id, ethCycle!.id]) {
+      expect(cold2.afterReeval[cid].status).toBe("closed");
+      expect(cold2.afterReeval[cid].closeReason).toBeTruthy();
+      expect(cold2.afterReeval[cid].sells).toBe(1);
+    }
+
+    // ─── Post-commit verification in the parent: wallet conservation,
+    //     non-zero sell fees, clean accounting per cycle. ───
+    for (const cid of [cycle!.id, ethCycle!.id]) {
+      cur = await repo.getCycleById(cid);
+      expect(cur.status).toBe("closed");
+      expect(parseFloat(cur.totalQuantity)).toBe(0);
+      expect(parseFloat(cur.capitalUsedUsd)).toBe(0);
+      const sells = (await h.raw.query("SELECT * FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell'", [cid])).rows;
+      expect(sells.length).toBe(1);
+      expect(parseFloat(sells[0].fees_usd)).toBeGreaterThan(0);
+      expect(parseFloat(sells[0].net_value_usd)).toBeLessThan(parseFloat(sells[0].gross_value_usd));
+    }
+    step = await equity();
+    expect(step.used).toBe(0);
+    expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
+
+    // ─── New cycle after the restart: real entry on the same pair. ───
+    clearEntrySignalControllersForTest();
+    await repo.upsertAssetConfig("BTC/USD", { trailingBuyLevel1ConfigJson: { enabled: false }, trailingBuyEnabled: false } as any);
+    await engine.recoverEntrySignals(await repo.getIdcaConfig());
+    const second = await realEntry("BTC/USD", 100);
+    expect(second.id).not.toBe(cycle!.id);
+    step = await equity();
+    expect(step.used).toBeGreaterThan(0);
+    expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
+    expect(ports.send).not.toHaveBeenCalled();
+  }, 240000);
 });

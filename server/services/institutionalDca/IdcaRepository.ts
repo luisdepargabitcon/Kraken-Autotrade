@@ -2287,6 +2287,14 @@ export async function createSimulatedEntryHandoff(
 
 const SIM_EXIT_EPS_QTY = 1e-8;
 const SIM_EXIT_EPS_USD = 0.011;
+/** Non-accounting transition fields a caller may commit in the SAME exit tx.
+ * Anything outside this set (accounting, identity, evidence) is rejected. */
+const SIM_EXIT_TRANSITION_FIELDS = new Set([
+  "status", "closeReason", "closedAt",
+  "protectionArmedAt", "protectionStopPrice",
+  "tpArmedAt", "trailingActiveAt", "trailingPct", "highestPriceAfterTp",
+  "reconciliationStatus",
+]);
 
 export interface SimulatedExitHandoffInput {
   cycleId: number;
@@ -2299,6 +2307,15 @@ export interface SimulatedExitHandoffInput {
   price: number;
   /** Intended quantity. Omitted → close ALL remaining quantity. */
   intendedQuantity?: number;
+  /** Snapshot quantity the caller's fee/slippage absolutes were computed on.
+   * Costs are recomputed (scaled) against the quantity ACTUALLY authorized
+   * under the row lock — percentages stay fixed, absolutes track the real
+   * liquidated amount even if a concurrent safety buy changed it. */
+  expectedQuantity?: number;
+  /** Durable status the caller's decision was based on. If the locked row
+   * moved to another status the transition identity is stale (e.g. repeated
+   * TP arming on a post-TP snapshot) — the sell is refused, not re-priced. */
+  expectedStatus?: string;
   /** Fees/slippage computed by the caller for the intended quantity — scaled
    * down if the fresh row yields less sellable quantity than intended. */
   feesUsd: number;
@@ -2308,8 +2325,13 @@ export interface SimulatedExitHandoffInput {
   closeReason?: string;
   exchangeOrderId?: string | null;
   /** Non-accounting cycle fields committed in the SAME transaction
-   * (status transitions, dust reconciliation marker, tp/trailing arm state). */
+   * (status transitions, dust reconciliation marker, tp/trailing arm state).
+   * Restricted to SIM_EXIT_TRANSITION_FIELDS — accounting/identity keys are
+   * rejected, and the FINAL row passes the invariants check. */
   cycleExtraPatch?: Record<string, any>;
+  /** Test-only reproducible fault injection at a real write boundary —
+   * proves the whole transaction rolls back. Never set by production code. */
+  __testFaultAt?: "after_cycle_update" | "after_wallet_update" | "after_order_insert";
 }
 
 export interface SimulatedExitHandoffResult {
@@ -2319,6 +2341,8 @@ export interface SimulatedExitHandoffResult {
   replayed: boolean;
   applied: boolean;
   alreadyClosed?: boolean;
+  /** The locked row was in a state this port must not sell from. */
+  blocked?: "status_mismatch" | "reconciliation_required";
   soldQty?: number;
   grossValueUsd?: number;
   netValueUsd?: number;
@@ -2345,10 +2369,12 @@ export async function recordSimulatedExitHandoff(
   const feesUsd = Number(opts.feesUsd);
   const slippageUsd = Number(opts.slippageUsd);
   const intendedQty = opts.intendedQuantity == null ? undefined : Number(opts.intendedQuantity);
+  const expectedQty = opts.expectedQuantity == null ? undefined : Number(opts.expectedQuantity);
   if (!signalId || !Number.isFinite(price) || price <= 0
     || !Number.isFinite(feesUsd) || feesUsd < 0
     || !Number.isFinite(slippageUsd) || slippageUsd < 0
-    || (intendedQty !== undefined && (!Number.isFinite(intendedQty) || intendedQty <= 0))) {
+    || (intendedQty !== undefined && (!Number.isFinite(intendedQty) || intendedQty <= 0))
+    || (expectedQty !== undefined && (!Number.isFinite(expectedQty) || expectedQty <= 0))) {
     throw new Error("IDCA_SIM_EXIT_HANDOFF_INVALID");
   }
   return db.transaction(async (tx: any) => {
@@ -2370,6 +2396,17 @@ export async function recordSimulatedExitHandoff(
     if (String(cur.mode) !== "simulation") throw new Error("IDCA_SIM_EXIT_MODE_MISMATCH");
     if (String(cur.pair) !== opts.pair) throw new Error("IDCA_SIM_EXIT_PAIR_MISMATCH");
     if (cur.status === "closed") return { cycle: cur, replayed: false, applied: false, alreadyClosed: true, closed: true };
+    // Unauthorized sell states: a cycle flagged for reconciliation (status or
+    // accounting flag) must never be liquidated by this port.
+    if (cur.status === "needs_reconciliation" || cur.reconciliationStatus === "accounting_uncertain") {
+      return { cycle: cur, replayed: false, applied: false, blocked: "reconciliation_required", closed: false };
+    }
+    // Transition identity: the decision was taken on a specific durable status.
+    // A drifted row (e.g. TP already armed → trailing_active) means this sell
+    // corresponds to a stale transition — refuse, never re-price it.
+    if (opts.expectedStatus !== undefined && cur.status !== opts.expectedStatus) {
+      return { cycle: cur, replayed: false, applied: false, blocked: "status_mismatch", closed: false };
+    }
     const qtyNow = Number(cur.totalQuantity ?? 0);
     const capitalNow = Number(cur.capitalUsedUsd ?? 0);
     if (!(qtyNow > SIM_EXIT_EPS_QTY) || !(capitalNow > SIM_EXIT_EPS_USD)) {
@@ -2377,7 +2414,11 @@ export async function recordSimulatedExitHandoff(
     }
     const qtyToSell = Math.min(intendedQty ?? qtyNow, qtyNow);
     const fullClose = qtyToSell >= qtyNow - SIM_EXIT_EPS_QTY;
-    const scale = intendedQty && intendedQty > 0 ? qtyToSell / intendedQty : 1;
+    // Absolute fees/slippage were computed by the caller on a pre-lock
+    // snapshot. They are rescaled to the quantity ACTUALLY liquidated under
+    // the lock — percentages unchanged, amounts exact on the authorized qty.
+    const scaleBase = intendedQty ?? expectedQty ?? qtyToSell;
+    const scale = scaleBase > 0 ? qtyToSell / scaleBase : 1;
     const appliedFees = feesUsd * scale;
     const appliedSlippage = slippageUsd * scale;
     const grossValueUsd = qtyToSell * price;
@@ -2407,20 +2448,29 @@ export async function recordSimulatedExitHandoff(
       ? { totalQuantity: "0", capitalUsedUsd: "0", realizedCostBasisUsd: (Number(cur.realizedCostBasisUsd ?? 0) + capitalNow).toFixed(2), realizedPnlUsd: (Number(cur.realizedPnlUsd ?? 0) + realizedDelta).toFixed(2) }
       : { totalQuantity: (qtyNow - qtyToSell).toFixed(8), capitalUsedUsd: (capitalNow - releasedCostUsd).toFixed(2), realizedCostBasisUsd: (Number(cur.realizedCostBasisUsd ?? 0) + releasedCostUsd).toFixed(2), realizedPnlUsd: (Number(cur.realizedPnlUsd ?? 0) + realizedDelta).toFixed(2), partialSellCount: Number(cur.partialSellCount ?? 0) + 1 };
     assertWriterContract(accountingPatch, { accountingWriter: opts.accountingWriter, mode: "simulation" });
-    const merged: Record<string, any> = { ...cur, ...accountingPatch };
-    assertAccountingInvariants(merged, opts.accountingWriter);
+    // cycleExtraPatch is whitelisted to non-accounting transition fields and
+    // validated as part of the FINAL row — never an accounting/identity
+    // override, and a terminal close always wins over a stale transition.
+    const extraPatch = opts.cycleExtraPatch ?? {};
+    for (const key of Object.keys(extraPatch)) {
+      if (!SIM_EXIT_TRANSITION_FIELDS.has(key)) throw new Error(`IDCA_SIM_EXIT_EXTRA_PATCH_INVALID:${key}`);
+    }
     const statusPatch: Record<string, any> = fullClose
-      ? { status: "closed", closeReason: opts.closeReason ?? opts.orderType, closedAt: new Date(), ...(opts.cycleExtraPatch ?? {}) }
-      : (opts.cycleExtraPatch ?? {});
+      ? { ...extraPatch, status: "closed", closeReason: opts.closeReason ?? opts.orderType, closedAt: new Date() }
+      : { ...extraPatch };
+    const merged: Record<string, any> = { ...cur, ...accountingPatch, ...statusPatch };
+    assertAccountingInvariants(merged, opts.accountingWriter);
     const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(cur.updatedAt).getTime() + 1));
     const [cycle] = await tx.update(institutionalDcaCycles)
       .set({ ...accountingPatch, ...statusPatch, updatedAt: nextUpdatedAt })
       .where(eq(institutionalDcaCycles.id, opts.cycleId))
       .returning();
+    if (opts.__testFaultAt === "after_cycle_update") throw new Error("IDCA_TEST_FAULT:after_cycle_update");
     const [wallet] = await tx.update(institutionalDcaSimulationWallet)
       .set({ availableBalanceUsd: availableAfter.toFixed(2), usedBalanceUsd: usedAfterClamped.toFixed(2), realizedPnlUsd: pnlAfter.toFixed(2), totalOrdersSimulated: ordersAfter, updatedAt: new Date() })
       .where(eq(institutionalDcaSimulationWallet.id, before.id))
       .returning();
+    if (opts.__testFaultAt === "after_wallet_update") throw new Error("IDCA_TEST_FAULT:after_wallet_update");
     const [order] = await tx.insert(institutionalDcaOrders).values({
       cycleId: opts.cycleId,
       pair: opts.pair,
@@ -2464,6 +2514,7 @@ export async function recordSimulatedExitHandoff(
         },
       },
     } as any).returning();
+    if (opts.__testFaultAt === "after_order_insert") throw new Error("IDCA_TEST_FAULT:after_order_insert");
     return { cycle, order, wallet, replayed: false, applied: true, soldQty: qtyToSell, grossValueUsd, netValueUsd, releasedCostUsd, closed: fullClose };
   });
 }

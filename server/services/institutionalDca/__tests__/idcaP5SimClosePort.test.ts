@@ -250,6 +250,135 @@ describe("SIM close accounting port — write boundary, interruption and concurr
   }, 60000);
 });
 
+describe("SIM close port — P6 residuals: locked economics, transition identity, real-boundary rollback", () => {
+  const mkCycle = (over: Record<string, any> = {}) => repo.createCycle({
+    pair: "BTC/USD", strategy: "institutional_dca_v1", mode: "simulation", status: "active",
+    capitalReservedUsd: "50", capitalUsedUsd: "50", totalCostBasisUsd: "50",
+    totalQuantity: "0.5", avgEntryPrice: "100", currentPrice: "100", buyCount: 1, ...over,
+  } as any);
+  const sellInput = (cycleId: number, exitSignalId: string, over: Record<string, any> = {}) => ({
+    cycleId, pair: "BTC/USD", orderType: "final_sell" as const,
+    exitSignalId, accountingWriter: "IdcaEngine.simulatedExitAtomic",
+    price: 110, expectedQuantity: 0.5, feesUsd: 0.55, slippageUsd: 0,
+    triggerReason: "trailing_exit", humanReason: "trailing", closeReason: "trailing_exit",
+    ...over,
+  });
+
+  it("snapshot→lock drift (safety landed): costs recomputed on the ACTUAL authorized quantity", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    // Concurrent safety fills before the port's row lock: 0.5 → 0.7 BTC, 50 → 70 cost.
+    await repo.updateCycle(btc.id, { totalQuantity: "0.7", capitalUsedUsd: "70", totalCostBasisUsd: "70", buyCount: 2 } as any,
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+    // Its wallet debit commits too.
+    await repo.updateSimulationWallet({ availableBalanceUsd: "930", usedBalanceUsd: "70" });
+    // Caller computed fee on the stale 0.5 snapshot: 1% × 0.5 × 110 = 0.55.
+    const res = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-drift-close"));
+    expect(res.applied).toBe(true);
+    expect(res.soldQty).toBeCloseTo(0.7, 8);
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1);
+    // Exact recomputation on the real liquidated qty: 1% × 0.7 × 110 = 0.77.
+    expect(Number(sells[0].fees_usd)).toBe(0.77);
+    expect(Number(sells[0].gross_value_usd)).toBe(77);
+    expect(Number(sells[0].net_value_usd)).toBe(76.23);
+    const cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("closed");
+    expect(parseFloat(cur.capitalUsedUsd)).toBe(0);
+    expect(parseFloat(cur.realizedPnlUsd)).toBeCloseTo(76.23 - 70, 2);
+    const w = await repo.getSimulationWallet();
+    expect(w.usedBalanceUsd).toBe("0.00");
+    expect(w.availableBalanceUsd).toBe("1006.23"); // 930 + 76.23
+    expect(w.realizedPnlUsd).toBe("6.23");
+  }, 60000);
+
+  it("expectedStatus: repeated TP arming on a post-transition row is refused — no sell", async () => {
+    await resetState();
+    const btc = await mkCycle({ status: "trailing_active", highestPriceAfterTp: "112", trailingActiveAt: new Date() });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "950", usedBalanceUsd: "50" });
+    const res = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-tp", {
+      orderType: "partial_sell", price: 112, intendedQuantity: 0.15, expectedStatus: "active",
+      feesUsd: 0.17, triggerReason: "tp_partial",
+      cycleExtraPatch: { status: "trailing_active", tpArmedAt: new Date(), trailingActiveAt: new Date(), highestPriceAfterTp: "112", trailingPct: "1.5" },
+    }));
+    expect(res.applied).toBe(false);
+    expect(res.blocked).toBe("status_mismatch");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    const cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("trailing_active");
+    expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.5, 8);
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("50.00");
+  }, 60000);
+
+  it("needs_reconciliation / accounting_uncertain cycles cannot be liquidated by the port", async () => {
+    await resetState();
+    const a = await mkCycle({ status: "needs_reconciliation" });
+    const b = await mkCycle({ reconciliationStatus: "accounting_uncertain" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "900", usedBalanceUsd: "100" });
+    for (const c of [a, b]) {
+      const res = await repo.recordSimulatedExitHandoff(sellInput(c.id, `p6-blocked-${c.id}`));
+      expect(res.applied).toBe(false);
+      expect(res.blocked).toBe("reconciliation_required");
+      expect(await sellOrders(c.id)).toHaveLength(0);
+      expect(parseFloat((await repo.getCycleById(c.id))!.totalQuantity)).toBeCloseTo(0.5, 8);
+    }
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("100.00");
+  }, 60000);
+
+  it("cycleExtraPatch cannot override accounting/identity — rejected before any write", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    await repo.updateSimulationWallet({ availableBalanceUsd: "950", usedBalanceUsd: "50" });
+    await expect(repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-bad-patch", {
+      cycleExtraPatch: { capitalUsedUsd: "0", realizedPnlUsd: "999" },
+    }))).rejects.toThrow("IDCA_SIM_EXIT_EXTRA_PATCH_INVALID");
+    const cur = (await repo.getCycleById(btc.id))!;
+    expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.5, 8);
+    expect(cur.status).toBe("active");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("50.00");
+  }, 60000);
+
+  for (const faultAt of ["after_cycle_update", "after_wallet_update", "after_order_insert"] as const) {
+    it(`injected fault ${faultAt}: the whole transaction rolls back — no partial state`, async () => {
+      await resetState();
+      const btc = await mkCycle();
+      await repo.updateSimulationWallet({ availableBalanceUsd: "950", usedBalanceUsd: "50" });
+      const before = { cycle: await repo.getCycleById(btc.id), wallet: await repo.getSimulationWallet() };
+      await expect(repo.recordSimulatedExitHandoff(sellInput(btc.id, `p6-fault-${faultAt}`, { __testFaultAt: faultAt })))
+        .rejects.toThrow("IDCA_TEST_FAULT");
+      expect(await repo.getCycleById(btc.id)).toEqual(before.cycle);
+      expect(await repo.getSimulationWallet()).toEqual(before.wallet);
+      expect(await sellOrders(btc.id)).toHaveLength(0);
+      // The aborted attempt leaves no durable residue: retry applies once.
+      const retry = await repo.recordSimulatedExitHandoff(sellInput(btc.id, `p6-fault-${faultAt}`));
+      expect(retry.applied).toBe(true);
+      expect(await sellOrders(btc.id)).toHaveLength(1);
+    }, 60000);
+  }
+
+  it("lost ACK after commit: retried application is a durable no-op — one order, one credit", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    await repo.updateSimulationWallet({ availableBalanceUsd: "950", usedBalanceUsd: "50" });
+    const input = sellInput(btc.id, "p6-lost-ack");
+    const first = await repo.recordSimulatedExitHandoff(input);
+    expect(first.applied).toBe(true);
+    expect(first.closed).toBe(true);
+    const w1 = await repo.getSimulationWallet();
+    // Caller crashed before receiving the commit ACK → retries the same intent.
+    const second = await repo.recordSimulatedExitHandoff(input);
+    expect(second.replayed).toBe(true);
+    expect(second.applied).toBe(false);
+    expect(await sellOrders(btc.id)).toHaveLength(1);
+    expect(await repo.getSimulationWallet()).toEqual(w1);
+    // Exact wallet: 950 + net 54.45 (55.00 gross − 0.55 fee), used released 50→0, pnl +4.45.
+    expect(w1.availableBalanceUsd).toBe("1004.45");
+    expect(w1.usedBalanceUsd).toBe("0.00");
+    expect(w1.realizedPnlUsd).toBe("4.45");
+  }, 60000);
+});
+
 describe("durable exit-protection checkpoint — monotonic CAS and isolation", () => {
   it("accepts only rising floors for the same economics; resets on econ change; isolates pair/mode; survives the purge", async () => {
     const btc = await repo.createCycle({
