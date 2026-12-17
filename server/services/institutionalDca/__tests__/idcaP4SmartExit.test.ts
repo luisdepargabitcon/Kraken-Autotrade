@@ -271,9 +271,16 @@ describe("evaluateIdcaCandidateExit — SMART EXIT via real SmartExitEngine", ()
 
 describe("IdcaExitManager integration (OCO arbitration)", () => {
   beforeEach(() => vi.resetModules());
-  async function mkManager(ctx: any) {
+  async function mkManager(ctx: any, repoOverrides: any = {}) {
     vi.doMock("../IdcaMarketContextService", () => ({
       idcaMarketContextService: { getMarketContext: vi.fn(async () => ctx) },
+    }));
+    // Unit env has no real DB: healthy storage = checkpoint read returns
+    // cleanly (undefined), writes persist; overrides simulate storage faults.
+    vi.doMock("../IdcaRepository", () => ({
+      getLatestExitProtectionCheckpoint: vi.fn(async () => undefined),
+      recordExitProtectionCheckpoint: vi.fn(async () => ({ created: true })),
+      ...repoOverrides,
     }));
     return await import("../IdcaExitManager");
   }
@@ -392,6 +399,10 @@ describe("contract B — candidate/legacy isolation and single authority", () =>
     vi.doMock("../IdcaMarketContextService", () => ({
       idcaMarketContextService: { getMarketContext: vi.fn(async () => ctx) },
     }));
+    vi.doMock("../IdcaRepository", () => ({
+      getLatestExitProtectionCheckpoint: vi.fn(async () => undefined),
+      recordExitProtectionCheckpoint: vi.fn(async () => ({ created: true })),
+    }));
     return await import("../IdcaExitManager");
   }
   it("legacy does NOT reconcile avg/qty/high mid-session; candidate does (same cycle, selector alternation)", async () => {
@@ -410,11 +421,16 @@ describe("contract B — candidate/legacy isolation and single authority", () =>
     st = m.getExitState(c.id);
     expect(st.avgEntryPrice).toBe(98);
     expect(st.totalQuantity).toBe(1.02);
-    // Back to legacy: reconcile stops again — state is not dragged further.
+    // Back to legacy: the policy toggle re-seeds — the cached candidate-armed
+    // state is discarded and legacy starts cold from durable cycle values.
     const c3 = { ...c2, avgEntryPrice: "97.00000000" };
     await m.evaluateExitSignals(c3, ASSET, 103);
     st = m.getExitState(c.id);
-    expect(st.avgEntryPrice).toBe(98);
+    expect(st.avgEntryPrice).toBe(97);
+    // …and a second legacy eval does not reconcile further (frozen semantics).
+    const c4 = { ...c3, avgEntryPrice: "96.00000000" };
+    await m.evaluateExitSignals(c4, ASSET, 103);
+    expect(m.getExitState(c.id).avgEntryPrice).toBe(97);
   });
   it("candidate: legacy BE/trailing evaluators are skipped inside OCO (single authority)", async () => {
     const { IdcaExitManager } = await mkManager2(CTX) as any;

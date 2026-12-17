@@ -75,6 +75,9 @@ export interface IdcaCandidateExitInput {
   /** Durable protective floor checkpoint (contract A): applied only when its
    * economicKey AND configFingerprint match the current cycle/config exactly. */
   durableFloor?: { floor: number; economicKey: string; configFingerprint: string; recordedAt?: string };
+  /** Durable storage read/write failed — new discretionary decisions fail
+   * closed; already-armed hard protection is never blocked. */
+  durableUncertain?: boolean;
 }
 
 export interface IdcaCandidateExitDecision {
@@ -463,6 +466,14 @@ export function evaluateIdcaCandidateExit(input: IdcaCandidateExitInput): IdcaCa
 
   // ─── SMART EXIT — real SmartExitEngine core: score, regime threshold,
   //     consecutive-candle confirmations and fee-band suppression. ──────────
+  if (input.durableUncertain === true) {
+    // Fail closed for discretionary exits while durable floor state is
+    // unknown — confirmation progress is NOT advanced under uncertainty.
+    idcaSmartExitEngine.resetConfirmation(cycleKey);
+    diagnostics.smartExitStatus = "durable_state_uncertain";
+    lastCandidateDiagnostics.set(cycle.pair, diagnostics);
+    return advisory("candidate_advisory", currentPrice, diagnostics);
+  }
   if (requested.smartExitEnabled === true) {
     // Contract C: invalid config or degraded data RESETS pending confirmations
     // (safe, non-enabling) — stale progress must never survive a discontinuity.

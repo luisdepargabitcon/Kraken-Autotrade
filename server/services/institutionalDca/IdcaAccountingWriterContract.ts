@@ -100,6 +100,10 @@ export const ACCOUNTING_WRITER_REGISTRY: Readonly<Record<string, WriterContractE
     fields: EXIT_FIELDS, modes: SIM_ONLY, liveRequiresEvidence: false,
     reason: "simulation exit-instruction accounting; live is applied once by the reconciler",
   },
+  "IdcaEngine.simulatedExitAtomic": {
+    fields: EXIT_FIELDS, modes: SIM_ONLY, liveRequiresEvidence: false,
+    reason: "single transactional SIM sell port (IdcaRepository.recordSimulatedExitHandoff): order+cycle+wallet commit together; live paths untouched",
+  },
   // ── Operator / legacy paths ─────────────────────────────────────────────
   "IdcaManualBuyService.addManualBuyToCycle": {
     fields: BUY_FIELDS, modes: BOTH, liveRequiresEvidence: true,

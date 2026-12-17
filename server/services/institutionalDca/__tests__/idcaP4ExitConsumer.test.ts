@@ -60,6 +60,19 @@ beforeAll(async () => {
 }, 240000);
 afterAll(async () => { if (h) await h.close(); }, 30000);
 
+/** Fixture cycles created directly (not via checkEntry) must still reflect the
+ * entry debit in the sim wallet — the sell port releases cost basis from
+ * used_balance and fails closed on a negative ledger (no clamp masking). */
+async function fundSimCycle(capitalUsd: number) {
+  const w = await repo.getSimulationWallet();
+  await repo.updateSimulationWallet({
+    availableBalanceUsd: (parseFloat(String(w.availableBalanceUsd)) - capitalUsd).toFixed(2),
+    usedBalanceUsd: (parseFloat(String(w.usedBalanceUsd)) + capitalUsd).toFixed(2),
+    totalOrdersSimulated: Number(w.totalOrdersSimulated) + 1,
+    totalCyclesSimulated: Number(w.totalCyclesSimulated) + 1,
+  });
+}
+
 describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => {
   it("PATCH persists exitPolicy, readback resolves candidate, and a trailing_active cycle exits through the unified manager exactly once", async () => {
     const express = (await import("express")).default;
@@ -100,6 +113,7 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
         protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
         trailingActiveAt: new Date(Date.now() - 1800_000), highestPriceAfterTp: "110", tpArmedAt: new Date(Date.now() - 1900_000),
       } as any);
+      await fundSimCycle(50);
       const asset = (await repo.getAssetConfig("BTC/USD"))!;
 
       // Price 108 is under the consolidated protective floor (adaptive trailing /
@@ -136,6 +150,7 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
       protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
       trailingActiveAt: new Date(Date.now() - 1800_000), highestPriceAfterTp: "110", tpArmedAt: new Date(Date.now() - 1900_000),
     } as any);
+    await fundSimCycle(50);
     const asset = (await repo.getAssetConfig("BTC/USD"))!;
     // Warm evaluation at a safe price: computes and persists the floor checkpoint.
     await engine.handleTrailingStateForTest(cycle as any, 112, cfg, asset, "simulation");
@@ -169,6 +184,7 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
       tpArmedAt: new Date(Date.now() - 600_000), highestPriceAfterTp: "110",
       protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
     } as any);
+    await fundSimCycle(50);
     const asset = (await repo.getAssetConfig("ETH/USD"))!;
     // Price under the durable protection stop → transition to trailing_active
     // must still arbitrate and exit through the unified path.
@@ -187,6 +203,7 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
       protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
       trailingActiveAt: new Date(Date.now() - 1800_000), highestPriceAfterTp: "110",
     } as any);
+    await fundSimCycle(50);
     const asset = (await repo.getAssetConfig("BTC/USD"))!;
     await Promise.all([
       engine.handleTrailingStateForTest(cycle as any, 100.1, cfg, asset, "simulation"),
@@ -205,6 +222,7 @@ describe("P4 panel → PostgreSQL → readback → real Engine consumer", () => 
       basePrice: "100", basePriceType: "cycle_start_price",
       protectionArmedAt: new Date(Date.now() - 3600_000), protectionStopPrice: "100.30",
     } as any);
+    await fundSimCycle(50);
     const asset = (await repo.getAssetConfig("ETH/USD"))!;
     const { IdcaExitManager } = await import("../IdcaExitManager");
     const m = new IdcaExitManager();

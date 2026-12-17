@@ -1450,13 +1450,22 @@ export async function getEventsCount(options: Omit<Parameters<typeof getEvents>[
 // a signal checkpoint event (same retention class as entry_signal_checkpoint —
 // never purged). NOT accounting: no orders, fills, wallet or ledger writes.
 
-export async function getLatestExitProtectionCheckpoint(cycleId: number): Promise<
+export async function getLatestExitProtectionCheckpoint(
+  cycleId: number,
+  pair?: string,
+  mode?: string,
+): Promise<
   { floor: number; economicKey: string; configFingerprint: string; recordedAt?: string } | undefined
 > {
   const [row] = await db
     .select()
     .from(institutionalDcaEvents)
-    .where(and(eq(institutionalDcaEvents.cycleId, cycleId), eq(institutionalDcaEvents.eventType, 'exit_protection_checkpoint')))
+    .where(and(
+      eq(institutionalDcaEvents.cycleId, cycleId),
+      eq(institutionalDcaEvents.eventType, 'exit_protection_checkpoint'),
+      pair ? eq(institutionalDcaEvents.pair, pair) : undefined,
+      mode ? eq(institutionalDcaEvents.mode, mode) : undefined,
+    ))
     .orderBy(desc(institutionalDcaEvents.createdAt), desc(institutionalDcaEvents.id))
     .limit(1);
   const p = (row?.payloadJson ?? {}) as Record<string, unknown>;
@@ -1470,6 +1479,12 @@ export async function getLatestExitProtectionCheckpoint(cycleId: number): Promis
   };
 }
 
+/**
+ * Monotonic durable floor write (TANGO P4/P5 contract A): concurrent
+ * connections serialize on the advisory lock keyed by cycle+economic state;
+ * a LOWER floor can never become the latest checkpoint for the same economic
+ * state and config. A skipped write is reported, never silent.
+ */
 export async function recordExitProtectionCheckpoint(data: {
   cycleId: number;
   pair: string;
@@ -1478,25 +1493,34 @@ export async function recordExitProtectionCheckpoint(data: {
   economicKey: string;
   configFingerprint: string;
   dominant?: string;
-}): Promise<InstitutionalDcaEvent> {
-  const [created] = await db
-    .insert(institutionalDcaEvents)
-    .values({
-      cycleId: data.cycleId,
-      pair: data.pair,
-      mode: data.mode,
-      eventType: 'exit_protection_checkpoint',
-      severity: 'debug',
-      message: `IDCA candidate protection floor ${data.floor} (${data.dominant ?? 'unknown'})`,
-      payloadJson: {
-        floor: data.floor,
-        economicKey: data.economicKey,
-        configFingerprint: data.configFingerprint,
-        dominant: data.dominant,
-      },
-    })
-    .returning();
-  return created;
+}): Promise<{ created: boolean; event?: InstitutionalDcaEvent; reason?: string }> {
+  if (!Number.isFinite(data.floor) || data.floor <= 0) return { created: false, reason: "invalid_floor" };
+  return db.transaction(async (tx: any) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`idca_exit_cp:${data.cycleId}:${data.economicKey}`}))`);
+    const latest = await tx.execute(sql`SELECT payload_json->>'floor' AS floor FROM institutional_dca_events WHERE cycle_id = ${data.cycleId} AND pair = ${data.pair} AND mode = ${data.mode} AND event_type = 'exit_protection_checkpoint' AND payload_json->>'economicKey' = ${data.economicKey} AND payload_json->>'configFingerprint' = ${data.configFingerprint} ORDER BY id DESC LIMIT 1`);
+    const latestFloor = Number(latest.rows[0]?.floor);
+    if (latest.rows.length > 0 && Number.isFinite(latestFloor) && latestFloor >= data.floor) {
+      return { created: false, reason: "superseded_by_equal_or_higher_floor" };
+    }
+    const [created] = await tx
+      .insert(institutionalDcaEvents)
+      .values({
+        cycleId: data.cycleId,
+        pair: data.pair,
+        mode: data.mode,
+        eventType: 'exit_protection_checkpoint',
+        severity: 'debug',
+        message: `IDCA candidate protection floor ${data.floor} (${data.dominant ?? 'unknown'})`,
+        payloadJson: {
+          floor: data.floor,
+          economicKey: data.economicKey,
+          configFingerprint: data.configFingerprint,
+          dominant: data.dominant,
+        },
+      })
+      .returning();
+    return { created: true, event: created };
+  });
 }
 
 export async function purgeOldEvents(retentionDays: number, batchSize: number = 500): Promise<number> {
@@ -2258,6 +2282,189 @@ export async function createSimulatedEntryHandoff(
     const [wallet] = await tx.update(institutionalDcaSimulationWallet).set({ availableBalanceUsd: availableAfter.toFixed(2), usedBalanceUsd: usedAfter.toFixed(2), totalOrdersSimulated: ordersAfter, totalCyclesSimulated: cyclesAfter, updatedAt: new Date() }).where(eq(institutionalDcaSimulationWallet.id, before.id)).returning();
     const [order] = await tx.insert(institutionalDcaOrders).values({ ...orderData, cycleId: cycle.id, accountingWriter: opts.accountingWriter, availableQuoteBefore: availableBefore.toFixed(2), spendableQuote: availableBefore.toFixed(2), rawExchangeResponseJson: { simulationWalletHandoff: { entrySignalId: signalId, debitUsd, availableBeforeUsd: availableBefore, availableAfterUsd: availableAfter, usedBeforeUsd: usedBefore, usedAfterUsd: usedAfter, totalOrdersBefore: Number(before.total_orders_simulated), totalOrdersAfter: ordersAfter, totalCyclesBefore: Number(before.total_cycles_simulated), totalCyclesAfter: cyclesAfter, appliedAt: new Date().toISOString() } } } as any).returning();
     return { cycle, order, wallet, replayed: false };
+  });
+}
+
+const SIM_EXIT_EPS_QTY = 1e-8;
+const SIM_EXIT_EPS_USD = 0.011;
+
+export interface SimulatedExitHandoffInput {
+  cycleId: number;
+  /** Durable application identity — deterministic per decision so a retry
+   * after crash/restart is a replayed no-op, never a second credit. */
+  exitSignalId: string;
+  pair: string;
+  orderType: "final_sell" | "breakeven_sell" | "partial_sell";
+  accountingWriter: string;
+  price: number;
+  /** Intended quantity. Omitted → close ALL remaining quantity. */
+  intendedQuantity?: number;
+  /** Fees/slippage computed by the caller for the intended quantity — scaled
+   * down if the fresh row yields less sellable quantity than intended. */
+  feesUsd: number;
+  slippageUsd: number;
+  triggerReason: string;
+  humanReason: string;
+  closeReason?: string;
+  exchangeOrderId?: string | null;
+  /** Non-accounting cycle fields committed in the SAME transaction
+   * (status transitions, dust reconciliation marker, tp/trailing arm state). */
+  cycleExtraPatch?: Record<string, any>;
+}
+
+export interface SimulatedExitHandoffResult {
+  cycle: InstitutionalDcaCycle;
+  order?: InstitutionalDcaOrder;
+  wallet?: InstitutionalDcaSimulationWalletRow;
+  replayed: boolean;
+  applied: boolean;
+  alreadyClosed?: boolean;
+  soldQty?: number;
+  grossValueUsd?: number;
+  netValueUsd?: number;
+  releasedCostUsd?: number;
+  closed?: boolean;
+}
+
+/**
+ * SIM close port — the ONLY simulated sell accounting boundary (TANGO P4/P5
+ * cierre contable). One transaction: advisory lock on the application
+ * identity + FOR UPDATE on cycle and wallet rows → order + released cost +
+ * quantity + PnL + fees + balances/counters commit or roll back together.
+ * A crash mid-write can never leave a closed cycle without order/credit, and
+ * a retried decision (same exitSignalId) is a durable no-op. Legitimate
+ * residuals stay open: a prior credited sell does NOT block the next sell of
+ * remaining quantity. The wallet release is the freed COST BASIS of the sold
+ * portion — never the gross proceeds.
+ */
+export async function recordSimulatedExitHandoff(
+  opts: SimulatedExitHandoffInput,
+): Promise<SimulatedExitHandoffResult> {
+  const signalId = String(opts.exitSignalId ?? "").trim();
+  const price = Number(opts.price);
+  const feesUsd = Number(opts.feesUsd);
+  const slippageUsd = Number(opts.slippageUsd);
+  const intendedQty = opts.intendedQuantity == null ? undefined : Number(opts.intendedQuantity);
+  if (!signalId || !Number.isFinite(price) || price <= 0
+    || !Number.isFinite(feesUsd) || feesUsd < 0
+    || !Number.isFinite(slippageUsd) || slippageUsd < 0
+    || (intendedQty !== undefined && (!Number.isFinite(intendedQty) || intendedQty <= 0))) {
+    throw new Error("IDCA_SIM_EXIT_HANDOFF_INVALID");
+  }
+  return db.transaction(async (tx: any) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"idca_sim_exit:" + signalId}))`);
+    // Replay: identical application already committed — durable no-op.
+    const existing = await tx.execute(sql`SELECT o.id, o.raw_exchange_response_json->'simulationWalletHandoff' AS wallet_evidence FROM institutional_dca_orders o WHERE o.cycle_id = ${opts.cycleId} AND o.side = 'sell' AND o.execution_status = 'simulated' AND o.voided_at IS NULL AND o.needs_verification_reason IS NULL AND o.raw_exchange_response_json->'simulationWalletHandoff'->>'exitSignalId' = ${signalId} LIMIT 2`);
+    if (existing.rows.length > 0) {
+      if (existing.rows.length !== 1) throw new Error("exit_signal_handoff_ambiguous");
+      const ev = existing.rows[0].wallet_evidence as any;
+      if (!ev || ev.exitSignalId !== signalId || !Number.isFinite(Number(ev.creditUsd)) || !Number.isFinite(Number(ev.releasedCostUsd)) || !Number.isFinite(Number(ev.availableAfterUsd)) || !Number.isFinite(Number(ev.usedAfterUsd))) throw new Error("exit_signal_handoff_wallet_evidence_invalid");
+      const [cycle] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id, opts.cycleId));
+      const [order] = await tx.select().from(institutionalDcaOrders).where(eq(institutionalDcaOrders.id, existing.rows[0].id));
+      return { cycle, order, replayed: true, applied: false, closed: cycle?.status === "closed" };
+    }
+    // Fresh locked row — all economics are computed from THIS row, never from
+    // the caller's possibly-stale snapshot.
+    const [cur] = await tx.select().from(institutionalDcaCycles).where(eq(institutionalDcaCycles.id, opts.cycleId)).for("update");
+    if (!cur) throw new Error(`Cycle ${opts.cycleId} not found`);
+    if (String(cur.mode) !== "simulation") throw new Error("IDCA_SIM_EXIT_MODE_MISMATCH");
+    if (String(cur.pair) !== opts.pair) throw new Error("IDCA_SIM_EXIT_PAIR_MISMATCH");
+    if (cur.status === "closed") return { cycle: cur, replayed: false, applied: false, alreadyClosed: true, closed: true };
+    const qtyNow = Number(cur.totalQuantity ?? 0);
+    const capitalNow = Number(cur.capitalUsedUsd ?? 0);
+    if (!(qtyNow > SIM_EXIT_EPS_QTY) || !(capitalNow > SIM_EXIT_EPS_USD)) {
+      return { cycle: cur, replayed: false, applied: false, alreadyClosed: true, closed: cur.status === "closed" };
+    }
+    const qtyToSell = Math.min(intendedQty ?? qtyNow, qtyNow);
+    const fullClose = qtyToSell >= qtyNow - SIM_EXIT_EPS_QTY;
+    const scale = intendedQty && intendedQty > 0 ? qtyToSell / intendedQty : 1;
+    const appliedFees = feesUsd * scale;
+    const appliedSlippage = slippageUsd * scale;
+    const grossValueUsd = qtyToSell * price;
+    const netValueUsd = grossValueUsd - appliedFees - appliedSlippage;
+    // Released cost = freed cost basis of the sold portion (proportional).
+    const releasedCostUsd = fullClose ? capitalNow : capitalNow * (qtyToSell / qtyNow);
+    const realizedDelta = netValueUsd - releasedCostUsd;
+    let walletRows = await tx.execute(sql`SELECT * FROM institutional_dca_simulation_wallet LIMIT 1 FOR UPDATE`);
+    if (!walletRows.rows.length) {
+      await tx.insert(institutionalDcaSimulationWallet).values({}).returning();
+      walletRows = await tx.execute(sql`SELECT * FROM institutional_dca_simulation_wallet LIMIT 1 FOR UPDATE`);
+    }
+    const before = walletRows.rows[0] as any;
+    const availableBefore = Number(before.available_balance_usd), usedBefore = Number(before.used_balance_usd);
+    const pnlBefore = Number(before.realized_pnl_usd);
+    const availableAfter = Number((availableBefore + netValueUsd).toFixed(2));
+    const usedAfter = usedBefore - releasedCostUsd;
+    // A negative release means the ledger was already inconsistent — fail the
+    // whole transaction instead of hiding the divergence under a clamp.
+    if (usedAfter < -SIM_EXIT_EPS_USD) throw new Error(`IDCA_SIM_EXIT_WALLET_UNDERFLOW: used=${usedBefore} release=${releasedCostUsd}`);
+    const usedAfterClamped = Number(Math.max(0, usedAfter).toFixed(2));
+    const pnlAfter = Number((pnlBefore + realizedDelta).toFixed(2));
+    const ordersAfter = Number(before.total_orders_simulated) + 1;
+    // Cycle accounting — same writer contract + invariants as updateCycle,
+    // enforced here inside the port transaction.
+    const accountingPatch: Record<string, any> = fullClose
+      ? { totalQuantity: "0", capitalUsedUsd: "0", realizedCostBasisUsd: (Number(cur.realizedCostBasisUsd ?? 0) + capitalNow).toFixed(2), realizedPnlUsd: (Number(cur.realizedPnlUsd ?? 0) + realizedDelta).toFixed(2) }
+      : { totalQuantity: (qtyNow - qtyToSell).toFixed(8), capitalUsedUsd: (capitalNow - releasedCostUsd).toFixed(2), realizedCostBasisUsd: (Number(cur.realizedCostBasisUsd ?? 0) + releasedCostUsd).toFixed(2), realizedPnlUsd: (Number(cur.realizedPnlUsd ?? 0) + realizedDelta).toFixed(2), partialSellCount: Number(cur.partialSellCount ?? 0) + 1 };
+    assertWriterContract(accountingPatch, { accountingWriter: opts.accountingWriter, mode: "simulation" });
+    const merged: Record<string, any> = { ...cur, ...accountingPatch };
+    assertAccountingInvariants(merged, opts.accountingWriter);
+    const statusPatch: Record<string, any> = fullClose
+      ? { status: "closed", closeReason: opts.closeReason ?? opts.orderType, closedAt: new Date(), ...(opts.cycleExtraPatch ?? {}) }
+      : (opts.cycleExtraPatch ?? {});
+    const nextUpdatedAt = new Date(Math.max(Date.now(), new Date(cur.updatedAt).getTime() + 1));
+    const [cycle] = await tx.update(institutionalDcaCycles)
+      .set({ ...accountingPatch, ...statusPatch, updatedAt: nextUpdatedAt })
+      .where(eq(institutionalDcaCycles.id, opts.cycleId))
+      .returning();
+    const [wallet] = await tx.update(institutionalDcaSimulationWallet)
+      .set({ availableBalanceUsd: availableAfter.toFixed(2), usedBalanceUsd: usedAfterClamped.toFixed(2), realizedPnlUsd: pnlAfter.toFixed(2), totalOrdersSimulated: ordersAfter, updatedAt: new Date() })
+      .where(eq(institutionalDcaSimulationWallet.id, before.id))
+      .returning();
+    const [order] = await tx.insert(institutionalDcaOrders).values({
+      cycleId: opts.cycleId,
+      pair: opts.pair,
+      mode: "simulation",
+      orderType: opts.orderType,
+      side: "sell",
+      price: price.toFixed(8),
+      quantity: qtyToSell.toFixed(8),
+      grossValueUsd: grossValueUsd.toFixed(2),
+      feesUsd: appliedFees.toFixed(2),
+      slippageUsd: appliedSlippage.toFixed(2),
+      netValueUsd: netValueUsd.toFixed(2),
+      triggerReason: opts.triggerReason,
+      humanReason: opts.humanReason,
+      exchangeOrderId: opts.exchangeOrderId ?? null,
+      executionStatus: "simulated",
+      intendedQuantity: (intendedQty ?? qtyToSell).toFixed(8),
+      intendedUsd: ((intendedQty ?? qtyToSell) * price).toFixed(2),
+      executedQuantity: qtyToSell.toFixed(8),
+      executedUsd: netValueUsd.toFixed(2),
+      avgFillPrice: price.toFixed(8),
+      accountingWriter: opts.accountingWriter,
+      availableQuoteBefore: availableBefore.toFixed(2),
+      spendableQuote: availableBefore.toFixed(2),
+      rawExchangeResponseJson: {
+        simulationWalletHandoff: {
+          exitSignalId: signalId,
+          creditUsd: netValueUsd,
+          releasedCostUsd,
+          soldQty: qtyToSell,
+          cycleClosed: fullClose,
+          availableBeforeUsd: availableBefore,
+          availableAfterUsd: availableAfter,
+          usedBeforeUsd: usedBefore,
+          usedAfterUsd: usedAfterClamped,
+          realizedPnlBeforeUsd: pnlBefore,
+          realizedPnlAfterUsd: pnlAfter,
+          totalOrdersBefore: Number(before.total_orders_simulated),
+          totalOrdersAfter: ordersAfter,
+          appliedAt: new Date().toISOString(),
+        },
+      },
+    } as any).returning();
+    return { cycle, order, wallet, replayed: false, applied: true, soldQty: qtyToSell, grossValueUsd, netValueUsd, releasedCostUsd, closed: fullClose };
   });
 }
 

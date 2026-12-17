@@ -33,6 +33,11 @@ const mocks = vi.hoisted(() => {
       createEvent: vi.fn(async () => ({})),
       getSimulationWallet: vi.fn(async (): Promise<any> => ({ availableBalanceUsd: "0", usedBalanceUsd: "0", realizedPnlUsd: "0" })),
       updateSimulationWallet: vi.fn(async () => ({})),
+      // SIM close port: single transactional boundary (order+cycle+wallet).
+      recordSimulatedExitHandoff: vi.fn(async (o: any) => ({
+        cycle: {}, order: { id: 1 }, wallet: {}, replayed: false, applied: true,
+        soldQty: o.intendedQuantity ?? 0.5, netValueUsd: 55, releasedCostUsd: 50, closed: true,
+      })),
     },
     exitRepo: {
       getExitInstructionById: vi.fn(),
@@ -218,11 +223,14 @@ describe("IDCA execution scope flow (P0)", () => {
       expect(mocks.repo.createOrder).toHaveBeenCalledTimes(1);
     });
 
-    it("simulation válida no contacta el venue y escribe contabilidad simulada", async () => {
+    it("simulation válida no contacta el venue y cierra vía el puerto transaccional SIM", async () => {
       await executeExit(makeCycle("simulation"), makeSignal(), makeConfig("simulation"), {} as any, "simulation");
       expect(mocks.exchange.placeOrder).not.toHaveBeenCalled();
-      expect(mocks.repo.updateCycle).toHaveBeenCalledTimes(1);
-      expect(mocks.repo.createOrder).toHaveBeenCalledTimes(1);
+      // Una sola frontera durable: orden+cierre+abono en la misma tx del puerto.
+      expect(mocks.repo.recordSimulatedExitHandoff).toHaveBeenCalledTimes(1);
+      expect(mocks.repo.updateCycle).not.toHaveBeenCalled();
+      expect(mocks.repo.createOrder).not.toHaveBeenCalled();
+      expect(mocks.repo.updateSimulationWallet).not.toHaveBeenCalled();
     });
 
     it.each([undefined, null, "", "LIVE", "disabled", "bogus"])("modo corrupto %s bloquea antes de orden y contabilidad", async (badMode) => {

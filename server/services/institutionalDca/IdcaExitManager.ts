@@ -86,6 +86,9 @@ export interface ExitSignal {
 
 export class IdcaExitManager {
   private exitStates = new Map<number, ExitState>();
+  // Policy the state was seeded for — toggling candidate↔legacy mid-cycle
+  // must re-seed, never inherit the other policy's armed flags.
+  private exitStatePolicy = new Map<number, boolean>();
 
   /**
    * Crea configuración de salida desde asset config
@@ -163,6 +166,7 @@ export class IdcaExitManager {
     }
     
     this.exitStates.set(cycle.id, state);
+    this.exitStatePolicy.set(cycle.id, candidateActive);
     return state;
   }
 
@@ -184,7 +188,10 @@ export class IdcaExitManager {
       && isIdcaCandidatePolicyActive(globalConfig, cycle.mode);
     let state = this.exitStates.get(cycle.id);
 
-    if (!state) {
+    // Policy toggle isolation: a cached state seeded under the other policy
+    // must be re-initialized — flags (breakEvenArmed/trailingArmed/tpArmed)
+    // belong to the policy that armed them, never to the cache key.
+    if (!state || this.exitStatePolicy.get(cycle.id) !== candidateActive) {
       state = await this.initializeExitState(cycle, assetConfig, candidateActive);
     }
 
@@ -274,14 +281,19 @@ export class IdcaExitManager {
       // evaluating (process restart → memory floor lost, durable floor wins),
       // and persist the updated floor after — checkpoint identity binds engine
       // + cycle + pair + mode + version + economic state + config fingerprint.
+      // TANGO P4/P5: a durable read/write failure is UNCERTAINTY — new
+      // discretionary decisions (smart_exit) fail closed, while already-armed
+      // hard protection (floors) is never blocked by storage errors.
       let durableFloor;
+      let durableUncertain = false;
       try {
         const repo = await import("./IdcaRepository");
         durableFloor = typeof repo.getLatestExitProtectionCheckpoint === "function"
-          ? await repo.getLatestExitProtectionCheckpoint(cycle.id)
+          ? await repo.getLatestExitProtectionCheckpoint(cycle.id, cycle.pair, cycle.mode)
           : undefined;
-      } catch { durableFloor = undefined; }
-      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig: globalConfig!, currentPrice, context, candles, durableFloor });
+      } catch { durableFloor = undefined; durableUncertain = true; }
+      const candidate = evaluateIdcaCandidateExit({ cycle, assetConfig, globalConfig: globalConfig!, currentPrice, context, candles, durableFloor, durableUncertain });
+      let writeUncertain = false;
       if (candidate) {
         const cp = candidate.diagnostics.floorCheckpoint as { floor: number; economicKey: string; configFingerprint: string } | undefined;
         if (cp && Number.isFinite(cp.floor) && cp.floor > 0
@@ -289,16 +301,20 @@ export class IdcaExitManager {
           try {
             const repo = await import("./IdcaRepository");
             if (typeof repo.recordExitProtectionCheckpoint === "function") {
-              await repo.recordExitProtectionCheckpoint({
+              const wr = await repo.recordExitProtectionCheckpoint({
                 cycleId: cycle.id, pair: cycle.pair, mode: cycle.mode,
                 floor: cp.floor, economicKey: cp.economicKey, configFingerprint: cp.configFingerprint,
                 dominant: ((candidate.diagnostics.activeFloors as { name: string }[] | undefined)?.[0]?.name),
               });
+              candidate.diagnostics.durableWrite = wr?.created ? "persisted" : `skipped:${wr?.reason ?? "unknown"}`;
             }
-          } catch { /* durable checkpoint write must never break the exit path */ }
+          } catch { writeUncertain = true; candidate.diagnostics.durableWrite = "failed"; }
         }
       }
-      if (candidate?.shouldExit) {
+      // Fail closed for discretionary exits when the durable floor is
+      // uncertain; hard protection (break_even / trailing floors) still fires.
+      const discretionary = candidate?.exitType === "smart_exit";
+      if (candidate?.shouldExit && !(discretionary && (durableUncertain || writeUncertain))) {
         signals.push({
           shouldExit: true,
           exitType: candidate.exitType,
@@ -561,6 +577,7 @@ export class IdcaExitManager {
    */
   clearExitState(cycleId: number): void {
     this.exitStates.delete(cycleId);
+    this.exitStatePolicy.delete(cycleId);
   }
 
   /**

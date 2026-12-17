@@ -1,0 +1,295 @@
+// P4/P5 — SIM close accounting via the exclusive transactional port
+// recordSimulatedExitHandoff, driven through the real Engine sell routes
+// (executeTrailingExit / executeBreakevenExit / armTakeProfit). Exact numeric
+// example mandated by TANGO + write-boundary / interruption / concurrency /
+// durable-checkpoint proofs on disposable PostgreSQL.
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { startP1Database } from "../../__tests__/p1IsolatedPostgres";
+
+const ports = vi.hoisted(() => ({
+  series: vi.fn(async () => ({})),
+  price: vi.fn(async () => 100),
+  candles: vi.fn(async () => [] as any[]),
+  send: vi.fn(() => { throw new Error("P5_REAL_ORDER_FORBIDDEN"); }),
+}));
+vi.mock("../../MarketDataService", () => ({ MarketDataService: { getPrice: ports.price, getCandles: ports.candles, getCandleSeries: ports.series } }));
+vi.mock("../../exchanges/ExchangeFactory", () => ({ ExchangeFactory: { getTradingExchange: () => ({ placeOrder: ports.send, createOrder: ports.send }), getDataExchange: () => ({ isInitialized: () => false }), getDataExchangeType: () => "kraken", getTradingExchangeType: () => "kraken" } }));
+vi.mock("../IdcaTelegramNotifier", () => new Proxy({}, {
+  has: (_t, prop) => typeof prop === "string" && !["then", "catch", "finally"].includes(prop),
+  get: (_t, prop) => {
+    if (prop === "then" || prop === "catch" || prop === "finally" || typeof prop === "symbol") return undefined;
+    return prop === "getNearZoneThresholdPct" ? () => 1 : vi.fn(async () => {});
+  } }));
+
+let h: Awaited<ReturnType<typeof startP1Database>>;
+let repo: typeof import("../IdcaRepository");
+let engine: typeof import("../IdcaEngine");
+
+const HOUR = 3_600_000;
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+async function applySchema() {
+  const fs = await import("node:fs");
+  const { getTableName, getTableColumns } = await import("drizzle-orm");
+  const schema = await import("../../../../shared/schema");
+  const lines = fs.readFileSync("db/migrations/019_institutional_dca.sql", "utf8").split(String.fromCharCode(10));
+  for (const table of [schema.institutionalDcaConfig, schema.institutionalDcaAssetConfigs, schema.institutionalDcaSimulationWallet, schema.institutionalDcaCycles, schema.institutionalDcaOrders, schema.institutionalDcaEvents]) {
+    const name = getTableName(table), a = lines.findIndex(l => l.startsWith(`CREATE TABLE IF NOT EXISTS ${name} `)), b = lines.findIndex((l, i) => i > a && l.trim() === ");");
+    if (a >= 0 && b > a) await h.raw.query(lines.slice(a, b + 1).join(String.fromCharCode(10)));
+    else await h.raw.query(`CREATE TABLE IF NOT EXISTS ${name} (id serial primary key)`);
+    for (const c of Object.values(getTableColumns(table)) as any[]) await h.raw.query(`ALTER TABLE ${name} ADD COLUMN IF NOT EXISTS "${c.name}" ${c.getSQLType()}`);
+  }
+}
+
+async function resetState() {
+  await h.raw.query("DELETE FROM institutional_dca_orders");
+  await h.raw.query("DELETE FROM institutional_dca_events");
+  await h.raw.query("DELETE FROM institutional_dca_cycles");
+  await repo.updateSimulationWallet({ availableBalanceUsd: "1000", usedBalanceUsd: "0", totalOrdersSimulated: 0, totalCyclesSimulated: 0, realizedPnlUsd: "0" });
+}
+
+function flatCandles(close: number) {
+  const now = Math.floor(Date.now() / HOUR) * HOUR;
+  return Array.from({ length: 300 }, (_, i) => ({ time: now - (300 - i) * HOUR, open: close, high: close * 1.01, low: close * 0.99, close, volume: 10 }));
+}
+
+beforeAll(async () => {
+  h = await startP1Database();
+  await applySchema();
+  repo = await import("../IdcaRepository");
+  engine = await import("../IdcaEngine");
+  await repo.getIdcaConfig();
+  await repo.updateIdcaConfig({
+    mode: "simulation", enabled: true, allocatedCapitalUsd: "1000",
+    maxAssetExposurePct: "20", smartModeEnabled: true,
+    simulationInitialBalanceUsd: "1000", simulationFeePct: "0", simulationSlippagePct: "0",
+    executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 0 },
+    entryUiJson: { entryPolicy: { version: "legacy", reboundVariant: "legacy", enabled: false }, exitPolicy: { enabled: false } },
+  } as any);
+  await repo.getSimulationWallet();
+  for (const pair of ["BTC/USD", "ETH/USD"]) {
+    await repo.getAssetConfig(pair);
+    await repo.upsertAssetConfig(pair, {
+      enabled: true, vwapEnabled: false, breakevenEnabled: true, protectionActivationPct: "1.00", beNetBufferPct: "0.30",
+      trailingActivationPct: "3.50", trailingMarginPct: "1.50", takeProfitPct: "15.00",
+      safetyOrderEnabled: false, entryMode: "assisted_entry", requireReboundConfirmation: false, trailingBuyEnabled: false,
+      trailingBuyLevel1ConfigJson: { enabled: false },
+    } as any);
+    const candles = flatCandles(110);
+    engine.__setIdcaOhlcCacheForTest(pair, candles);
+    ports.series.mockResolvedValue({ candles: candles.map(c => ({ ...c, openTime: c.time, closeTime: c.time + HOUR, isClosed: true })), gaps: 0, source: "kraken", origin: "live", quality: { validity: "valid", ageMs: 0, missing: [] } });
+    ports.candles.mockResolvedValue(candles);
+  }
+}, 240000);
+afterAll(async () => { if (h) await h.close(); }, 30000);
+
+async function realEntry(pair: string, price: number) {
+  // Entries are always fee-free so capital numbers stay exact (TANGO example).
+  await repo.updateIdcaConfig({ simulationFeePct: "0", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 0 } } as any);
+  const config = await repo.getIdcaConfig();
+  const asset = (await repo.getAssetConfig(pair))!;
+  const check = await engine.performEntryCheckForTest(pair, price, config, asset, "simulation");
+  expect(check.allowed).toBe(true);
+  await engine.checkEntryForTest(pair, price, config, asset, "simulation");
+  const cycle = await repo.getActiveCycle(pair, "simulation");
+  expect(cycle).not.toBeNull();
+  return cycle!;
+}
+
+const sellOrders = async (cycleId: number) =>
+  (await h.raw.query("SELECT * FROM institutional_dca_orders WHERE cycle_id=$1 AND side='sell' ORDER BY id", [cycleId])).rows as any[];
+
+describe("SIM close accounting port — TANGO exact numeric example", () => {
+  it("two $50 cycles: sell one at $55 gross -> used drops by cost (50), fees+PnL persist, final state exact", async () => {
+    await resetState();
+    // Entries through the real checkEntry consumer: base 110 -> buy at 100.
+    const btc = await realEntry("BTC/USD", 100);
+    const eth = await realEntry("ETH/USD", 100);
+    expect(parseFloat(btc.capitalUsedUsd)).toBe(50);
+    expect(parseFloat(eth.capitalUsedUsd)).toBe(50);
+    expect(parseFloat(btc.totalQuantity)).toBeCloseTo(0.5, 6);
+    let wallet = await repo.getSimulationWallet();
+    expect(wallet.availableBalanceUsd).toBe("900.00");
+    expect(wallet.usedBalanceUsd).toBe("100.00");
+
+    // Sell phase: 1% fee, 0 slippage.
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 } } as any);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+
+    // BTC wins: sold at 110 -> gross 55, fee 0.55, net 54.45, PnL +4.45.
+    await engine.executeTrailingExitForTest(btc, 110, cfg, "simulation");
+    const btcClosed = (await repo.getCycleById(btc.id))!;
+    expect(btcClosed.status).toBe("closed");
+    expect(btcClosed.closeReason).toBe("trailing_exit");
+    expect(parseFloat(btcClosed.totalQuantity)).toBe(0);
+    expect(parseFloat(btcClosed.capitalUsedUsd)).toBe(0);
+    expect(parseFloat(btcClosed.realizedPnlUsd!)).toBeCloseTo(4.45, 2);
+    const btcSell = (await sellOrders(btc.id))[0];
+    expect(parseFloat(btcSell.gross_value_usd)).toBeCloseTo(55, 2);
+    expect(parseFloat(btcSell.fees_usd)).toBeCloseTo(0.55, 2);
+    expect(parseFloat(btcSell.net_value_usd)).toBeCloseTo(54.45, 2);
+    expect(btcSell.raw_exchange_response_json.simulationWalletHandoff.releasedCostUsd).toBeCloseTo(50, 2);
+    wallet = await repo.getSimulationWallet();
+    // THE contract: used drops by cost released (50), NOT by gross/net.
+    expect(wallet.usedBalanceUsd).toBe("50.00");
+    expect(wallet.availableBalanceUsd).toBe("954.45");
+    expect(parseFloat(wallet.realizedPnlUsd!)).toBeCloseTo(4.45, 2);
+
+    // ETH loses: sold at 90 -> gross 45, fee 0.45, net 44.55, PnL -5.45.
+    await engine.executeBreakevenExitForTest(eth, 90, cfg, "simulation");
+    const ethClosed = (await repo.getCycleById(eth.id))!;
+    expect(ethClosed.status).toBe("closed");
+    expect(parseFloat(ethClosed.realizedPnlUsd!)).toBeCloseTo(-5.45, 2);
+    const ethSell = (await sellOrders(eth.id))[0];
+    expect(parseFloat(ethSell.gross_value_usd)).toBeCloseTo(45, 2);
+    expect(parseFloat(ethSell.fees_usd)).toBeCloseTo(0.45, 2);
+    expect(parseFloat(ethSell.net_value_usd)).toBeCloseTo(44.55, 2);
+
+    wallet = await repo.getSimulationWallet();
+    // Exact TANGO totals: available 999.00, used 0, realized -1.00.
+    expect(wallet.availableBalanceUsd).toBe("999.00");
+    expect(wallet.usedBalanceUsd).toBe("0.00");
+    expect(parseFloat(wallet.realizedPnlUsd!)).toBeCloseTo(-1.0, 2);
+    expect(ports.send).not.toHaveBeenCalled();
+  }, 60000);
+
+  it("partial TP releases proportional cost; remainder closes at the same price -> identical totals", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00" } as any);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 }, partialTpMinPct: "40", partialTpMaxPct: "40" } as any);
+    const cfg2 = await repo.getIdcaConfig();
+    await engine.armTakeProfitForTest(btc, 110, cfg2, asset, "simulation");
+    let cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).not.toBe("closed");
+    expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.3, 6);
+    expect(parseFloat(cur.capitalUsedUsd)).toBeCloseTo(30, 2);
+    expect(cur.partialSellCount).toBe(1);
+    let wallet = await repo.getSimulationWallet();
+    // 0.2 BTC @110 = 22 gross, fee 0.22 -> net 21.78; released cost 20.
+    expect(wallet.availableBalanceUsd).toBe("971.78");
+    expect(wallet.usedBalanceUsd).toBe("30.00");
+
+    await engine.executeTrailingExitForTest(cur, 110, cfg2, "simulation");
+    cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("closed");
+    expect(parseFloat(cur.totalQuantity)).toBe(0);
+    expect(parseFloat(cur.capitalUsedUsd)).toBe(0);
+    wallet = await repo.getSimulationWallet();
+    expect(wallet.availableBalanceUsd).toBe("1004.45");
+    expect(wallet.usedBalanceUsd).toBe("0.00");
+    expect(parseFloat(wallet.realizedPnlUsd!)).toBeCloseTo(4.45, 2);
+    expect((await sellOrders(btc.id))).toHaveLength(2);
+  }, 60000);
+});
+
+describe("SIM close accounting port — write boundary, interruption and concurrency", () => {
+  it("wallet underflow aborts the whole transaction — no order, cycle untouched", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    // Corrupt the durable wallet: occupied 25 but the cycle needs 50 released.
+    await repo.updateSimulationWallet({ usedBalanceUsd: "25" });
+    const before = { cycle: await repo.getCycleById(btc.id), wallet: await repo.getSimulationWallet() };
+    await expect(engine.executeBreakevenExitForTest(btc, 110, cfg, "simulation"))
+      .rejects.toThrow("IDCA_SIM_EXIT_WALLET_UNDERFLOW");
+    expect(await repo.getCycleById(btc.id)).toEqual(before.cycle);
+    expect(await repo.getSimulationWallet()).toEqual(before.wallet);
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+  }, 60000);
+
+  it("two competing routes on the same cycle sell exactly once", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 } } as any);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await Promise.all([
+      engine.executeTrailingExitForTest(btc, 110, cfg, "simulation"),
+      engine.executeBreakevenExitForTest(btc, 110, cfg, "simulation"),
+    ]);
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1);
+    const cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("closed");
+    expect(parseFloat(cur.capitalUsedUsd)).toBe(0);
+    const wallet = await repo.getSimulationWallet();
+    expect(wallet.usedBalanceUsd).toBe("0.00");
+    expect(wallet.availableBalanceUsd).toBe("1004.45");
+  }, 60000);
+
+  it("retry after close is a durable no-op — replay detected by persisted sell, not memory", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await engine.executeBreakevenExitForTest(btc, 110, cfg, "simulation");
+    const snapshot = { cycle: await repo.getCycleById(btc.id), wallet: await repo.getSimulationWallet(), orders: await sellOrders(btc.id) };
+    // Engine-route retry (post-commit crash semantics): already closed.
+    await engine.executeBreakevenExitForTest(btc, 110, cfg, "simulation");
+    await engine.executeTrailingExitForTest(btc, 110, cfg, "simulation");
+    // Port-level replay with a fresh signal id still resolves by durable sells.
+    // Port-level retry with a fresh signal id resolves by the durable closed
+    // state — no order, no credit, no-op.
+    const replay = await repo.recordSimulatedExitHandoff({
+      cycleId: btc.id, pair: "BTC/USD", orderType: "breakeven_sell",
+      price: 110, feesUsd: 0.55, slippageUsd: 0,
+      triggerReason: "breakeven_protection", humanReason: "breakeven",
+      closeReason: "breakeven_exit",
+      exitSignalId: "fresh-signal-after-crash", accountingWriter: "IdcaEngine.simulatedExitAtomic",
+    } as any);
+    expect(replay.applied).toBe(false);
+    expect(replay.alreadyClosed).toBe(true);
+    expect(await repo.getCycleById(btc.id)).toEqual(snapshot.cycle);
+    expect(await repo.getSimulationWallet()).toEqual(snapshot.wallet);
+    expect(await sellOrders(btc.id)).toEqual(snapshot.orders);
+  }, 60000);
+});
+
+describe("durable exit-protection checkpoint — monotonic CAS and isolation", () => {
+  it("accepts only rising floors for the same economics; resets on econ change; isolates pair/mode; survives the purge", async () => {
+    const btc = await repo.createCycle({
+      pair: "BTC/USD", strategy: "institutional_dca_v1", mode: "simulation", status: "active",
+      capitalReservedUsd: "50", capitalUsedUsd: "50", totalCostBasisUsd: "50",
+      totalQuantity: "0.5", avgEntryPrice: "100", currentPrice: "100", buyCount: 1,
+    } as any);
+    const cp = (floor: number, dominant: string, economicKey = "econ:100x0.5", configFingerprint = "cfg:1") =>
+      repo.recordExitProtectionCheckpoint({ cycleId: btc.id, pair: "BTC/USD", mode: "simulation", floor, economicKey, configFingerprint, dominant });
+    expect((await cp(110, "chandelier")).created).toBe(true);
+    // Same economics + lower floor -> CAS rejects; durable floor stays 110.
+    expect((await cp(105, "breakeven_net")).created).toBe(false);
+    let rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    expect(rec!.floor).toBe(110);
+    // Same economics + higher floor wins.
+    expect((await cp(112, "profit_lock")).created).toBe(true);
+    rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    expect(rec!.floor).toBe(112);
+    // Economics change (rebuy) -> reset accepted with a lower floor.
+    expect((await cp(95, "chandelier", "econ:96x0.7")).created).toBe(true);
+    rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    expect(rec!.floor).toBe(95);
+    // Concurrent writers on the same economics serialize under the advisory
+    // lock — the higher floor always wins regardless of arrival order.
+    await Promise.all([cp(97, "a", "econ:96x0.7"), cp(99, "b", "econ:96x0.7")]);
+    rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    // CAS serializes the writers — whatever the arrival order the durable
+    // floor converges to the maximum accepted value, never regresses.
+    expect(rec!.floor).toBe(99);
+    await Promise.all([cp(96, "a", "econ:96x0.7"), cp(98, "b", "econ:96x0.7")]);
+    rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    expect(rec!.floor).toBe(99);
+    // Isolation: different pair / mode never collides.
+    expect(await repo.getLatestExitProtectionCheckpoint(btc.id, "ETH/USD", "simulation")).toBeUndefined();
+    expect(await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "live")).toBeUndefined();
+    // Survives the retention purge (checkpoint type excluded).
+    await repo.purgeOldEvents(0);
+    rec = await repo.getLatestExitProtectionCheckpoint(btc.id, "BTC/USD", "simulation");
+    expect(rec!.floor).toBe(99);
+    await h.raw.query("DELETE FROM institutional_dca_cycles WHERE id=$1", [btc.id]);
+    await h.raw.query("DELETE FROM institutional_dca_events WHERE cycle_id=$1", [btc.id]);
+  }, 30000);
+});

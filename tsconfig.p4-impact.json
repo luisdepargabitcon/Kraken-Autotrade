@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [
+    "server/services/institutionalDca/IdcaEngine.ts",
+    "server/services/institutionalDca/IdcaRepository.ts",
+    "server/services/institutionalDca/IdcaExitManager.ts",
+    "server/services/institutionalDca/IdcaSmartExitPolicy.ts",
+    "server/services/institutionalDca/IdcaAccountingWriterContract.ts",
+    "server/services/institutionalDca/__tests__/idcaP4SmartExit.test.ts",
+    "server/services/institutionalDca/__tests__/idcaP4ExitConsumer.test.ts",
+    "server/services/institutionalDca/__tests__/idcaP5JointLifecycle.test.ts",
+    "server/services/institutionalDca/__tests__/idcaP5SimClosePort.test.ts"
+  ]
+}

@@ -521,44 +521,31 @@ export async function executeExit(
     if (!isLiveMode) {
       // Contract B (single authority): revalidate the durable cycle immediately
       // before the terminal write — a stale/concurrent snapshot must never emit
-      // a second sell or re-close a finished cycle.
+      // a second sell or re-close a finished cycle. The durable close itself is
+      // applied atomically by the SIM port (order + cycle + wallet in one tx);
+      // a prior credited sell does not block a legitimate residual close.
       const freshCycle = await repo.getCycleById(cycle.id);
       if (!freshCycle || freshCycle.status === "closed") return;
-      const priorSells = await repo.getOrdersByCycle(cycle.id);
-      if (priorSells.some(o => o.side === "sell")) return;
-      // La contabilidad live la aplica una sola vez IdcaLiveOrderReconciler.
-      // Sim close: same accounting contract as IdcaExitExecutor.updateCycleAfterSell
-      // — position zeroed atomically with the close so a closed row never keeps
-      // open capital, and the simulated wallet is credited exactly once.
-      await repo.updateCycle(cycle.id, {
-        status: "closed",
-        closeReason: signal.exitType,
-        closedAt: new Date(),
-        totalQuantity: "0",
-        capitalUsedUsd: "0",
-        realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
-        realizedPnlUsd: (parseFloat(String(cycle.realizedPnlUsd || "0")) + netValueUsd - parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
-      }, { accountingWriter: "IdcaExitExecutor.updateCycleAfterSell", mode: "simulation" });
-      await repo.createOrder({
+      // TANGO P4/P5: la contabilidad live la aplica una sola vez
+      // IdcaLiveOrderReconciler; la SIM pasa por el puerto transaccional
+      // recordSimulatedExitHandoff — el abono libera el COSTE liberado y la
+      // evidencia durable viaja en la propia orden.
+      const exitSignalId = `idca-sim-exit:${cycle.id}:${signal.exitType}:${totalQty.toFixed(8)}`;
+      const handoff = await repo.recordSimulatedExitHandoff({
         cycleId: cycle.id,
+        exitSignalId,
         pair,
-        mode,
         orderType: signal.exitType === "take_profit" ? "final_sell" : "breakeven_sell",
-        side: "sell",
-        price: accountingPrice.toFixed(8),
-        quantity: accountingQty.toFixed(8),
-        grossValueUsd: grossValueUsd.toFixed(2),
-        netValueUsd: netValueUsd.toFixed(2),
-        exchangeOrderId: sellOrder.orderId || sellOrder.txid || null,
+        accountingWriter: "IdcaEngine.simulatedExitAtomic",
+        price: accountingPrice,
+        feesUsd: feesUsd,
+        slippageUsd: 0,
         triggerReason: signal.exitType,
         humanReason: `Exit: ${signal.exitType} - ${signal.exitReason}`,
+        closeReason: signal.exitType,
+        exchangeOrderId: sellOrder.orderId || sellOrder.txid || null,
       });
-      const walletSim = await repo.getSimulationWallet();
-      await repo.updateSimulationWallet({
-        availableBalanceUsd: (parseFloat(String(walletSim.availableBalanceUsd)) + netValueUsd).toFixed(2),
-        usedBalanceUsd: Math.max(0, parseFloat(String(walletSim.usedBalanceUsd)) - grossValueUsd).toFixed(2),
-        realizedPnlUsd: (parseFloat(String(walletSim.realizedPnlUsd)) + netValueUsd - parseFloat(String(cycle.capitalUsedUsd || "0"))).toFixed(2),
-      });
+      if (handoff.replayed || !handoff.applied) return;
     }
 
     // Limpiar estado de salida
@@ -4147,22 +4134,6 @@ async function armTakeProfit(
     netValue = partialValueUsd - fees - slippage;
   }
 
-  if (mode !== "live") {
-  await repo.createOrder({
-    cycleId: cycle.id, pair, mode,
-    orderType: "partial_sell",
-    side: "sell",
-    price: currentPrice.toFixed(8),
-    quantity: partialQty.toFixed(8),
-    grossValueUsd: partialValueUsd.toFixed(2),
-    feesUsd: fees.toFixed(2),
-    slippageUsd: slippage.toFixed(2),
-    netValueUsd: netValue.toFixed(2),
-    triggerReason: `TP armed at ${pnlPct.toFixed(2)}%, partial sell ${partialPct.toFixed(0)}%`,
-    humanReason: formatOrderReason("partial_sell"),
-  });
-  }
-
   if (mode === "live") {
     const outcome = await executeRealSell(cycle, "partial_sell", partialQty, false, mode);
     if (isReplayedSellOutcome(outcome)) return;
@@ -4181,25 +4152,36 @@ async function armTakeProfit(
     });
   }
 
-  // TANGO-5: en live la contabilidad (cantidad/coste/PnL) ya la aplicó la tx atómica; aquí solo transición de estado del motor.
-  await repo.updateCycle(cycle.id, {
+  // TANGO-5/P4-P5: en live la contabilidad (cantidad/coste/PnL) ya la aplicó
+  // la tx atómica; en SIM la venta parcial + liberación de coste + abono de
+  // cartera + transición de estado se comprometen en UNA sola tx del puerto —
+  // un corte no puede dejar la parcial aplicada sin la transición durable.
+  const tpTransition = {
     status: "trailing_active",
     tpArmedAt: new Date(),
     trailingActiveAt: new Date(),
     highestPriceAfterTp: currentPrice.toFixed(8),
-    ...(mode !== "live" ? {
-      totalQuantity: remainingQty.toFixed(8),
-      realizedPnlUsd: netValue.toFixed(2),
-    } : {}),
     trailingPct: trailingPct.toFixed(2),
-  }, { accountingWriter: "IdcaEngine.armTakeProfit", mode });
-
+  };
   if (mode === "simulation") {
-    const wallet = await repo.getSimulationWallet();
-    await repo.updateSimulationWallet({
-      availableBalanceUsd: (parseFloat(String(wallet.availableBalanceUsd)) + netValue).toFixed(2),
-      usedBalanceUsd: (parseFloat(String(wallet.usedBalanceUsd)) - partialValueUsd).toFixed(2),
+    const exitSignalId = `idca-sim-exit:${cycle.id}:tp_partial:${totalQty.toFixed(8)}:${partialQty.toFixed(8)}`;
+    const handoff = await repo.recordSimulatedExitHandoff({
+      cycleId: cycle.id,
+      exitSignalId,
+      pair,
+      orderType: "partial_sell",
+      accountingWriter: "IdcaEngine.simulatedExitAtomic",
+      price: currentPrice,
+      intendedQuantity: partialQty,
+      feesUsd: fees,
+      slippageUsd: slippage,
+      triggerReason: `TP armed at ${pnlPct.toFixed(2)}%, partial sell ${partialPct.toFixed(0)}%`,
+      humanReason: formatOrderReason("partial_sell"),
+      cycleExtraPatch: tpTransition,
     });
+    if (handoff.replayed || !handoff.applied) return;
+  } else {
+    await repo.updateCycle(cycle.id, tpTransition, { accountingWriter: "IdcaEngine.armTakeProfit", mode });
   }
 
   await createHumanEvent({
@@ -4407,24 +4389,6 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     return; // protección preservada; la conciliación del residual es la única vía de cierre
   }
 
-  // Live sell confirmed (or simulation) — now safe to write order record.
-  // TANGO-5: en live la orden ya existe (fila durable de la tx atómica); no duplicar.
-  if (mode !== "live") {
-  await repo.createOrder({
-    cycleId: cycle.id, pair, mode,
-    orderType: "final_sell",
-    side: "sell",
-    price: currentPrice.toFixed(8),
-    quantity: actualSellQty.toFixed(8),
-    grossValueUsd: sellValueUsd.toFixed(2),
-    feesUsd: fees.toFixed(2),
-    slippageUsd: slippage.toFixed(2),
-    netValueUsd: netValue.toFixed(2),
-    triggerReason: dustAdjusted ? "trailing_exit_dust_adj" : "trailing_exit",
-    humanReason: formatOrderReason("final_sell"),
-  });
-  }
-
   const prevRealized = parseFloat(String(cycle.realizedPnlUsd || "0"));
   const totalRealized = prevRealized + netValue;
   const capitalUsedForPnl = parseFloat(String(cycle.capitalUsedUsd || "0"));
@@ -4439,27 +4403,27 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
 
   // Store net profit (proceeds − costBasis) so DB semantic is consistent with all other close types
   const trailingNetProfitUsd = totalRealized - capitalUsedForPnl;
-  // TANGO-5: en live el cierre contable ya lo aplicó la tx atómica (status/coste/PnL dentro de la misma transacción).
-  if (mode !== "live") {
-  await repo.updateCycle(cycle.id, {
-    status: "closed",
-    closeReason: "trailing_exit",
-    totalQuantity: "0",
-    capitalUsedUsd: "0",
-    realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + capitalUsedForPnl).toFixed(2),
-    realizedPnlUsd: trailingNetProfitUsd.toFixed(2),
-    closedAt,
-    ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
-  } as any, { accountingWriter: "IdcaEngine.executeTrailingExit", mode });
-  }
-
+  // TANGO P4/P5: SIM pasa por el puerto transaccional — orden + cierre +
+  // abono en UNA tx con locks; live ya lo escribió la tx atómica durable.
+  let simHandoff: import("./IdcaRepository").SimulatedExitHandoffResult | null = null;
   if (mode === "simulation") {
-    const wallet = await repo.getSimulationWallet();
-    await repo.updateSimulationWallet({
-      availableBalanceUsd: (parseFloat(String(wallet.availableBalanceUsd)) + netValue).toFixed(2),
-      usedBalanceUsd: Math.max(0, parseFloat(String(wallet.usedBalanceUsd)) - sellValueUsd).toFixed(2),
-      realizedPnlUsd: (parseFloat(String(wallet.realizedPnlUsd)) + totalRealized - capitalUsedForPnl).toFixed(2),
+    const exitSignalId = `idca-sim-exit:${cycle.id}:trailing_exit:${requestedQty.toFixed(8)}`;
+    simHandoff = await repo.recordSimulatedExitHandoff({
+      cycleId: cycle.id,
+      exitSignalId,
+      pair,
+      orderType: "final_sell",
+      accountingWriter: "IdcaEngine.simulatedExitAtomic",
+      price: currentPrice,
+      intendedQuantity: actualSellQty,
+      feesUsd: fees,
+      slippageUsd: slippage,
+      triggerReason: dustAdjusted ? "trailing_exit_dust_adj" : "trailing_exit",
+      humanReason: formatOrderReason("final_sell"),
+      closeReason: "trailing_exit",
+      cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
     });
+    if (simHandoff.replayed || !simHandoff.applied) return; // ya cerrado/aplicado — sin doble efecto
   }
 
   if (dustAdjusted) {
@@ -4630,48 +4594,32 @@ async function executeBreakevenExit(
     return; // protección preservada; conciliación del residual es la única vía de cierre
   }
 
-  // Live sell confirmed (or simulation) — now safe to write order record.
-  // TANGO-5: en live la orden ya existe (fila durable de la tx atómica); no duplicar.
-  if (mode !== "live") {
-  await repo.createOrder({
-    cycleId: cycle.id, pair, mode,
-    orderType: "breakeven_sell",
-    side: "sell",
-    price: currentPrice.toFixed(8),
-    quantity: actualSellQty.toFixed(8),
-    grossValueUsd: sellValueUsd.toFixed(2),
-    feesUsd: fees.toFixed(2),
-    slippageUsd: slippage.toFixed(2),
-    netValueUsd: netValue.toFixed(2),
-    triggerReason: dustAdjusted ? "breakeven_protection_dust_adj" : "breakeven_protection",
-    humanReason: formatOrderReason("breakeven_sell"),
-  });
+  // TANGO P4/P5: SIM pasa por el puerto transaccional — orden + cierre +
+  // abono en UNA tx con locks; live ya lo escribió la tx atómica durable.
+  let simHandoff: import("./IdcaRepository").SimulatedExitHandoffResult | null = null;
+  if (mode === "simulation") {
+    const exitSignalId = `idca-sim-exit:${cycle.id}:breakeven_exit:${requestedQty.toFixed(8)}`;
+    simHandoff = await repo.recordSimulatedExitHandoff({
+      cycleId: cycle.id,
+      exitSignalId,
+      pair,
+      orderType: "breakeven_sell",
+      accountingWriter: "IdcaEngine.simulatedExitAtomic",
+      price: currentPrice,
+      intendedQuantity: actualSellQty,
+      feesUsd: fees,
+      slippageUsd: slippage,
+      triggerReason: dustAdjusted ? "breakeven_protection_dust_adj" : "breakeven_protection",
+      humanReason: formatOrderReason("breakeven_sell"),
+      closeReason: "breakeven_exit",
+      cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
+    });
+    if (simHandoff.replayed || !simHandoff.applied) return; // ya cerrado/aplicado — sin doble efecto
   }
 
   // Store net profit (may be near-zero for breakeven)
   const capitalUsedForBe = parseFloat(String(cycle.capitalUsedUsd || "0"));
   const beNetProfitUsd = netValue - capitalUsedForBe;
-  // TANGO-5: en live el cierre contable ya lo aplicó la tx atómica.
-  if (mode !== "live") {
-  await repo.updateCycle(cycle.id, {
-    status: "closed",
-    closeReason: "breakeven_exit",
-    totalQuantity: "0",
-    capitalUsedUsd: "0",
-    realizedCostBasisUsd: (parseFloat(String((cycle as any).realizedCostBasisUsd || "0")) + capitalUsedForBe).toFixed(2),
-    realizedPnlUsd: beNetProfitUsd.toFixed(2),
-    closedAt: new Date(),
-    ...(dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : {}),
-  } as any, { accountingWriter: "IdcaEngine.executeBreakevenExit", mode });
-  }
-
-  if (mode === "simulation") {
-    const wallet = await repo.getSimulationWallet();
-    await repo.updateSimulationWallet({
-      availableBalanceUsd: (parseFloat(String(wallet.availableBalanceUsd)) + netValue).toFixed(2),
-      usedBalanceUsd: Math.max(0, parseFloat(String(wallet.usedBalanceUsd)) - sellValueUsd).toFixed(2),
-    });
-  }
 
   if (dustAdjusted) {
     const dustDiff = requestedQty - actualSellQty;
