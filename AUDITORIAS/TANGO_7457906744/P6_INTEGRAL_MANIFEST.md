@@ -2,7 +2,7 @@
 
 **Orden:** Issue #29 comment-7808172609. **Rama exclusiva:** `integration/idca-p0-r6-20261210`.
 **HEAD protegido:** `8f0ce1e941f3f6212ed31b67067ad9449cf38fe3` (runtime funcional previo `34ee815c`, revisión de gates `cf86d878`).
-**HEAD candidato P6:** `<P6_HEAD>` — residuos 1+2 sobre HEAD protegido.
+**HEAD candidato P6:** `7a444642` — residuos 1+2+3 sobre HEAD protegido (`1448aff6` + fix de tipos estrictos en suites nuevas).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---

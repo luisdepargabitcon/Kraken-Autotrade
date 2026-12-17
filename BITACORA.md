@@ -8814,3 +8814,20 @@ Orden TANGO 7799179285; HEAD protegido `8f479a97`. Paquete de cierre contable SI
 ### Límites
 Solo rutas SIM; writers certificados y contrato intactos; schema y migraciones 099–103 sin tocar; safety-buy SIM deliberadamente fuera del delta. Sin merge, despliegue, producción, VPS/NAS, ORIÓN ni órdenes reales.
 NEXT_ACTION: publicación en Issue 29; veredicto P4/P5 CIERRE CONTABLE SIM Y CICLO INTEGRAL VALIDADO — PENDIENTE DE CERTIFICACIÓN TANGO.
+
+## P6 — CIERRE INTEGRAL CANDIDATO IDCA — 17/12/2026 — ORDEN 7808172609
+
+Última fase del plan original. HEAD protegido `8f0ce1e9`; candidato `1448aff6` sobre `integration/idca-p0-r6-20261210`.
+
+### Residuos cerrados
+
+- **Puerto SIM endurecido:** `recordSimulatedExitHandoff` calcula fee/slippage sobre la cantidad real bajo `FOR UPDATE` (`expectedQuantity`); identidad de transición en TP parcial (`expectedStatus`); rechaza ciclos `needs_reconciliation`/`accounting_uncertain`; `cycleExtraPatch` limitado a whitelist de campos de transición y validado sobre la fila final. Rollback probado por inyección de fallos en las tres fronteras posteriores a update de ciclo, update de cartera e insert de orden; ACK perdido tras commit = no-op durable.
+- **Escenario P5 V2+V4 BTC/ETH real:** Trailing Buy L1 realmente armado→trackeado→confirmado con compra por el flujo real de `evaluatePair`/`checkEntry` (sin mutaciones manuales de datos); ETH concurrente en cartera compartida; safety obligatorio ejecutado en ambos (buyCount, orden, coste, cartera); **proceso Node nuevo** sobre la misma PG desechable antes del cierre (checkpoint durable = identidad económica exacta) y después — el propio hijo comitea ambas ventas restaurando la protección únicamente desde filas durables, con 0 llamadas de IO reales. Fallos de lectura y escritura del checkpoint suprimen decisiones discrecionales sin bloquear la protección dura. Conservación por paso `avail+used == 1000+realized` con fee 1% en entrada y salida.
+- **Cierre documental:** `P6_INTEGRAL_MANIFEST.md` — inventario definitivo, matriz de estrategias (funcional/probada/experimental-advisory/no disponible), protección por blob/símbolo/hunk con delta SIM autorizado, migraciones 099–103 (orden/compatibilidad/rollback sin ejecutar), clasificación de los 42 fallos/16 pendientes/24 archivos por dominio e impacto + flake P0 de control, equivalencia explícita old→new del test renombrado (`idcaExecutionScopeFlow` executeExit sim → puerto transaccional), bloqueantes de promoción y plan de integración/respaldo/verificación/reversión (no ejecutado).
+
+### Validación
+
+- Local: `idcaP5JointLifecycle` 5/5, `idcaP5SimClosePort` 14/14, `idca_p3_protection` PASS, tsc impacto PASS.
+- Remoto (única validación general): run `50092576651` — focal `[p4]` + general `[p4-final]` 3 brazos (certifiedP3, deliveredP4P5=`8f0ce1e9`, candidate) — ver CONTINUATION-STATE.
+
+Solo rutas SIM/harness; LIVE/writers certificados/schema/migraciones 099–103 intactos; REAL permanece en legacy. Sin merge, despliegue, producción, VPS/NAS, ORIÓN, órdenes reales ni nuevas migraciones. Cierre técnico probado ≠ aprobación operativa/económica — pendiente certificación TANGO.

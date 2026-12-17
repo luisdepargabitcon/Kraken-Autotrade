@@ -1009,3 +1009,22 @@ Orden TANGO 7799179285; HEAD protegido `8f479a97`. Runtime funcional `34ee815c`.
 - Run previo `50015505683`: focal verde pero candidato +20 por fingerprint de `clearExitState` (wipe del mapa de política, contrato B) — aprobado en `idca_replay_ports.ts`, replay 32/32 local.
 - Evidencia + SHA256 en `P4_REMOTE_RUNS/50017732880/SUMMARY.md`.
 NEXT_ACTION: publicación Issue 29. Veredicto: P4/P5 CIERRE CONTABLE SIM Y CICLO INTEGRAL VALIDADO — PENDIENTE DE CERTIFICACIÓN TANGO.
+
+
+## CONTINUIDAD P6 CIERRE INTEGRAL — ORDEN 7808172609 — 17/12/2026 (EN CURSO)
+
+Orden TANGO 7808172609; HEAD protegido `8f0ce1e9`. Candidato `1448aff6`. Última fase del plan original — sin nuevas fases intermedias.
+
+| Residuo | Resultado |
+| --- | --- |
+| 1. Puerto SIM endurecido | `recordSimulatedExitHandoff`: `expectedQuantity` (cierre total liquida fila fresca FOR UPDATE; fees/slippage escalados a qty real), `expectedStatus`, rechazo de ciclos `needs_reconciliation`/`accounting_uncertain`, `cycleExtraPatch` restringido a whitelist `SIM_EXIT_EXTRA_PATCH_ALLOWED_FIELDS` aplicado antes de writer-contract/invariant de la fila final. Call sites: `executeExit` pasa `expectedQuantity`; `executeTrailingExit`/`executeBreakevenExit` cierre total sobre fila fresca; `armTakeProfit` conserva `intendedQuantity` parcial + identidad de transición. Tests: drift fee/qty exacto, bloqueo transición/estado, extraPatch rechazado, rollback inyectado ×3 fronteras (after_cycle_update/after_wallet_update/after_order_insert), ACK perdido post-commit = no-op durable. Suite 14/14. |
+| 2. P5 escenario V2+V4 BTC+ETH | Trailing Buy L1 real: `evaluatePair` arma (manager.getState armed), caída trackea localLow, rebote ≥0.5% confirma → compra real por checkEntry con trailingBuyEntry. ETH concurrente en cartera compartida (guard real btc_breakdown_blocks_eth respetado — entrada antes de dip>10%). Safety obligatorio en ambos (buyCount+1, orden, cartera). **Proceso Node nuevo** (spawn tsx, misma PG, deny-IO): #1 pre-commit lee checkpoint durable con `economicKey` = identidad económica post-safety; #2 **comitea las dos ventas** restaurando protección solo de filas durables (0 llamadas reales). Fallos de lectura (`getLatestExitProtectionCheckpoint`) y escritura (`recordExitProtectionCheckpoint`) suprimen smart_exit sin bloquear suelo duro. Conservación `avail+used == 1000+realized` por paso con fees 1% entrada+salida. Suite 5/5. |
+| 3. Manifest integral | `AUDITORIAS/TANGO_7457906744/P6_INTEGRAL_MANIFEST.md`: inventario, matriz de estrategias, protección por blob/símbolo/hunk (delta SIM autorizado), migraciones 099–103 (orden/compat/rollback sin ejecutar), clasificación 42/16/24 por dominio/impacto + flake P0 control, equivalencia old→new del test renombrado (`idcaExecutionScopeFlow` executeExit sim), bloqueantes de promoción + plan respaldo/verificación/reversión. |
+
+### Validación local
+- `idcaP5JointLifecycle.test.ts` 5/5 (incl. nuevo escenario P6); `idcaP5SimClosePort.test.ts` 14/14; `idca_p3_protection.ts` PASS; tsc `tsconfig.p4-impact.json` PASS.
+- Hallazgos de entorno resueltos en fixtures: `last_buy_at`/`started_at` sin TZ (~1h adelantadas) → cooldown de safety y guard de edad del SmartExitEngine actuaban correctamente; normalizados por backdate.
+
+### Remoto — única validación general final
+- Run `50092576651` (HEAD `1448aff6`, `[p4]` focal + `[p4-final]` general 3 brazos certifiedP3/deliveredP4P5=`8f0ce1e9`/candidate): EN CURSO.
+NEXT_ACTION: esperar run, extraer B1_GENERAL_STATS por brazo, comparar multiconjunto vs controles (equivalencia renombrado registrada en manifest §6), archivar evidencia SHA256, BITACORA, Issue #29. Veredicto: P6 — IDCA INTEGRAL CANDIDATO, CIERRE TÉCNICO Y PLAN DE PROMOCIÓN — PENDIENTE DE CERTIFICACIÓN TANGO.
