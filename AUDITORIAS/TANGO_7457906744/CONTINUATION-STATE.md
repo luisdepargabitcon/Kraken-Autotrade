@@ -985,3 +985,27 @@ Orden TANGO 7782876094; HEAD protegido `fc7cc390`. Runtime funcional `a97bb5de`;
 - Flaky declarado: `idcaP0RealPgWriters` +1 fail solo en el brazo deliveredP4 (control).
 - Evidencia + SHA256 en `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/49916432530/SUMMARY.md`.
 NEXT_ACTION: publicación Issue 29. Veredicto: P4 RESIDUALES + P5 PENDIENTE DE CERTIFICACIÓN TANGO.
+
+
+## CONTINUIDAD P4/P5 CIERRE CONTABLE SIM — ORDEN 7799179285 — 17/12/2026 (EN CURSO)
+
+Orden TANGO 7799179285; HEAD protegido `8f479a97`. Runtime funcional `34ee815c`. Validación remota única en curso: run `50015505683` (focal `[p4]` + general 3 brazos `[p4-final]` en el mismo run).
+
+| Contrato | Resultado |
+| --- | --- |
+| Venta SIM transaccional | `recordSimulatedExitHandoff` (réplica del patrón P3 de compras): una sola tx — `pg_advisory_xact_lock` por `exitSignalId`, replay durable leyendo `simulationWalletHandoff.exitSignalId` de la orden persistida, `FOR UPDATE` ciclo+cartera, guards fail-closed (`IDCA_SIM_EXIT_WALLET_UNDERFLOW`, closed/status/mode/pair mismatch), evidencia JSON durable en la orden. Aplicado en `executeExit`, `executeTrailingExit`, `executeBreakevenExit` y TP parcial `armTakeProfit`. |
+| Capital/coste/fees/parciales/PnL | `usedBalanceUsd` baja por **coste liberado** (proporcional en parciales, `capitalNow` en cierre total), no por bruto. Ejemplo exacto TANGO verificado: dos ciclos $50 → venta a $55 → used=50.00, available=955.00. Fee sim `executionFeesJson.takerFeePct` persistido por orden; PnL neto duradero. |
+| Checkpoint durable | `recordExitProtectionCheckpoint` con advisory lock `idca_exit_cp:<cycleId>:<economicKey>`; CAS monotónico — solo inserta floor > último para mismo economicKey+fingerprint; aislamiento par/modo; excluido de la purga; `durableUncertain` fail-closed para lo discrecional. |
+| P5 consumidores reales | `idcaP5JointLifecycle` reescrito: entradas por `performEntryCheckForTest`→`checkEntryForTest` real (sin `createSimulatedEntryHandoff` directo), safety real, `handleActiveStateForTest`/`handleTrailingStateForTest` reales, restart con wipe de memoria. 4 combos: legacy/legacy, V2/legacy, legacy/V4 (SMART EXIT como motivo real de venta, score 3/3 VOLATILE EMA+MACD), V2/V4 BTC+ETH simultáneos en cartera compartida. |
+| Puerto contable | `idcaP5SimClosePort` 6/6: ejemplo numérico exacto, liberación proporcional parcial, underflow atómico (sin estado parcial), concurrencia single-sell, replay durable post-"restart", CAS checkpoint + purge. |
+
+### Validación local
+- `idcaP5SimClosePort.test.ts` 6/6; `idcaP5JointLifecycle.test.ts` 4/4; `idca_p3_protection.ts` PASS (carve-outs documentados para los writers del puerto); tsc `tsconfig.p4-impact.json` PASS (incluye ambas suites nuevas + workflow targets).
+- Defecto de entorno corregido en fixtures: columna `started_at` sin TZ leída ~1h adelantada → edad de posición negativa → guard `minPositionAgeSec` (fail-safe correcto) rechazaba score. Backdate en fixture; el guard del engine se comporta correctamente.
+
+### Remoto — única validación general final
+- Run `50017732880` (HEAD `cf86d878`): **focal SUCCESS — 249/249, exit 0**, protección PASS.
+- General 3 brazos: candidato `7949/7891/42/16` vs certifiedP3 `7893/7834/43/16` y deliveredP4 `7926/7867/43/16` → **0 nuevos failed/ausentes/pending/archivos**; +56 assertions passed; +1 flaky (`idcaP0RealPgWriters`) solo en controles.
+- Run previo `50015505683`: focal verde pero candidato +20 por fingerprint de `clearExitState` (wipe del mapa de política, contrato B) — aprobado en `idca_replay_ports.ts`, replay 32/32 local.
+- Evidencia + SHA256 en `P4_REMOTE_RUNS/50017732880/SUMMARY.md`.
+NEXT_ACTION: publicación Issue 29. Veredicto: P4/P5 CIERRE CONTABLE SIM Y CICLO INTEGRAL VALIDADO — PENDIENTE DE CERTIFICACIÓN TANGO.
