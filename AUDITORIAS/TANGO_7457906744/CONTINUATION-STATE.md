@@ -1025,6 +1025,8 @@ Orden TANGO 7808172609; HEAD protegido `8f0ce1e9`. Candidato `1448aff6`. Última
 - `idcaP5JointLifecycle.test.ts` 5/5 (incl. nuevo escenario P6); `idcaP5SimClosePort.test.ts` 14/14; `idca_p3_protection.ts` PASS; tsc `tsconfig.p4-impact.json` PASS.
 - Hallazgos de entorno resueltos en fixtures: `last_buy_at`/`started_at` sin TZ (~1h adelantadas) → cooldown de safety y guard de edad del SmartExitEngine actuaban correctamente; normalizados por backdate.
 
-### Remoto — única validación general final
-- Run `50092576651` (HEAD `1448aff6`, `[p4]` focal + `[p4-final]` general 3 brazos certifiedP3/deliveredP4P5=`8f0ce1e9`/candidate): EN CURSO.
-NEXT_ACTION: esperar run, extraer B1_GENERAL_STATS por brazo, comparar multiconjunto vs controles (equivalencia renombrado registrada en manifest §6), archivar evidencia SHA256, BITACORA, Issue #29. Veredicto: P6 — IDCA INTEGRAL CANDIDATO, CIERRE TÉCNICO Y PLAN DE PROMOCIÓN — PENDIENTE DE CERTIFICACIÓN TANGO.
+### Remoto — única validación general final — COMPLETADA
+- Run `50092576651` (runtime `1448aff6`): general 3 brazos OK comparado (candidato 7958/7900/42/16, 0 nuevos failed/pending); focal FAIL solo por tipos estrictos en suites nuevas → corregidos `7a444642`.
+- Run `50094154548` (HEAD `41853663`, HEAD final): **focal SUCCESS 15/15 files, 258/258 tests, protección PASS, tsc+build PASS**; general: certifiedP3 7893/7834/43/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7958/7900/42/16** → multiconjunto: **0 nuevos failed/pending/archivos** vs ambos controles; las 9 ausentes vs P4P5 = nuevas pruebas P6 passed; +1 fail certifiedP3 = flake P0 control.
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50094154548/`.
+NEXT_ACTION: comprometer evidencia/docs (docs-only, no requiere re-run), BITACORA, publicar entrega definitiva en Issue #29. Veredicto: **P6 — IDCA INTEGRAL CANDIDATO, CIERRE TÉCNICO Y PLAN DE PROMOCIÓN — PENDIENTE DE CERTIFICACIÓN TANGO.**

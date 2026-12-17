@@ -8817,7 +8817,7 @@ NEXT_ACTION: publicación en Issue 29; veredicto P4/P5 CIERRE CONTABLE SIM Y CIC
 
 ## P6 — CIERRE INTEGRAL CANDIDATO IDCA — 17/12/2026 — ORDEN 7808172609
 
-Última fase del plan original. HEAD protegido `8f0ce1e9`; candidato `1448aff6` sobre `integration/idca-p0-r6-20261210`.
+Última fase del plan original. HEAD protegido `8f0ce1e9`; candidato `41853663` (runtime `1448aff6`+`7a444642`) sobre `integration/idca-p0-r6-20261210`.
 
 ### Residuos cerrados
 
@@ -8828,6 +8828,6 @@ NEXT_ACTION: publicación en Issue 29; veredicto P4/P5 CIERRE CONTABLE SIM Y CIC
 ### Validación
 
 - Local: `idcaP5JointLifecycle` 5/5, `idcaP5SimClosePort` 14/14, `idca_p3_protection` PASS, tsc impacto PASS.
-- Remoto (única validación general): run `50092576651` — focal `[p4]` + general `[p4-final]` 3 brazos (certifiedP3, deliveredP4P5=`8f0ce1e9`, candidate) — ver CONTINUATION-STATE.
+- Remoto (única validación general final): run `50094154548` sobre `41853663` — **focal SUCCESS 15/15 archivos, 258/258 tests, protección PASS**; general 3 brazos: certifiedP3 7893/7834/43/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7958/7900/42/16** → multiconjunto (con equivalencia renombrado): **0 nuevos failed/pending/archivos** vs ambos controles; las 9 ausentes vs P4P5 son las nuevas pruebas P6 (passed); +1 fail de certifiedP3 = flake P0 de control. Run intermedio `50092576651` (runtime idéntico): mismo general; focal rojo solo por tipos estrictos en suites nuevas, corregidos en `7a444642`. Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50094154548/`.
 
 Solo rutas SIM/harness; LIVE/writers certificados/schema/migraciones 099–103 intactos; REAL permanece en legacy. Sin merge, despliegue, producción, VPS/NAS, ORIÓN, órdenes reales ni nuevas migraciones. Cierre técnico probado ≠ aprobación operativa/económica — pendiente certificación TANGO.

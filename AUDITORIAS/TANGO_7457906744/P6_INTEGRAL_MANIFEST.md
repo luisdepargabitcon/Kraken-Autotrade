@@ -2,7 +2,7 @@
 
 **Orden:** Issue #29 comment-7808172609. **Rama exclusiva:** `integration/idca-p0-r6-20261210`.
 **HEAD protegido:** `8f0ce1e941f3f6212ed31b67067ad9449cf38fe3` (runtime funcional previo `34ee815c`, revisión de gates `cf86d878`).
-**HEAD candidato P6:** `7a444642` — residuos 1+2+3 sobre HEAD protegido (`1448aff6` + fix de tipos estrictos en suites nuevas).
+**HEAD candidato P6:** `41853663` — residuos 1+2+3 sobre HEAD protegido (runtime `1448aff6`+`7a444642`; docs/evidencia este mismo commit).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---
@@ -72,7 +72,7 @@
 - **Compatibilidad:** aditivas (tablas/columnas nuevas); ninguna muta filas legacy ni escritores certificados; no hay down-migrations — reversión por restauración de respaldo (§7), nunca por drop manual.
 - **Rollback de migraciones:** si una migración candidata falla a mitad, la transacción de la propia migración revierte; si ya aplicada, reversión = restaurar respaldo previo (§7.3). No se autoriza `DROP` destructivo ni ejecución sin respaldo verificado.
 
-## 5. Clasificación de fallos históricos (candidato 7949/7891/42/16 — run 50017732880)
+## 5. Clasificación de fallos históricos (candidato 7958/7900/42/16 — run final `50094154548` en `41853663`; multiconjunto idéntico al clasificado en `50017732880`/`50092576651`)
 
 **42 failed, todos pre-existentes y ajenos a IDCA-P0..P6** (idénticos en controles P3/P4; 0 nuevos):
 
@@ -136,6 +136,13 @@ Con esta equivalencia: comparación literal candidato vs controles = **0 identid
 1. **Puerto SIM endurecido:** fee sobre cantidad real bajo lock (`expectedQuantity`), `expectedStatus`/identidad de transición en TP parcial, guards `needs_reconciliation`/`accounting_uncertain`, `cycleExtraPatch` whitelist + validación de fila final; rollback inyectado en 3 fronteras (after_cycle_update, after_wallet_update, after_order_insert) + ACK perdido post-commit = no-op durable.
 2. **Escenario P5 V2+V4 BTC+ETH real:** Trailing Buy L1 arm→track→confirm→compra real; safety obligatorio (buyCount+1, orden, cartera) en ambos; **proceso Node nuevo** sobre la misma PG: pre-commit lee checkpoint durable con economicKey exacto; post-commit **el propio hijo comitea las dos ventas** restaurando protección desde filas durables (0 llamadas IO reales); conservación `avail+used == initial+realized` por paso con fees 1% entrada+salida; fallos de lectura y de escritura durables suprimen decisión discrecional sin bloquear protección dura.
 3. **Este manifest** + clasificación 42/16/24 + equivalencia renombrado + plan §7.
+
+### Validación remota final (evidencia `P4_REMOTE_RUNS/50094154548/`)
+
+- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 258/258 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
+- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7834/43/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `41853663` 7958/7900/42/16**.
+- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 archivos fallidos nuevos** vs ambos controles; las 9 identidades ausentes vs deliveredP4P5 son las nuevas pruebas P6 (todas passed); el +1 failed de certifiedP3 es el flake P0 de control.
+- Run intermedio `50092576651` (runtime idéntico `1448aff6`): mismo resultado general; el focal solo falló por errores de tipos estrictos en las suites nuevas, corregidos en `7a444642` y re-validados en `41853663`.
 
 ## 9. Límites de la certificación
 
