@@ -264,7 +264,7 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     ...over,
   });
 
-  it("snapshot→lock drift (safety landed): costs recomputed on the ACTUAL authorized quantity", async () => {
+  it("snapshot→lock drift, decision RE-AUTHORIZED on the fresh row: costs recomputed on the ACTUAL authorized quantity", async () => {
     await resetState();
     const btc = await mkCycle();
     // Concurrent safety fills before the port's row lock: 0.5 → 0.7 BTC, 50 → 70 cost.
@@ -272,8 +272,13 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
       { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
     // Its wallet debit commits too.
     await repo.updateSimulationWallet({ availableBalanceUsd: "930", usedBalanceUsd: "70" });
-    // Caller computed fee on the stale 0.5 snapshot: 1% × 0.5 × 110 = 0.55.
-    const res = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-drift-close"));
+    // Caller computed fee on the stale 0.5 snapshot: 1% × 0.5 × 110 = 0.55 —
+    // but the decision was re-authorized by the existing authority on the
+    // fresh row: the expected identity matches the durable economics.
+    const res = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-drift-close", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.7, capitalUsedUsd: 70, buyCount: 2 },
+    }));
     expect(res.applied).toBe(true);
     expect(res.soldQty).toBeCloseTo(0.7, 8);
     const sells = await sellOrders(btc.id);
@@ -308,6 +313,19 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     expect(cur.status).toBe("trailing_active");
     expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.5, 8);
     expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("50.00");
+
+    // BE signal invalidated the same way: decided on "active", the row moved
+    // to "trailing_active" before the port lock — refused, never re-priced.
+    const btc2 = await mkCycle({ status: "trailing_active", highestPriceAfterTp: "112", trailingActiveAt: new Date() });
+    const be = await repo.recordSimulatedExitHandoff(sellInput(btc2.id, "p6-stale-be", {
+      orderType: "breakeven_sell", price: 101, expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 50, buyCount: 1 },
+      feesUsd: 0.51, triggerReason: "breakeven_protection", closeReason: "breakeven_exit",
+    }));
+    expect(be.applied).toBe(false);
+    expect(be.blocked).toBe("status_mismatch");
+    expect(await sellOrders(btc2.id)).toHaveLength(0);
+    expect(parseFloat((await repo.getCycleById(btc2.id))!.totalQuantity)).toBeCloseTo(0.5, 8);
   }, 60000);
 
   it("needs_reconciliation / accounting_uncertain cycles cannot be liquidated by the port", async () => {
@@ -356,6 +374,137 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
       expect(await sellOrders(btc.id)).toHaveLength(1);
     }, 60000);
   }
+
+  it("identity_stale — quantity drift: stale decision rejected with zero effect; fresh re-evaluation sells the real row once", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    // Safety buy lands after the decision snapshot: 0.5→0.7, 50→70, buyCount 1→2.
+    await repo.updateCycle(btc.id, { totalQuantity: "0.7", capitalUsedUsd: "70", totalCostBasisUsd: "70", buyCount: 2 } as any,
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "930", usedBalanceUsd: "70" });
+    // Stale decision: authorized on the 0.5/50/1 row.
+    const stale = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-qty", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 50, buyCount: 1 },
+    }));
+    expect(stale.applied).toBe(false);
+    expect(stale.blocked).toBe("identity_stale");
+    // Zero effect: no order, no wallet touch, row untouched.
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect(parseFloat((await repo.getCycleById(btc.id))!.totalQuantity)).toBeCloseTo(0.7, 8);
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("70.00");
+    // The authority re-evaluates on the fresh row → legitimate sell of 0.7.
+    const fresh = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-qty", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.7, capitalUsedUsd: 70, buyCount: 2 },
+    }));
+    expect(fresh.applied).toBe(true);
+    expect(fresh.soldQty).toBeCloseTo(0.7, 8);
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1); // exactly one order — the rejected one left none
+    expect(Number(sells[0].fees_usd)).toBe(0.77); // 1% scaled to the real qty
+    const w = await repo.getSimulationWallet();
+    expect(w.availableBalanceUsd).toBe("1006.23");
+    expect(w.usedBalanceUsd).toBe("0.00");
+  }, 60000);
+
+  it("identity_stale — cost drift with SAME quantity and buyCount is rejected (vigencia económica, not just qty)", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    // Cost correction landed: same 0.5 qty, capital 50 → 55 (avg 110 keeps the
+    // writer invariant coherent: implied cost basis == avg × qty).
+    await repo.updateCycle(btc.id, { capitalUsedUsd: "55", totalCostBasisUsd: "55", avgEntryPrice: "110" } as any,
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "945", usedBalanceUsd: "55" });
+    const stale = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-cost", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 50, buyCount: 1 },
+    }));
+    expect(stale.applied).toBe(false);
+    expect(stale.blocked).toBe("identity_stale");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    // Re-authorized decision on the corrected cost applies and releases 55.
+    const fresh = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-cost", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 55, buyCount: 1 },
+    }));
+    expect(fresh.applied).toBe(true);
+    expect(fresh.releasedCostUsd).toBeCloseTo(55, 2);
+    const w = await repo.getSimulationWallet();
+    expect(w.usedBalanceUsd).toBe("0.00");
+    expect(w.availableBalanceUsd).toBe("999.45"); // 945 + 54.45
+  }, 60000);
+
+  it("identity_stale — buyCount drift alone invalidates the decision", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    await repo.updateCycle(btc.id, { buyCount: 2 } as any,
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "950", usedBalanceUsd: "50" });
+    const stale = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-buys", {
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 50, buyCount: 1 },
+    }));
+    expect(stale.applied).toBe(false);
+    expect(stale.blocked).toBe("identity_stale");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("50.00");
+  }, 60000);
+
+  it("identity_stale — stale partial sell: obsolete proportion refused, no partial state committed", async () => {
+    await resetState();
+    const btc = await mkCycle();
+    // A first partial landed concurrently: 0.5→0.35 qty, 50→35 cost.
+    await repo.updateCycle(btc.id, { totalQuantity: "0.35", capitalUsedUsd: "35", partialSellCount: 1 } as any,
+      { accountingWriter: "IdcaEngine.simulatedExitAtomic", mode: "simulation" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "965", usedBalanceUsd: "35" });
+    // Stale decision computed 30% of the OLD 0.5 base.
+    const stale = await repo.recordSimulatedExitHandoff(sellInput(btc.id, "p6-stale-partial", {
+      orderType: "partial_sell", price: 112, intendedQuantity: 0.15,
+      expectedStatus: "active",
+      expectedEconomics: { quantity: 0.5, capitalUsedUsd: 50, buyCount: 1 },
+      feesUsd: 0.17, triggerReason: "tp_partial",
+      cycleExtraPatch: { status: "trailing_active", tpArmedAt: new Date(), trailingActiveAt: new Date(), highestPriceAfterTp: "112", trailingPct: "1.5" },
+    }));
+    expect(stale.applied).toBe(false);
+    expect(stale.blocked).toBe("identity_stale");
+    // No partial state committed: row keeps status/qty, wallet untouched, no order.
+    const cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("active");
+    expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.35, 8);
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("35.00");
+  }, 60000);
+
+  it("real consumer: stale snapshot rejected at the lock, re-evaluated once on the fresh row — one sell, telemetry committed", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100); // 0.5 qty / 50 cost / buyCount 1
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 } } as any);
+    const cfg = await repo.getIdcaConfig();
+    // The durable row drifts after the dispatcher's snapshot (safety landed).
+    await repo.updateCycle(btc.id, { totalQuantity: "0.7", capitalUsedUsd: "70", totalCostBasisUsd: "70", buyCount: 2 } as any,
+      { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+    await repo.updateSimulationWallet({ availableBalanceUsd: "930", usedBalanceUsd: "70" });
+    // `btc` is the stale snapshot (0.5/50/1). The port must refuse it without
+    // effect; the engine re-evaluates once on the fresh row via the same route.
+    await engine.executeTrailingExitForTest(btc, 110, cfg, "simulation");
+    const closed = (await repo.getCycleById(btc.id))!;
+    expect(closed.status).toBe("closed");
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1); // the stale intent committed nothing
+    expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.7, 8);
+    expect(Number(sells[0].fees_usd)).toBe(0.77);
+    expect(Number(sells[0].net_value_usd)).toBe(76.23);
+    // SIM telemetry reports the committed economics (qty/PnL), not the stale snapshot.
+    const ev = (await h.raw.query(
+      "SELECT message, technical_summary FROM institutional_dca_events WHERE event_type='trailing_exit' AND cycle_id=$1 ORDER BY id DESC LIMIT 1", [btc.id])).rows[0];
+    expect(ev).toBeTruthy();
+    expect(ev.message).toContain("0.700000");
+    expect(ev.technical_summary).toContain("Resultado=$6.23");
+    const w = await repo.getSimulationWallet();
+    expect(w.availableBalanceUsd).toBe("1006.23");
+    expect(w.usedBalanceUsd).toBe("0.00");
+  }, 60000);
 
   it("lost ACK after commit: retried application is a durable no-op — one order, one credit", async () => {
     await resetState();

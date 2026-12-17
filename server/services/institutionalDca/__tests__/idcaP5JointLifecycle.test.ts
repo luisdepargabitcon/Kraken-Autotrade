@@ -155,13 +155,10 @@ async function runLifecycle(pair: string, opts: { smartExitTape?: boolean } = {}
   const asset = (await repo.getAssetConfig(pair))!;
 
   // ─── Entry: real checkEntry at a dip (base ~110 → buy at 100) ───
+  // The disposable PG runs timezone=UTC (harness fix): naive `started_at`
+  // server defaults now store UTC wall-clock and read back exactly —
+  // position age is REAL, no persisted-date edits anywhere in this suite.
   const cycle = await realEntry(pair, 100);
-  // Environment normalization: `started_at` is a naive (no-TZ) column and in
-  // this environment the embedded PG/driver pair reads it back ~1h ahead of
-  // Date.now(), making SmartExitEngine see a NEGATIVE position age — its
-  // fail-safe minPositionAgeSec guard then (correctly) refuses to score.
-  // Backdate so the real engine path sees a mature position.
-  await h.raw.query("UPDATE institutional_dca_cycles SET started_at = $1 WHERE id = $2", [new Date(Date.now() - 3 * HOUR), cycle.id]);
   const walletAfterBuy = await repo.getSimulationWallet();
   expect(parseFloat(walletAfterBuy.usedBalanceUsd)).toBeGreaterThan(0);
 
@@ -363,10 +360,15 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     await setPolicies(V2_ENTRY, V4_POLICY);
     // TANGO: entry and exit fees must be non-zero in this scenario.
     await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 }, maxAssetExposurePct: "80" } as any);
+    // The disposable PG now runs timezone=UTC (harness fix — server-side
+    // defaults used to store local wall-clock, read back ~1h ahead). The
+    // inter-buy cooldown is disabled by REAL config (its actual knob), not
+    // by rewriting persisted timestamps after the buys.
     await repo.upsertAssetConfig("BTC/USD", {
-      trailingBuyEnabled: true,
+      trailingBuyEnabled: true, cooldownMinutesBetweenBuys: 0,
       trailingBuyLevel1ConfigJson: { enabled: true, triggerLevel: 0, triggerMode: "dip_pct", trailingMode: "rebound_pct", trailingValue: 0.5, maxWaitMinutes: 30, cancelOnRecovery: true, minVolumeCheck: false, confirmWithVwap: false },
     } as any);
+    await repo.upsertAssetConfig("ETH/USD", { cooldownMinutesBetweenBuys: 0 } as any);
     const cfg = await repo.getIdcaConfig();
     const asset = (await repo.getAssetConfig("BTC/USD"))!;
     await engine.recoverEntrySignals(cfg);
@@ -396,8 +398,6 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     const ethCycle = await repo.getActiveCycle("ETH/USD", "simulation");
     expect(ethCycle).not.toBeNull();
     const ethAsset = (await repo.getAssetConfig("ETH/USD"))!;
-    // Same no-TZ artifact: ETH must also see a mature position/cooldown.
-    await h.raw.query("UPDATE institutional_dca_cycles SET started_at = $1, last_buy_at = $2 WHERE id = $3", [new Date(Date.now() - 3 * HOUR), new Date(Date.now() - 24 * HOUR), ethCycle!.id]);
 
     // ─── Keep falling: localLow tracks down ───
     price["BTC/USD"] = 98;
@@ -410,9 +410,8 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     await engine.evaluatePairForTest("BTC/USD", cfg, "simulation");
     const cycle = await repo.getActiveCycle("BTC/USD", "simulation");
     expect(cycle).not.toBeNull();
-    // Same no-TZ artifact as started_at: last_buy_at parses ~1h ahead → the
-    // safety cooldown sees a "future" buy and blocks. Backdate both.
-    await h.raw.query("UPDATE institutional_dca_cycles SET started_at = $1, last_buy_at = $2 WHERE id = $3", [new Date(Date.now() - 3 * HOUR), new Date(Date.now() - 24 * HOUR), cycle!.id]);
+    // Position maturity comes from the real clock now (UTC harness fix);
+    // last_buy_at reads back exactly — no persisted-date edits anywhere.
 
     let step = await equity();
     expect(step.used).toBeGreaterThan(0);
@@ -427,7 +426,6 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
 
     // ─── Safety orders are MANDATORY in this scenario (TANGO), both pairs ───
     for (const [cyc, asst] of [[cycle!, asset], [ethCycle!, ethAsset]] as const) {
-      await h.raw.query("UPDATE institutional_dca_cycles SET last_buy_at = $1 WHERE id = $2", [new Date(Date.now() - 24 * HOUR), cyc.id]);
       const cur1 = (await repo.getCycleById(cyc.id))!;
       const { after: postSafety } = await realSafetyBuy(cur1, parseFloat(String(cur1.avgEntryPrice)) * 0.93);
       expect(postSafety).not.toBeNull();
@@ -473,35 +471,56 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     engine.__setIdcaOhlcCacheForTest("BTC/USD", tape);
     ports.candles.mockResolvedValue(tape);
     await engine.handleTrailingStateForTest(btc.cur, btc.trail(10), cfg, asset, "simulation"); // peak: lifts the hard floor
+    const floorPersisted = (await repo.getLatestExitProtectionCheckpoint(cycle!.id, "BTC/USD", "simulation"))!.floor;
+    const { getIdcaCandidateLastDiagnostics } = await import("../IdcaSmartExitPolicy");
     let cur: any = await repo.getCycleById(cycle!.id);
     const readSpy = vi.spyOn(repo, "getLatestExitProtectionCheckpoint").mockRejectedValue(new Error("P6_DURABLE_READ_DOWN"));
     try {
       await engine.handleTrailingStateForTest(cur, btc.trail(9.4), cfg, asset, "simulation");
+      // The failure claim is only proven if the read path was REALLY invoked.
+      expect(readSpy).toHaveBeenCalled();
       cur = await repo.getCycleById(cycle!.id);
       expect(cur.status).not.toBe("closed"); // smart suppressed; price above hard floors
+      expect(getIdcaCandidateLastDiagnostics("BTC/USD")?.smartExitStatus).toBe("durable_state_uncertain");
     } finally { readSpy.mockRestore(); }
     const writeSpy = vi.spyOn(repo, "recordExitProtectionCheckpoint").mockRejectedValue(new Error("P6_DURABLE_WRITE_DOWN"));
     try {
-      // A higher checkpoint floor forces the write path; its failure must
-      // suppress discretionary smart_exit while price stays above hard floors.
-      await engine.handleTrailingStateForTest(cur, btc.trail(9.7), cfg, asset, "simulation");
+      // A NEW peak (above the recorded high) is what forces the durable
+      // floor WRITE path — without it the checkpoint is only read. Its
+      // failure must suppress discretionary smart_exit while the cycle
+      // stays above the armed hard floors.
+      await engine.handleTrailingStateForTest(cur, btc.trail(11), cfg, asset, "simulation");
+      expect(writeSpy).toHaveBeenCalled();
       cur = await repo.getCycleById(cycle!.id);
       expect(cur.status).not.toBe("closed"); // writeUncertain suppresses discretionary too
+      expect(getIdcaCandidateLastDiagnostics("BTC/USD")?.durableWrite).toBe("failed");
     } finally { writeSpy.mockRestore(); }
+    // Retry on healthy storage persists the raised floor — durable state
+    // recovers by itself on the next real evaluation.
+    const flatTape = flatCandles(110);
+    engine.__setIdcaOhlcCacheForTest("BTC/USD", flatTape);
+    ports.candles.mockResolvedValue(flatTape);
+    await engine.handleTrailingStateForTest(cur, btc.trail(11), cfg, asset, "simulation");
+    cur = await repo.getCycleById(cycle!.id);
+    expect(cur.status).not.toBe("closed");
+    const floorRetried = (await repo.getLatestExitProtectionCheckpoint(cycle!.id, "BTC/USD", "simulation"))!.floor;
+    expect(floorRetried).toBeGreaterThan(floorPersisted);
 
     // ETH gets its own peak so the durable hard floor sits above the re-eval
     // price (same protective-trailing geometry as BTC).
     await engine.handleTrailingStateForTest(eth.cur, eth.trail(10), cfg, ethAsset, "simulation");
 
-    // ─── NEW NODE PROCESS #2 commits the protective exits: the fresh process
-    //     restores hard protection purely from durable rows and sells ONCE
-    //     per cycle on the shared wallet. ───
-    const cold2 = await engineChildInspect([cycle!.id, ethCycle!.id], [
-      { pair: "BTC/USD", cycleId: cycle!.id, price: btc.trail(7.5) },
-      { pair: "ETH/USD", cycleId: ethCycle!.id, price: eth.trail(7.5) },
+    // ─── TWO NEW NODE PROCESSES IN PARALLEL (post-commit consumers): each
+    //     fresh process restores hard protection purely from durable rows on
+    //     the SAME shared wallet and sells its own cycle ONCE. Genuine
+    //     concurrency: the port's advisory locks + row locks serialize the
+    //     two credits; the wallet must conserve afterwards. ───
+    const [cold2Btc, cold2Eth] = await Promise.all([
+      engineChildInspect([cycle!.id], [{ pair: "BTC/USD", cycleId: cycle!.id, price: btc.trail(7.5) }]),
+      engineChildInspect([ethCycle!.id], [{ pair: "ETH/USD", cycleId: ethCycle!.id, price: eth.trail(7.5) }]),
     ]);
-    expect(cold2.realCalls).toBe(0);
-    for (const cid of [cycle!.id, ethCycle!.id]) {
+    for (const [cold2, cid] of [[cold2Btc, cycle!.id], [cold2Eth, ethCycle!.id]] as const) {
+      expect(cold2.realCalls).toBe(0);
       expect(cold2.afterReeval[cid].status).toBe("closed");
       expect(cold2.afterReeval[cid].closeReason).toBeTruthy();
       expect(cold2.afterReeval[cid].sells).toBe(1);
@@ -523,7 +542,9 @@ describe("P5 joint lifecycle — real Engine + disposable PostgreSQL", () => {
     expect(step.used).toBe(0);
     expect(step.avail + step.used).toBeCloseTo(1000 + step.realized, 2);
 
-    // ─── New cycle after the restart: real entry on the same pair. ───
+    // ─── New entry after the post-commit cold process: real entry on the
+    //     same pair. (Cold-process evidence only — the scheduler itself was
+    //     never running, so no scheduler-restart claim is made.) ───
     clearEntrySignalControllersForTest();
     await repo.upsertAssetConfig("BTC/USD", { trailingBuyLevel1ConfigJson: { enabled: false }, trailingBuyEnabled: false } as any);
     await engine.recoverEntrySignals(await repo.getIdcaConfig());

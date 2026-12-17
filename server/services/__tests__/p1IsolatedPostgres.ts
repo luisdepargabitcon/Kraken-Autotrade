@@ -8,7 +8,7 @@ import { applyIdcaSchema } from "../institutionalDca/__tests__/helpers/idcaPglit
 export async function startP1Database() {
   if (process.env.NODE_ENV !== "test") throw new Error("P1_TEST_ONLY");
   const port = 35000 + (process.pid % 10000);
-  const epg = new EmbeddedPostgres({ databaseDir: path.join(os.tmpdir(), `p1-pg-${process.pid}-${Date.now()}`), user: "p1synthetic", password: "p1synthetic", port, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
+  const epg = new EmbeddedPostgres({ databaseDir: path.join(os.tmpdir(), `p1-pg-${process.pid}-${Date.now()}`), user: "p1synthetic", password: "p1synthetic", port, persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"], postgresFlags: ["-c", "timezone=UTC"] });
   await epg.initialise();
   await epg.start();
   const raw = new Pool({ host: "127.0.0.1", port, user: "p1synthetic", password: "p1synthetic", database: "postgres", max: 2 });

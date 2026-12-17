@@ -347,7 +347,8 @@ export async function executeExit(
   signal: any, // ExitSignal type
   config: InstitutionalDcaConfigRow,
   assetConfig: InstitutionalDcaAssetConfigRow,
-  mode: IdcaMode
+  mode: IdcaMode,
+  identityRetried = false
 ): Promise<void> {
   const pair = cycle.pair;
   const totalQty = parseFloat(String(cycle.totalQuantity));
@@ -518,6 +519,7 @@ export async function executeExit(
       return; // NO cerrar: conservar estado de salida, protección y gestión del residual
     }
 
+    let simHandoff: import("./IdcaRepository").SimulatedExitHandoffResult | null = null;
     if (!isLiveMode) {
       // Contract B (single authority): revalidate the durable cycle immediately
       // before the terminal write — a stale/concurrent snapshot must never emit
@@ -529,7 +531,12 @@ export async function executeExit(
       // TANGO P4/P5: la contabilidad live la aplica una sola vez
       // IdcaLiveOrderReconciler; la SIM pasa por el puerto transaccional
       // recordSimulatedExitHandoff — el abono libera el COSTE liberado y la
-      // evidencia durable viaja en la propia orden.
+      // evidencia durable viaja en la propia orden. P6 residual: la señal
+      // lleva la identidad económica completa que la autorizó (cantidad,
+      // coste, buyCount y estado); si la fila durable derivó, el puerto
+      // rechaza sin efecto y se reevalúa UNA vez con la fila fresca — la
+      // autoridad existente decide de nuevo, nunca se fuerza una venta
+      // obsoleta ni se bloquea la protección dura.
       const exitSignalId = `idca-sim-exit:${cycle.id}:${signal.exitType}:${totalQty.toFixed(8)}`;
       const handoff = await repo.recordSimulatedExitHandoff({
         cycleId: cycle.id,
@@ -539,6 +546,12 @@ export async function executeExit(
         accountingWriter: "IdcaEngine.simulatedExitAtomic",
         price: accountingPrice,
         expectedQuantity: totalQty,
+        expectedStatus: String(cycle.status),
+        expectedEconomics: {
+          quantity: totalQty,
+          capitalUsedUsd: parseFloat(String(cycle.capitalUsedUsd || "0")),
+          buyCount: Number(cycle.buyCount ?? 0),
+        },
         feesUsd: feesUsd,
         slippageUsd: 0,
         triggerReason: signal.exitType,
@@ -546,7 +559,17 @@ export async function executeExit(
         closeReason: signal.exitType,
         exchangeOrderId: sellOrder.orderId || sellOrder.txid || null,
       });
-      if (handoff.replayed || !handoff.applied) return;
+      simHandoff = handoff;
+      if (handoff.replayed) return;
+      if (!handoff.applied) {
+        if (handoff.blocked === "identity_stale" && !identityRetried) {
+          const fresh = await repo.getCycleById(cycle.id);
+          if (fresh && fresh.status !== "closed") {
+            return executeExit(fresh, signal, config, assetConfig, mode, true);
+          }
+        }
+        return;
+      }
     }
 
     // Limpiar estado de salida
@@ -564,6 +587,9 @@ export async function executeExit(
         exitReason: signal.exitReason,
         urgency: signal.urgency,
         orderId: sellOrder.orderId || sellOrder.txid || null,
+        // P6 residual: SIM telemetry reports what the port ACTUALLY committed.
+        soldQtyCommitted: simHandoff?.soldQty,
+        netValueCommittedUsd: simHandoff?.netValueUsd,
       },
     }, { eventType: "exit_executed", pair, mode });
 
@@ -591,9 +617,14 @@ export async function executeExit(
     );
 
     // ─── FASE 4: Exit snapshot — non-blocking, write-only
+    // P6 residual: SIM telemetry reports what the port ACTUALLY committed
+    // under the lock (quantity, net proceeds, released cost), never the
+    // pre-lock snapshot.
     const avgEntry = parseFloat(String(cycle.avgEntryPrice || "0"));
-    const capitalUsed = parseFloat(String(cycle.capitalUsedUsd || "0"));
-    const pnlNetUsd = netValueUsd - capitalUsed;
+    const capitalUsed = simHandoff?.releasedCostUsd ?? parseFloat(String(cycle.capitalUsedUsd || "0"));
+    const committedQty = simHandoff?.soldQty ?? accountingQty;
+    const committedNetUsd = simHandoff?.netValueUsd ?? netValueUsd;
+    const pnlNetUsd = committedNetUsd - capitalUsed;
     const pnlPct = capitalUsed > 0 ? (pnlNetUsd / capitalUsed) * 100 : 0;
     const closedAt = new Date();
     const startedAt = cycle.startedAt ? new Date(cycle.startedAt) : closedAt;
@@ -608,7 +639,7 @@ export async function executeExit(
       eventTs: new Date(),
       entryPrice: avgEntry,
       exitPrice: signal.exitPrice,
-      executedAmount: totalQty,
+      executedAmount: committedQty,
       pnlNetUsd,
       pnlPct,
       holdTimeMinutes: durMs / 60000,
@@ -4105,7 +4136,8 @@ async function armTakeProfit(
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
   assetConfig: InstitutionalDcaAssetConfigRow,
-  mode: IdcaMode
+  mode: IdcaMode,
+  identityRetried = false
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4164,7 +4196,9 @@ async function armTakeProfit(
     highestPriceAfterTp: currentPrice.toFixed(8),
     trailingPct: trailingPct.toFixed(2),
   };
-  if (mode === "simulation") {
+  const simMode = mode === "simulation";
+  let handoffResult: import("./IdcaRepository").SimulatedExitHandoffResult | null = null;
+  if (simMode) {
     const exitSignalId = `idca-sim-exit:${cycle.id}:tp_partial:${totalQty.toFixed(8)}:${partialQty.toFixed(8)}`;
     const handoff = await repo.recordSimulatedExitHandoff({
       cycleId: cycle.id,
@@ -4176,17 +4210,39 @@ async function armTakeProfit(
       intendedQuantity: partialQty,
       expectedQuantity: totalQty,
       expectedStatus: "active",
+      expectedEconomics: {
+        quantity: totalQty,
+        capitalUsedUsd: parseFloat(String(cycle.capitalUsedUsd || "0")),
+        buyCount: Number(cycle.buyCount ?? 0),
+      },
       feesUsd: fees,
       slippageUsd: slippage,
       triggerReason: `TP armed at ${pnlPct.toFixed(2)}%, partial sell ${partialPct.toFixed(0)}%`,
       humanReason: formatOrderReason("partial_sell"),
       cycleExtraPatch: tpTransition,
     });
-    if (handoff.replayed || !handoff.applied) return;
+    if (handoff.replayed) return;
+    if (!handoff.applied) {
+      // Identidad económica obsoleta: la proporción parcial ya no es válida
+      // sobre la fila actual — reevaluar UNA vez con la fila fresca por la
+      // autoridad existente; si sigue obsoleta, el próximo tick decide.
+      if (handoff.blocked === "identity_stale" && !identityRetried) {
+        const fresh = await repo.getCycleById(cycle.id);
+        if (fresh && fresh.status === "active") {
+          return armTakeProfit(fresh, currentPrice, config, assetConfig, mode, true);
+        }
+      }
+      return;
+    }
+    handoffResult = handoff;
   } else {
     await repo.updateCycle(cycle.id, tpTransition, { accountingWriter: "IdcaEngine.armTakeProfit", mode });
   }
 
+  // Telemetría sobre lo realmente comprometido por la tx (cantidad vendida,
+  // neto y remanente de la fila resultante), no sobre el snapshot previo.
+  const committedRemaining = simMode && handoffResult ? parseFloat(String(handoffResult.cycle.totalQuantity)) : remainingQty;
+  const committedSold = simMode && handoffResult ? (handoffResult.soldQty ?? partialQty) : partialQty;
   await createHumanEvent({
     cycleId: cycle.id, pair, mode,
     eventType: "tp_armed",
@@ -4197,6 +4253,8 @@ async function armTakeProfit(
     pnlPct, tpPct: parseFloat(String(cycle.tpTargetPct || "0")), trailingPct, partialPct,
     avgEntry: parseFloat(String(cycle.avgEntryPrice || "0")),
     price: currentPrice,
+    // P6 residual: committed-vs-planned identity for the SIM partial.
+    payload: { committedSoldQty: committedSold, committedRemainingQty: committedRemaining, committedNetUsd: simMode && handoffResult ? handoffResult.netValueUsd : undefined },
   });
 
   const updatedCycle = await repo.getCycleById(cycle.id);
@@ -4271,7 +4329,8 @@ async function executeTrailingExit(
   cycle: InstitutionalDcaCycle,
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
-  mode: IdcaMode
+  mode: IdcaMode,
+  identityRetried = false
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4393,9 +4452,6 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
   }
 
   const prevRealized = parseFloat(String(cycle.realizedPnlUsd || "0"));
-  const totalRealized = prevRealized + netValue;
-  const capitalUsedForPnl = parseFloat(String(cycle.capitalUsedUsd || "0"));
-  const pnlPctTrailing = capitalUsedForPnl > 0 ? ((totalRealized - capitalUsedForPnl) / capitalUsedForPnl) * 100 : 0;
 
   const closedAt = new Date();
   const startedAt = cycle.startedAt ? new Date(cycle.startedAt) : closedAt;
@@ -4404,8 +4460,6 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
   const durM = Math.floor((durMs % 3600000) / 60000);
   const durationStr = durH > 24 ? `${Math.floor(durH / 24)}d ${durH % 24}h` : `${durH}h ${durM}m`;
 
-  // Store net profit (proceeds − costBasis) so DB semantic is consistent with all other close types
-  const trailingNetProfitUsd = totalRealized - capitalUsedForPnl;
   // TANGO P4/P5: SIM pasa por el puerto transaccional — orden + cierre +
   // abono en UNA tx con locks; live ya lo escribió la tx atómica durable.
   let simHandoff: import("./IdcaRepository").SimulatedExitHandoffResult | null = null;
@@ -4419,6 +4473,12 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
       accountingWriter: "IdcaEngine.simulatedExitAtomic",
       price: currentPrice,
       expectedQuantity: actualSellQty,
+      expectedStatus: String(cycle.status),
+      expectedEconomics: {
+        quantity: requestedQty,
+        capitalUsedUsd: parseFloat(String(cycle.capitalUsedUsd || "0")),
+        buyCount: Number(cycle.buyCount ?? 0),
+      },
       feesUsd: fees,
       slippageUsd: slippage,
       triggerReason: dustAdjusted ? "trailing_exit_dust_adj" : "trailing_exit",
@@ -4426,8 +4486,31 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
       closeReason: "trailing_exit",
       cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
     });
-    if (simHandoff.replayed || !simHandoff.applied) return; // ya cerrado/aplicado — sin doble efecto
+    if (simHandoff.replayed) return;
+    if (!simHandoff.applied) {
+      // Identidad obsoleta: rechazo sin efecto del puerto — reevaluar UNA
+      // vez con la fila fresca por la autoridad existente; si sigue
+      // obsoleta la próxima evaluación decide (protección dura intacta).
+      if (simHandoff.blocked === "identity_stale" && !identityRetried) {
+        const fresh = await repo.getCycleById(cycle.id);
+        if (fresh && fresh.status !== "closed") {
+          return executeTrailingExit(fresh, currentPrice, config, mode, true);
+        }
+      }
+      return; // ya cerrado/aplicado — sin doble efecto
+    }
   }
+
+  // Store net profit (proceeds − costBasis) so DB semantic is consistent
+  // with all other close types. En SIM se informa lo realmente comprometido
+  // por la tx del puerto (qty/neto/coste liberado), no el snapshot previo.
+  const committedQty = simHandoff?.soldQty ?? actualSellQty;
+  const committedNet = simHandoff?.netValueUsd ?? netValue;
+  const committedCost = simHandoff?.releasedCostUsd ?? parseFloat(String(cycle.capitalUsedUsd || "0"));
+  const totalRealized = prevRealized + committedNet;
+  const capitalUsedForPnl = committedCost;
+  const pnlPctTrailing = capitalUsedForPnl > 0 ? ((totalRealized - capitalUsedForPnl) / capitalUsedForPnl) * 100 : 0;
+  const trailingNetProfitUsd = totalRealized - capitalUsedForPnl;
 
   if (dustAdjusted) {
     const dustDiff = requestedQty - actualSellQty;
@@ -4460,6 +4543,8 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     price: currentPrice, pnlPct: pnlPctTrailing,
     pnlUsd: totalRealized - capitalUsedForPnl,
     buyCount: cycle.buyCount, durationStr,
+    // P6 residual: committed-vs-planned identity for the SIM close.
+    payload: { committedQty, committedNetUsd: simHandoff?.netValueUsd, releasedCostCommittedUsd: simHandoff?.releasedCostUsd },
   });
 
   const updatedCycle = await repo.getCycleById(cycle.id);
@@ -4477,7 +4562,7 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
     eventTs: new Date(),
     entryPrice: avgEntry,
     exitPrice: currentPrice,
-    executedAmount: actualSellQty,
+    executedAmount: committedQty,
     pnlNetUsd: trailingNetProfitUsd,
     pnlPct: pnlPctTrailing,
     holdTimeMinutes: durMs / 60000,
@@ -4491,7 +4576,8 @@ async function executeBreakevenExit(
   cycle: InstitutionalDcaCycle,
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
-  mode: IdcaMode
+  mode: IdcaMode,
+  identityRetried = false
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4610,6 +4696,12 @@ async function executeBreakevenExit(
       accountingWriter: "IdcaEngine.simulatedExitAtomic",
       price: currentPrice,
       expectedQuantity: actualSellQty,
+      expectedStatus: String(cycle.status),
+      expectedEconomics: {
+        quantity: requestedQty,
+        capitalUsedUsd: parseFloat(String(cycle.capitalUsedUsd || "0")),
+        buyCount: Number(cycle.buyCount ?? 0),
+      },
       feesUsd: fees,
       slippageUsd: slippage,
       triggerReason: dustAdjusted ? "breakeven_protection_dust_adj" : "breakeven_protection",
@@ -4617,12 +4709,26 @@ async function executeBreakevenExit(
       closeReason: "breakeven_exit",
       cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
     });
-    if (simHandoff.replayed || !simHandoff.applied) return; // ya cerrado/aplicado — sin doble efecto
+    if (simHandoff.replayed) return;
+    if (!simHandoff.applied) {
+      // Identidad obsoleta: rechazo sin efecto del puerto — reevaluar UNA
+      // vez con la fila fresca por la autoridad existente; si sigue
+      // obsoleta la próxima evaluación decide (protección dura intacta).
+      if (simHandoff.blocked === "identity_stale" && !identityRetried) {
+        const fresh = await repo.getCycleById(cycle.id);
+        if (fresh && fresh.status !== "closed") {
+          return executeBreakevenExit(fresh, currentPrice, config, mode, true);
+        }
+      }
+      return; // ya cerrado/aplicado — sin doble efecto
+    }
   }
 
-  // Store net profit (may be near-zero for breakeven)
-  const capitalUsedForBe = parseFloat(String(cycle.capitalUsedUsd || "0"));
-  const beNetProfitUsd = netValue - capitalUsedForBe;
+  // Store net profit (may be near-zero for breakeven). En SIM se informa lo
+  // realmente comprometido por la tx del puerto, no el snapshot previo.
+  const committedQty = simHandoff?.soldQty ?? actualSellQty;
+  const capitalUsedForBe = simHandoff?.releasedCostUsd ?? parseFloat(String(cycle.capitalUsedUsd || "0"));
+  const beNetProfitUsd = (simHandoff?.netValueUsd ?? netValue) - capitalUsedForBe;
 
   if (dustAdjusted) {
     const dustDiff = requestedQty - actualSellQty;
@@ -4653,6 +4759,8 @@ async function executeBreakevenExit(
   }, {
     eventType: "breakeven_exit", pair, mode,
     price: currentPrice, quantity: actualSellQty, buyCount: cycle.buyCount,
+    // P6 residual: committed-vs-planned identity for the SIM close.
+    payload: { committedQty, committedNetUsd: simHandoff?.netValueUsd, releasedCostCommittedUsd: simHandoff?.releasedCostUsd },
   });
 
   const updatedCycle = await repo.getCycleById(cycle.id);
@@ -4673,7 +4781,7 @@ async function executeBreakevenExit(
     eventTs: new Date(),
     entryPrice: avgEntry,
     exitPrice: currentPrice,
-    executedAmount: actualSellQty,
+    executedAmount: committedQty,
     pnlNetUsd: beNetProfitUsd,
     pnlPct: capitalUsedForBe > 0 ? (beNetProfitUsd / capitalUsedForBe) * 100 : 0,
     holdTimeMinutes: durMs / 60000,

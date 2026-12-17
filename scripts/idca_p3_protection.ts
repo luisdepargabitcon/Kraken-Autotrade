@@ -22,11 +22,19 @@ function normalized(n:ts.Node,strip=false,stripClose=false):string {
       // transactional port recordSimulatedExitHandoff. If-blocks/var/expr
       // statements that perform or guard that durable SIM write are stripped
       // on BOTH sides; everything else in these writers must match base.
-      const closeBoundary=["recordSimulatedExitHandoff","updateSimulationWallet","freshCycle","priorSells","simHandoff","handoff","exitSignalId","tpTransition","repo.createOrder","repo.updateCycle","getSimulationWallet"];
+      // P6 residual carve-out (authorized hunk): the port additionally
+      // revalidates the expected economic identity (qty/cost/buyCount/status)
+      // under the lock — stale identity is rejected and callers re-evaluate
+      // once with a fresh row (`identityRetried` bound). SIM telemetry
+      // reports the committed result via dedicated props; recomputed PnL
+      // declarations derive from the committed handoff.
+      const closeBoundary=["recordSimulatedExitHandoff","updateSimulationWallet","freshCycle","priorSells","simHandoff","handoff","exitSignalId","tpTransition","repo.createOrder","repo.updateCycle","getSimulationWallet","simMode =","expectedEconomics","expectedStatus","pnlNetUsd =","pnlPct =","capitalUsed =","totalRealized =","capitalUsedForPnl =","capitalUsedForBe =","pnlPctTrailing =","trailingNetProfitUsd =","beNetProfitUsd ="];
+      if(stripClose && ts.isParameter(node) && node.name.getText()==="identityRetried")return undefined;
       if(stripClose && ts.isVariableStatement(node) && closeBoundary.some(t=>node.getText().includes(t)))return undefined;
-      if(stripClose && ts.isExpressionStatement(node) && ["updateSimulationWallet","repo.createOrder(","repo.updateCycle(","recordSimulatedExitHandoff"].some(t=>node.getText().includes(t)))return undefined;
+      if(stripClose && ts.isExpressionStatement(node) && ["updateSimulationWallet","repo.createOrder(","repo.updateCycle(","recordSimulatedExitHandoff","simHandoff =","handoffResult ="].some(t=>node.getText().includes(t)))return undefined;
       if(stripClose && ts.isIfStatement(node) && closeBoundary.some(t=>node.getText().includes(t)))return undefined;
-      if(stripClose && ts.isPropertyAssignment(node) && ["totalQuantity","capitalUsedUsd","realizedPnlUsd","realizedCostBasisUsd","partialSellCount"].includes(node.name.getText()))return undefined;
+      if(stripClose && ts.isPropertyAssignment(node) && ["totalQuantity","capitalUsedUsd","realizedPnlUsd","realizedCostBasisUsd","partialSellCount","executedAmount","soldQtyCommitted","netValueCommittedUsd","committedQty","committedNetUsd","releasedCostCommittedUsd","committedSoldQty","committedRemainingQty","payload"].includes(node.name.getText()))return undefined;
+      if(stripClose && ts.isShorthandPropertyAssignment(node) && ["committedQty","committedNetUsd","committedSoldQty","committedRemainingQty"].includes(node.name.getText()))return undefined;
       if(stripClose && ts.isCallExpression(node)){const visited=ts.visitEachChild(node,visit,context);const callee=ts.isPropertyAccessExpression(visited.expression)?visited.expression.name.text:visited.expression.getText();if(callee==="updateCycle"&&visited.arguments.length>2)return ts.factory.updateCallExpression(visited,visited.expression,visited.typeArguments,visited.arguments.slice(0,2));return visited;}
       if(ts.isConditionalExpression(node) && node.condition.getText()==="p3EntrySignal") return ts.visitNode(node.whenFalse,visit);
       if(ts.isBinaryExpression(node) && node.getText().includes("simulatedEntryResult?.order")) return ts.visitNode(node.right,visit);

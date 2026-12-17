@@ -2316,6 +2316,17 @@ export interface SimulatedExitHandoffInput {
    * moved to another status the transition identity is stale (e.g. repeated
    * TP arming on a post-TP snapshot) — the sell is refused, not re-priced. */
   expectedStatus?: string;
+  /** Expected economic identity of the row that authorized the decision —
+   * quantity, cost basis and buy count (or any subset). Revalidated under
+   * the row lock before executing: if the durable row drifted (concurrent
+   * safety buy, partial sell, correction) the signal is stale and the port
+   * rejects WITHOUT effect; the caller re-evaluates on the fresh row via the
+   * existing authority. A never-authorized sell cannot be forced through. */
+  expectedEconomics?: {
+    quantity?: number;
+    capitalUsedUsd?: number;
+    buyCount?: number;
+  };
   /** Fees/slippage computed by the caller for the intended quantity — scaled
    * down if the fresh row yields less sellable quantity than intended. */
   feesUsd: number;
@@ -2342,7 +2353,7 @@ export interface SimulatedExitHandoffResult {
   applied: boolean;
   alreadyClosed?: boolean;
   /** The locked row was in a state this port must not sell from. */
-  blocked?: "status_mismatch" | "reconciliation_required";
+  blocked?: "status_mismatch" | "reconciliation_required" | "identity_stale";
   soldQty?: number;
   grossValueUsd?: number;
   netValueUsd?: number;
@@ -2409,6 +2420,22 @@ export async function recordSimulatedExitHandoff(
     }
     const qtyNow = Number(cur.totalQuantity ?? 0);
     const capitalNow = Number(cur.capitalUsedUsd ?? 0);
+    // Economic-identity revalidation (P6 residual): the decision was
+    // authorized on a specific durable row. If quantity, cost basis or buy
+    // count drifted since the caller's snapshot, this sell corresponds to a
+    // stale decision — refuse with zero effect (no order, no wallet touch);
+    // the caller re-evaluates on the fresh row through the existing
+    // authority. Rejection NEVER weakens durable hard protection.
+    const eco = opts.expectedEconomics;
+    if (eco) {
+      const stale =
+        (eco.quantity !== undefined && Math.abs(qtyNow - eco.quantity) > SIM_EXIT_EPS_QTY) ||
+        (eco.capitalUsedUsd !== undefined && Math.abs(capitalNow - eco.capitalUsedUsd) > SIM_EXIT_EPS_USD) ||
+        (eco.buyCount !== undefined && Number(cur.buyCount ?? 0) !== eco.buyCount);
+      if (stale) {
+        return { cycle: cur, replayed: false, applied: false, blocked: "identity_stale", closed: false };
+      }
+    }
     if (!(qtyNow > SIM_EXIT_EPS_QTY) || !(capitalNow > SIM_EXIT_EPS_USD)) {
       return { cycle: cur, replayed: false, applied: false, alreadyClosed: true, closed: cur.status === "closed" };
     }
