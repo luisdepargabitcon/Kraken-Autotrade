@@ -3,6 +3,7 @@
 **Orden:** Issue #29 comment-7808172609. **Rama exclusiva:** `integration/idca-p0-r6-20261210`.
 **HEAD protegido:** `8f0ce1e941f3f6212ed31b67067ad9449cf38fe3` (runtime funcional previo `34ee815c`, revisión de gates `cf86d878`).
 **HEAD candidato P6:** `41853663` — residuos 1+2+3 sobre HEAD protegido (runtime `1448aff6`+`7a444642`; docs/evidencia este mismo commit).
+**HEAD subsanación residual:** `6100e64d` — contraauditoría comment-7818807949 (vigencia económica bajo lock, harness TZ=UTC + concurrencia real + spies invocados, manifest rectificado).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---
@@ -77,7 +78,7 @@
   - No hay down-migrations — reversión por restauración de respaldo (§7), nunca por drop manual.
 - **Rollback de migraciones:** si una migración candidata falla a mitad, la transacción de la propia migración revierte; si ya aplicada, reversión = restaurar respaldo previo (§7.3). No se autoriza `DROP` destructivo ni ejecución sin respaldo verificado.
 
-## 5. Clasificación de fallos históricos (candidato 7958/7900/42/16 — run final `50094154548` en `41853663`; multiconjunto idéntico al clasificado en `50017732880`/`50092576651`)
+## 5. Clasificación de fallos históricos (candidato `6100e64d` 7963/7905/42/16 — run `50152778908`; mismo multiconjunto de fallos que P6 `41853663` 7958/7900/42/16 en `50094154548` y `50017732880`/`50092576651`)
 
 **42 failed, todos pre-existentes y ajenos a IDCA-P0..P6** (idénticos en controles P3/P4; 0 nuevos):
 
@@ -162,12 +163,12 @@ Con esta equivalencia: comparación literal candidato vs controles = **0 identid
 
 **Separación de evidencia de recuperación** (sin afirmar reinicio completo del scheduler): (a) *proceso frío* — hijo Node nuevo sobre la misma PG restaura protección desde filas durables y comitea la venta; (b) *reintento tras commit* — el padre reevalúa con fila fresca tras `identity_stale`; (c) *nueva entrada* — `checkEntry` real en el hijo/padre. **No se afirma reinicio del scheduler en producción** — solo wipe de mapas en memoria en proceso + proceso hijo nuevo, probados.
 
-### Validación remota final (evidencia `P4_REMOTE_RUNS/50094154548/`)
+### Validación remota final — run `50152778908` sobre HEAD `6100e64d` (evidencia `P4_REMOTE_RUNS/50152778908/`)
 
-- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 258/258 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
-- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7834/43/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `41853663` 7958/7900/42/16**.
-- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 archivos fallidos nuevos** vs ambos controles; las 9 identidades ausentes vs deliveredP4P5 son las nuevas pruebas P6 (todas passed); el +1 failed de certifiedP3 es el flake P0 de control.
-- Run intermedio `50092576651` (runtime idéntico `1448aff6`): mismo resultado general; el focal solo falló por errores de tipos estrictos en las suites nuevas, corregidos en `7a444642` y re-validados en `41853663`.
+- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 263/263 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
+- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7835/42/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `6100e64d` 7963/7905/42/16**.
+- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 ausentes** vs ambos controles; +14 passed vs deliveredP4P5 (9 pruebas P6 + 5 pruebas de esta subsanación), +70 vs certifiedP3. El flake P0 de control pasó en los 3 brazos — confirma intermitencia sin causa demostrada.
+- Validación P6 anterior (referencia): run `50094154548` sobre `41853663` — focal 258/258, general `7958/7900/42/16` con idéntica comparación limpia.
 
 ## 9. Límites de la certificación
 

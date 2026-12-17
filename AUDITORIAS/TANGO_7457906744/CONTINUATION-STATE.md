@@ -1030,3 +1030,21 @@ Orden TANGO 7808172609; HEAD protegido `8f0ce1e9`. Candidato `1448aff6`. Última
 - Run `50094154548` (HEAD `41853663`, HEAD final): **focal SUCCESS 15/15 files, 258/258 tests, protección PASS, tsc+build PASS**; general: certifiedP3 7893/7834/43/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7958/7900/42/16** → multiconjunto: **0 nuevos failed/pending/archivos** vs ambos controles; las 9 ausentes vs P4P5 = nuevas pruebas P6 passed; +1 fail certifiedP3 = flake P0 control.
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50094154548/`.
 NEXT_ACTION: comprometer evidencia/docs (docs-only, no requiere re-run), BITACORA, publicar entrega definitiva en Issue #29. Veredicto: **P6 — IDCA INTEGRAL CANDIDATO, CIERRE TÉCNICO Y PLAN DE PROMOCIÓN — PENDIENTE DE CERTIFICACIÓN TANGO.**
+
+## CONTINUIDAD P6 SUBSANACIÓN RESIDUAL — ORDEN CONTRAUDITORÍA comment-7818807949 — 17/12/2026 (EN CURSO)
+
+Contrauditoría TANGO aceptó la evidencia de regresión P6 y retuvo certificación por 3 residuos estrictos (sin P7, sin re-auditorías). HEAD remoto verificado `3a297682`; candidato subsanación `6100e64d`.
+
+| Residuo | Resultado |
+| --- | --- |
+| 1. Vigencia económica bajo lock | `SimulatedExitHandoffInput.expectedEconomics {quantity, capitalUsedUsd, buyCount}` revalidado bajo `FOR UPDATE` tras el chequeo de estado; divergencia → `blocked:"identity_stale"` sin efecto. `executeExit`/`armTakeProfit` reevalúan UNA vez con fila fresca (cota `identityRetried`); `executeTrailingExit`/`executeBreakevenExit` retornan (siguiente tick reevalúa; protección dura nunca bloqueada). Telemetría SIM publica valores comprometidos (`payload.committedQty/committedNetUsd/releasedCostCommittedUsd`; `executedAmount` = soldQty real). Tests nuevos: drift qty, drift coste misma qty, señal invalidada (TP/BE), parcial obsoleta, evaluación legítima autorizada, replay sin duplicado. Puerto 19/19. |
+| 2. Harness P5 — defecto corregido en origen | `p1IsolatedPostgres` arranca con `timezone=UTC` (el driver asume UTC; antes heredaba Europe/Paris → `started_at`/`last_buy_at` ~+1h futuro). Eliminado TODO el SQL manual de fechas; `cooldownMinutesBetweenBuys` explícito en config. Concurrencia efectiva: dos hijos `engineChildInspect` en `Promise.all` comiten ventas sobre la cartera compartida → 1 venta/ciclo. Spies realmente invocados: `toHaveBeenCalled` en ambos; write-fail movido a trail(11) (pico nuevo → escritura real requerida); diagnósticos `durableWrite:"failed"`/`durable_state_uncertain` comprobados. Sin afirmación de reinicio de scheduler. Suite 5/5. |
+| 3. Manifest rectificado | `P6_INTEGRAL_MANIFEST.md`: conteos +9 vs P4P5 y +65 vs P3 (totales); flake P0 sin causa demostrada; tabla secuencial vs concurrente + separación proceso frío/reintento/nueva entrada; 102 reclasificada widening (DDL revisado — no aditiva); estado real de 095/096/098 (no registradas en `MIGRATIONS`); revert de código condicionado a compatibilidad; restauración de respaldo NO automática si hubo movimientos posteriores. |
+
+### Validación local
+- `idcaP5SimClosePort` 19/19; `idcaP5JointLifecycle` 5/5; suites hermanas que comparten el helper PG 65/65 (effectiveConfig, exitInstructions, smartExitState, P3 durable+engine, P4 consumer); `idcaReplayPorts` 14/14; `idca_p3_protection` PASS (carve-outs P6-residual registrados); tsc impacto PASS.
+
+### Remoto — COMPLETADO
+- Run `50152778908` (`6100e64d`): **focal SUCCESS 15/15 archivos, 263/263 tests, protección PASS, tsc+build PASS**; general: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7963/7905/42/16** → multiconjunto: **0 nuevos failed/pending/ausentes** vs ambos controles; +14 passed vs P4P5, +70 vs P3; flake P0 verde en los 3 brazos (sin causa demostrada).
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50152778908/`.
+NEXT_ACTION: comprometer evidencia/docs y publicar en Issue #29. Veredicto: **P6 subsanación residual — pendiente TANGO.**

@@ -8831,3 +8831,22 @@ NEXT_ACTION: publicación en Issue 29; veredicto P4/P5 CIERRE CONTABLE SIM Y CIC
 - Remoto (única validación general final): run `50094154548` sobre `41853663` — **focal SUCCESS 15/15 archivos, 258/258 tests, protección PASS**; general 3 brazos: certifiedP3 7893/7834/43/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7958/7900/42/16** → multiconjunto (con equivalencia renombrado): **0 nuevos failed/pending/archivos** vs ambos controles; las 9 ausentes vs P4P5 son las nuevas pruebas P6 (passed); +1 fail de certifiedP3 = flake P0 de control. Run intermedio `50092576651` (runtime idéntico): mismo general; focal rojo solo por tipos estrictos en suites nuevas, corregidos en `7a444642`. Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50094154548/`.
 
 Solo rutas SIM/harness; LIVE/writers certificados/schema/migraciones 099–103 intactos; REAL permanece en legacy. Sin merge, despliegue, producción, VPS/NAS, ORIÓN, órdenes reales ni nuevas migraciones. Cierre técnico probado ≠ aprobación operativa/económica — pendiente certificación TANGO.
+
+## P6 SUBSANACIÓN RESIDUAL — CONTRAUDITORÍA TANGO comment-7818807949 — 17/12/2026
+
+TANGO aceptó la regresión P6 y retuvo certificación por 3 residuos estrictos. HEAD verificado `3a297682`; candidato `6100e64d` sobre `integration/idca-p0-r6-20261210`.
+
+### Implementado
+
+1. **Vigencia económica de la señal bajo lock** — `recordSimulatedExitHandoff` revalida `expectedEconomics {quantity, capitalUsedUsd, buyCount}` + `expectedStatus` bajo `FOR UPDATE`; divergencia → `blocked:"identity_stale"` sin efecto. `executeExit`/`armTakeProfit` reevalúan una vez con fila fresca; trailing/BE aplazan al siguiente tick (protección dura no bloqueada). Telemetría SIM refleja valores comprometidos del handoff, no el snapshot.
+2. **Harness P5 corregido en origen** — el PG embebido heredaba la TZ del SO (`Europe/Paris`) y `timestamp` sin TZ almacenaba ~+1h futuro → cooldown/edad bloqueaban legítimamente. `p1IsolatedPostgres` fija `timezone=UTC`; eliminado todo backdate SQL. Concurrencia real: dos consumidores SIM en procesos hijo sobre cartera compartida → 1 venta/ciclo. Spies verificados invocados con escritura durable real forzada (trail 11).
+3. **Manifest rectificado** — conteos +9/+65, flake sin causa demostrada, secuencial vs concurrente, DDL 102 revisada (widening, no aditiva), estado real 095/096/098, rollback condicionado, respaldo no automático tras movimientos posteriores.
+
+### Validación local
+Puerto 19/19 · lifecycle 5/5 · hermanas helper-PG 65/65 · replay ports 14/14 · protección PASS · tsc PASS.
+
+### Remoto — run `50152778908` (`6100e64d`) COMPLETADO
+- Focal SUCCESS **15/15 archivos, 263/263 tests**, protección PASS, tsc+build PASS.
+- General: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7963/7905/42/16** → multiconjunto: **0 nuevos failed/pending/ausentes** vs ambos controles; +14 passed vs P4P5, +70 vs P3; flake P0 verde en los 3 brazos (intermitencia confirmada, sin causa demostrada).
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50152778908/`.
+NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual — pendiente TANGO.**
