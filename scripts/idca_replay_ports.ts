@@ -29,7 +29,9 @@ function sourceNodes(file: string, names: string[]) {
     if (file === "IdcaExitManager.ts" && names.length === 1 && names[0] === "IdcaExitManager") {
       // P4: class-level port — every baseline method must survive verbatim except
       // the two authorized hunks (durable-state seeding + candidate OCO input).
-      const approvedMethods = new Set(["initializeExitState", "evaluateExitSignals"]);
+      // P4/P5: clearExitState additionally clears the seeding-policy map —
+      // a wipe must fully reset candidate isolation state (contract B).
+      const approvedMethods = new Set(["initializeExitState", "evaluateExitSignals", "clearExitState"]);
       const methodsOf = (sf: ts.SourceFile) => new Map(
         (sf.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === "IdcaExitManager") as ts.ClassDeclaration)
           .members.filter(ts.isMethodDeclaration).map(m => [(m.name as ts.Identifier).text, m.getText()]));
