@@ -476,26 +476,38 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     expect((await repo.getSimulationWallet()).usedBalanceUsd).toBe("35.00");
   }, 60000);
 
-  it("real consumer: stale snapshot rejected at the lock, re-evaluated once on the fresh row — one sell, telemetry committed", async () => {
-    await resetState();
-    const btc = await realEntry("BTC/USD", 100); // 0.5 qty / 50 cost / buyCount 1
-    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 } } as any);
-    const cfg = await repo.getIdcaConfig();
-    // The durable row drifts after the dispatcher's snapshot (safety landed).
-    await repo.updateCycle(btc.id, { totalQuantity: "0.7", capitalUsedUsd: "70", totalCostBasisUsd: "70", buyCount: 2 } as any,
+  // La fila durable deriva tras el snapshot del dispatcher (un safety aterrizó):
+  // 0.5/50/1 → 0.7/70/2. La autorización previa queda obsoleta.
+  const driftDurableRow = async (cycleId: number) => {
+    await repo.updateCycle(cycleId, { totalQuantity: "0.7", capitalUsedUsd: "70", totalCostBasisUsd: "70", buyCount: 2 } as any,
       { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
     await repo.updateSimulationWallet({ availableBalanceUsd: "930", usedBalanceUsd: "70" });
-    // `btc` is the stale snapshot (0.5/50/1). The port must refuse it without
-    // effect; the engine re-evaluates once on the fresh row via the same route.
+  };
+  const setFee1 = () => repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 } } as any);
+
+  it("consumer trailing_exit: stale authorization has ZERO effect — OCO intact; next ordinary evaluation sells exactly once", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await setFee1();
+    const cfg = await repo.getIdcaConfig();
+    await driftDurableRow(btc.id);
+    const walletBefore = await repo.getSimulationWallet();
+    // Snapshot obsoleto conducido por la ruta real del consumidor.
     await engine.executeTrailingExitForTest(btc, 110, cfg, "simulation");
-    const closed = (await repo.getCycleById(btc.id))!;
-    expect(closed.status).toBe("closed");
+    // CERO efecto: sin venta, sin abono, sin transición; el OCO no se consume.
+    let cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).not.toBe("closed");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect(await repo.getSimulationWallet()).toEqual(walletBefore);
+    // Evaluación ordinaria siguiente sobre la fila vigente → una sola venta.
+    await engine.executeTrailingExitForTest(cur, 110, cfg, "simulation");
+    cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("closed");
     const sells = await sellOrders(btc.id);
-    expect(sells).toHaveLength(1); // the stale intent committed nothing
+    expect(sells).toHaveLength(1);
     expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.7, 8);
     expect(Number(sells[0].fees_usd)).toBe(0.77);
     expect(Number(sells[0].net_value_usd)).toBe(76.23);
-    // SIM telemetry reports the committed economics (qty/PnL), not the stale snapshot.
     const ev = (await h.raw.query(
       "SELECT message, technical_summary FROM institutional_dca_events WHERE event_type='trailing_exit' AND cycle_id=$1 ORDER BY id DESC LIMIT 1", [btc.id])).rows[0];
     expect(ev).toBeTruthy();
@@ -504,6 +516,82 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     const w = await repo.getSimulationWallet();
     expect(w.availableBalanceUsd).toBe("1006.23");
     expect(w.usedBalanceUsd).toBe("0.00");
+  }, 60000);
+
+  it("consumer breakeven_exit: stale authorization has ZERO effect — OCO intact; next ordinary evaluation sells exactly once", async () => {
+    await resetState();
+    const eth = await realEntry("ETH/USD", 100);
+    await setFee1();
+    const cfg = await repo.getIdcaConfig();
+    await driftDurableRow(eth.id);
+    const walletBefore = await repo.getSimulationWallet();
+    await engine.executeBreakevenExitForTest(eth, 110, cfg, "simulation");
+    let cur = (await repo.getCycleById(eth.id))!;
+    expect(cur.status).not.toBe("closed");
+    expect(await sellOrders(eth.id)).toHaveLength(0);
+    expect(await repo.getSimulationWallet()).toEqual(walletBefore);
+    await engine.executeBreakevenExitForTest(cur, 110, cfg, "simulation");
+    cur = (await repo.getCycleById(eth.id))!;
+    expect(cur.status).toBe("closed");
+    const sells = await sellOrders(eth.id);
+    expect(sells).toHaveLength(1);
+    expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.7, 8);
+    expect(Number(sells[0].net_value_usd)).toBe(76.23);
+    const w = await repo.getSimulationWallet();
+    expect(w.availableBalanceUsd).toBe("1006.23");
+    expect(w.usedBalanceUsd).toBe("0.00");
+  }, 60000);
+
+  it("consumer executeExit signal route: stale authorization has ZERO effect — OCO intact; next ordinary evaluation sells exactly once", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await setFee1();
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await driftDurableRow(btc.id);
+    const walletBefore = await repo.getSimulationWallet();
+    const signal = { exitType: "trailing_exit", exitPrice: 110, exitReason: "oco_hard_protection", urgency: "now", metadata: { currentState: { unrealizedPnlPct: 10 } } };
+    await engine.executeExit(btc, signal, cfg, asset, "simulation");
+    let cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).not.toBe("closed");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect(await repo.getSimulationWallet()).toEqual(walletBefore);
+    await engine.executeExit(cur, signal, cfg, asset, "simulation");
+    cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.status).toBe("closed");
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1);
+    expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.7, 8);
+  }, 60000);
+
+  it("consumer armTakeProfit: obsolete partial NEVER arms — zero sell/transition; valid re-evaluation arms exactly once", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await repo.updateIdcaConfig({ simulationFeePct: "1.00", executionFeesJson: { exchange: "kraken", makerFeePct: 0, takerFeePct: 1 }, partialTpMinPct: "40", partialTpMaxPct: "40" } as any);
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    await driftDurableRow(btc.id);
+    const walletBefore = await repo.getSimulationWallet();
+    // Proporción parcial calculada sobre el snapshot obsoleto → no arma.
+    await engine.armTakeProfitForTest(btc, 110, cfg, asset, "simulation");
+    let cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.partialSellCount ?? 0).toBe(0);
+    expect(cur.status).not.toBe("closed");
+    expect(await sellOrders(btc.id)).toHaveLength(0);
+    expect(await repo.getSimulationWallet()).toEqual(walletBefore);
+    // Evaluación ordinaria sobre la fila vigente → arma exactamente una vez:
+    // 40% de 0.7 = 0.28 vendido; coste liberado 28; neto 30.49.
+    await engine.armTakeProfitForTest(cur, 110, cfg, asset, "simulation");
+    cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.partialSellCount).toBe(1);
+    expect(parseFloat(cur.totalQuantity)).toBeCloseTo(0.42, 6);
+    expect(parseFloat(cur.capitalUsedUsd)).toBeCloseTo(42, 2);
+    const sells = await sellOrders(btc.id);
+    expect(sells).toHaveLength(1);
+    expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.28, 8);
+    const w = await repo.getSimulationWallet();
+    expect(Number(w.availableBalanceUsd)).toBeCloseTo(930 + 30.49, 2);
+    expect(Number(w.usedBalanceUsd)).toBeCloseTo(42, 2);
   }, 60000);
 
   it("lost ACK after commit: retried application is a durable no-op — one order, one credit", async () => {

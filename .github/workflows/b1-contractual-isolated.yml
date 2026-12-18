@@ -1,5 +1,5 @@
 name: B1 Contractual Isolated Validation
-# p4-general marker: compares candidate vs certified P3 b943f32b (remediation runtime) — p4p5-close; p6: deliveredP4P5=8f0ce1e9; p6-residual
+# p4-general marker: compares candidate vs certified P3 b943f32b (remediation runtime) — p4p5-close; p6: deliveredP4P5=8f0ce1e9; p6-residual-2
 
 on:
   push:

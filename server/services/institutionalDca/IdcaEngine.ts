@@ -347,8 +347,7 @@ export async function executeExit(
   signal: any, // ExitSignal type
   config: InstitutionalDcaConfigRow,
   assetConfig: InstitutionalDcaAssetConfigRow,
-  mode: IdcaMode,
-  identityRetried = false
+  mode: IdcaMode
 ): Promise<void> {
   const pair = cycle.pair;
   const totalQty = parseFloat(String(cycle.totalQuantity));
@@ -534,9 +533,9 @@ export async function executeExit(
       // evidencia durable viaja en la propia orden. P6 residual: la señal
       // lleva la identidad económica completa que la autorizó (cantidad,
       // coste, buyCount y estado); si la fila durable derivó, el puerto
-      // rechaza sin efecto y se reevalúa UNA vez con la fila fresca — la
-      // autoridad existente decide de nuevo, nunca se fuerza una venta
-      // obsoleta ni se bloquea la protección dura.
+      // rechaza sin efecto y la evaluación ordinaria siguiente re-deriva
+      // una autorización vigente — nunca se fuerza una venta obsoleta ni
+      // se bloquea la protección dura.
       const exitSignalId = `idca-sim-exit:${cycle.id}:${signal.exitType}:${totalQty.toFixed(8)}`;
       const handoff = await repo.recordSimulatedExitHandoff({
         cycleId: cycle.id,
@@ -561,15 +560,11 @@ export async function executeExit(
       });
       simHandoff = handoff;
       if (handoff.replayed) return;
-      if (!handoff.applied) {
-        if (handoff.blocked === "identity_stale" && !identityRetried) {
-          const fresh = await repo.getCycleById(cycle.id);
-          if (fresh && fresh.status !== "closed") {
-            return executeExit(fresh, signal, config, assetConfig, mode, true);
-          }
-        }
-        return;
-      }
+      // Identidad obsoleta → rechazo sin efecto: NO se reintenta con la
+      // autorización previa. La evaluación ordinaria del próximo ciclo
+      // re-deriva una señal vigente sobre la fila actual (protección dura
+      // intacta; nada queda consumido — la señal no comprometió nada).
+      if (!handoff.applied) return;
     }
 
     // Limpiar estado de salida
@@ -4136,8 +4131,7 @@ async function armTakeProfit(
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
   assetConfig: InstitutionalDcaAssetConfigRow,
-  mode: IdcaMode,
-  identityRetried = false
+  mode: IdcaMode
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4222,18 +4216,11 @@ async function armTakeProfit(
       cycleExtraPatch: tpTransition,
     });
     if (handoff.replayed) return;
-    if (!handoff.applied) {
-      // Identidad económica obsoleta: la proporción parcial ya no es válida
-      // sobre la fila actual — reevaluar UNA vez con la fila fresca por la
-      // autoridad existente; si sigue obsoleta, el próximo tick decide.
-      if (handoff.blocked === "identity_stale" && !identityRetried) {
-        const fresh = await repo.getCycleById(cycle.id);
-        if (fresh && fresh.status === "active") {
-          return armTakeProfit(fresh, currentPrice, config, assetConfig, mode, true);
-        }
-      }
-      return;
-    }
+    // Identidad económica obsoleta: la proporción parcial ya no es válida
+    // sobre la fila actual → rechazo sin efecto. NO se reintenta con la
+    // autorización previa: la próxima evaluación ordinaria re-deriva una
+    // señal vigente sobre la fila actual y decide si el TP aún procede.
+    if (!handoff.applied) return;
     handoffResult = handoff;
   } else {
     await repo.updateCycle(cycle.id, tpTransition, { accountingWriter: "IdcaEngine.armTakeProfit", mode });
@@ -4329,8 +4316,7 @@ async function executeTrailingExit(
   cycle: InstitutionalDcaCycle,
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
-  mode: IdcaMode,
-  identityRetried = false
+  mode: IdcaMode
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4487,18 +4473,11 @@ Residual: <code>${(liveOutcome.residualQty ?? 0).toFixed(8)}</code> — ciclo si
       cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
     });
     if (simHandoff.replayed) return;
-    if (!simHandoff.applied) {
-      // Identidad obsoleta: rechazo sin efecto del puerto — reevaluar UNA
-      // vez con la fila fresca por la autoridad existente; si sigue
-      // obsoleta la próxima evaluación decide (protección dura intacta).
-      if (simHandoff.blocked === "identity_stale" && !identityRetried) {
-        const fresh = await repo.getCycleById(cycle.id);
-        if (fresh && fresh.status !== "closed") {
-          return executeTrailingExit(fresh, currentPrice, config, mode, true);
-        }
-      }
-      return; // ya cerrado/aplicado — sin doble efecto
-    }
+    // Identidad obsoleta: rechazo sin efecto del puerto — NO se reintenta
+    // con la autorización previa. La próxima evaluación ordinaria
+    // re-deriva la señal sobre la fila vigente (protección dura intacta;
+    // el OCO no queda consumido — nada se comprometió).
+    if (!simHandoff.applied) return;
   }
 
   // Store net profit (proceeds − costBasis) so DB semantic is consistent
@@ -4576,8 +4555,7 @@ async function executeBreakevenExit(
   cycle: InstitutionalDcaCycle,
   currentPrice: number,
   config: InstitutionalDcaConfigRow,
-  mode: IdcaMode,
-  identityRetried = false
+  mode: IdcaMode
 ): Promise<void> {
   const scope = resolveIdcaExecutionScope(cycle, mode);
   if (!scope.ok) {
@@ -4710,18 +4688,11 @@ async function executeBreakevenExit(
       cycleExtraPatch: dustAdjusted ? { reconciliationStatus: "closed_with_exchange_dust_adjustment" } : undefined,
     });
     if (simHandoff.replayed) return;
-    if (!simHandoff.applied) {
-      // Identidad obsoleta: rechazo sin efecto del puerto — reevaluar UNA
-      // vez con la fila fresca por la autoridad existente; si sigue
-      // obsoleta la próxima evaluación decide (protección dura intacta).
-      if (simHandoff.blocked === "identity_stale" && !identityRetried) {
-        const fresh = await repo.getCycleById(cycle.id);
-        if (fresh && fresh.status !== "closed") {
-          return executeBreakevenExit(fresh, currentPrice, config, mode, true);
-        }
-      }
-      return; // ya cerrado/aplicado — sin doble efecto
-    }
+    // Identidad obsoleta: rechazo sin efecto del puerto — NO se reintenta
+    // con la autorización previa. La próxima evaluación ordinaria
+    // re-deriva la señal sobre la fila vigente (protección dura intacta;
+    // el OCO no queda consumido — nada se comprometió).
+    if (!simHandoff.applied) return;
   }
 
   // Store net profit (may be near-zero for breakeven). En SIM se informa lo

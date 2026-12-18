@@ -24,12 +24,12 @@ function normalized(n:ts.Node,strip=false,stripClose=false):string {
       // on BOTH sides; everything else in these writers must match base.
       // P6 residual carve-out (authorized hunk): the port additionally
       // revalidates the expected economic identity (qty/cost/buyCount/status)
-      // under the lock — stale identity is rejected and callers re-evaluate
-      // once with a fresh row (`identityRetried` bound). SIM telemetry
-      // reports the committed result via dedicated props; recomputed PnL
-      // declarations derive from the committed handoff.
+      // under the lock — stale identity is rejected WITHOUT effect and
+      // WITHOUT direct retry (ordinary next evaluation re-derives a valid
+      // authorization on the current row). SIM telemetry reports the
+      // committed result via dedicated props; recomputed PnL declarations
+      // derive from the committed handoff.
       const closeBoundary=["recordSimulatedExitHandoff","updateSimulationWallet","freshCycle","priorSells","simHandoff","handoff","exitSignalId","tpTransition","repo.createOrder","repo.updateCycle","getSimulationWallet","simMode =","expectedEconomics","expectedStatus","pnlNetUsd =","pnlPct =","capitalUsed =","totalRealized =","capitalUsedForPnl =","capitalUsedForBe =","pnlPctTrailing =","trailingNetProfitUsd =","beNetProfitUsd ="];
-      if(stripClose && ts.isParameter(node) && node.name.getText()==="identityRetried")return undefined;
       if(stripClose && ts.isVariableStatement(node) && closeBoundary.some(t=>node.getText().includes(t)))return undefined;
       if(stripClose && ts.isExpressionStatement(node) && ["updateSimulationWallet","repo.createOrder(","repo.updateCycle(","recordSimulatedExitHandoff","simHandoff =","handoffResult ="].some(t=>node.getText().includes(t)))return undefined;
       if(stripClose && ts.isIfStatement(node) && closeBoundary.some(t=>node.getText().includes(t)))return undefined;
