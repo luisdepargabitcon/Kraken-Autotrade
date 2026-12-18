@@ -1,0 +1,75 @@
+== INVENTARIO previo (solo lectura) ==
+2026-12-04T09:45:51Z
+Linux ubuntu 5.15.0-164-generic #174-Ubuntu SMP Fri Nov 14 20:25:16 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+/dev/vda1        243706800 100835316 142855100      42% /
+docker 29.2.0 contenedores=19 imágenes=20 root=/var/lib/docker
+imagen base postgres:16-alpine: ya presente (se conserva)
+== VERSIONES ==
+docker server 29.2.0
+Docker Compose version v5.0.1
+== servicios del compose aislado ==
+krakenbot-staging-db
+krakenbot-staging-app
+  PASS: el compose aislado define exactamente krakenbot-staging-app y krakenbot-staging-db
+
+== ARRANQUE de la DB sintética (solo db) ==
+time="2026-12-04T09:45:52Z" level=warning msg="No services to build"
+ Network orionrt17963775515062_default Creating 
+ Network orionrt17963775515062_default Created 
+ Volume orionrt17963775515062_dbdata Creating 
+ Volume orionrt17963775515062_dbdata Created 
+ Container orionrt17963775515062-krakenbot-staging-db-1 Creating 
+ Container orionrt17963775515062-krakenbot-staging-db-1 Created 
+ Container orionrt17963775515062-krakenbot-staging-db-1 Starting 
+ Container orionrt17963775515062-krakenbot-staging-db-1 Started 
+  PASS: db healthy
+PostgreSQL: 16.11
+
+== 1. ÉXITO: pg-restore-check.sh con docker cp REAL ==
+  [c1_exito] exit=0 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/c1_exito.out)
+DB desechable de esta ejecución: restore_check_098_1796377555_1532725675
+origen=8196579B requerido≈10628KB libre_host=142805356KB
+libre_CONTAINER_TMP=142805356KB requerido≈10628KB
+
+== pg_dump -Fc synthdb -> 0ec9fe514059192933368f7dea8db4759c36038bc0f7ba674ccaf15da6992ad3:/tmp/orion_pgcheck_1796377555_1532725675/backup.dump ==
+dump (contenedor) OK: 10022 bytes, 4 tablas, sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6
+copia al host verificada: sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6
+libre_PGDATA=142805324KB requerido≈10640KB
+
+== CREATE DATABASE restore_check_098_1796377555_1532725675 ==
+CREATE DATABASE
+restauración verificada: institutional_dca_cycles=1042, tablas=2 en ambas
+
+== DROP DATABASE restore_check_098_1796377555_1532725675 + verificación de ausencia ==
+DROP DATABASE
+
+== Limpieza y verificación de ausencia de los temporales propios del contenedor ==
+
+== ENSAYO COMPLETO — backup host: /tmp/tmp.Uhp2xJpXaR/backups/ok.dump sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6 (base desechable restore_check_098_1796377555_1532725675 y temporales del contenedor borrados y verificados ausentes) ==
+  PASS: exit 0 y «ENSAYO COMPLETO»
+  PASS: backup legible en el host (pg_restore -l exit 0 + TABLE, vía stdin en el contenedor)
+  PASS: SHA del host == SHA declarado por el script
+  PASS: conteos: sentinela 1042 y tablas iguales (declarado por el script)
+  PASS: .partial ajeno preexistente intacto
+  PASS: sin base restore_check_098_* ni temporales en el contenedor; ajena intacta
+
+== 2. FALLOS reales ==
+  [f2_origen_inexistente] exit=2 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/f2_origen_inexistente.out)
+  PASS: origen inexistente: exit != 0, sin backup, sin residuos
+  [f1b_dump_existente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/f1b_dump_existente.out)
+  PASS: DUMP_FILE existente: exit != 0, mensaje y backup previo con el MISMO SHA/mtime
+  [f3_tmp_inexistente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/f3_tmp_inexistente.out)
+  PASS: CONTAINER_TMP inexistente: exit != 0 antes del dump
+  [f4_sentinela_inexistente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/f4_sentinela_inexistente.out)
+  PASS: sentinela inexistente: exit != 0, desechable borrada, sin promover backup
+  [f5_dir_ajeno] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062/f5_dir_ajeno.out)
+  PASS: directorio temporal ajeno preexistente: exit != 0 y centinela intacto
+
+== 3. CONCURRENCIA real (dos ejecuciones simultáneas, distinto DUMP_FILE) ==
+
+== LIMPIEZA VERIFICADA (solo recursos etiquetados com.orion.rt=orionrt17963775515062) ==
+estado final: contenedores=0 volúmenes=0 redes=0 imágenes=0 (esperado 0 en todo)
+limpieza verificada
+
+RESULTADO: pass=13 fail=0 skip=0 exit_original=0 cleanup_exit=0
+Logs conservados en: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt17963775515062

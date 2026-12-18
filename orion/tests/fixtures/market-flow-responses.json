@@ -1,0 +1,219 @@
+{
+  "BTC.bff_instalado_403": {
+    "status": 403,
+    "body": {
+      "error": "route_not_allowed"
+    }
+  },
+  "BTC.ruta_inexistente_502": {
+    "status": 502,
+    "body": {
+      "error": "non_json_upstream"
+    }
+  },
+  "BTC.ok_200": {
+    "status": 200,
+    "body": {
+      "pair": "BTC/USD",
+      "timeframe": "1h",
+      "timeframeMs": 3600000,
+      "lookback": 120,
+      "windowComplete": false,
+      "candlesUsed": 60,
+      "dataAsOf": "2026-12-03T23:19:56.000Z",
+      "computedAt": "2026-12-03T23:19:56.270Z",
+      "source": "MarketDataService.getCandles",
+      "venue": null,
+      "quality": {
+        "validity": "valid",
+        "reason": "ok",
+        "dataQuality": "good",
+        "ageMs": 270,
+        "missing": [],
+        "gaps": 0,
+        "duplicates": 0,
+        "gapsOutsideWindow": 0,
+        "duplicatesOutsideWindow": 0
+      },
+      "evaluation": {
+        "status": "ok",
+        "reason": null
+      },
+      "trend": {
+        "method": "linreg_slope",
+        "window": 60,
+        "slope": 0.5,
+        "slopePctPerCandle": 0.4357298474945534,
+        "meanClose": 114.75,
+        "category": "alza"
+      },
+      "support": null,
+      "resistance": null,
+      "zone": {
+        "method": "window_momentum_quartiles",
+        "scale": "-1..+1",
+        "fullScalePct": 8,
+        "momentumPct": 29.5,
+        "score": 1,
+        "markerPct": 100,
+        "segmentIndex": 3,
+        "segment": "subida_fuerte"
+      },
+      "idcaContext": {
+        "available": true,
+        "semantics": "idca_engine_reference",
+        "vwapZone": "above_upper1",
+        "atrPct": 1.82,
+        "anchorPrice": 88400,
+        "currentPrice": 91200,
+        "drawdownPct": -2.41,
+        "dataQuality": "good",
+        "anchorSource": "vwap",
+        "anchorAgeHours": 3,
+        "priceUpdatedAt": "2026-12-03T23:19:56.270Z",
+        "lastUpdated": "2026-12-03T23:19:56.270Z",
+        "effectiveReferenceSource": "vwap_anchor"
+      }
+    }
+  },
+  "BTC.sin_sesion_401": {
+    "status": 401,
+    "body": {
+      "error": "auth_required"
+    }
+  },
+  "ETH.bff_instalado_403": {
+    "status": 403,
+    "body": {
+      "error": "route_not_allowed"
+    }
+  },
+  "ETH.ruta_inexistente_502": {
+    "status": 502,
+    "body": {
+      "error": "non_json_upstream"
+    }
+  },
+  "ETH.ok_200": {
+    "status": 200,
+    "body": {
+      "pair": "ETH/USD",
+      "timeframe": "1h",
+      "timeframeMs": 3600000,
+      "lookback": 120,
+      "windowComplete": false,
+      "candlesUsed": 60,
+      "dataAsOf": "2026-12-03T23:19:56.000Z",
+      "computedAt": "2026-12-03T23:19:56.286Z",
+      "source": "MarketDataService.getCandles",
+      "venue": null,
+      "quality": {
+        "validity": "valid",
+        "reason": "ok",
+        "dataQuality": "good",
+        "ageMs": 286,
+        "missing": [],
+        "gaps": 0,
+        "duplicates": 0,
+        "gapsOutsideWindow": 0,
+        "duplicatesOutsideWindow": 0
+      },
+      "evaluation": {
+        "status": "ok",
+        "reason": null
+      },
+      "trend": {
+        "method": "linreg_slope",
+        "window": 60,
+        "slope": 0.5,
+        "slopePctPerCandle": 0.4357298474945534,
+        "meanClose": 114.75,
+        "category": "alza"
+      },
+      "support": null,
+      "resistance": null,
+      "zone": {
+        "method": "window_momentum_quartiles",
+        "scale": "-1..+1",
+        "fullScalePct": 8,
+        "momentumPct": 29.5,
+        "score": 1,
+        "markerPct": 100,
+        "segmentIndex": 3,
+        "segment": "subida_fuerte"
+      },
+      "idcaContext": {
+        "available": true,
+        "semantics": "idca_engine_reference",
+        "vwapZone": "above_upper1",
+        "atrPct": 1.82,
+        "anchorPrice": 88400,
+        "currentPrice": 91200,
+        "drawdownPct": -2.41,
+        "dataQuality": "good",
+        "anchorSource": "vwap",
+        "anchorAgeHours": 3,
+        "priceUpdatedAt": "2026-12-03T23:19:56.286Z",
+        "lastUpdated": "2026-12-03T23:19:56.286Z",
+        "effectiveReferenceSource": "vwap_anchor"
+      }
+    }
+  },
+  "ETH.sin_sesion_401": {
+    "status": 401,
+    "body": {
+      "error": "auth_required"
+    }
+  },
+  "ETH.datos_insuficientes_200": {
+    "status": 200,
+    "body": {
+      "pair": "ETH/USD",
+      "timeframe": "1h",
+      "timeframeMs": 3600000,
+      "lookback": 120,
+      "windowComplete": false,
+      "candlesUsed": 0,
+      "dataAsOf": "2026-12-03T23:19:56.000Z",
+      "computedAt": "2026-12-03T23:19:56.294Z",
+      "source": "MarketDataService.getCandles",
+      "venue": null,
+      "quality": {
+        "validity": "valid",
+        "reason": "warmup",
+        "dataQuality": "good",
+        "ageMs": 294,
+        "missing": [
+          "warmup"
+        ],
+        "gaps": 0,
+        "duplicates": 0,
+        "gapsOutsideWindow": 0,
+        "duplicatesOutsideWindow": 0
+      },
+      "evaluation": {
+        "status": "unavailable",
+        "reason": "insufficient_closed_candles"
+      },
+      "trend": null,
+      "support": null,
+      "resistance": null,
+      "zone": null,
+      "idcaContext": {
+        "available": true,
+        "semantics": "idca_engine_reference",
+        "vwapZone": "above_upper1",
+        "atrPct": 1.82,
+        "anchorPrice": 88400,
+        "currentPrice": 91200,
+        "drawdownPct": -2.41,
+        "dataQuality": "good",
+        "anchorSource": "vwap",
+        "anchorAgeHours": 3,
+        "priceUpdatedAt": "2026-12-03T23:19:56.294Z",
+        "lastUpdated": "2026-12-03T23:19:56.294Z",
+        "effectiveReferenceSource": "vwap_anchor"
+      }
+    }
+  }
+}

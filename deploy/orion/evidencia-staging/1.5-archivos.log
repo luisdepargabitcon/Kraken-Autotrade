@@ -1,0 +1,6 @@
+== SHAs en sitio ==
+0153673aa548ac5a6c2c9dcd8f13440447d2532635af5039d00f0d784676a872  /opt/krakenbot-staging/server/routes/orion.routes.ts
+bffaf77653d83dc8d5d6508b0a4ce3ac169bfb140c721b2f73923ccbb4b555d0  /opt/krakenbot-staging/server/services/orion/orionMarketContext.ts
+1418ac54964a2cdacc6dd3d0b45ed623578322df70dc7ed4bcb7f40325b16dee  /opt/nexa-ro/bff/read-only-server.mjs
+== restart nexa-readonly ==
+active

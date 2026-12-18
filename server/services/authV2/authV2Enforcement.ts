@@ -1,9 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import type { AuthV2Service } from "./authV2Service";
 import { createAuthV2Policy, type AuthV2PolicyEntry } from "./authV2Policy";
+import { configuredGatewayAuthority, type AuthV2GatewayAuthority } from "./authV2GatewayAuthority";
 
 export interface AuthV2EnforcementOptions {
   service: AuthV2Service;
+  gatewayAuthority?: AuthV2GatewayAuthority;
   policy?: { resolve(method: string, path: string): string | null } | AuthV2PolicyEntry[];
 }
 
@@ -14,6 +16,7 @@ function bearer(req: Request): string | null {
 
 export function createAuthV2Enforcement(options: AuthV2EnforcementOptions) {
   const service = options.service;
+  const gatewayAuthority = options.gatewayAuthority ?? configuredGatewayAuthority();
   const policy = Array.isArray(options.policy) ? createAuthV2Policy(options.policy) : (options.policy || createAuthV2Policy());
   return async function authV2Enforcement(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
@@ -21,6 +24,17 @@ export function createAuthV2Enforcement(options: AuthV2EnforcementOptions) {
       const permission = policy.resolve(req.method, req.path);
       if (permission === "public") { next(); return; }
       const token = bearer(req);
+      if (gatewayAuthority && req.path.startsWith("/api/orion/")) {
+        const session = token ? await gatewayAuthority.readSession(token) : null;
+        if (!session) { res.status(401).json({ error: "auth_required" }); return; }
+        if (!["GET", "HEAD"].includes(req.method) || !permission
+          || (permission !== "authenticated" && !session.roles.includes(permission))) {
+          res.status(403).json({ error: "forbidden" }); return;
+        }
+        (req as any).authV2 = { token, ...session };
+        next();
+        return;
+      }
       const session = token ? await service.getSessionByToken(token) : null;
       if (!session) {
         res.status(401).json({ error: "auth_required" });

@@ -1,0 +1,39 @@
+== 0) contenedores
+krakenbot-staging-app	Up 26 hours
+krakenbot-staging-db	Up 3 months (healthy)
+== 1) HEAD tracked
+3ae18319b8c0b68c9374241db65f8ef9bdd39a57
+== 1b) status (WIP conocido)
+ M docker-compose.staging.yml
+ M server/routes.ts
+?? artifacts/
+?? audits/
+?? backups/
+?? docker-compose.staging.yml.bak-20261201-235211
+?? routes.ts.patch
+?? server/routes.ts.bak-20261201-235211
+?? server/routes/orion.routes.ts
+?? server/services/authV2/
+?? server/services/orion/
+?? server/services/spot/spotReplayRunner.ts
+== 2) SHA orion.routes.ts instalado
+779b82a4a8206be4974cf44456286a02bd20e6ea2b1729d064a4d052b7bfcf85  /opt/krakenbot-staging/server/routes/orion.routes.ts
+== 2b) orionMarketContext.ts
+ausente OK
+== 3) compose authority
+35:      - NXV2_GATEWAY_AUTHORITY_ORIGIN=http://172.19.0.1:3101
+== 4) estado 098 tabla
+
+== 4b) estado 098 columna
+== 5) espacio host
+/dev/vda1       233G   97G  137G  42% /
+== 5b) espacio contenedor
+Filesystem                Size      Used Available Use% Mounted on
+overlay                 232.4G     96.2G    136.2G  41% /
+/dev/vda1               232.4G     96.2G    136.2G  41% /etc/resolv.conf
+/tmp-escribible
+== 6) servicios compose
+krakenbot-staging-db
+krakenbot-staging-app
+== 6b) snapshot DB
+7d1ca2db4fe609193a21c6a109337c162e5e4fc94e7afa011de97582e192d8fc 2026-08-13T14:07:51.520645211Z running

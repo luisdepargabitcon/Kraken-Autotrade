@@ -1,0 +1,22 @@
+claves contrato nuevo presentes: executions=true reasons=true exitContext=true coverage=false observations=false entrySource=true
+claves reales ciclo: id,pair,mode,status,startedAt,closedAt,closeReason,buyCount,capitalUsedUsd,avgEntryPrice,totalQuantity,currentPrice,unrealizedPnlUsd,unrealizedPnlPct,realizedPnlUsd,tpTargetPrice,tpTargetPct,nextBuyPrice,trailingPct,marketScore,highestPriceAfterTp,lastBuyAt,maxDrawdownPct,favorableObservation,adverseObservation,entrySource,entryContext,exitContext,executions,reasons,plusCyclesCompleted
+contexto BTC: zone.method= window_momentum_quartiles markerPct= 0 trend= baja soporte= undefined resistencia= 52594.2 quality= valid candlesUsed= 120 idca.vwapZone= below_lower1 idca.atrPct= 2.3685755047225396
+unpair2: ok
+== arbol staging (git status)
+ M docker-compose.staging.yml
+ M server/routes.ts
+?? artifacts/
+?? audits/
+?? backups/
+?? docker-compose.staging.yml.bak-20261201-235211
+?? pg-restore-check.sh
+?? rebuild_098.log
+?? routes.ts.patch
+?? server/routes.ts.bak-20261201-235211
+?? server/routes/orion.routes.ts
+?? server/routes/orion.routes.ts.bak-pre098-20261204_202716
+?? server/services/authV2/
+?? server/services/orion/
+?? server/services/spot/spotReplayRunner.ts
+== dispositivos
+total: 19 activos: 17 revocados: ['staging-verify-throwaway-098', 'staging-verify2-throwaway']

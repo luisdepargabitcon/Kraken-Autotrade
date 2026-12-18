@@ -105,7 +105,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  app.use(createAuthV2Enforcement({ service: await getAuthV2Service() }));
+  const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
+  const gatewayAuthority = configuredGatewayAuthority();
+  if (gatewayAuthority) app.use(gatewayAuthority.proxy());
+  app.use(createAuthV2Enforcement({ service: await getAuthV2Service(), gatewayAuthority }));
   // Durable identity for financial operations first (fail-closed without the
   // store); the memory layer remains as optimization for everything else.
   app.use(createDurableFinancialIdempotency());
@@ -219,6 +222,24 @@ export async function registerRoutes(
     registerAuthV2Routes(app);
   } catch (e: any) {
     console.error('[startup] Failed to register auth v2 routes:', e?.message || e);
+  }
+
+  // ORIÓN — aplicación de observación de solo lectura: contratos de datos.
+  // Los avisos/push son opt-in vía ORION_NOTIFICATIONS=1 y requieren las
+  // migraciones de avisos (etapa C del plan de servidor); sin el flag el
+  // arranque es de solo lectura: cero productor, scan, dispatcher o escrituras.
+  try {
+    const { setupOrion } = await import('./services/orion/orionSetup');
+    const { db } = await import('./db');
+    const { notifications } = await setupOrion(app, {
+      db,
+      resolveDevice: async (req: any) => req.authV2 ? { deviceId: req.authV2.deviceId, roles: req.authV2.roles } : null,
+      notificationsEnabled: process.env.ORION_NOTIFICATIONS === '1',
+      vapidPublicKey: process.env.ORION_VAPID_PUBLIC_KEY ?? null,
+    });
+    console.log(`[startup] ORION routes registered (notifications ${notifications ? 'enabled' : 'read-only'})`);
+  } catch (e: any) {
+    console.error('[startup] Failed to register ORION routes:', e?.message || e);
   }
 
   // Register IDCA Hybrid Intelligent Layers routes

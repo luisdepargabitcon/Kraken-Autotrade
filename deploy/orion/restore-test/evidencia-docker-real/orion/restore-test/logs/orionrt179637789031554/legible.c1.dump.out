@@ -1,0 +1,29 @@
+;
+; Archive created at 2026-12-04 09:51:40 UTC
+;     dbname: synthdb
+;     TOC Entries: 18
+;     Compression: gzip
+;     Dump Version: 1.15-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 16.11
+;     Dumped by pg_dump version: 16.11
+;
+;
+; Selected TOC Entries:
+;
+216; 1259 16386 TABLE public institutional_dca_cycles synth
+215; 1259 16385 SEQUENCE public institutional_dca_cycles_id_seq synth
+3428; 0 0 SEQUENCE OWNED BY public institutional_dca_cycles_id_seq synth
+218; 1259 16395 TABLE public institutional_dca_orders synth
+217; 1259 16394 SEQUENCE public institutional_dca_orders_id_seq synth
+3429; 0 0 SEQUENCE OWNED BY public institutional_dca_orders_id_seq synth
+3269; 2604 16389 DEFAULT public institutional_dca_cycles id synth
+3270; 2604 16398 DEFAULT public institutional_dca_orders id synth
+3419; 0 16386 TABLE DATA public institutional_dca_cycles synth
+3421; 0 16395 TABLE DATA public institutional_dca_orders synth
+3430; 0 0 SEQUENCE SET public institutional_dca_cycles_id_seq synth
+3431; 0 0 SEQUENCE SET public institutional_dca_orders_id_seq synth
+3272; 2606 16393 CONSTRAINT public institutional_dca_cycles institutional_dca_cycles_pkey synth
+3274; 2606 16400 CONSTRAINT public institutional_dca_orders institutional_dca_orders_pkey synth

@@ -1,0 +1,19 @@
+DB desechable de esta ejecución: restore_check_098_1796377555_1532725675
+origen=8196579B requerido≈10628KB libre_host=142805356KB
+libre_CONTAINER_TMP=142805356KB requerido≈10628KB
+
+== pg_dump -Fc synthdb -> 0ec9fe514059192933368f7dea8db4759c36038bc0f7ba674ccaf15da6992ad3:/tmp/orion_pgcheck_1796377555_1532725675/backup.dump ==
+dump (contenedor) OK: 10022 bytes, 4 tablas, sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6
+copia al host verificada: sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6
+libre_PGDATA=142805324KB requerido≈10640KB
+
+== CREATE DATABASE restore_check_098_1796377555_1532725675 ==
+CREATE DATABASE
+restauración verificada: institutional_dca_cycles=1042, tablas=2 en ambas
+
+== DROP DATABASE restore_check_098_1796377555_1532725675 + verificación de ausencia ==
+DROP DATABASE
+
+== Limpieza y verificación de ausencia de los temporales propios del contenedor ==
+
+== ENSAYO COMPLETO — backup host: /tmp/tmp.Uhp2xJpXaR/backups/ok.dump sha256=10e03fa03c83c703df03a196f2f739d060aa5b90a90f736a9633a63382d91af6 (base desechable restore_check_098_1796377555_1532725675 y temporales del contenedor borrados y verificados ausentes) ==

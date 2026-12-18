@@ -1,0 +1,18 @@
+pair_issue: 200 (código de un solo uso emitido, no mostrado)
+pair_redeem: 200 ok
+session: 200 token emitido (no mostrado), roles=["read","fisco:read"]
+idca_cycles: 200 n=49 keys_ciclo=id|pair|mode|status|startedAt|closedAt|closeReason|buyCount|capitalUsedUsd|avgEntryPrice
+idca_status: 200
+ticker_btc: 200 price=48784.9
+ticker_eth: 200
+candles_btc: 200 n=720
+candles_eth: 200 n=720
+context_btc: 200 evaluation.status=ok reason=- zone=caida_fuerte idca=disponible
+context_eth: 200 evaluation.status=ok reason=- zone=caida_fuerte idca=disponible
+fiscal_summary: 200
+sin_sesion: 401 auth_required (esperado 401 auth_required)
+ruta_prohibida: 403 route_not_allowed (esperado 403 route_not_allowed)
+escritura: 405 read_only (esperado 405 read_only)
+doble_codificacion: 400 (no debe ser 200 con evaluación)
+unpair: 200 ok — dispositivo desechable revocado y sesiones purgadas
+token_tras_unpair: 401 (esperado 401)

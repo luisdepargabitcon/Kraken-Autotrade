@@ -1,0 +1,5 @@
+DB desechable de esta ejecución: restore_check_098_dirpre
+origen=8196579B requerido≈10628KB libre_host=142783496KB
+libre_CONTAINER_TMP=142783496KB requerido≈10628KB
+mkdir: can't create directory '/tmp/orion_pgcheck_dirpre': File exists
+ERROR: el directorio temporal /tmp/orion_pgcheck_dirpre ya existe o no se pudo crear: no se toca

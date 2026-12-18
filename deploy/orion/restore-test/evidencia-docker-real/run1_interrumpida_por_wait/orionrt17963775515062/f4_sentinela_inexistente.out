@@ -1,0 +1,17 @@
+DB desechable de esta ejecución: restore_check_098_1796377558_2389111584
+origen=8196579B requerido≈10628KB libre_host=142783520KB
+libre_CONTAINER_TMP=142783520KB requerido≈10628KB
+
+== pg_dump -Fc synthdb -> 0ec9fe514059192933368f7dea8db4759c36038bc0f7ba674ccaf15da6992ad3:/tmp/orion_pgcheck_1796377558_2389111584/backup.dump ==
+dump (contenedor) OK: 10022 bytes, 4 tablas, sha256=0a86617e0c66ed9b98ed161cbd2cb8f56278a5be895c400bf2d415176a978ea4
+copia al host verificada: sha256=0a86617e0c66ed9b98ed161cbd2cb8f56278a5be895c400bf2d415176a978ea4
+libre_PGDATA=142783492KB requerido≈10640KB
+
+== CREATE DATABASE restore_check_098_1796377558_2389111584 ==
+CREATE DATABASE
+ERROR:  relation "no_existe_tabla" does not exist
+LINE 1: SELECT count(*) FROM no_existe_tabla;
+                             ^
+
+== DROP DATABASE restore_check_098_1796377558_2389111584 (solo la desechable creada por esta ejecución) ==
+DROP DATABASE

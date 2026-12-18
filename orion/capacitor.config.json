@@ -1,0 +1,6 @@
+{
+  "appId": "com.orion.autotrade",
+  "appName": "Orion",
+  "webDir": "web",
+  "android": { "allowMixedContent": false }
+}

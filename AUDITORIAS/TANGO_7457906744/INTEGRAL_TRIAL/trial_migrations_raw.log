@@ -1,0 +1,487 @@
+The files belonging to this database system will be owned by user "JSLUI".
+This user must also own the server process.
+
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+
+creating directory C:/Users/JSLUI/AppData/Local/Temp/orion-trial-mig-23468-1797604407578 ... 
+ok
+
+creating subdirectories ... 
+ok
+
+selecting dynamic shared memory implementation ... windows
+selecting default "max_connections" ... 
+100
+selecting default "shared_buffers" ... 
+128MB
+selecting default time zone ... 
+Europe/Paris
+creating configuration files ... 
+ok
+running bootstrap script ... 
+ok
+
+performing post-bootstrap initialization ... 
+ok
+syncing data to disk ... 
+ok
+
+Success. You can now start the database server using:
+
+    ^"C^:^\Users^\JSLUI^\nexa^-integration^-trial^\node^_modules^\^@embedded^-postgres^\windows^-x64^\native^\bin^\pg^_ctl^" -D ^"C^:^\Users^\JSLUI^\AppData^\Local^\Temp^\orion^-trial^-mig^-23468^-1797604407578^" -l logfile start
+
+
+2026-12-18 15:33:36.865 CET [16224] LOG:  starting PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+
+2026-12-18 15:33:36.868 CET [16224] LOG:  listening on IPv6 address "::1", port 36568
+
+2026-12-18 15:33:36.869 CET [16224] LOG:  listening on IPv4 address "127.0.0.1", port 36568
+
+2026-12-18 15:33:36.934 CET [28888] LOG:  database system was shut down at 2026-12-18 15:33:30 CET
+
+2026-12-18 15:33:36.941 CET [16224] LOG:  database system is ready to accept connections
+
+{
+  "applied": 11,
+  "errors": 0,
+  "report": [
+    {
+      "file": "db/migrations/015_fisco_tables.sql",
+      "sha256": "7629179b51c42762ee8f683377d3249eb0d92b6463757e0b695264be0ba3962f",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/019_institutional_dca.sql",
+      "sha256": "f3ffa1653f117e1f1a2abf0269c41f9670f40bb071db24cfa65b620ca28b8ed0",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/021_idca_dynamic_tp.sql",
+      "sha256": "0c38b0e4b597020acf3f0ee072715024f99c510b188c57fae7a6a99ea6e756a9",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/033_idca_exit_instructions.sql",
+      "sha256": "591745ac07e4bb6230c3a9a90d9ef31e04c8c227333d0390df8b4cf928d0bb77",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/038_idca_execution_traceability.sql",
+      "sha256": "e6e9d35ab53c382022cfb5ee21982f050e9d3186393268b5f6a98c1c27e06b67",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/042_idca_order_fee_tracking.sql",
+      "sha256": "1d591866a7d76854de774cd375e19483f4b257e922420d24c31cacea1abac7e3",
+      "status": "applied",
+      "phase": "precondition"
+    },
+    {
+      "file": "db/migrations/095_nexa_auth_v2.sql",
+      "sha256": "e9260415bcbcfa43f850ac71d1d42198760847c75121f0145599d0bab082777f",
+      "status": "applied"
+    },
+    {
+      "file": "db/migrations/096_nexa_idempotency.sql",
+      "sha256": "a4d8a9f4bbd58642a1fb417d20a32a355a60343fd9e0b44df20d8c12bbc36b06",
+      "status": "applied"
+    },
+    {
+      "file": "migrations/add_orion_notifications.sql",
+      "sha256": "9e9747e6dbd40c3c8a35aa77bb2b505589955bb5b138995f11d9e54ec99c25bf",
+      "status": "applied"
+    },
+    {
+      "file": "db/migrations/097_orion_notification_domain_outbox.sql",
+      "sha256": "8def332f93803ed484ff3b745c12966edbccdafe3361f861e766dca875946037",
+      "status": "applied"
+    },
+    {
+      "file": "db/migrations/098_idca_cycle_trace.sql",
+      "sha256": "25430d00e0e6315031504db207250a2e864d5cc8bd815ceabaab7e98eb1c2853",
+      "status": "applied"
+    }
+  ],
+  "tables": [
+    "fisco_disposals",
+    "fisco_lots",
+    "fisco_operations",
+    "fisco_summary",
+    "idca_cycle_exit_instructions",
+    "idca_cycle_observations",
+    "institutional_dca_asset_configs",
+    "institutional_dca_backtests",
+    "institutional_dca_config",
+    "institutional_dca_cycles",
+    "institutional_dca_events",
+    "institutional_dca_ohlcv_cache",
+    "institutional_dca_orders",
+    "institutional_dca_simulation_wallet",
+    "nexa_auth_challenges",
+    "nexa_auth_devices",
+    "nexa_auth_pair_codes",
+    "nexa_auth_sessions",
+    "nexa_idempotency_keys",
+    "orion_domain_events",
+    "orion_notification_deliveries",
+    "orion_notification_state",
+    "orion_notifications",
+    "orion_push_preferences",
+    "orion_push_subscriptions",
+    "trading_engine_controls"
+  ],
+  "triggers": [
+    {
+      "trigger_name": "orion_cycle_closed_outbox",
+      "event_object_table": "institutional_dca_cycles"
+    },
+    {
+      "trigger_name": "orion_cycle_closed_outbox",
+      "event_object_table": "institutional_dca_cycles"
+    },
+    {
+      "trigger_name": "orion_fisco_persisted_outbox",
+      "event_object_table": "fisco_operations"
+    },
+    {
+      "trigger_name": "orion_order_filled_outbox",
+      "event_object_table": "institutional_dca_orders"
+    },
+    {
+      "trigger_name": "orion_order_filled_outbox",
+      "event_object_table": "institutional_dca_orders"
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "nexa_auth_challenges",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "nexa_auth_challenges",
+      "column_name": "device_id"
+    },
+    {
+      "table_name": "nexa_auth_challenges",
+      "column_name": "expires_at"
+    },
+    {
+      "table_name": "nexa_auth_challenges",
+      "column_name": "nonce_hash"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "device_id"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "label"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "paired_at"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "platform"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "public_key_spki_b64"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "revoked_at"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "roles"
+    },
+    {
+      "table_name": "nexa_auth_devices",
+      "column_name": "updated_at"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "code_hash"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "expires_at"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "roles"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "used_at"
+    },
+    {
+      "table_name": "nexa_auth_pair_codes",
+      "column_name": "used_by_device_id"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "csrf_hash"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "device_id"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "expires_at"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "revoked_at"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "roles"
+    },
+    {
+      "table_name": "nexa_auth_sessions",
+      "column_name": "token_hash"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "completed_at"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "expires_at"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "id"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "method"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "path"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "payload_hash"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "principal"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "response_body_json"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "response_content_type"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "response_status"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "scoped_key"
+    },
+    {
+      "table_name": "nexa_idempotency_keys",
+      "column_name": "status"
+    },
+    {
+      "table_name": "orion_domain_events",
+      "column_name": "aggregate_id"
+    },
+    {
+      "table_name": "orion_domain_events",
+      "column_name": "event_type"
+    },
+    {
+      "table_name": "orion_domain_events",
+      "column_name": "id"
+    },
+    {
+      "table_name": "orion_domain_events",
+      "column_name": "occurred_at"
+    },
+    {
+      "table_name": "orion_domain_events",
+      "column_name": "payload"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "attempts"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "id"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "last_error"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "notification_id"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "sent_at"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "status"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "subscription_id"
+    },
+    {
+      "table_name": "orion_notification_deliveries",
+      "column_name": "updated_at"
+    },
+    {
+      "table_name": "orion_notification_state",
+      "column_name": "key"
+    },
+    {
+      "table_name": "orion_notification_state",
+      "column_name": "updated_at"
+    },
+    {
+      "table_name": "orion_notification_state",
+      "column_name": "value"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "body"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "event_key"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "expires_at"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "id"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "kind"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "payload"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "push_attempts"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "push_last_error"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "push_sent_at"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "push_status"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "seq"
+    },
+    {
+      "table_name": "orion_notifications",
+      "column_name": "title"
+    },
+    {
+      "table_name": "orion_push_preferences",
+      "column_name": "device_id"
+    },
+    {
+      "table_name": "orion_push_preferences",
+      "column_name": "enabled"
+    },
+    {
+      "table_name": "orion_push_preferences",
+      "column_name": "kind"
+    },
+    {
+      "table_name": "orion_push_preferences",
+      "column_name": "updated_at"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "created_at"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "device_id"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "endpoint"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "id"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "platform"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "revoked_at"
+    },
+    {
+      "table_name": "orion_push_subscriptions",
+      "column_name": "subscription"
+    }
+  ]
+}

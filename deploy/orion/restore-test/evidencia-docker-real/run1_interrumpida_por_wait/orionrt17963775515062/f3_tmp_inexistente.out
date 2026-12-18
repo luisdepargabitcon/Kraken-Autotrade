@@ -1,0 +1,3 @@
+DB desechable de esta ejecución: restore_check_098_1796377558_1256317375
+origen=8196579B requerido≈10628KB libre_host=142783524KB
+ERROR: CONTAINER_TMP (/ruta/inexistente) inexistente o sin escritura

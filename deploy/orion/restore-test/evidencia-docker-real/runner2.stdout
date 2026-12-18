@@ -1,0 +1,237 @@
+== INVENTARIO previo (solo lectura) ==
+2026-12-04T09:51:30Z
+Linux ubuntu 5.15.0-164-generic #174-Ubuntu SMP Fri Nov 14 20:25:16 UTC 2025 x86_64 x86_64 x86_64 GNU/Linux
+/dev/vda1        243706800 100835592 142854824      42% /
+docker 29.2.0 contenedores=19 imágenes=20 root=/var/lib/docker
+imagen base postgres:16-alpine: ya presente (se conserva)
+== VERSIONES ==
+docker server 29.2.0
+Docker Compose version v5.0.1
+== servicios del compose aislado ==
+krakenbot-staging-db
+krakenbot-staging-app
+  PASS: el compose aislado define exactamente krakenbot-staging-app y krakenbot-staging-db
+
+== ARRANQUE de la DB sintética (solo db) ==
+time="2026-12-04T09:51:31Z" level=warning msg="No services to build"
+ Network orionrt179637789031554_default Creating 
+ Network orionrt179637789031554_default Created 
+ Volume orionrt179637789031554_dbdata Creating 
+ Volume orionrt179637789031554_dbdata Created 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Creating 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Created 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Starting 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Started 
+  PASS: db healthy
+PostgreSQL: 16.11
+
+== 1. ÉXITO: pg-restore-check.sh con docker cp REAL ==
+  [c1_exito] exit=0 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/c1_exito.out)
+DB desechable de esta ejecución: restore_check_098_1796377894_674918165
+origen=8196579B requerido≈10628KB libre_host=142805092KB
+libre_CONTAINER_TMP=142805096KB requerido≈10628KB
+
+== pg_dump -Fc synthdb -> 9e015e37f9f881e7127940b8729eeb884f33fda337559c7d4a3053e97a9c9536:/tmp/orion_pgcheck_1796377894_674918165/backup.dump ==
+dump (contenedor) OK: 10022 bytes, 4 tablas, sha256=f510892e8bb3cda29fcb597764f9af6a2e9821ef775fe584cd503461ec38924d
+copia al host verificada: sha256=f510892e8bb3cda29fcb597764f9af6a2e9821ef775fe584cd503461ec38924d
+libre_PGDATA=142805064KB requerido≈10640KB
+
+== CREATE DATABASE restore_check_098_1796377894_674918165 ==
+CREATE DATABASE
+restauración verificada: institutional_dca_cycles=1042, tablas=2 en ambas
+
+== DROP DATABASE restore_check_098_1796377894_674918165 + verificación de ausencia ==
+DROP DATABASE
+
+== Limpieza y verificación de ausencia de los temporales propios del contenedor ==
+
+== ENSAYO COMPLETO — backup host: /tmp/tmp.xYYrE2cLJn/backups/ok.dump sha256=f510892e8bb3cda29fcb597764f9af6a2e9821ef775fe584cd503461ec38924d (base desechable restore_check_098_1796377894_674918165 y temporales del contenedor borrados y verificados ausentes) ==
+  PASS: exit 0 y «ENSAYO COMPLETO»
+  PASS: backup legible en el host (pg_restore -l exit 0 + TABLE, vía stdin en el contenedor)
+  PASS: SHA del host == SHA declarado por el script
+  PASS: conteos: sentinela 1042 y tablas iguales (declarado por el script)
+  PASS: .partial ajeno preexistente intacto
+  PASS: sin base restore_check_098_* ni temporales en el contenedor; ajena intacta
+
+== 2. FALLOS reales ==
+  [f2_origen_inexistente] exit=2 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/f2_origen_inexistente.out)
+  PASS: origen inexistente: exit != 0, sin backup, sin residuos
+  [f1b_dump_existente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/f1b_dump_existente.out)
+  PASS: DUMP_FILE existente: exit != 0, mensaje y backup previo con el MISMO SHA/mtime
+  [f3_tmp_inexistente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/f3_tmp_inexistente.out)
+  PASS: CONTAINER_TMP inexistente: exit != 0 antes del dump
+  [f4_sentinela_inexistente] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/f4_sentinela_inexistente.out)
+  PASS: sentinela inexistente: exit != 0, desechable borrada, sin promover backup
+  [f5_dir_ajeno] exit=1 (log: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554/f5_dir_ajeno.out)
+  PASS: directorio temporal ajeno preexistente: exit != 0 y centinela intacto
+
+== 3. CONCURRENCIA real (dos ejecuciones simultáneas, distinto DUMP_FILE) ==
+  [conc1] exit=0 [conc2] exit=0 (logs completos en /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554)
+  PASS: ambas exit 0, backups legibles, sin residuos
+
+== 4. ALCANCE de Compose: up -d --build --no-deps krakenbot-staging-app NO toca la DB ==
+ Image orionrt179637789031554-app:test Pulling 
+ Image orionrt179637789031554-app:test pull access denied for orionrt179637789031554-app, repository does not exist or may require 'docker login' 
+ Image orionrt179637789031554-app:test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 575B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 157B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.20
+#3 DONE 1.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 40B done
+#5 DONE 0.0s
+
+#6 [1/2] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+#6 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.0s done
+#6 sha256:25f1d6b1951ac8eb3740558fe94cb83d377bdadf95fd9f98b50d2e1b96130471 0B / 3.63MB 0.2s
+#6 sha256:25f1d6b1951ac8eb3740558fe94cb83d377bdadf95fd9f98b50d2e1b96130471 3.63MB / 3.63MB 0.2s done
+#6 extracting sha256:25f1d6b1951ac8eb3740558fe94cb83d377bdadf95fd9f98b50d2e1b96130471 0.1s done
+#6 DONE 0.4s
+
+#7 [2/2] COPY marker.txt /marker.txt
+#7 DONE 0.1s
+
+#8 exporting to image
+#8 exporting layers 0.0s done
+#8 exporting manifest sha256:6704f0c140120af8d77ab8722190c082870d05757b817c8705a20ab5ed5e011b done
+#8 exporting config sha256:2237bdd1e2679384361f34372022951b129b13df20ac9a4323066e5360cf8629
+#8 exporting config sha256:2237bdd1e2679384361f34372022951b129b13df20ac9a4323066e5360cf8629 done
+#8 exporting attestation manifest sha256:056b7e74856638c6e9ff2781fdd10953720c6ce9b8f4c0cb5b50951869df6531 done
+#8 exporting manifest list sha256:d00d8de56465501989ce6bca5f49e7df6084d0f566ea76fbb6c0c41e19ab0ac3 done
+#8 naming to docker.io/library/orionrt179637789031554-app:test done
+#8 unpacking to docker.io/library/orionrt179637789031554-app:test 0.0s done
+#8 DONE 0.1s
+
+#9 resolving provenance for metadata file
+#9 DONE 0.0s
+ Image orionrt179637789031554-app:test Built 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Running 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Creating 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Created 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Waiting 
+ Container orionrt179637789031554-krakenbot-staging-db-1 Healthy 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Starting 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Started 
+db:  id=9e015e37f9f881e7127940b8729eeb884f33fda337559c7d4a3053e97a9c9536 startedAt=2026-12-04T09:51:31.438304055Z
+app: id=b197ea583c8c48e3a32db5099cdd0859f2e0d5a523eec92f69973848918bc70c
+-- dry-run:
+ Image orionrt179637789031554-app:test Building 
+ krakenbot-staging-app ==> ==> writing image dryRun-0d854e702760ad97b15de15f939cce40d005a6e1 
+ krakenbot-staging-app ==> ==> naming to orionrt179637789031554-app:test 
+ Image krakenbot-staging-app Built 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Running 
+  PASS: el dry-run no menciona la db
+ Image orionrt179637789031554-app:test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 575B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 157B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.20
+#3 DONE 0.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 40B done
+#5 DONE 0.0s
+
+#6 [1/2] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+#6 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.0s done
+#6 CACHED
+
+#7 [2/2] COPY marker.txt /marker.txt
+#7 DONE 0.0s
+
+#8 exporting to image
+#8 exporting layers 0.0s done
+#8 exporting manifest sha256:d8d66e6134237bba95d64c24fae4a51b4c1010f506ccdda540bac11bdce6735e done
+#8 exporting config sha256:8fa30336bf94d2d7d5b1efa27bad6723c8fcc92f2349ce6100447315b94b020c
+#8 exporting config sha256:8fa30336bf94d2d7d5b1efa27bad6723c8fcc92f2349ce6100447315b94b020c done
+#8 exporting attestation manifest sha256:f241eebeaf5d9f971bac7dd6a784866b908357cea0a111efc7587694e3f73821 0.0s done
+#8 exporting manifest list sha256:613c2ac50e1bf3b904848c4aa52e98b5bf553f68ef66b88c9c8debb27866765b done
+#8 naming to docker.io/library/orionrt179637789031554-app:test done
+#8 unpacking to docker.io/library/orionrt179637789031554-app:test 0.0s done
+#8 DONE 0.1s
+
+#9 resolving provenance for metadata file
+#9 DONE 0.0s
+ Image orionrt179637789031554-app:test Built 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Recreate 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Recreated 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Starting 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Started 
+db:  id=9e015e37f9f881e7127940b8729eeb884f33fda337559c7d4a3053e97a9c9536 startedAt=2026-12-04T09:51:31.438304055Z
+app: id=eecd861354d552cb7308e9fca6077d36d70fcf2abf0cabadac37e0745d6ad740
+  PASS: la app SÍ se recreó (ID distinto, contenido v2)
+  PASS: la DB NO cambió: mismo ID y mismo StartedAt
+  PASS: los datos sintéticos de la DB siguen ahí (1042 filas)
+-- rollback acotado a la app (marker v1):
+ Image orionrt179637789031554-app:test Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 575B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 157B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.20
+#3 DONE 0.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 40B done
+#5 DONE 0.0s
+
+#6 [1/2] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+#6 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.0s done
+#6 DONE 0.0s
+
+#7 [2/2] COPY marker.txt /marker.txt
+#7 CACHED
+
+#8 exporting to image
+#8 exporting layers done
+#8 exporting manifest sha256:6704f0c140120af8d77ab8722190c082870d05757b817c8705a20ab5ed5e011b done
+#8 exporting config sha256:2237bdd1e2679384361f34372022951b129b13df20ac9a4323066e5360cf8629 done
+#8 exporting attestation manifest sha256:0a00b6e81a0dfc1ff8d46463a4fa24040614207865a62e1a25e3c7fa41e39c16 0.0s done
+#8 exporting manifest list sha256:eae6550e99d28033d2d9ea075513eaee33ad37cf1e82d3a1a5a0dcfbc517201a done
+#8 naming to docker.io/library/orionrt179637789031554-app:test done
+#8 unpacking to docker.io/library/orionrt179637789031554-app:test 0.0s done
+#8 DONE 0.1s
+
+#9 resolving provenance for metadata file
+#9 DONE 0.0s
+ Image orionrt179637789031554-app:test Built 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Recreate 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Recreated 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Starting 
+ Container orionrt179637789031554-krakenbot-staging-app-1 Started 
+  PASS: rollback: app con v1 y DB intacta (mismo ID/StartedAt)
+
+== LIMPIEZA VERIFICADA (solo recursos etiquetados com.orion.rt=orionrt179637789031554) ==
+estado final: contenedores=0 volúmenes=0 redes=0 imágenes=0 (esperado 0 en todo)
+limpieza verificada
+
+RESULTADO: pass=19 fail=0 skip=0 exit_original=0 cleanup_exit=0
+Logs conservados en: /tmp/orionrt_ship.TPnxde/orion/restore-test/logs/orionrt179637789031554

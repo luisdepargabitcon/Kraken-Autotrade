@@ -8897,3 +8897,19 @@ NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pen
 - Aritmética documental rectificada: passed +75 vs P3, +19 vs P4P5, +2 vs `2b862f02`; totales +76/+20/+3.
 - `AGENTS.md` revisado (existe, raíz del repo); `CORRECCIONES_Y_ACTUALIZACIONES.md` **ausente** — documentado, no recreado.
 - Veredicto: **P6 IDCA congelado; único gate pendiente = integración general SPOT (LIFE_R8_03), pendiente TANGO.**
+
+
+## 2026-12-18 — CANDIDATO INTEGRAL AISLADO (ensayo, rama integration/bot-integral-20261218)
+
+Orden TANGO #29 comment-7836324254. Rama de ensayo desde `5a63e398` (P6 congelado).
+
+- A1 SPOT MAX1: portado de d97a3ead adaptado a frontera durable de C (commit 338ab649). 23/23 + 3/3 PG real 2 procesos.
+- A2 R14-R16: DIFERIDO con evidencia (exige 091/092 + backfill + runner 726L + endpoints nuevos; bloque indivisible ausente de C).
+- A3 GRID: verificado — las 6 rutas divergentes del origen estan por detras de C; ningun defecto adoptado.
+- A4: 3 fallos SPOT = deuda historica identica en base C; LIFE_R8_03 pendiente SPOT (80/80 aislado).
+- B ORION lectura: orionSetup/orionMarketContext/orion.routes + authV2GatewayAuthority + policy + BFF (nexa-v2, deploy/orion). 121/121 tests.
+- C avisos: productor causal (outbox 097, watermark commit-order, dedup event_key) ya corregido en material; 30/30 pglite; app orion/tests 70/70; ORION_NOTIFICATIONS OFF.
+- APK QA: assembleDebug SUCCESSFUL — orion-integral-qa-debug.apk sha256 e19a3c10...
+- D migraciones ensayo PG desechable: 11/11 OK (095/096/add_orion_notifications/097/098 + precondiciones), triggers outbox verificados.
+
+Estado: CANDIDATO INTEGRAL AISLADO — PENDIENTE DE TANGO. Sin merge/prod/VPS/REAL.

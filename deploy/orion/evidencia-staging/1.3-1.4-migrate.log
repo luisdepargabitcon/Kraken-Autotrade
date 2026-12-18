@@ -1,0 +1,20 @@
+25430d00e0e6315031504db207250a2e864d5cc8bd815ceabaab7e98eb1c2853  /tmp/stage_098.sql
+CREATE TABLE
+ALTER TABLE
+COMMENT
+migrate_exit=0
+== postchecks ==
+                   Table "public.idca_cycle_observations"
+     Column     |           Type           | Collation | Nullable | Default 
+----------------+--------------------------+-----------+----------+---------
+ cycle_id       | integer                  |           | not null | 
+ favorable      | jsonb                    |           |          | 
+ adverse        | jsonb                    |           |          | 
+ observed_count | integer                  |           | not null | 0
+ updated_at     | timestamp with time zone |           | not null | now()
+ column_name  | data_type | is_nullable 
+--------------+-----------+-------------
+ entry_source | text      | YES
+(1 row)
+
+0
