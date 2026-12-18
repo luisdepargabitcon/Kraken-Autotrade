@@ -5,6 +5,7 @@
 **HEAD candidato P6:** `41853663` — residuos 1+2+3 sobre HEAD protegido (runtime `1448aff6`+`7a444642`; docs/evidencia este mismo commit).
 **HEAD subsanación residual:** `6100e64d` — contraauditoría comment-7818807949 (vigencia económica bajo lock, harness TZ=UTC + concurrencia real + spies invocados, manifest rectificado).
 **HEAD subsanación residual 2:** `2b862f02` — contraauditoría comment-7825234935 (eliminados los reintentos directos de las 4 rutas SIM que reutilizaban la autorización económica obsoleta; `identity_stale` retorna sin efecto y la evaluación ordinaria rederiva sobre la fila actual).
+**HEAD subsanación residual 3:** `PENDING_COMMIT` — contraauditoría comment-7826841858 (coherencia decisor/puerto: `IdcaExitManager.evaluateExitSignals` reconcilia la economía cacheada con la fila vigente en TODA evaluación SIM bajo cualquier política — antes el AVG en memoria autorizaba ventas que la fila actual jamás derivaría).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---
@@ -155,11 +156,28 @@ Con esta equivalencia: comparación literal candidato vs controles = **0 identid
 2. **Harness P5 corregido, no sorteado:** el defecto era del harness — el PG embebido heredaba la TZ del SO (`Europe/Paris`), almacenando `started_at`/`last_buy_at` ~+1h en el futuro → cooldown/edad bloqueaban legítimamente. `p1IsolatedPostgres` arranca ahora con `timezone=UTC` (convención que el driver asume); **eliminado todo el SQL manual de fechas** en `idcaP5JointLifecycle` (cooldown explicitado en config). Concurrencia efectiva: **dos consumidores SIM en procesos hijo distintos** comitiendo ventas sobre la misma cartera → exactamente 1 venta por ciclo. Spies verificados realmente invocados (`toHaveBeenCalled`) con el write-fail forzado en un pico nuevo (trail 11) que exige escritura durable real; diagnósticos `durableWrite:"failed"`/`durable_state_uncertain` comprobados.
 3. **Manifest rectificado** (este documento): conteos +9/+65, flake sin causa demostrada, secuencial vs concurrente (abajo), DDL de la 102 revisado (widening), estado real de 095/096/098, rollback condicionado a compatibilidad, respaldo no automático con movimientos posteriores.
 
+## 8c. Residual de contraauditoría cerrado (orden comment-7826841858)
+
+**Coherencia entre la economía del decisor SIM y la identidad que autoriza el puerto** — reproducción TANGO: misma instancia `IdcaExitManager` con `fail_safe` decidido a AVG=100 seguía devolviendo la señal tras drift a AVG=80/qty=1 (decisión obsoleta en memoria; el puerto autorizaba la fila fresca y vendía a +5% real). Causa raíz: la reconciliación económica de `evaluateExitSignals` solo corría bajo política candidata; bajo legacy el estado quedaba congelado en los valores de siembra.
+
+Corrección mínima en `IdcaExitManager.evaluateExitSignals` (nada de fórmulas/política/LIVE):
+
+- **Reconciliación económica bajo `candidateActive || cycle.mode === "simulation"`**: al evaluar, `avgEntryPrice`, `totalQuantity` y los umbrales dependientes de la economía (`failSafeTriggerPrice`, `breakEvenPrice` estimado no armado, `tpTargetPrice` con la misma fórmula estática/ATRP de la siembra) se recalculan desde la fila vigente. Se preservan pisos, altas, flags armados y estado OCO; no se limpian mapas.
+- **Aislamiento pre-P4 intacto**: la adopción de campos durables armados (`protectionArmedAt`, `trailingActiveAt`, `tpArmedAt`, high-water) permanece SOLO bajo política candidata — legacy no arma protecciones desde campos durables (test de aislamiento P4 verde).
+- Legacy LIVE: sin cambios, byte-equivalente a P3.
+
+Pruebas en consumidor real (`handleActiveStateForTest` → `evaluateExitSignals` → `executeExit` → puerto real, sin señales inventadas ni ejecutores repetidos como sustituto de la autoridad):
+
+1. Economía 100/.5/50 → `fail_safe` legítimo a 84 (-16%, sin protección previa); spy sobre `recordSimulatedExitHandoff` induce drift consistente fila+cartera (80/1/80/2, wallet 920/80) ANTES del `FOR UPDATE` del puerto REAL → `identity_stale`, cero orden/crédito/transición. Siguiente evaluación ordinaria a 84: el decisor ahora ve AVG=80 (+5%) → **no vende** (RED sin el fix: vendía a +5%). Observación vigente a 60 (-25%) → exactamente una venta, qty=1, fee=0.60, neto=59.40, `used` 80→0.
+2. Protección dura armada durablemente por la autoridad ordinaria sigue vendiendo tras el rechazo, por dispatcher, **sin perder piso** (`protectionStopPrice` preservado): primera evaluación rechazada por drift, la siguiente comitea una sola venta en el piso.
+
+**Límite documentado de cobertura por ruta:** `armTakeProfit` no tiene caller ordinario localizado en `IdcaEngine` (solo definición + `armTakeProfitForTest`); su rechazo por `identity_stale` está acreditado a nivel de ejecutor (ForTest), NO por evaluación ordinaria — no se crean call sites nuevos. Las otras tres rutas (`executeExit`, `executeTrailingExit`, `executeBreakevenExit`) sí tienen dispatcher ordinario: `handleActiveState` (señales `evaluateExitSignals`) + fallback de protección.
+
 ### Evidencia: pruebas secuenciales vs concurrentes
 
 | Clase | Qué acredita | Dónde |
 |---|---|---|
-| **Secuenciales** (un proceso, pasos ordenados) | contabilidad exacta, guards, rollback inyectado, identidad económica, lifecycle por combos, arm→confirm→compra, proceso hijo único pre/post-commit | `idcaP5SimClosePort` 22 tests, `idcaP5JointLifecycle` 5 tests (pasos secuenciales dentro de cada `it`) |
+| **Secuenciales** (un proceso, pasos ordenados) | contabilidad exacta, guards, rollback inyectado, identidad económica, lifecycle por combos, arm→confirm→compra, proceso hijo único pre/post-commit | `idcaP5SimClosePort` 24 tests, `idcaP5JointLifecycle` 5 tests (pasos secuenciales dentro de cada `it`) |
 | **Concurrentes reales** (múltiples procesos / promesas simultáneas) | 2 consumidores SIM en hijos distintos sobre cartera compartida → 1 venta; escritores CAS concurrentes en checkpoint; replay port concurrente | hijo-consumidor ×2 (`Promise.all`) en el escenario V2+V4; `idcaCheckpointConcurrency` writers; `idca_replay_ports` 32/32 |
 
 **Separación de evidencia de recuperación** (sin afirmar reinicio completo del scheduler): (a) *proceso frío* — hijo Node nuevo sobre la misma PG restaura protección desde filas durables y comitea la venta; (b) *rechazo por autorización obsoleta* — `identity_stale` retorna sin efecto y la siguiente evaluación ordinaria decide sobre la fila actual; (c) *nueva entrada* — `checkEntry` real en el hijo/padre. **No se afirma reinicio del scheduler en producción** — solo wipe de mapas en memoria en proceso + proceso hijo nuevo, probados.

@@ -594,6 +594,110 @@ describe("SIM close port — P6 residuals: locked economics, transition identity
     expect(Number(w.usedBalanceUsd)).toBeCloseTo(42, 2);
   }, 60000);
 
+  // TANGO comment-7826841858 — coherencia decisor/puerto: la autoridad
+  // ORDINARIA (handleActiveState → evaluateExitSignals → executeExit) debe
+  // decidir sobre la economía de la fila vigente. El drift se induce DENTRO
+  // del spy que llama al puerto REAL — el rechazo lo produce el puerto real
+  // sobre la fila bloqueada, no un mock de resultado.
+  it("ordinary authority: stale-economy fail_safe rejected; next ordinary evaluation decides on CURRENT economy — no sale until a valid observation", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100); // avg=100 qty=.5 cost=50 buyCount=1
+    await setFee1();
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    const pnl = (avg: number, p: number) => ((p - avg) / avg) * 100;
+    // Drift consistente fila+cartera ANTES del FOR UPDATE del puerto real:
+    // avg 100→80, qty .5→1, cost 50→80, buyCount 1→2 (repro TANGO exacta).
+    let drifted = false;
+    const realHandoff = repo.recordSimulatedExitHandoff.bind(repo);
+    const spy = vi.spyOn(repo, "recordSimulatedExitHandoff").mockImplementation(async (input: any) => {
+      if (!drifted) {
+        drifted = true;
+        await repo.updateCycle(btc.id, { avgEntryPrice: "80", totalQuantity: "1", capitalUsedUsd: "80", totalCostBasisUsd: "80", buyCount: 2 } as any,
+          { accountingWriter: "IdcaEngine.checkSafetyBuy", mode: "simulation" });
+        await repo.updateSimulationWallet({ availableBalanceUsd: "920", usedBalanceUsd: "80" });
+      }
+      return realHandoff(input);
+    });
+    try {
+      // Evaluación ordinaria 1: fail_safe legítimo a -16% (avg 100, precio 84).
+      await engine.handleActiveStateForTest(btc, 84, pnl(100, 84), cfg, asset, "simulation");
+      expect(spy).toHaveBeenCalled();
+      // Rechazo del puerto real: cero orden, cero crédito, cero transición.
+      let cur = (await repo.getCycleById(btc.id))!;
+      expect(cur.status).not.toBe("closed");
+      expect(await sellOrders(btc.id)).toHaveLength(0);
+      const walletAfterDrift = await repo.getSimulationWallet();
+      expect(walletAfterDrift.availableBalanceUsd).toBe("920.00");
+      expect(walletAfterDrift.usedBalanceUsd).toBe("80.00");
+      // Evaluación ordinaria 2 sobre la fila vigente: avg=80 → +5% → NO vender
+      // (protección nueva armable legítimamente, pero ninguna venta).
+      await engine.handleActiveStateForTest(cur, 84, pnl(80, 84), cfg, asset, "simulation");
+      cur = (await repo.getCycleById(btc.id))!;
+      expect(cur.status).not.toBe("closed");
+      expect(await sellOrders(btc.id)).toHaveLength(0);
+      expect(await repo.getSimulationWallet()).toEqual(walletAfterDrift);
+      // Observación vigente que sí autoriza salida: -25% vs avg 80.
+      await engine.handleActiveStateForTest(cur, 60, pnl(80, 60), cfg, asset, "simulation");
+      cur = (await repo.getCycleById(btc.id))!;
+      expect(cur.status).toBe("closed");
+      const sells = await sellOrders(btc.id);
+      expect(sells).toHaveLength(1);
+      expect(Number(sells[0].executed_quantity)).toBeCloseTo(1, 8);
+      expect(Number(sells[0].fees_usd)).toBeCloseTo(0.6, 6);
+      expect(Number(sells[0].net_value_usd)).toBeCloseTo(59.4, 6);
+      const w = await repo.getSimulationWallet();
+      expect(w.availableBalanceUsd).toBe("979.40");
+      expect(w.usedBalanceUsd).toBe("0.00");
+    } finally { spy.mockRestore(); }
+  }, 60000);
+
+  it("ordinary authority: armed hard protection survives identity_stale — dispatcher sells at the preserved durable floor exactly once", async () => {
+    await resetState();
+    const btc = await realEntry("BTC/USD", 100);
+    await setFee1();
+    const cfg = await repo.getIdcaConfig();
+    const asset = (await repo.getAssetConfig("BTC/USD"))!;
+    const pnl = (avg: number, p: number) => ((p - avg) / avg) * 100;
+    // Protección dura armada durablemente por la autoridad ordinaria (+10%).
+    await engine.handleActiveStateForTest(btc, 110, pnl(100, 110), cfg, asset, "simulation");
+    let cur = (await repo.getCycleById(btc.id))!;
+    expect(cur.protectionArmedAt).toBeTruthy();
+    const floor = parseFloat(String(cur.protectionStopPrice));
+    expect(floor).toBeGreaterThan(0);
+    const hitPrice = floor - 0.1;
+    let drifted = false;
+    const realHandoff = repo.recordSimulatedExitHandoff.bind(repo);
+    const spy = vi.spyOn(repo, "recordSimulatedExitHandoff").mockImplementation(async (input: any) => {
+      if (!drifted) {
+        drifted = true;
+        await driftDurableRow(btc.id); // qty .5→.7, cost 50→70, buyCount 1→2 (mismo avg)
+        // La protección durable queda intacta: no se invalida ni se toca el piso.
+      }
+      return realHandoff(input);
+    });
+    try {
+      // El piso dispara por dispatcher → rechazo del puerto real por drift.
+      await engine.handleActiveStateForTest(cur, hitPrice, pnl(100, hitPrice), cfg, asset, "simulation");
+      expect(spy).toHaveBeenCalled();
+      cur = (await repo.getCycleById(btc.id))!;
+      expect(cur.status).not.toBe("closed");
+      expect(await sellOrders(btc.id)).toHaveLength(0);
+      expect(cur.protectionArmedAt).toBeTruthy();                       // piso no perdido
+      expect(parseFloat(String(cur.protectionStopPrice))).toBe(floor);
+      // Siguiente evaluación ordinaria: la protección vigente vende una sola vez.
+      await engine.handleActiveStateForTest(cur, hitPrice, pnl(100, hitPrice), cfg, asset, "simulation");
+      cur = (await repo.getCycleById(btc.id))!;
+      expect(cur.status).toBe("closed");
+      const sells = await sellOrders(btc.id);
+      expect(sells).toHaveLength(1);
+      expect(Number(sells[0].executed_quantity)).toBeCloseTo(0.7, 8);
+      expect(Number(sells[0].net_value_usd)).toBeCloseTo(0.7 * hitPrice * 0.99, 2);
+      const w = await repo.getSimulationWallet();
+      expect(w.usedBalanceUsd).toBe("0.00");
+    } finally { spy.mockRestore(); }
+  }, 60000);
+
   it("lost ACK after commit: retried application is a durable no-op — one order, one credit", async () => {
     await resetState();
     const btc = await mkCycle();

@@ -195,11 +195,17 @@ export class IdcaExitManager {
       state = await this.initializeExitState(cycle, assetConfig, candidateActive);
     }
 
-    // Candidate-only reconciliation: the durable cycle is the single source for
-    // avg cost, quantity and high-water (safety buys/fees change them). Legacy
-    // state stays frozen at initialize-time values — byte-equivalent to P3.
-    const durableHigh = cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : 0;
-    if (candidateActive) {
+    // Economic coherence at the SIM evaluation boundary (TANGO residual-2
+    // follow-up): the durable cycle is the single source for avg cost and
+    // quantity (safety buys/fees change them), and the decision must use
+    // the economy of the row the SIM port authorizes — otherwise a stale
+    // AVG in memory authorizes a sale the fresh row would never trigger.
+    // Applies to every SIM cycle under ANY policy; legacy LIVE state stays
+    // frozen at initialize-time values — byte-equivalent to P3. Only
+    // economy-dependent fields and thresholds are recomputed; durable
+    // protections, highs, floors and OCO state are preserved.
+    const context = await idcaMarketContextService.getMarketContext(cycle.pair);
+    if (candidateActive || cycle.mode === "simulation") {
       const freshAvg = parseFloat(String(cycle.avgEntryPrice));
       if (Number.isFinite(freshAvg) && freshAvg > 0 && freshAvg !== state.avgEntryPrice) {
         state.avgEntryPrice = freshAvg;
@@ -209,9 +215,22 @@ export class IdcaExitManager {
         if (!(state.breakEvenArmed && cycle.protectionStopPrice)) {
           state.breakEvenPrice = freshAvg * (1 + config.breakEvenBufferPct / 100);
         }
+        // The TP target is economy-dependent — it tracks the current cost
+        // basis with the same (dynamic or static) formula used at seeding.
+        state.tpTargetPrice = config.dynamicTpEnabled && context.atrPct
+          ? freshAvg * (1 + (config.takeProfitPct * this.getDynamicTpMultiplier(context)) / 100)
+          : freshAvg * (1 + config.takeProfitPct / 100);
       }
       const freshQty = parseFloat(String(cycle.totalQuantity));
       if (Number.isFinite(freshQty)) state.totalQuantity = freshQty;
+    }
+
+    // Candidate-only durable-state reconciliation (pre-P4 isolation): armed
+    // flags, high-water and durable floors are adopted from the row ONLY
+    // under the candidate policy — legacy never arms protections from
+    // durable fields.
+    const durableHigh = cycle.highestPriceAfterTp ? parseFloat(String(cycle.highestPriceAfterTp)) : 0;
+    if (candidateActive) {
       // High-water is monotonic while trailing is armed; floors never ratchet down.
       if (state.trailingArmed && durableHigh > (state.trailingLocalHigh ?? 0)) {
         state.trailingLocalHigh = durableHigh;
@@ -236,8 +255,7 @@ export class IdcaExitManager {
     state.lastUpdated = new Date();
     
     const signals: ExitSignal[] = [];
-    const context = await idcaMarketContextService.getMarketContext(cycle.pair);
-    
+
     // 1. Evaluar Fail-Safe (prioridad máxima)
     if (config.failSafeEnabled) {
       const failSafeSignal = this.evaluateFailSafe(state, config, context);
