@@ -1059,3 +1059,14 @@ Segunda contrauditoría TANGO: único bloqueante — las 4 rutas SIM reintentaba
 - **Remoto `50189671010`:** focal SUCCESS 15/15 archivos, **266/266 tests**; general candidate `7966/7908/42/16` → **0 nuevos failed/pending/ausentes** vs ambos controles; +17 passed vs P4P5, +73 vs P3; flake P0 verde.
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50189671010/`.
 NEXT_ACTION: comprometer evidencia/docs y publicar en Issue #29. Veredicto: **P6 subsanación residual 2 — pendiente TANGO.**
+
+## P6 subsanación residual 3 — comment-7826841858
+
+Tercera contrauditoría TANGO: la 4-route fix se aceptó pero certificación retenida por re-autorización — `IdcaExitManager` cachea economía y solo reconciliaba bajo candidata; la evaluación legacy-SIM derivaba `fail_safe` de AVG obsoleto mientras el puerto autorizaba la fila fresca. HEAD ref `e9853462`; candidato `aeccfbea`.
+
+- **Corrección:** reconciliación económica de `evaluateExitSignals` extendida a SIM bajo cualquier política (failSafeTrigger/breakEven desde avg vigente, qty, high-water); armed-seeding solo-candidata; LIVE legacy congelado (byte-equivalente P3). Sin fórmulas/política nueva.
+- **Contrato-B re-alcanceado** a la nueva invariante certificada (SIM reconcilia economía; LIVE legacy congelado — test dedicado; aislamiento de campos armados intacto). Rectificación: `armTakeProfit` sin caller ordinario.
+- **Pruebas:** dispatcher real + spy sobre puerto real — drift consistente → rechazo, cero orden/crédito/transición; eval a 84 no vende; señal válida = una venta; hard stop armado vende tras rechazo.
+- **Remoto `50204601983`:** focal SUCCESS 15/15, **269/269 tests**; general `7969/7910/43/16` → **0 nuevos pending/ausentes**, **+1 failed `LIFE_R8_03`** (subsistema LIFE ajeno, pasa local, ausente de runs previos → intermitente sin causa demostrada); +17/+75 passed vs controles.
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50204601983/`.
+NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pendiente TANGO.**

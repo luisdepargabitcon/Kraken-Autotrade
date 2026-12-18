@@ -5,7 +5,7 @@
 **HEAD candidato P6:** `41853663` — residuos 1+2+3 sobre HEAD protegido (runtime `1448aff6`+`7a444642`; docs/evidencia este mismo commit).
 **HEAD subsanación residual:** `6100e64d` — contraauditoría comment-7818807949 (vigencia económica bajo lock, harness TZ=UTC + concurrencia real + spies invocados, manifest rectificado).
 **HEAD subsanación residual 2:** `2b862f02` — contraauditoría comment-7825234935 (eliminados los reintentos directos de las 4 rutas SIM que reutilizaban la autorización económica obsoleta; `identity_stale` retorna sin efecto y la evaluación ordinaria rederiva sobre la fila actual).
-**HEAD subsanación residual 3:** `PENDING_COMMIT` — contraauditoría comment-7826841858 (coherencia decisor/puerto: `IdcaExitManager.evaluateExitSignals` reconcilia la economía cacheada con la fila vigente en TODA evaluación SIM bajo cualquier política — antes el AVG en memoria autorizaba ventas que la fila actual jamás derivaría).
+**HEAD subsanación residual 3:** `aeccfbea` — contraauditoría comment-7826841858 (coherencia decisor/puerto: `IdcaExitManager.evaluateExitSignals` reconcilia la economía cacheada con la fila vigente en TODA evaluación SIM bajo cualquier política — antes el AVG en memoria autorizaba ventas que la fila actual jamás derivaría).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---
@@ -80,7 +80,7 @@
   - No hay down-migrations — reversión por restauración de respaldo (§7), nunca por drop manual.
 - **Rollback de migraciones:** si una migración candidata falla a mitad, la transacción de la propia migración revierte; si ya aplicada, reversión = restaurar respaldo previo (§7.3). No se autoriza `DROP` destructivo ni ejecución sin respaldo verificado.
 
-## 5. Clasificación de fallos históricos (candidato `2b862f02` 7966/7908/42/16 — run `50189671010`; mismo multiconjunto de fallos que `6100e64d` 7963/7905/42/16 en `50152778908`, P6 `41853663` 7958/7900/42/16 en `50094154548` y `50017732880`/`50092576651`)
+## 5. Clasificación de fallos históricos (candidato `aeccfbea` 7969/7910/43/16 — run `50204601983`; +1 failed vs controles = `LIFE_R8_03` spot-AI LIFE, intermitente sin causa demostrada [pasa local, ausente de runs previos]; anterior `2b862f02` 7966/7908/42/16 en `50189671010`, mismo multiconjunto que `6100e64d` 7963/7905/42/16, `41853663` 7958/7900/42/16)
 
 **42 failed, todos pre-existentes y ajenos a IDCA-P0..P6** (idénticos en controles P3/P4; 0 nuevos):
 
@@ -184,12 +184,13 @@ Pruebas en consumidor real (`handleActiveStateForTest` → `evaluateExitSignals`
 
 **Separación de evidencia de recuperación** (sin afirmar reinicio completo del scheduler): (a) *proceso frío* — hijo Node nuevo sobre la misma PG restaura protección desde filas durables y comitea la venta; (b) *rechazo por autorización obsoleta* — `identity_stale` retorna sin efecto y la siguiente evaluación ordinaria decide sobre la fila actual; (c) *nueva entrada* — `checkEntry` real en el hijo/padre. **No se afirma reinicio del scheduler en producción** — solo wipe de mapas en memoria en proceso + proceso hijo nuevo, probados.
 
-### Validación remota final — run `50189671010` sobre HEAD `2b862f02` (evidencia `P4_REMOTE_RUNS/50189671010/`)
+### Validación remota final — run `50204601983` sobre HEAD `aeccfbea` (evidencia `P4_REMOTE_RUNS/50204601983/`)
 
-- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 266/266 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
-- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7835/42/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `2b862f02` 7966/7908/42/16**.
-- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 ausentes** vs ambos controles; +17 passed vs deliveredP4P5 (9 pruebas P6 + 8 pruebas de las dos subsanaciones), +73 vs certifiedP3. El flake P0 de control pasó en los 3 brazos — confirma intermitencia sin causa demostrada.
-- Validaciones anteriores (referencia): `50152778908` sobre `6100e64d` — focal 263/263, general `7963/7905/42/16`; `50094154548` sobre `41853663` — focal 258/258, general `7958/7900/42/16`; ambas con comparación multiconjunto limpia.
+- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 269/269 tests, exit 0**; `idca_p3_protection` PASS (todos los hunks `approved_hunks_not_unchanged`); tsc+build PASS.
+- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7835/42/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `aeccfbea` 7969/7910/43/16**.
+- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos pending, 0 ausentes** vs ambos controles. **1 failed nuevo vs ambos controles:** `R8 LIFE tests — LIFE_R8_03: anti-overlap with deferred` (subsistema spot-AI LIFE, ajeno a IDCA; el delta del candidato es exclusivamente `IdcaExitManager.evaluateExitSignals` + tests). **Clasificado intermitente sin causa demostrada**: pasa local (3/3) y no falló en ningún run previo (`50094154548`, `50152778908`, `50189671010` — incluido `50189671010` sobre el mismo runtime base salvo el fix residual-3). +17 passed vs deliveredP4P5 (9 pruebas P6 + 11 pruebas de las tres subsanaciones), +75 vs certifiedP3.
+- Run intermedio `50203503584` sobre `d14027ee`: focal rojo por el test de contrato B (§8c) que codificaba la congelación SIM; re-alcanceado y revalidado en `50204601983`. General no extraído (HEAD intermediado).
+- Validaciones anteriores (referencia): `50189671010` sobre `2b862f02` — focal 266/266, general `7966/7908/42/16`, multiconjunto limpio; `50152778908` sobre `6100e64d` — focal 263/263, `7963/7905/42/16`; `50094154548` sobre `41853663` — focal 258/258, `7958/7900/42/16`.
 
 ## 9. Límites de la certificación
 
