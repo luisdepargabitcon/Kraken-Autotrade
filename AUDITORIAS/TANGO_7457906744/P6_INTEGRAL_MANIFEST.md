@@ -173,6 +173,8 @@ Pruebas en consumidor real (`handleActiveStateForTest` → `evaluateExitSignals`
 
 **Límite documentado de cobertura por ruta:** `armTakeProfit` no tiene caller ordinario localizado en `IdcaEngine` (solo definición + `armTakeProfitForTest`); su rechazo por `identity_stale` está acreditado a nivel de ejecutor (ForTest), NO por evaluación ordinaria — no se crean call sites nuevos. Las otras tres rutas (`executeExit`, `executeTrailingExit`, `executeBreakevenExit`) sí tienen dispatcher ordinario: `handleActiveState` (señales `evaluateExitSignals`) + fallback de protección.
 
+**Test certificado re-alcanceado (equivalencia §6):** `idcaP4SmartExit` contract B — la aserción "legacy does NOT reconcile avg/qty/high mid-session" codificaba la congelación legacy completa que TANGO identificó como el defecto reproducido (decisión obsoleta en memoria a la que el puerto autorizaba la fila fresca). La orden comment-7826841858 redefine la semántica SIM: la economía se reconcilia bajo cualquier política. El test se actualizó a la nueva invariante: legacy SIM reconcilia **economía** pero **nunca** campos durables armados (`breakEvenArmed` permanece falso pese a `protectionArmedAt` en fila); la alternancia de política re-siembra igual; y la congelación legacy completa sobrevive **scoped a LIVE** — nuevo test dedicado `legacy LIVE stays frozen at seed-time economics (byte-equivalent to P3)`. La parte certificada que se mantiene: la no-adopción de campos armados durables bajo legacy y el aislamiento de política por re-siembra.
+
 ### Evidencia: pruebas secuenciales vs concurrentes
 
 | Clase | Qué acredita | Dónde |

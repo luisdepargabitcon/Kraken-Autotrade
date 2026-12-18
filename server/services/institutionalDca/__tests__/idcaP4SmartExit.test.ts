@@ -405,7 +405,7 @@ describe("contract B — candidate/legacy isolation and single authority", () =>
     }));
     return await import("../IdcaExitManager");
   }
-  it("legacy does NOT reconcile avg/qty/high mid-session; candidate does (same cycle, selector alternation)", async () => {
+  it("legacy SIM reconciles ECONOMY (never durable-armed fields) mid-session; legacy LIVE stays frozen; candidate does (same cycle, selector alternation)", async () => {
     const { IdcaExitManager } = await mkManager2(CTX) as any;
     const m = new IdcaExitManager();
     const c = freshCycle({ protectionArmedAt: new Date(NOW - 7200e3), protectionStopPrice: "100.50000000" });
@@ -414,8 +414,12 @@ describe("contract B — candidate/legacy isolation and single authority", () =>
     const c2 = { ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02" };
     await m.evaluateExitSignals(c2, ASSET, 103);
     let st = m.getExitState(c.id);
-    // Legacy: avgEntry frozen at initialize-time value (pre-P4 semantics).
-    expect(st.avgEntryPrice).toBe(100);
+    // SIM boundary (TANGO comment-7826841858): the decision economy must equal
+    // the row the SIM port authorizes — avg/qty reconcile under ANY policy.
+    expect(st.avgEntryPrice).toBe(98);
+    expect(st.totalQuantity).toBe(1.02);
+    // …but durable armed fields are still NOT adopted under legacy (pre-P4 isolation).
+    expect(st.breakEvenArmed).toBe(false);
     // Alternation: same manager now evaluates the SAME cycle under candidate.
     await m.evaluateExitSignals(c2, ASSET, 103, gcfg(CAND));
     st = m.getExitState(c.id);
@@ -427,10 +431,20 @@ describe("contract B — candidate/legacy isolation and single authority", () =>
     await m.evaluateExitSignals(c3, ASSET, 103);
     st = m.getExitState(c.id);
     expect(st.avgEntryPrice).toBe(97);
-    // …and a second legacy eval does not reconcile further (frozen semantics).
+    // …and a second legacy SIM eval reconciles the economy further (97→96).
     const c4 = { ...c3, avgEntryPrice: "96.00000000" };
     await m.evaluateExitSignals(c4, ASSET, 103);
-    expect(m.getExitState(c.id).avgEntryPrice).toBe(97);
+    expect(m.getExitState(c.id).avgEntryPrice).toBe(96);
+  });
+  it("legacy LIVE stays frozen at seed-time economics (byte-equivalent to P3)", async () => {
+    const { IdcaExitManager } = await mkManager2(CTX) as any;
+    const m = new IdcaExitManager();
+    const c = freshCycle({ mode: "live" });
+    await m.evaluateExitSignals(c, ASSET, 104);
+    await m.evaluateExitSignals({ ...c, avgEntryPrice: "98.00000000", totalQuantity: "1.02" }, ASSET, 103);
+    const st = m.getExitState(c.id);
+    expect(st.avgEntryPrice).toBe(100);
+    expect(st.totalQuantity).toBe(0.5);
   });
   it("candidate: legacy BE/trailing evaluators are skipped inside OCO (single authority)", async () => {
     const { IdcaExitManager } = await mkManager2(CTX) as any;
