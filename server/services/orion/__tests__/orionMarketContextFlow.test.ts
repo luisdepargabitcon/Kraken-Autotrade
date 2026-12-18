@@ -94,7 +94,7 @@ describe("market/context: cliente → BFF → ruta real (BTC y ETH)", () => {
     expect(crypto.createHash("sha256").update(oldSrc).digest("hex").startsWith("446e4b8b")).toBe(true); // = BFF instalado en staging
     const oldPath = path.join(dirRoot, "bff-installed.mjs");
     await writeFile(oldPath, oldSrc);
-    const fixedPath = path.resolve("deploy/orion/read-only-server.orion-readonly.mjs");
+    const fixedPath = path.resolve("nexa-v2/bff/read-only-server.mjs");
     bffInstalled = await mkBff(oldPath, upstreamNew);
     bffFixed = await mkBff(fixedPath, upstreamNew);
     bffFixedNoRoute = await mkBff(fixedPath, upstreamNoRoute);

@@ -3507,6 +3507,23 @@ async function persistAndReserveRealEntryIntentAtomic(
     }
     const currentReserved = Number(configRow.rows[0].reserved);
 
+    // Orden 7850007060 §I: unequivocal idempotent replay resolves BEFORE the
+    // MAX1/capital gates — a replayed intent (ACK lost, retry) must return its
+    // persisted outcome even when the account budget is already exhausted by
+    // that intent's own reservation. MAX1/capital only apply to a NEW intent.
+    const preExisting = await tx.execute(sql`
+      SELECT id, status, exchange_order_id, reserved_quote_usd, reserved_quote_currency,
+             engine_owner, policy_version, execution_mode
+      FROM order_intents
+      WHERE client_order_id = ${clientOrderId}
+      FOR UPDATE
+    `);
+    if (preExisting.rows.length > 0) {
+      return await resolveExistingIntentRowTx(tx, preExisting.rows[0], {
+        clientOrderId, params, notionalUsd, grossQuoteBalance, quoteCurrency, currentReserved,
+      });
+    }
+
     // TANGO-5 §2: exposición de CUENTA — las compras pendientes de otros motores
     // (p. ej. IDCA) compiten por el mismo quote y deben descontarse dentro del lock.
     const otherEnginesRes = await tx.execute(sql`
@@ -3575,7 +3592,8 @@ async function persistAndReserveRealEntryIntentAtomic(
       return { kind: "CREATED" };
     }
 
-    // 3b. ON CONFLICT — row already existed. Lock it and decide what that means.
+    // 3b. ON CONFLICT — row already existed (inserted outside this lock domain).
+    // Lock it and resolve through the same idempotent state machine.
     const existingRowResult = await tx.execute(sql`
       SELECT id, status, exchange_order_id, reserved_quote_usd, reserved_quote_currency,
              engine_owner, policy_version, execution_mode
@@ -3589,63 +3607,86 @@ async function persistAndReserveRealEntryIntentAtomic(
         `persistAndReserve: INSERT ON CONFLICT detected a conflict for clientOrderId=${clientOrderId} but SELECT returned no row`
       );
     }
-    const row = existingRowResult.rows[0] as any;
-    const status = row.status;
-
-    // R10.9-1: active states — a submission is in flight, do NOT rearm or resend.
-    if (status === "pending" || status === "accepted" || status === "uncertain") {
-      return { kind: "EXISTING_ACTIVE" };
-    }
-
-    // R10.9-1: filled — the original call already executed; a position/trade should exist.
-    if (status === "filled") {
-      return { kind: "EXISTING_FILLED" };
-    }
-
-    // R10.9-1: safe PRE_SUBMISSION_CANCELLED rearm. The row is cancelled AND was never
-    // sent to the exchange (exchange_order_id IS NULL) AND has no reservation left
-    // (reserved_quote_usd IS NULL) AND belongs to the canonical REAL engine. Reuse the
-    // same clientOrderId — it was never transmitted to the exchange, so there is no
-    // duplicate-order risk. Re-validate capital inside the same lock and flip to pending.
-    if (
-      status === "cancelled" &&
-      row.exchange_order_id == null &&
-      row.reserved_quote_usd == null &&
-      row.engine_owner === SPOT_ENGINE_OWNER &&
-      row.policy_version === SPOT_POLICY_VERSION &&
-      row.execution_mode === ExecutionMode.REAL
-    ) {
-      const available = grossQuoteBalance - currentReserved;
-      if (notionalUsd > available) {
-        throw new RealIntentPersistenceError(
-          `persistAndReserve: REARM_PRE_SUBMIT insufficient capital — notional=${notionalUsd}, available=${available}`
-        );
-      }
-      const newReserved = currentReserved + notionalUsd;
-      await tx.execute(sql`
-        UPDATE bot_config SET
-          spot_real_reserved_capital_usd = ${newReserved},
-          updated_at = NOW()
-      `);
-      await tx.execute(sql`
-        UPDATE order_intents SET
-          status = 'pending',
-          reserved_quote_usd = ${notionalUsd.toString()},
-          reserved_quote_currency = ${quoteCurrency},
-          volume = ${params.requestedQty.toString()},
-          requested_price = ${params.requestedPrice?.toString() ?? null},
-          order_type = ${params.orderType},
-          reason = ${params.reason},
-          updated_at = NOW()
-        WHERE client_order_id = ${clientOrderId}
-      `);
-      return { kind: "REARMED_PRE_SUBMIT" };
-    }
-
-    // R10.9-1: any other terminal state (failed, expired, cancelled with exchange_order_id,
-    // cancelled without canonical provenance, etc.) is NOT safe to rearm.
-    return { kind: "EXISTING_TERMINAL" };
+    return await resolveExistingIntentRowTx(tx, existingRowResult.rows[0], {
+      clientOrderId, params, notionalUsd, grossQuoteBalance, quoteCurrency, currentReserved,
+    });
   });
+}
+
+/**
+ * Orden 7850007060 §I: shared idempotent-resolution state machine for a
+ * persisted order_intent row locked FOR UPDATE. Used by BOTH the early
+ * replay check (before MAX1/capital) and the ON CONFLICT fallback — a replay
+ * resolves to the same outcome regardless of budget state.
+ */
+async function resolveExistingIntentRowTx(
+  tx: SqlExecutor,
+  row: any,
+  ctx: {
+    clientOrderId: string;
+    params: CreateSubmissionIntentParams;
+    notionalUsd: number;
+    grossQuoteBalance: number;
+    quoteCurrency: string;
+    currentReserved: number;
+  },
+): Promise<PersistReserveOutcome> {
+  const { clientOrderId, params, notionalUsd, grossQuoteBalance, quoteCurrency, currentReserved } = ctx;
+  const status = row.status;
+
+  // R10.9-1: active states — a submission is in flight, do NOT rearm or resend.
+  if (status === "pending" || status === "accepted" || status === "uncertain") {
+    return { kind: "EXISTING_ACTIVE" };
+  }
+
+  // R10.9-1: filled — the original call already executed; a position/trade should exist.
+  if (status === "filled") {
+    return { kind: "EXISTING_FILLED" };
+  }
+
+  // R10.9-1: safe PRE_SUBMISSION_CANCELLED rearm. The row is cancelled AND was never
+  // sent to the exchange (exchange_order_id IS NULL) AND has no reservation left
+  // (reserved_quote_usd IS NULL) AND belongs to the canonical REAL engine. Reuse the
+  // same clientOrderId — it was never transmitted to the exchange, so there is no
+  // duplicate-order risk. Re-validate capital inside the same lock and flip to pending.
+  if (
+    status === "cancelled" &&
+    row.exchange_order_id == null &&
+    row.reserved_quote_usd == null &&
+    row.engine_owner === SPOT_ENGINE_OWNER &&
+    row.policy_version === SPOT_POLICY_VERSION &&
+    row.execution_mode === ExecutionMode.REAL
+  ) {
+    const available = grossQuoteBalance - currentReserved;
+    if (notionalUsd > available) {
+      throw new RealIntentPersistenceError(
+        `persistAndReserve: REARM_PRE_SUBMIT insufficient capital — notional=${notionalUsd}, available=${available}`
+      );
+    }
+    const newReserved = currentReserved + notionalUsd;
+    await tx.execute(sql`
+      UPDATE bot_config SET
+        spot_real_reserved_capital_usd = ${newReserved},
+        updated_at = NOW()
+    `);
+    await tx.execute(sql`
+      UPDATE order_intents SET
+        status = 'pending',
+        reserved_quote_usd = ${notionalUsd.toString()},
+        reserved_quote_currency = ${quoteCurrency},
+        volume = ${params.requestedQty.toString()},
+        requested_price = ${params.requestedPrice?.toString() ?? null},
+        order_type = ${params.orderType},
+        reason = ${params.reason},
+        updated_at = NOW()
+      WHERE client_order_id = ${clientOrderId}
+    `);
+    return { kind: "REARMED_PRE_SUBMIT" };
+  }
+
+  // R10.9-1: any other terminal state (failed, expired, cancelled with exchange_order_id,
+  // cancelled without canonical provenance, etc.) is NOT safe to rearm.
+  return { kind: "EXISTING_TERMINAL" };
 }
 
 /**
@@ -3704,6 +3745,8 @@ async function countInFlightEntryIntentsForPair(
         AND NOT EXISTS (
           SELECT 1 FROM open_positions op
           WHERE op.lot_id = oi.lot_id AND op.status != 'CLOSED'
+            AND op.pair = ${pair}
+            AND op.policy_version = ${SPOT_POLICY_VERSION}
         )
     `);
     return Number(result.rows[0]?.count ?? 0);

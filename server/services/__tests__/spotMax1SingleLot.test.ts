@@ -77,14 +77,14 @@ const { mockDbState, dbExecuteMock, dbTransactionMock } = vi.hoisted(() => {
     const IN_FLIGHT_STATUSES = ["submitting", "accepted_pending", "pending", "accepted", "uncertain", "partial", "PENDING_FILL"];
     if (sqlText.includes("COUNT") && sqlText.includes("order_intents") && sqlText.includes("internal_intent_id")) {
       const pair = params[0];
-      const excludeId = params[params.length - 1];
+      const excludeId = params.find((p: any) => typeof p === "string" && p.startsWith("entry:"));
       const count = state.orderIntents.filter((r: any) =>
         r.pair === pair &&
         IN_FLIGHT_STATUSES.includes(r.status) &&
         (r.side ?? "buy").toLowerCase() === "buy" &&
         (r.engine_owner === "SPOT_CANONICAL" || r.engine_owner === null || r.engine_owner === undefined) &&
         r.internal_intent_id !== excludeId &&
-        !state.openPositions.some((p: any) => p.lot_id === r.lot_id && r.lot_id != null && p.status !== "CLOSED")
+        !state.openPositions.some((p: any) => p.lot_id === r.lot_id && r.lot_id != null && p.status !== "CLOSED" && p.pair === pair && p.policy_version === "SPOT-1.0.0-20260812")
       ).length;
       return { rows: [{ count: String(count) }] };
     }
@@ -148,14 +148,14 @@ const { mockDbState, dbExecuteMock, dbTransactionMock } = vi.hoisted(() => {
         // NOT EXISTS, so it must be checked before the plain open_positions count.
         if (sqlText.includes("COUNT") && sqlText.includes("order_intents") && sqlText.includes("internal_intent_id")) {
           const pair = params[0];
-          const excludeId = params[params.length - 1];
+          const excludeId = params.find((p: any) => typeof p === "string" && p.startsWith("entry:"));
           const count = state.orderIntents.filter((r: any) =>
             r.pair === pair &&
             ["submitting", "accepted_pending", "pending", "accepted", "uncertain", "partial", "PENDING_FILL"].includes(r.status) &&
             (r.side ?? "buy").toLowerCase() === "buy" &&
             (r.engine_owner === "SPOT_CANONICAL" || r.engine_owner === null || r.engine_owner === undefined) &&
             r.internal_intent_id !== excludeId &&
-            !state.openPositions.some((p: any) => p.lot_id === r.lot_id && r.lot_id != null && p.status !== "CLOSED")
+            !state.openPositions.some((p: any) => p.lot_id === r.lot_id && r.lot_id != null && p.status !== "CLOSED" && p.pair === pair && p.policy_version === "SPOT-1.0.0-20260812")
           ).length;
           return { rows: [{ count: String(count) }] };
         }

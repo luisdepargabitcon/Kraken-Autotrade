@@ -1,4 +1,4 @@
-// Variante mínima del gateway (deploy/orion/read-only-server.orion-readonly.mjs):
+// Variante mínima del gateway (nexa-v2/bff/read-only-server.mjs, BFF activo):
 // construida sobre la versión DESPLEGADA (5f53923) solo con lo indispensable
 // para lectura ORIÓN. Se verifica que el contrato de vinculación/sesión queda
 // idéntico (devices.json preservado byte a byte) y que las rutas ORIÓN se
@@ -9,7 +9,7 @@ import { createHash, webcrypto } from "node:crypto";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createReadOnlyServer } from "../../../../deploy/orion/read-only-server.orion-readonly.mjs";
+import { createReadOnlyServer } from "../../../../nexa-v2/bff/read-only-server.mjs";
 
 const code = "SYNTHETIC-PERMANENT-CODE";
 const personal = { hash: createHash("sha256").update(code).digest("hex"), roles: ["read", "fisco:read"], createdAt: "2026-01-01T00:00:00.000Z", rotatedAt: null };
