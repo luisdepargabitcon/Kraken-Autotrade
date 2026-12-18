@@ -1048,3 +1048,14 @@ Contrauditoría TANGO aceptó la evidencia de regresión P6 y retuvo certificaci
 - Run `50152778908` (`6100e64d`): **focal SUCCESS 15/15 archivos, 263/263 tests, protección PASS, tsc+build PASS**; general: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7963/7905/42/16** → multiconjunto: **0 nuevos failed/pending/ausentes** vs ambos controles; +14 passed vs P4P5, +70 vs P3; flake P0 verde en los 3 brazos (sin causa demostrada).
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50152778908/`.
 NEXT_ACTION: comprometer evidencia/docs y publicar en Issue #29. Veredicto: **P6 subsanación residual — pendiente TANGO.**
+
+## CONTINUIDAD P6 SUBSANACIÓN RESIDUAL 2 — ORDEN CONTRAUDITORÍA comment-7825234935 — 17/12/2026 (EN CURSO)
+
+Segunda contrauditoría TANGO: único bloqueante — las 4 rutas SIM reintentaban directamente con la autorización económica obsoleta tras `identity_stale`. HEAD de referencia `415bec96`; candidato `2b862f02`.
+
+- **Corrección:** eliminados `identityRetried` y los bloques de reintento directo en `executeExit`, `armTakeProfit`, `executeTrailingExit`, `executeBreakevenExit`. `identity_stale` → retorno sin efecto; la evaluación ordinaria rederiva la autorización sobre la fila actual. OCO no consumido pre-llamado (verificado en despachadores); protección dura reevalúa.
+- **Pruebas:** consumidor real sobre PG real — señal obsoleta → cero efecto en las 4 rutas (incl. parcial que no arma); señal vigente posterior → una sola venta con telemetría comprometida.
+- **Validación local:** puerto 22/22, lifecycle 5/5, gate PASS, tsc PASS.
+- **Remoto `50189671010`:** focal SUCCESS 15/15 archivos, **266/266 tests**; general candidate `7966/7908/42/16` → **0 nuevos failed/pending/ausentes** vs ambos controles; +17 passed vs P4P5, +73 vs P3; flake P0 verde.
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50189671010/`.
+NEXT_ACTION: comprometer evidencia/docs y publicar en Issue #29. Veredicto: **P6 subsanación residual 2 — pendiente TANGO.**

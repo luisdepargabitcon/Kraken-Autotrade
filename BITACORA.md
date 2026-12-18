@@ -8850,3 +8850,22 @@ Puerto 19/19 · lifecycle 5/5 · hermanas helper-PG 65/65 · replay ports 14/14 
 - General: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7963/7905/42/16** → multiconjunto: **0 nuevos failed/pending/ausentes** vs ambos controles; +14 passed vs P4P5, +70 vs P3; flake P0 verde en los 3 brazos (intermitencia confirmada, sin causa demostrada).
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50152778908/`.
 NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual — pendiente TANGO.**
+
+## P6 SUBSANACIÓN RESIDUAL 2 — CONTRAUDITORÍA TANGO comment-7825234935 — 17/12/2026
+
+Segunda contrauditoría TANGO: único bloqueante material — los reintentos directos de las 4 rutas de salida SIM reutilizaban la autorización económica obsoleta tras `identity_stale` (misma señal/precio, solo sustituía identidad) y contradecían la semántica "next tick" declarada en trailing/BE. HEAD de referencia `415bec96`; candidato `2b862f02` sobre `integration/idca-p0-r6-20261210`.
+
+### Implementado
+
+- **Reintentos directos eliminados en las 4 rutas** — `executeExit`, `armTakeProfit`, `executeTrailingExit`, `executeBreakevenExit`: ante `!applied`/`identity_stale` retornan sin efecto (sin orden, sin crédito, sin transición). Eliminado el parámetro `identityRetried` y los bloques de reevaluación acotada. La evaluación ordinaria rederiva la señal/autorización sobre la fila actual — los despachadores no consumen estado OCO antes del llamado (verificado) y la protección dura sigue evaluándose cada tick.
+- **Carve-out del gate actualizado** — `idca_p3_protection` ya no strippea `identityRetried`; comentario del hunk autorizado actualizado.
+- **Pruebas exigidas** — consumidor real (PG real): señal inicialmente válida invalidada por drift de coste/qty → cero venta/crédito/transición en las 4 rutas (trailing, BE, executeExit por señal, parcial TP que nunca arma); OCO intacto; señal legítima posterior en evaluación ordinaria → exactamente una venta con telemetría comprometida.
+
+### Validación local
+Puerto 22/22 · lifecycle 5/5 · protección PASS · tsc impacto PASS. (Nota: `combo V2/V4 simultaneous` mostró una intermitencia local en la primera ejecución por carrera de los procesos hijo; verde en reejecución y en el focal remoto.)
+
+### Remoto — run `50189671010` (`2b862f02`) COMPLETADO
+- Focal SUCCESS **15/15 archivos, 266/266 tests**, protección PASS, tsc+build PASS.
+- General: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7966/7908/42/16** → multiconjunto: **0 nuevos failed/pending/ausentes** vs ambos controles; +17 passed vs P4P5, +73 vs P3; flake P0 verde en los 3 brazos.
+- Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50189671010/`.
+NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 2 — pendiente TANGO.**

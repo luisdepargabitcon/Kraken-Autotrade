@@ -4,6 +4,7 @@
 **HEAD protegido:** `8f0ce1e941f3f6212ed31b67067ad9449cf38fe3` (runtime funcional previo `34ee815c`, revisión de gates `cf86d878`).
 **HEAD candidato P6:** `41853663` — residuos 1+2+3 sobre HEAD protegido (runtime `1448aff6`+`7a444642`; docs/evidencia este mismo commit).
 **HEAD subsanación residual:** `6100e64d` — contraauditoría comment-7818807949 (vigencia económica bajo lock, harness TZ=UTC + concurrencia real + spies invocados, manifest rectificado).
+**HEAD subsanación residual 2:** `2b862f02` — contraauditoría comment-7825234935 (eliminados los reintentos directos de las 4 rutas SIM que reutilizaban la autorización económica obsoleta; `identity_stale` retorna sin efecto y la evaluación ordinaria rederiva sobre la fila actual).
 **Estado:** candidato integral cerrado técnicamente — **PENDIENTE DE CERTIFICACIÓN TANGO**. Sin merge a main, sin despliegue, sin autorización operativa/económica.
 
 ---
@@ -78,7 +79,7 @@
   - No hay down-migrations — reversión por restauración de respaldo (§7), nunca por drop manual.
 - **Rollback de migraciones:** si una migración candidata falla a mitad, la transacción de la propia migración revierte; si ya aplicada, reversión = restaurar respaldo previo (§7.3). No se autoriza `DROP` destructivo ni ejecución sin respaldo verificado.
 
-## 5. Clasificación de fallos históricos (candidato `6100e64d` 7963/7905/42/16 — run `50152778908`; mismo multiconjunto de fallos que P6 `41853663` 7958/7900/42/16 en `50094154548` y `50017732880`/`50092576651`)
+## 5. Clasificación de fallos históricos (candidato `2b862f02` 7966/7908/42/16 — run `50189671010`; mismo multiconjunto de fallos que `6100e64d` 7963/7905/42/16 en `50152778908`, P6 `41853663` 7958/7900/42/16 en `50094154548` y `50017732880`/`50092576651`)
 
 **42 failed, todos pre-existentes y ajenos a IDCA-P0..P6** (idénticos en controles P3/P4; 0 nuevos):
 
@@ -150,7 +151,7 @@ Con esta equivalencia: comparación literal candidato vs controles = **0 identid
 
 ## 8b. Residuos de contraauditoría cerrados (orden comment-7818807949)
 
-1. **Vigencia económica de la señal bajo lock** (`IdcaRepository.recordSimulatedExitHandoff` + 4 call sites): `expectedEconomics { quantity, capitalUsedUsd, buyCount }` transmitido desde el snapshot de decisión y revalidado bajo `FOR UPDATE` junto a `expectedStatus`; divergencia → `blocked:"identity_stale"` **sin efecto**, y `executeExit`/`armTakeProfit` reevalúan **una vez** con fila fresca (cota `identityRetried`) por la autoridad existente; trailing/BE retornan y el siguiente tick reevalúa (protección dura nunca bloqueada indefinidamente). Telemetría SIM (`tp_armed`, `trailing_exit`, `breakeven_exit`, `exit_executed`, `emitIdcaSnapshot`) publica cantidades/PnL **realmente comprometidos** (`committedQty/Net/releasedCost` del handoff), no el snapshot previo. Cobertura: drift de qty, drift de coste a misma qty, señal invalidada (TP/BE), parcial obsoleta, evaluación legítima autorizada, replay sin duplicado.
+1. **Vigencia económica de la señal bajo lock** (`IdcaRepository.recordSimulatedExitHandoff` + 4 call sites): `expectedEconomics { quantity, capitalUsedUsd, buyCount }` transmitido desde el snapshot de decisión y revalidado bajo `FOR UPDATE` junto a `expectedStatus`; divergencia → `blocked:"identity_stale"` **sin efecto** (sin orden, sin crédito, sin transición, OCO no consumido) y **las 4 rutas retornan**: la evaluación ordinaria rederiva la autorización sobre la fila actual — sin reintento directo ni reutilización de la autorización obsoleta (corrección comment-7825234935; protección dura nunca bloqueada indefinidamente). Telemetría SIM (`tp_armed`, `trailing_exit`, `breakeven_exit`, `exit_executed`, `emitIdcaSnapshot`) publica cantidades/PnL **realmente comprometidos** (`committedQty/Net/releasedCost` del handoff), no el snapshot previo. Cobertura: drift de qty, drift de coste a misma qty, señal invalidada (TP/BE), parcial obsoleta, evaluación legítima autorizada, replay sin duplicado.
 2. **Harness P5 corregido, no sorteado:** el defecto era del harness — el PG embebido heredaba la TZ del SO (`Europe/Paris`), almacenando `started_at`/`last_buy_at` ~+1h en el futuro → cooldown/edad bloqueaban legítimamente. `p1IsolatedPostgres` arranca ahora con `timezone=UTC` (convención que el driver asume); **eliminado todo el SQL manual de fechas** en `idcaP5JointLifecycle` (cooldown explicitado en config). Concurrencia efectiva: **dos consumidores SIM en procesos hijo distintos** comitiendo ventas sobre la misma cartera → exactamente 1 venta por ciclo. Spies verificados realmente invocados (`toHaveBeenCalled`) con el write-fail forzado en un pico nuevo (trail 11) que exige escritura durable real; diagnósticos `durableWrite:"failed"`/`durable_state_uncertain` comprobados.
 3. **Manifest rectificado** (este documento): conteos +9/+65, flake sin causa demostrada, secuencial vs concurrente (abajo), DDL de la 102 revisado (widening), estado real de 095/096/098, rollback condicionado a compatibilidad, respaldo no automático con movimientos posteriores.
 
@@ -158,17 +159,17 @@ Con esta equivalencia: comparación literal candidato vs controles = **0 identid
 
 | Clase | Qué acredita | Dónde |
 |---|---|---|
-| **Secuenciales** (un proceso, pasos ordenados) | contabilidad exacta, guards, rollback inyectado, identidad económica, lifecycle por combos, arm→confirm→compra, proceso hijo único pre/post-commit | `idcaP5SimClosePort` 19 tests, `idcaP5JointLifecycle` 5 tests (pasos secuenciales dentro de cada `it`) |
+| **Secuenciales** (un proceso, pasos ordenados) | contabilidad exacta, guards, rollback inyectado, identidad económica, lifecycle por combos, arm→confirm→compra, proceso hijo único pre/post-commit | `idcaP5SimClosePort` 22 tests, `idcaP5JointLifecycle` 5 tests (pasos secuenciales dentro de cada `it`) |
 | **Concurrentes reales** (múltiples procesos / promesas simultáneas) | 2 consumidores SIM en hijos distintos sobre cartera compartida → 1 venta; escritores CAS concurrentes en checkpoint; replay port concurrente | hijo-consumidor ×2 (`Promise.all`) en el escenario V2+V4; `idcaCheckpointConcurrency` writers; `idca_replay_ports` 32/32 |
 
-**Separación de evidencia de recuperación** (sin afirmar reinicio completo del scheduler): (a) *proceso frío* — hijo Node nuevo sobre la misma PG restaura protección desde filas durables y comitea la venta; (b) *reintento tras commit* — el padre reevalúa con fila fresca tras `identity_stale`; (c) *nueva entrada* — `checkEntry` real en el hijo/padre. **No se afirma reinicio del scheduler en producción** — solo wipe de mapas en memoria en proceso + proceso hijo nuevo, probados.
+**Separación de evidencia de recuperación** (sin afirmar reinicio completo del scheduler): (a) *proceso frío* — hijo Node nuevo sobre la misma PG restaura protección desde filas durables y comitea la venta; (b) *rechazo por autorización obsoleta* — `identity_stale` retorna sin efecto y la siguiente evaluación ordinaria decide sobre la fila actual; (c) *nueva entrada* — `checkEntry` real en el hijo/padre. **No se afirma reinicio del scheduler en producción** — solo wipe de mapas en memoria en proceso + proceso hijo nuevo, probados.
 
-### Validación remota final — run `50152778908` sobre HEAD `6100e64d` (evidencia `P4_REMOTE_RUNS/50152778908/`)
+### Validación remota final — run `50189671010` sobre HEAD `2b862f02` (evidencia `P4_REMOTE_RUNS/50189671010/`)
 
-- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 263/263 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
-- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7835/42/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `6100e64d` 7963/7905/42/16**.
-- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 ausentes** vs ambos controles; +14 passed vs deliveredP4P5 (9 pruebas P6 + 5 pruebas de esta subsanación), +70 vs certifiedP3. El flake P0 de control pasó en los 3 brazos — confirma intermitencia sin causa demostrada.
-- Validación P6 anterior (referencia): run `50094154548` sobre `41853663` — focal 258/258, general `7958/7900/42/16` con idéntica comparación limpia.
+- **Focal `environment-and-regression`: SUCCESS — 15/15 archivos, 266/266 tests, exit 0**; `idca_p3_protection` PASS; tsc+build PASS.
+- **General 3 brazos:** certifiedP3 `b943f32b` 7893/7835/42/16 · deliveredP4P5 `8f0ce1e9` 7949/7891/42/16 · **candidate `2b862f02` 7966/7908/42/16**.
+- Comparación multiconjunto ruta+fullName+status (con normalización del renombrado §6): **0 nuevos failed, 0 nuevos pending, 0 ausentes** vs ambos controles; +17 passed vs deliveredP4P5 (9 pruebas P6 + 8 pruebas de las dos subsanaciones), +73 vs certifiedP3. El flake P0 de control pasó en los 3 brazos — confirma intermitencia sin causa demostrada.
+- Validaciones anteriores (referencia): `50152778908` sobre `6100e64d` — focal 263/263, general `7963/7905/42/16`; `50094154548` sobre `41853663` — focal 258/258, general `7958/7900/42/16`; ambas con comparación multiconjunto limpia.
 
 ## 9. Límites de la certificación
 
