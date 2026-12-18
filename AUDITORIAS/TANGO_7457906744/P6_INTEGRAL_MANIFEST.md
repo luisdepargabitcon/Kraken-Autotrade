@@ -210,3 +210,5 @@ Verificación contra la reproducción literal de la orden (nuevo `idcaStaleEcono
 Pruebas exigidas por la orden ya entregadas en §8c y re-verificadas en HEAD `5a63e398`: port suite **24/24** (identity_stale ×4, 4 rutas cero-efecto, dispatcher real, eval a 84 no vende, una venta válida, hard stop armado vende tras rechazo sin perder piso); suites focales hermanas verdes (consumer/smart/residual-caller **56/56**); protección PASS (`approved_hunks_not_unchanged`); tsc limpio.
 
 **Runtime sin cambios desde `aeccfbea`** → no corresponde comparación general nueva (orden: solo si cambia runtime). Baseline vigente: run `50204601983` → candidato 7969/7910/43/16, 0 nuevos pending/ausentes vs controles, único failed nuevo `LIFE_R8_03` (pendiente integración SPOT, no atribuible a IDCA).
+
+**Validación remota focal — run `50364764646` sobre `bffbd649` (evidencia `P4_REMOTE_RUNS/50364764646/`):** focal SUCCESS **16/16 archivos, 271/271 tests** (269+2 del REPRO verbatim), protección PASS, tsc+build PASS; general skipped (marker `[p4]`, runtime sin cambios).

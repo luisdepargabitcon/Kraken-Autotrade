@@ -1084,4 +1084,5 @@ NEXT_ACTION: publicar respuesta breve en Issue #29. Veredicto: **P6 congelado; �
 - `idcaStaleEconomyRepro.test.ts` reproduce la secuencia literal TANGO (mismo manager, ATR=1, legacy, drift 100→80): **RED en `e9853462`, GREEN en `5a63e398`**. Añadido a targets focales del workflow.
 - Suites re-verificadas en HEAD: port 24/24, consumer/smart/residual-caller 56/56, protección PASS, tsc limpio.
 - Runtime sin cambios desde `aeccfbea` → sin comparación general (orden: solo si cambia runtime).
-NEXT_ACTION: publicar Issue #29 + run focal CI. Veredicto: **pendiente TANGO.**
+Remoto: run `50364764646` (`bffbd649`, focal-only `[p4]`) SUCCESS — 16/16 archivos, 271/271 tests, protección+tsc+build PASS; general skipped (runtime sin cambios). Evidencia `P4_REMOTE_RUNS/50364764646/`.
+NEXT_ACTION: ninguna — orden satisfecha. Veredicto: **pendiente TANGO.**
