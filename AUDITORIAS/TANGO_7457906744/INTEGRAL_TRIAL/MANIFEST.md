@@ -99,12 +99,19 @@ Sin VPS/NAS/staging/prod, sin merge, sin órdenes reales, sin activación REAL, 
 
 ## Pendiente conocido
 
-- Comparación general CI vs controles P3/P4P5 (el workflow `b1-contractual-isolated` solo corre en `integration/idca-p0-r6-20261210`; no se duplica para no abrir CI masiva — la evidencia local está en suites ejecutadas).
 - R14–R16 (A2) diferido con evidencia.
+- (Resuelto en subsanación: comparación general CI ejecutada — ver §7.IV.)
 
 ## 7. SUBSANACIÓN 7850007060 (bloques I–IV)
 
 - **I:** retirada `deploy/orion/` (84 rutas); BFF activo `nexa-v2/bff`; idempotencia previa a gates (resolveExistingIntentRowTx); NOT EXISTS canónico (pair+policy); test durable corregido. Commit 12082c1f.
 - **II:** `db/migrations/104_orion_domain_events_claim.sql` (claim/ack/lease); productor por claim — commit inverso cubierto; residual canónico por fills; `revokeOpportunity` + revive-upsert; lease token + stillDeliverable. Test `orionCommitInverse.test.ts` 6/6 PG real 2 conexiones.
 - **III:** `trial_migrations_v2.json` — 27/27 aplicadas, 0 errores; 099–103 blobs = SHAs de la orden.
-- **IV:** trigger workflow +rama H; run [p4-final]; APK QA: sha256 e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39 (7834181 B) — publicación por release QA.
+- **IV:** guard de rama en `b1-contractual-isolated.yml` extendido a rama H (commit `d02d3e7c`). Run CI `50376765397`:
+  - **Focal SUCCESS**: 15/15 archivos, 269/269 tests, `P4_GATE_EXIT=0`, protección P3 PASS, tsc+build PASS.
+  - **General** (suite completa `--maxWorkers=1`, JSON verificado por SHA256 en `CI_50376765397/report_*.json`):
+    - candidate (H): **8080 / 8022 / 42 / 16** (total/pass/fail/pending)
+    - certifiedP3: 7893/7835/42/16 · deliveredP4P5: 7949/7891/42/16 (controles idénticos a runs previos)
+    - Comparación multiconjunto (path+fullName+status): **0 nuevos failed, 0 nuevos pending** vs ambos controles; vs baseline C (50204601983): **0 nuevos, 0 missing, +1 fixed** (`LIFE_R8_03` flake conocido, verde).
+    - Nota: 1er intento abortó por fallos transitorios de red en checkout (curl 56/7, exit 128); `rerun-failed-jobs` lo resolvió.
+  - **APK QA**: release GitHub `orion-qa-integral-20261218` (id 488405803) → `orion-integral-qa-debug.apk` sha256 `e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39` (7 834 181 B), appId `com.orion.autotrade.qa`, versionCode 18 / `0.4.11-qa`, cert debug SHA-256 `153ecd2f…`.

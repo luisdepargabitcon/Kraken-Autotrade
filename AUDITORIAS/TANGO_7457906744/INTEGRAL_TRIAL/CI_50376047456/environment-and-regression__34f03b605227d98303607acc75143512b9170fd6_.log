@@ -1,0 +1,1667 @@
+2026-12-18T19:53:14.3395241Z Current runner version: '2.338.2'
+2026-12-18T19:53:14.3411277Z ##[group]Runner Image Provisioner
+2026-12-18T19:53:14.3411981Z Hosted Compute Agent
+2026-12-18T19:53:14.3412389Z Version: 20261111.635
+2026-12-18T19:53:14.3412837Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-18T19:53:14.3413538Z Build Date: 2026-11-11T01:49:01Z
+2026-12-18T19:53:14.3414050Z Worker ID: {b1014bc9-cfad-4855-9509-2979cbb789fa}
+2026-12-18T19:53:14.3414603Z Region: us-west-2
+2026-12-18T19:53:14.3415219Z Cloud: AWS
+2026-12-18T19:53:14.3415617Z ##[endgroup]
+2026-12-18T19:53:14.3416641Z ##[group]Operating System
+2026-12-18T19:53:14.3417072Z Ubuntu
+2026-12-18T19:53:14.3417466Z 24.04.5
+2026-12-18T19:53:14.3417816Z LTS
+2026-12-18T19:53:14.3418161Z ##[endgroup]
+2026-12-18T19:53:14.3418559Z ##[group]Runner Image
+2026-12-18T19:53:14.3419001Z Image: ubuntu-24.04
+2026-12-18T19:53:14.3419416Z Version: 20261129.29.1
+2026-12-18T19:53:14.3420303Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-18T19:53:14.3421435Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-18T19:53:14.3422113Z ##[endgroup]
+2026-12-18T19:53:14.3422899Z ##[group]GITHUB_TOKEN Permissions
+2026-12-18T19:53:14.3424401Z Contents: read
+2026-12-18T19:53:14.3425024Z Metadata: read
+2026-12-18T19:53:14.3425436Z ##[endgroup]
+2026-12-18T19:53:14.3426909Z Secret source: Actions
+2026-12-18T19:53:14.3427586Z Cache mode: write
+2026-12-18T19:53:14.3428077Z Prepare workflow directory
+2026-12-18T19:53:14.3727596Z Prepare all required actions
+2026-12-18T19:53:14.3762685Z Getting action download info
+2026-12-18T19:53:14.7734318Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-18T19:53:15.9839721Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+2026-12-18T19:53:16.6399871Z Complete job name: environment-and-regression (34f03b605227d98303607acc75143512b9170fd6)
+2026-12-18T19:53:16.7001183Z ##[group]Checking docker version
+2026-12-18T19:53:16.7011300Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-12-18T19:53:18.1989944Z '1.48'
+2026-12-18T19:53:18.1999392Z Docker daemon API version: '1.48'
+2026-12-18T19:53:18.1999834Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-12-18T19:53:18.2133961Z '1.48'
+2026-12-18T19:53:18.2141293Z Docker client API version: '1.48'
+2026-12-18T19:53:18.2145831Z ##[endgroup]
+2026-12-18T19:53:18.2147398Z ##[group]Clean up resources from previous jobs
+2026-12-18T19:53:18.2150838Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=f9b18a"
+2026-12-18T19:53:18.2260821Z ##[command]/usr/bin/docker network prune --force --filter "label=f9b18a"
+2026-12-18T19:53:18.2362208Z ##[endgroup]
+2026-12-18T19:53:18.2362480Z ##[group]Create local container network
+2026-12-18T19:53:18.2369353Z ##[command]/usr/bin/docker network create --label f9b18a github_network_6f82d812a27d4a8f9e5afcb8b35d3496
+2026-12-18T19:53:18.2727446Z 6b63ae5e7cc436f2187fbd8d485371a28b79dbd0ea6028f32c70a8f0707802a3
+2026-12-18T19:53:18.2737381Z ##[endgroup]
+2026-12-18T19:53:18.2757128Z ##[group]Starting postgres service container
+2026-12-18T19:53:18.2772820Z ##[command]/usr/bin/docker pull postgres:18
+2026-12-18T19:53:19.1374535Z 18: Pulling from library/postgres
+2026-12-18T19:53:19.4272893Z 40748add9f4f: Pulling fs layer
+2026-12-18T19:53:19.4273581Z 675277a66854: Pulling fs layer
+2026-12-18T19:53:19.4273919Z a7263c26aee2: Pulling fs layer
+2026-12-18T19:53:19.4274200Z 1c50fdadfc41: Pulling fs layer
+2026-12-18T19:53:19.4274525Z 1a564f044627: Pulling fs layer
+2026-12-18T19:53:19.4275029Z 8cdb35e48808: Pulling fs layer
+2026-12-18T19:53:19.4275412Z f1455b3e5767: Pulling fs layer
+2026-12-18T19:53:19.4275710Z d4a7a0674683: Pulling fs layer
+2026-12-18T19:53:19.4276037Z 54f8fbab6faf: Pulling fs layer
+2026-12-18T19:53:19.4276406Z cea1c879d483: Pulling fs layer
+2026-12-18T19:53:19.4276735Z 1e9131ba2f15: Pulling fs layer
+2026-12-18T19:53:19.4277544Z ca6530c991d0: Pulling fs layer
+2026-12-18T19:53:19.4277875Z 1c50fdadfc41: Waiting
+2026-12-18T19:53:19.4278228Z 1a564f044627: Waiting
+2026-12-18T19:53:19.4278561Z d4a7a0674683: Waiting
+2026-12-18T19:53:19.4278860Z 54f8fbab6faf: Waiting
+2026-12-18T19:53:19.4279169Z 8cdb35e48808: Waiting
+2026-12-18T19:53:19.4279447Z f1455b3e5767: Waiting
+2026-12-18T19:53:19.4279701Z cea1c879d483: Waiting
+2026-12-18T19:53:19.4279974Z 1e9131ba2f15: Waiting
+2026-12-18T19:53:19.4280252Z ca6530c991d0: Waiting
+2026-12-18T19:53:19.6590985Z 675277a66854: Verifying Checksum
+2026-12-18T19:53:19.6592103Z 675277a66854: Download complete
+2026-12-18T19:53:19.7153717Z a7263c26aee2: Verifying Checksum
+2026-12-18T19:53:19.7157015Z a7263c26aee2: Download complete
+2026-12-18T19:53:19.7562555Z 40748add9f4f: Verifying Checksum
+2026-12-18T19:53:19.7563103Z 40748add9f4f: Download complete
+2026-12-18T19:53:19.9328649Z 1c50fdadfc41: Verifying Checksum
+2026-12-18T19:53:19.9330196Z 1c50fdadfc41: Download complete
+2026-12-18T19:53:19.9915425Z 8cdb35e48808: Verifying Checksum
+2026-12-18T19:53:19.9938906Z 8cdb35e48808: Download complete
+2026-12-18T19:53:19.9987435Z 1a564f044627: Verifying Checksum
+2026-12-18T19:53:19.9988740Z 1a564f044627: Download complete
+2026-12-18T19:53:20.1350990Z f1455b3e5767: Verifying Checksum
+2026-12-18T19:53:20.1351407Z f1455b3e5767: Download complete
+2026-12-18T19:53:20.2040902Z d4a7a0674683: Verifying Checksum
+2026-12-18T19:53:20.2041728Z d4a7a0674683: Download complete
+2026-12-18T19:53:20.3527525Z cea1c879d483: Verifying Checksum
+2026-12-18T19:53:20.3527970Z cea1c879d483: Download complete
+2026-12-18T19:53:20.4038260Z 1e9131ba2f15: Verifying Checksum
+2026-12-18T19:53:20.4039039Z 1e9131ba2f15: Download complete
+2026-12-18T19:53:20.4568365Z 40748add9f4f: Pull complete
+2026-12-18T19:53:20.4639591Z 675277a66854: Pull complete
+2026-12-18T19:53:20.5682513Z a7263c26aee2: Pull complete
+2026-12-18T19:53:20.5718648Z ca6530c991d0: Verifying Checksum
+2026-12-18T19:53:20.5719129Z ca6530c991d0: Download complete
+2026-12-18T19:53:20.6239467Z 1c50fdadfc41: Pull complete
+2026-12-18T19:53:20.7324289Z 54f8fbab6faf: Verifying Checksum
+2026-12-18T19:53:20.7326787Z 54f8fbab6faf: Download complete
+2026-12-18T19:53:20.8614149Z 1a564f044627: Pull complete
+2026-12-18T19:53:20.8925340Z 8cdb35e48808: Pull complete
+2026-12-18T19:53:20.8961424Z f1455b3e5767: Pull complete
+2026-12-18T19:53:20.9022137Z d4a7a0674683: Pull complete
+2026-12-18T19:53:22.5882887Z 54f8fbab6faf: Pull complete
+2026-12-18T19:53:22.5930445Z cea1c879d483: Pull complete
+2026-12-18T19:53:22.5971549Z 1e9131ba2f15: Pull complete
+2026-12-18T19:53:22.6011172Z ca6530c991d0: Pull complete
+2026-12-18T19:53:22.6051963Z Digest: sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f
+2026-12-18T19:53:22.6066564Z Status: Downloaded newer image for postgres:18
+2026-12-18T19:53:22.6077840Z docker.io/library/postgres:18
+2026-12-18T19:53:22.6130503Z ##[command]/usr/bin/docker create --name 5308e8cc87cb4e36afd9acc7045a4f95_postgres18_f8bd5b --label f9b18a --network github_network_6f82d812a27d4a8f9e5afcb8b35d3496 --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U b1synthetic -d b1synthetic" --health-interval 5s --health-timeout 5s --health-retries 12 -e "POSTGRES_USER=b1synthetic" -e "POSTGRES_PASSWORD=b1synthetic" -e "POSTGRES_DB=b1synthetic" -e GITHUB_ACTIONS=true -e CI=true postgres:18
+2026-12-18T19:53:23.5670788Z 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:23.5688706Z ##[command]/usr/bin/docker start 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:24.2418414Z 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:24.2443504Z ##[command]/usr/bin/docker ps --all --filter id=510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-12-18T19:53:24.2552859Z 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d Up Less than a second (health: starting)
+2026-12-18T19:53:24.2567541Z ##[command]/usr/bin/docker port 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:24.2691555Z 5432/tcp -> 0.0.0.0:5432
+2026-12-18T19:53:24.2692674Z 5432/tcp -> [::]:5432
+2026-12-18T19:53:24.2739728Z ##[endgroup]
+2026-12-18T19:53:24.2748132Z ##[group]Waiting for all services to be ready
+2026-12-18T19:53:24.2758779Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:24.2860293Z starting
+2026-12-18T19:53:24.2872815Z postgres service is starting, waiting 2 seconds before checking again.
+2026-12-18T19:53:26.2874586Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:26.2991671Z starting
+2026-12-18T19:53:26.2999958Z postgres service is starting, waiting 3 seconds before checking again.
+2026-12-18T19:53:30.2539048Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:53:30.2648186Z healthy
+2026-12-18T19:53:30.2659730Z postgres service is healthy.
+2026-12-18T19:53:30.2660379Z ##[endgroup]
+2026-12-18T19:53:30.2876233Z ##[group]Run actions/checkout@v4
+2026-12-18T19:53:30.2876603Z with:
+2026-12-18T19:53:30.2876853Z   ref: 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:30.2877168Z   path: runtime
+2026-12-18T19:53:30.2877377Z   fetch-depth: 0
+2026-12-18T19:53:30.2877607Z   persist-credentials: false
+2026-12-18T19:53:30.2877899Z   repository: luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:30.2880005Z   token: ***
+2026-12-18T19:53:30.2880245Z   ssh-strict: true
+2026-12-18T19:53:30.2880462Z   ssh-user: git
+2026-12-18T19:53:30.2880668Z   clean: true
+2026-12-18T19:53:30.2880892Z   sparse-checkout-cone-mode: true
+2026-12-18T19:53:30.2881156Z   fetch-tags: false
+2026-12-18T19:53:30.2881394Z   show-progress: true
+2026-12-18T19:53:30.2881633Z   lfs: false
+2026-12-18T19:53:30.2881827Z   submodules: false
+2026-12-18T19:53:30.2882051Z   set-safe-directory: true
+2026-12-18T19:53:30.2882366Z   allow-unsafe-pr-checkout: false
+2026-12-18T19:53:30.2882697Z env:
+2026-12-18T19:53:30.2882961Z   NODE_ENV: test
+2026-12-18T19:53:30.2883365Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:30.2883654Z ##[endgroup]
+2026-12-18T19:53:32.6602403Z Syncing repository: luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:32.6603459Z ##[group]Getting Git version info
+2026-12-18T19:53:32.6603969Z Working directory is '/home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime'
+2026-12-18T19:53:32.6604671Z [command]/usr/bin/git version
+2026-12-18T19:53:32.7994604Z git version 2.56.1
+2026-12-18T19:53:32.8008746Z ##[endgroup]
+2026-12-18T19:53:32.8018633Z Temporarily overriding HOME='/home/runner/work/_temp/2c2cea92-d6c2-47c7-8879-99a00ee9d314' before making global git config changes
+2026-12-18T19:53:32.8019374Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T19:53:32.8022184Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime
+2026-12-18T19:53:32.8068016Z ##[group]Initializing the repository
+2026-12-18T19:53:32.8070967Z [command]/usr/bin/git init /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime
+2026-12-18T19:53:32.8545515Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-18T19:53:32.8546064Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-18T19:53:32.8546571Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-18T19:53:32.8546907Z hint: call:
+2026-12-18T19:53:32.8547233Z hint:
+2026-12-18T19:53:32.8547645Z hint: 	git config --global init.defaultBranch <name>
+2026-12-18T19:53:32.8547994Z hint:
+2026-12-18T19:53:32.8548335Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-18T19:53:32.8549011Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-18T19:53:32.8549372Z hint:
+2026-12-18T19:53:32.8549809Z hint: 	git branch -m <name>
+2026-12-18T19:53:32.8550115Z hint:
+2026-12-18T19:53:32.8550522Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-18T19:53:32.8559407Z Initialized empty Git repository in /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime/.git/
+2026-12-18T19:53:32.8565870Z [command]/usr/bin/git remote add origin https://github.com/luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:32.8608044Z ##[endgroup]
+2026-12-18T19:53:32.8608556Z ##[group]Disabling automatic garbage collection
+2026-12-18T19:53:32.8611016Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-18T19:53:32.8635338Z ##[endgroup]
+2026-12-18T19:53:32.8635920Z ##[group]Setting up auth
+2026-12-18T19:53:32.8640462Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:53:32.8667864Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:53:33.1225167Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:53:33.1248455Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:53:33.1410915Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:53:33.1434404Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:53:33.1581351Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-18T19:53:33.1607582Z ##[endgroup]
+2026-12-18T19:53:33.1608070Z ##[group]Fetching the repository
+2026-12-18T19:53:33.1617396Z [command]/usr/bin/git -c protocol.version=2 fetch --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-12-18T19:53:42.7603187Z From https://github.com/luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:42.7604033Z  * [new branch]        audit/idca-entradas-20261126 -> origin/audit/idca-entradas-20261126
+2026-12-18T19:53:42.7604653Z  * [new branch]        audit/idca-web-completa-20261207 -> origin/audit/idca-web-completa-20261207
+2026-12-18T19:53:42.7605421Z  * [new branch]        audit/market-data-sources-20261127 -> origin/audit/market-data-sources-20261127
+2026-12-18T19:53:42.7606230Z  * [new branch]        audit/nexa-contraauditoria-2026-11-17 -> origin/audit/nexa-contraauditoria-2026-11-17
+2026-12-18T19:53:42.7606933Z  * [new branch]        audit/nexa-ux-config-2026-11-18 -> origin/audit/nexa-ux-config-2026-11-18
+2026-12-18T19:53:42.7607590Z  * [new branch]        audit/spot-forward-2026-09-20 -> origin/audit/spot-forward-2026-09-20
+2026-12-18T19:53:42.7608219Z  * [new branch]        audit/vps-read-only-2026-11-17 -> origin/audit/vps-read-only-2026-11-17
+2026-12-18T19:53:42.7608877Z  * [new branch]        backup/staging-before-spot-v4-20260920 -> origin/backup/staging-before-spot-v4-20260920
+2026-12-18T19:53:42.7609537Z  * [new branch]        candidate/idca-accounting-p0-20261207 -> origin/candidate/idca-accounting-p0-20261207
+2026-12-18T19:53:42.7610090Z  * [new branch]        codex/idca-cycle-trace-20261202 -> origin/codex/idca-cycle-trace-20261202
+2026-12-18T19:53:42.7610593Z  * [new branch]        codex/orion-cycle-trace-20261202 -> origin/codex/orion-cycle-trace-20261202
+2026-12-18T19:53:42.7611153Z  * [new branch]        design/nexa-apk-web-basico-pro-20261120 -> origin/design/nexa-apk-web-basico-pro-20261120
+2026-12-18T19:53:42.7611737Z  * [new branch]        design/orion-apk-20261128 -> origin/design/orion-apk-20261128
+2026-12-18T19:53:42.7612257Z  * [new branch]        docs/ama-staging-close-20260807 -> origin/docs/ama-staging-close-20260807
+2026-12-18T19:53:42.7613046Z  * [new branch]        feature/idca-entry-optimization-v1 -> origin/feature/idca-entry-optimization-v1
+2026-12-18T19:53:42.7613614Z  * [new branch]        feature/lote4-cycle-exits -> origin/feature/lote4-cycle-exits
+2026-12-18T19:53:42.7614127Z  * [new branch]        feature/nexa-integral-20261127 -> origin/feature/nexa-integral-20261127
+2026-12-18T19:53:42.7614962Z  * [new branch]        feature/nexa-v2-transformacion-20261120 -> origin/feature/nexa-v2-transformacion-20261120
+2026-12-18T19:53:42.7615568Z  * [new branch]        feature/orion-apk-20261128 -> origin/feature/orion-apk-20261128
+2026-12-18T19:53:42.7616065Z  * [new branch]        feature/spot-adaptive-v3-shadow -> origin/feature/spot-adaptive-v3-shadow
+2026-12-18T19:53:42.7616594Z  * [new branch]        fix/ama-r4-controls-lab-ux-20260810 -> origin/fix/ama-r4-controls-lab-ux-20260810
+2026-12-18T19:53:42.7617120Z  * [new branch]        fix/grid-v31-adaptive-trailing-20260820 -> origin/fix/grid-v31-adaptive-trailing-20260820
+2026-12-18T19:53:42.7617773Z  * [new branch]        fix/grid-v32-v31-integration-20260902 -> origin/fix/grid-v32-v31-integration-20260902
+2026-12-18T19:53:42.7618383Z  * [new branch]        fix/spot-single-lot-per-pair -> origin/fix/spot-single-lot-per-pair
+2026-12-18T19:53:42.7618910Z  * [new branch]        integration/bot-integral-20261218 -> origin/integration/bot-integral-20261218
+2026-12-18T19:53:42.7619390Z  * [new branch]        integration/idca-p0-r6-20261210 -> origin/integration/idca-p0-r6-20261210
+2026-12-18T19:53:42.7619872Z  * [new branch]        integration/staging-spot-v4 -> origin/integration/staging-spot-v4
+2026-12-18T19:53:42.7620324Z  * [new branch]        main                      -> origin/main
+2026-12-18T19:53:42.7620767Z  * [new branch]        refactor/spot-canonical-shadow-20260812 -> origin/refactor/spot-canonical-shadow-20260812
+2026-12-18T19:53:42.7621296Z  * [new branch]        research/ama-quant-audit-20260810 -> origin/research/ama-quant-audit-20260810
+2026-12-18T19:53:42.7621773Z  * [new branch]        research/nexa-ohlcv-20261119 -> origin/research/nexa-ohlcv-20261119
+2026-12-18T19:53:42.7622203Z  * [new branch]        research/spot-exit-r1     -> origin/research/spot-exit-r1
+2026-12-18T19:53:42.7622747Z  * [new branch]        research/spot-risk-r1     -> origin/research/spot-risk-r1
+2026-12-18T19:53:42.7623258Z  * [new branch]        review/ama-final-runtime-wiring-20260808 -> origin/review/ama-final-runtime-wiring-20260808
+2026-12-18T19:53:42.7623905Z  * [new branch]        review/ama-operational-final-closure-20260809 -> origin/review/ama-operational-final-closure-20260809
+2026-12-18T19:53:42.7624534Z  * [new branch]        review/ama-runtime-completion-20260806 -> origin/review/ama-runtime-completion-20260806
+2026-12-18T19:53:42.7625166Z  * [new branch]        review/ama-seed-v2-2-20260729 -> origin/review/ama-seed-v2-2-20260729
+2026-12-18T19:53:42.7625735Z  * [new branch]        review/ama-staging-migration-gate-20260807 -> origin/review/ama-staging-migration-gate-20260807
+2026-12-18T19:53:42.7626333Z  * [new branch]        review/ama-true-final-completion-20260808 -> origin/review/ama-true-final-completion-20260808
+2026-12-18T19:53:42.7626919Z  * [new branch]        review/grid-regime-moderate-fix-20260809 -> origin/review/grid-regime-moderate-fix-20260809
+2026-12-18T19:53:42.7627436Z  * [new branch]        review/grid-rev-c12a-20260731 -> origin/review/grid-rev-c12a-20260731
+2026-12-18T19:53:42.7627891Z  * [new branch]        review/grid-rev-c12f-20260804 -> origin/review/grid-rev-c12f-20260804
+2026-12-18T19:53:42.7628374Z  * [new branch]        review/grid-rev-c12g-20260805 -> origin/review/grid-rev-c12g-20260805
+2026-12-18T19:53:42.7628891Z  * [new branch]        review/grid-shadow-close-r1-20260805-102358 -> origin/review/grid-shadow-close-r1-20260805-102358
+2026-12-18T19:53:42.7629480Z  * [new branch]        review/grid-shadow-close-r2-20260805-114240 -> origin/review/grid-shadow-close-r2-20260805-114240
+2026-12-18T19:53:42.7630123Z  * [new branch]        review/grid-shadow-final-docs-20260805 -> origin/review/grid-shadow-final-docs-20260805
+2026-12-18T19:53:42.7630789Z  * [new branch]        review/grid-shadow-final-r2-docs-sync-20260805-135821 -> origin/review/grid-shadow-final-r2-docs-sync-20260805-135821
+2026-12-18T19:53:42.7631514Z  * [new branch]        review/grid-ui-deploy-validation-20260806 -> origin/review/grid-ui-deploy-validation-20260806
+2026-12-18T19:53:42.7632153Z  * [new branch]        review/grid-ui-final-contract-tests-20260805-235900 -> origin/review/grid-ui-final-contract-tests-20260805-235900
+2026-12-18T19:53:42.7632795Z  * [new branch]        review/grid-ui-final-doc-cleanup-20260806 -> origin/review/grid-ui-final-doc-cleanup-20260806
+2026-12-18T19:53:42.7633421Z  * [new branch]        review/grid-ui-ladder-correction-20260805-170000 -> origin/review/grid-ui-ladder-correction-20260805-170000
+2026-12-18T19:53:42.7634054Z  * [new branch]        review/grid-ui-unified-ladder-20260805-153350 -> origin/review/grid-ui-unified-ladder-20260805-153350
+2026-12-18T19:53:42.7634697Z  * [new branch]        review/grid-uniform-geometric-20260806 -> origin/review/grid-uniform-geometric-20260806
+2026-12-18T19:53:42.7635646Z  * [new branch]        review/grid-uniform-geometric-final-audit-20260807 -> origin/review/grid-uniform-geometric-final-audit-20260807
+2026-12-18T19:53:42.7636280Z  * [new tag]           nexa-v2-0.10.0-r19        -> nexa-v2-0.10.0-r19
+2026-12-18T19:53:42.7636731Z  * [new tag]           nexa-v2-0.10.1-r20        -> nexa-v2-0.10.1-r20
+2026-12-18T19:53:42.7637152Z  * [new tag]           nexa-v2-0.10.2-r21        -> nexa-v2-0.10.2-r21
+2026-12-18T19:53:42.7637491Z  * [new tag]           nexa-v2-0.11.0-r22        -> nexa-v2-0.11.0-r22
+2026-12-18T19:53:42.7637825Z  * [new tag]           nexa-v2-0.2.0             -> nexa-v2-0.2.0
+2026-12-18T19:53:42.7638169Z  * [new tag]           nexa-v2-0.3.0             -> nexa-v2-0.3.0
+2026-12-18T19:53:42.7638497Z  * [new tag]           nexa-v2-0.4.0             -> nexa-v2-0.4.0
+2026-12-18T19:53:42.7638905Z  * [new tag]           nexa-v2-0.5.0             -> nexa-v2-0.5.0
+2026-12-18T19:53:42.7639349Z  * [new tag]           nexa-v2-0.5.1             -> nexa-v2-0.5.1
+2026-12-18T19:53:42.7639759Z  * [new tag]           nexa-v2-0.5.2             -> nexa-v2-0.5.2
+2026-12-18T19:53:42.7640144Z  * [new tag]           nexa-v2-0.5.3             -> nexa-v2-0.5.3
+2026-12-18T19:53:42.7640596Z  * [new tag]           nexa-v2-0.5.4             -> nexa-v2-0.5.4
+2026-12-18T19:53:42.7641056Z  * [new tag]           nexa-v2-0.6.0             -> nexa-v2-0.6.0
+2026-12-18T19:53:42.7641544Z  * [new tag]           nexa-v2-0.8.0-qa24        -> nexa-v2-0.8.0-qa24
+2026-12-18T19:53:42.7642013Z  * [new tag]           nexa-v2-0.8.1-qa24b       -> nexa-v2-0.8.1-qa24b
+2026-12-18T19:53:42.7642486Z  * [new tag]           nexa-v2-0.8.2-qa24c       -> nexa-v2-0.8.2-qa24c
+2026-12-18T19:53:42.7642987Z  * [new tag]           nexa-v2-0.9.0-r18a        -> nexa-v2-0.9.0-r18a
+2026-12-18T19:53:42.7643399Z  * [new tag]           nexa-v2-0.9.1-r18b        -> nexa-v2-0.9.1-r18b
+2026-12-18T19:53:42.7643733Z  * [new tag]           nexa-v2-0.9.2-r18c        -> nexa-v2-0.9.2-r18c
+2026-12-18T19:53:42.7644119Z  * [new tag]           nexa-v2-0.9.3-r18d        -> nexa-v2-0.9.3-r18d
+2026-12-18T19:53:42.7644464Z  * [new tag]           nexa-v2-0.9.4-r18e        -> nexa-v2-0.9.4-r18e
+2026-12-18T19:53:42.7644972Z  * [new tag]           nexa-v2-0.9.5-r18f        -> nexa-v2-0.9.5-r18f
+2026-12-18T19:53:42.7645356Z  * [new tag]           nexa-v2-0.9.6-r18g        -> nexa-v2-0.9.6-r18g
+2026-12-18T19:53:42.7645784Z  * [new tag]           nexa-v2-0.9.7-r18h        -> nexa-v2-0.9.7-r18h
+2026-12-18T19:53:42.7646242Z  * [new tag]           nexa-v2-candidate-3b26fa0 -> nexa-v2-candidate-3b26fa0
+2026-12-18T19:53:42.7646678Z  * [new tag]           nexa-v2-candidate-5b94ff8 -> nexa-v2-candidate-5b94ff8
+2026-12-18T19:53:42.7647072Z  * [new tag]           nexa-v2-candidate-e4e7747 -> nexa-v2-candidate-e4e7747
+2026-12-18T19:53:42.7647691Z  * [new tag]           orion-v0.1.0-qa           -> orion-v0.1.0-qa
+2026-12-18T19:53:42.7648030Z  * [new tag]           orion-v0.2.0-qa           -> orion-v0.2.0-qa
+2026-12-18T19:53:42.7648360Z  * [new tag]           orion-v0.3.0-qa           -> orion-v0.3.0-qa
+2026-12-18T19:53:42.7648685Z  * [new tag]           orion-v0.3.1-qa           -> orion-v0.3.1-qa
+2026-12-18T19:53:42.7649032Z  * [new tag]           orion-v0.3.2-qa           -> orion-v0.3.2-qa
+2026-12-18T19:53:42.7649349Z  * [new tag]           orion-v0.3.3-qa           -> orion-v0.3.3-qa
+2026-12-18T19:53:42.7649653Z  * [new tag]           orion-v0.4.0-qa           -> orion-v0.4.0-qa
+2026-12-18T19:53:42.7649988Z  * [new tag]           orion-v0.4.1-qa           -> orion-v0.4.1-qa
+2026-12-18T19:53:42.7650393Z  * [new tag]           orion-v0.4.10-qa          -> orion-v0.4.10-qa
+2026-12-18T19:53:42.7650814Z  * [new tag]           orion-v0.4.2-qa           -> orion-v0.4.2-qa
+2026-12-18T19:53:42.7651137Z  * [new tag]           orion-v0.4.3-qa           -> orion-v0.4.3-qa
+2026-12-18T19:53:42.7651444Z  * [new tag]           orion-v0.4.4-qa           -> orion-v0.4.4-qa
+2026-12-18T19:53:42.7651783Z  * [new tag]           orion-v0.4.5-qa           -> orion-v0.4.5-qa
+2026-12-18T19:53:42.7652154Z  * [new tag]           orion-v0.4.6-qa           -> orion-v0.4.6-qa
+2026-12-18T19:53:42.7652489Z  * [new tag]           orion-v0.4.7-qa           -> orion-v0.4.7-qa
+2026-12-18T19:53:42.7652868Z  * [new tag]           orion-v0.4.8-qa           -> orion-v0.4.8-qa
+2026-12-18T19:53:42.7653326Z  * [new tag]           orion-v0.4.9-qa           -> orion-v0.4.9-qa
+2026-12-18T19:53:42.7654329Z [command]/usr/bin/git rev-parse --verify --quiet 34f03b605227d98303607acc75143512b9170fd6^{object}
+2026-12-18T19:53:42.7654930Z 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:42.7655683Z ##[endgroup]
+2026-12-18T19:53:42.7656069Z ##[group]Determining the checkout info
+2026-12-18T19:53:42.7656458Z ##[endgroup]
+2026-12-18T19:53:42.7656719Z [command]/usr/bin/git sparse-checkout disable
+2026-12-18T19:53:42.7711436Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-18T19:53:42.7734256Z ##[group]Checking out the ref
+2026-12-18T19:53:42.7737662Z [command]/usr/bin/git checkout --progress --force 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:43.7092288Z Note: switching to '34f03b605227d98303607acc75143512b9170fd6'.
+2026-12-18T19:53:43.7092583Z 
+2026-12-18T19:53:43.7093045Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-18T19:53:43.7093484Z changes and commit them, and you can discard any commits you make in this
+2026-12-18T19:53:43.7093896Z state without impacting any branches by switching back to a branch.
+2026-12-18T19:53:43.7094147Z 
+2026-12-18T19:53:43.7094310Z If you want to create a new branch to retain commits you create, you may
+2026-12-18T19:53:43.7095094Z do so (now or later) by using -c with the switch command. Example:
+2026-12-18T19:53:43.7095407Z 
+2026-12-18T19:53:43.7095526Z   git switch -c <new-branch-name>
+2026-12-18T19:53:43.7095843Z 
+2026-12-18T19:53:43.7096030Z Or undo this operation with:
+2026-12-18T19:53:43.7096224Z 
+2026-12-18T19:53:43.7096358Z   git switch -
+2026-12-18T19:53:43.7096470Z 
+2026-12-18T19:53:43.7096739Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-18T19:53:43.7097027Z 
+2026-12-18T19:53:43.7097922Z HEAD is now at 34f03b60 fix(integral): orden 7850007060 bloques II+III+IV — claim/ack ORIÓN, cadena SQL completa, gate CI [p4-final]
+2026-12-18T19:53:43.7149344Z ##[endgroup]
+2026-12-18T19:53:43.7188934Z [command]/usr/bin/git log -1 --format=%H
+2026-12-18T19:53:43.7208968Z 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:43.7216857Z ##[group]Removing auth
+2026-12-18T19:53:43.7219499Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:53:43.7243187Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:53:43.7395781Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:53:43.7417649Z http.https://github.com/.extraheader
+2026-12-18T19:53:43.7422347Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T19:53:43.7445728Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:53:43.7593193Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:53:43.7615241Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:53:43.7759060Z ##[endgroup]
+2026-12-18T19:53:43.7946669Z ##[group]Run actions/checkout@v4
+2026-12-18T19:53:43.7946961Z with:
+2026-12-18T19:53:43.7947209Z   ref: 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:43.7947487Z   path: overlay
+2026-12-18T19:53:43.7947765Z   persist-credentials: false
+2026-12-18T19:53:43.7948019Z   sparse-checkout-cone-mode: false
+2026-12-18T19:53:43.7948406Z   sparse-checkout: server/services/__tests__/integrationB1Contractual.test.ts
+2026-12-18T19:53:43.7948798Z   repository: luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:43.7950934Z   token: ***
+2026-12-18T19:53:43.7951196Z   ssh-strict: true
+2026-12-18T19:53:43.7951405Z   ssh-user: git
+2026-12-18T19:53:43.7951642Z   clean: true
+2026-12-18T19:53:43.7951851Z   fetch-depth: 1
+2026-12-18T19:53:43.7952087Z   fetch-tags: false
+2026-12-18T19:53:43.7952318Z   show-progress: true
+2026-12-18T19:53:43.7952548Z   lfs: false
+2026-12-18T19:53:43.7952754Z   submodules: false
+2026-12-18T19:53:43.7952967Z   set-safe-directory: true
+2026-12-18T19:53:43.7953328Z   allow-unsafe-pr-checkout: false
+2026-12-18T19:53:43.7953573Z env:
+2026-12-18T19:53:43.7953756Z   NODE_ENV: test
+2026-12-18T19:53:43.7954171Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:43.7954448Z ##[endgroup]
+2026-12-18T19:53:43.8605676Z Syncing repository: luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:43.8611855Z ##[group]Getting Git version info
+2026-12-18T19:53:43.8612544Z Working directory is '/home/runner/work/Kraken-Autotrade/Kraken-Autotrade/overlay'
+2026-12-18T19:53:43.8632853Z [command]/usr/bin/git version
+2026-12-18T19:53:43.8660626Z git version 2.56.1
+2026-12-18T19:53:43.8674033Z ##[endgroup]
+2026-12-18T19:53:43.8683144Z Temporarily overriding HOME='/home/runner/work/_temp/37704d76-34e2-4237-bcc3-3201954da05e' before making global git config changes
+2026-12-18T19:53:43.8684118Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T19:53:43.8687322Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/overlay
+2026-12-18T19:53:43.8713211Z ##[group]Initializing the repository
+2026-12-18T19:53:43.8717053Z [command]/usr/bin/git init /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/overlay
+2026-12-18T19:53:43.8741572Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-18T19:53:43.8742167Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-18T19:53:43.8742775Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-18T19:53:43.8743184Z hint: call:
+2026-12-18T19:53:43.8743455Z hint:
+2026-12-18T19:53:43.8743838Z hint: 	git config --global init.defaultBranch <name>
+2026-12-18T19:53:43.8744180Z hint:
+2026-12-18T19:53:43.8744549Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-18T19:53:43.8745584Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-18T19:53:43.8746060Z hint:
+2026-12-18T19:53:43.8746304Z hint: 	git branch -m <name>
+2026-12-18T19:53:43.8746530Z hint:
+2026-12-18T19:53:43.8746853Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-18T19:53:43.8747568Z Initialized empty Git repository in /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/overlay/.git/
+2026-12-18T19:53:43.8752644Z [command]/usr/bin/git remote add origin https://github.com/luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:43.8782743Z ##[endgroup]
+2026-12-18T19:53:43.8783138Z ##[group]Disabling automatic garbage collection
+2026-12-18T19:53:43.8783474Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-18T19:53:43.8805302Z ##[endgroup]
+2026-12-18T19:53:43.8805691Z ##[group]Setting up auth
+2026-12-18T19:53:43.8810261Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:53:43.8832311Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:53:43.9006386Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:53:43.9029565Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:53:43.9195037Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:53:43.9221246Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:53:43.9390287Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-18T19:53:43.9416087Z ##[endgroup]
+2026-12-18T19:53:43.9417022Z ##[group]Fetching the repository
+2026-12-18T19:53:43.9422719Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:44.2448939Z From https://github.com/luisdepargabitcon/Kraken-Autotrade
+2026-12-18T19:53:44.2449686Z  * branch            34f03b605227d98303607acc75143512b9170fd6 -> FETCH_HEAD
+2026-12-18T19:53:44.2453795Z ##[endgroup]
+2026-12-18T19:53:44.2454488Z ##[group]Determining the checkout info
+2026-12-18T19:53:44.2456258Z ##[endgroup]
+2026-12-18T19:53:44.2456795Z ##[group]Setting up sparse checkout
+2026-12-18T19:53:44.2460603Z [command]/usr/bin/git config core.sparseCheckout true
+2026-12-18T19:53:44.2493432Z [command]/usr/bin/git rev-parse --git-path info/sparse-checkout
+2026-12-18T19:53:44.2511400Z .git/info/sparse-checkout
+2026-12-18T19:53:44.2518323Z ##[endgroup]
+2026-12-18T19:53:44.2518816Z ##[group]Checking out the ref
+2026-12-18T19:53:44.2522639Z [command]/usr/bin/git checkout --progress --force 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:44.6944598Z Note: switching to '34f03b605227d98303607acc75143512b9170fd6'.
+2026-12-18T19:53:44.6945129Z 
+2026-12-18T19:53:44.6945334Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-18T19:53:44.6945792Z changes and commit them, and you can discard any commits you make in this
+2026-12-18T19:53:44.6946285Z state without impacting any branches by switching back to a branch.
+2026-12-18T19:53:44.6946566Z 
+2026-12-18T19:53:44.6946753Z If you want to create a new branch to retain commits you create, you may
+2026-12-18T19:53:44.6947242Z do so (now or later) by using -c with the switch command. Example:
+2026-12-18T19:53:44.6947485Z 
+2026-12-18T19:53:44.6947590Z   git switch -c <new-branch-name>
+2026-12-18T19:53:44.6947762Z 
+2026-12-18T19:53:44.6947903Z Or undo this operation with:
+2026-12-18T19:53:44.6948079Z 
+2026-12-18T19:53:44.6948197Z   git switch -
+2026-12-18T19:53:44.6948303Z 
+2026-12-18T19:53:44.6948507Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-18T19:53:44.6948784Z 
+2026-12-18T19:53:44.6949462Z HEAD is now at 34f03b6 fix(integral): orden 7850007060 bloques II+III+IV — claim/ack ORIÓN, cadena SQL completa, gate CI [p4-final]
+2026-12-18T19:53:44.6950935Z ##[endgroup]
+2026-12-18T19:53:44.6979989Z [command]/usr/bin/git log -1 --format=%H
+2026-12-18T19:53:44.6999520Z 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:44.7007412Z ##[group]Removing auth
+2026-12-18T19:53:44.7010606Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:53:44.7034260Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:53:44.7189684Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:53:44.7206465Z http.https://github.com/.extraheader
+2026-12-18T19:53:44.7211942Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-18T19:53:44.7235691Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:53:44.7384121Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:53:44.7406905Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:53:44.7552180Z ##[endgroup]
+2026-12-18T19:53:44.7662332Z ##[group]Run set -euo pipefail
+2026-12-18T19:53:44.7662714Z [36;1mset -euo pipefail[0m
+2026-12-18T19:53:44.7663078Z [36;1mtest "$(git rev-parse HEAD)" = "34f03b605227d98303607acc75143512b9170fd6"[0m
+2026-12-18T19:53:44.7663411Z [36;1mgit diff --exit-code[0m
+2026-12-18T19:53:44.7663789Z [36;1mgit ls-files server shared db | xargs sha256sum > /tmp/b1-runtime-before.sha256[0m
+2026-12-18T19:53:44.7664334Z [36;1mcp ../overlay/server/services/__tests__/integrationB1Contractual.test.ts server/services/__tests__/[0m
+2026-12-18T19:53:44.7665058Z [36;1msha256sum -c /tmp/b1-runtime-before.sha256[0m
+2026-12-18T19:53:44.7665356Z [36;1mgit diff --exit-code[0m
+2026-12-18T19:53:44.7665672Z [36;1mtest -z "$(git ls-files --others --exclude-standard)"[0m
+2026-12-18T19:53:44.7665993Z [36;1mgit status --short[0m
+2026-12-18T19:53:44.7666402Z [36;1mecho "WORKFLOW_SHA=34f03b605227d98303607acc75143512b9170fd6 RUNTIME_SHA=34f03b605227d98303607acc75143512b9170fd6"[0m
+2026-12-18T19:53:44.8038683Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:53:44.8039033Z env:
+2026-12-18T19:53:44.8039252Z   NODE_ENV: test
+2026-12-18T19:53:44.8039759Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:44.8040069Z ##[endgroup]
+2026-12-18T19:53:45.7244842Z db/candidate-migrations/099_idca_accounting_adjustments.sql: OK
+2026-12-18T19:53:45.7245536Z db/candidate-migrations/100_idca_writer_provenance.sql: OK
+2026-12-18T19:53:45.7246069Z db/candidate-migrations/101_idca_adjustment_superseded.sql: OK
+2026-12-18T19:53:45.7246513Z db/candidate-migrations/102_idca_order_money_scale.sql: OK
+2026-12-18T19:53:45.7246900Z db/candidate-migrations/103_legacy_fill_ledger.sql: OK
+2026-12-18T19:53:45.7247214Z db/migrations/001_create_config_tables.sql: OK
+2026-12-18T19:53:45.7247518Z db/migrations/002_create_api_config.sql: OK
+2026-12-18T19:53:45.7247822Z db/migrations/003_add_missing_bot_config_columns.sql: OK
+2026-12-18T19:53:45.7248145Z db/migrations/004_create_exchange_sync_state.sql: OK
+2026-12-18T19:53:45.7248512Z db/migrations/005_trades_origin_and_dedupe.sql: OK
+2026-12-18T19:53:45.7248807Z db/migrations/006_applied_trades.sql: OK
+2026-12-18T19:53:45.7249096Z db/migrations/006_hybrid_reentry_watches.sql: OK
+2026-12-18T19:53:45.7249388Z db/migrations/007_master_backups.sql: OK
+2026-12-18T19:53:45.7249646Z db/migrations/007_order_intents.sql: OK
+2026-12-18T19:53:45.7249941Z db/migrations/008_backfill_bot_trades.sql: OK
+2026-12-18T19:53:45.7250222Z db/migrations/009_instant_positions.sql: OK
+2026-12-18T19:53:45.7250511Z db/migrations/010_backfill_legacy_positions.sql: OK
+2026-12-18T19:53:45.7250812Z db/migrations/011_add_venue_order_id.sql: OK
+2026-12-18T19:53:45.7251506Z db/migrations/012_order_intents_hybrid_guard.sql: OK
+2026-12-18T19:53:45.7255418Z db/migrations/013_spread_filter_config.sql: OK
+2026-12-18T19:53:45.7276010Z db/migrations/014_trade_fills_exchange.sql: OK
+2026-12-18T19:53:45.7276602Z db/migrations/015_fisco_tables.sql: OK
+2026-12-18T19:53:45.7277029Z db/migrations/016_time_stop_smart_config.sql: OK
+2026-12-18T19:53:45.7277510Z db/migrations/017_log_retention_config.sql: OK
+2026-12-18T19:53:45.7277877Z db/migrations/018_market_metrics.sql: OK
+2026-12-18T19:53:45.7278208Z db/migrations/019_institutional_dca.sql: OK
+2026-12-18T19:53:45.7278596Z db/migrations/020_idca_human_messages.sql: OK
+2026-12-18T19:53:45.7278985Z db/migrations/021_idca_dynamic_tp.sql: OK
+2026-12-18T19:53:45.7279337Z db/migrations/024_create_dry_run_trades.sql: OK
+2026-12-18T19:53:45.7279714Z db/migrations/025_idca_price_context.sql: OK
+2026-12-18T19:53:45.7280079Z db/migrations/026_time_stop_soft_mode.sql: OK
+2026-12-18T19:53:45.7280469Z db/migrations/027_idca_scheduler_adaptive.sql: OK
+2026-12-18T19:53:45.7280887Z db/migrations/028_idca_vwap_rebound_config.sql: OK
+2026-12-18T19:53:45.7281182Z db/migrations/029_idca_ladder_atrp_config.sql: OK
+2026-12-18T19:53:45.7281471Z db/migrations/029_idca_vwap_anchors.sql: OK
+2026-12-18T19:53:45.7281757Z db/migrations/030_idca_trailing_buy_state.sql: OK
+2026-12-18T19:53:45.7282220Z db/migrations/031_idca_slider_config.sql: OK
+2026-12-18T19:53:45.7282503Z db/migrations/032_idca_exit_overrides.sql: OK
+2026-12-18T19:53:45.7282783Z db/migrations/033_idca_exit_instructions.sql: OK
+2026-12-18T19:53:45.7283105Z db/migrations/034_idca_reset_btc22_fee_dust.sql: OK
+2026-12-18T19:53:45.7283406Z db/migrations/035_idca_dynamic_anchor_config.sql: OK
+2026-12-18T19:53:45.7283756Z db/migrations/036_idca_be_net_buffer.sql: OK
+2026-12-18T19:53:45.7284040Z db/migrations/037_market_candles_cache.sql: OK
+2026-12-18T19:53:45.7284326Z db/migrations/038_idca_execution_traceability.sql: OK
+2026-12-18T19:53:45.7284666Z db/migrations/039_idca_dynamic_distance_config.sql: OK
+2026-12-18T19:53:45.7285121Z db/migrations/040_idca_entry_mode.sql: OK
+2026-12-18T19:53:45.7285418Z db/migrations/041_idca_dynamic_rebound_config.sql: OK
+2026-12-18T19:53:45.7285747Z db/migrations/042_idca_order_fee_tracking.sql: OK
+2026-12-18T19:53:45.7286052Z db/migrations/043_fisco_rebuild_reconciliation.sql: OK
+2026-12-18T19:53:45.7286393Z db/migrations/044_fisco_opening_balances.sql: OK
+2026-12-18T19:53:45.7286727Z db/migrations/045_fisco_transfer_links.sql: OK
+2026-12-18T19:53:45.7287042Z db/migrations/046_fisco_conservative_disposal.sql: OK
+2026-12-18T19:53:45.7287345Z db/migrations/047_fisco_auto_sync_jobs.sql: OK
+2026-12-18T19:53:45.7287632Z db/migrations/048_fisco_auto_sync_retry_fields.sql: OK
+2026-12-18T19:53:45.7287932Z db/migrations/048_fisco_import_batches.sql: OK
+2026-12-18T19:53:45.7288216Z db/migrations/048_timestop_smart_deferral.sql: OK
+2026-12-18T19:53:45.7288488Z db/migrations/049_dryrun_audit_columns.sql: OK
+2026-12-18T19:53:45.7288828Z db/migrations/049_fisco_auto_sync_current_phase.sql: OK
+2026-12-18T19:53:45.7289151Z db/migrations/049_telegram_alert_dedupe.sql: OK
+2026-12-18T19:53:45.7289459Z db/migrations/050_fisco_autosync_uuid_and_stale.sql: OK
+2026-12-18T19:53:45.7289784Z db/migrations/051_autotuning_training_trades_extension.sql: OK
+2026-12-18T19:53:45.7290122Z db/migrations/052_autotuning_trade_snapshots.sql: OK
+2026-12-18T19:53:45.7290430Z db/migrations/052_smart_exit_state.sql: OK
+2026-12-18T19:53:45.7290747Z db/migrations/053_add_telegram_alert_config_to_bot_config.sql: OK
+2026-12-18T19:53:45.7291075Z db/migrations/053_autotuning_trade_metrics.sql: OK
+2026-12-18T19:53:45.7291390Z db/migrations/054_autotuning_strategy_profiles.sql: OK
+2026-12-18T19:53:45.7291731Z db/migrations/055_autotuning_tuning_proposals.sql: OK
+2026-12-18T19:53:45.7292046Z db/migrations/056_ai_shadow_decisions.sql: OK
+2026-12-18T19:53:45.7292349Z db/migrations/057_idca_hybrid_intelligent_layers.sql: OK
+2026-12-18T19:53:45.7292664Z db/migrations/058_ai_effective_decision_context.sql: OK
+2026-12-18T19:53:45.7293163Z db/migrations/059_fisco_v2_import_config.sql: OK
+2026-12-18T19:53:45.7293479Z db/migrations/060_fisco_control_status.sql: OK
+2026-12-18T19:53:45.7293804Z db/migrations/060_idca_hybrid_grid_traceability.sql: OK
+2026-12-18T19:53:45.7294102Z db/migrations/061_audit_tables.sql: OK
+2026-12-18T19:53:45.7294420Z db/migrations/061_fisco_v2_activation_audit.sql: OK
+2026-12-18T19:53:45.7294865Z db/migrations/062_capital_efficiency_gate.sql: OK
+2026-12-18T19:53:45.7295215Z db/migrations/063_grid_isolated.sql: OK
+2026-12-18T19:53:45.7295511Z db/migrations/064_grid_wallet_execution.sql: OK
+2026-12-18T19:53:45.7295805Z db/migrations/065_telegram_global_config.sql: OK
+2026-12-18T19:53:45.7296081Z db/migrations/066_telegram_bot_tokens.sql: OK
+2026-12-18T19:53:45.7296391Z db/migrations/067_telegram_alert_rules.sql: OK
+2026-12-18T19:53:45.7296708Z db/migrations/068_disable_legacy_alert_rules.sql: OK
+2026-12-18T19:53:45.7297017Z db/migrations/069_grid_compact_range_control.sql: OK
+2026-12-18T19:53:45.7297413Z db/migrations/070_grid_adaptive_smart_range.sql: OK
+2026-12-18T19:53:45.7297712Z db/migrations/071_grid_cycle_target_sell.sql: OK
+2026-12-18T19:53:45.7298035Z db/migrations/072_grid_maker_only_defaults.sql: OK
+2026-12-18T19:53:45.7298356Z db/migrations/073_grid_cycle_exit_policy_v2.sql: OK
+2026-12-18T19:53:45.7298793Z db/migrations/074_grid_exit_runtime_config_and_maker_state.sql: OK
+2026-12-18T19:53:45.7299165Z db/migrations/075_grid_circuit_breaker_persistence.sql: OK
+2026-12-18T19:53:45.7299509Z db/migrations/076_grid_open_cycles_range_status_index.sql: OK
+2026-12-18T19:53:45.7299842Z db/migrations/077_grid_circuit_breaker_full.sql: OK
+2026-12-18T19:53:45.7300178Z db/migrations/078_grid_buy_maker_lifecycle.sql: OK
+2026-12-18T19:53:45.7300487Z db/migrations/079_grid_cycle_forensic_review_state.sql: OK
+2026-12-18T19:53:45.7300788Z db/migrations/080_ama_initial.sql: OK
+2026-12-18T19:53:45.7301064Z db/migrations/081_ama_runtime_integration.sql: OK
+2026-12-18T19:53:45.7301473Z db/migrations/082_ama_replay_shadow.sql: OK
+2026-12-18T19:53:45.7301757Z db/migrations/083_ama_real_authorization.sql: OK
+2026-12-18T19:53:45.7302049Z db/migrations/084_ama_functional_closure.sql: OK
+2026-12-18T19:53:45.7302342Z db/migrations/085_portfolio_global_runtime.sql: OK
+2026-12-18T19:53:45.7302637Z db/migrations/086_spot_canonical_fields.sql: OK
+2026-12-18T19:53:45.7302972Z db/migrations/087_spot_order_intents_provenance.sql: OK
+2026-12-18T19:53:45.7303263Z db/migrations/088_spot_forward_twin.sql: OK
+2026-12-18T19:53:45.7303529Z db/migrations/089_spot_ai_forward_twin.sql: OK
+2026-12-18T19:53:45.7303853Z db/migrations/090_spot_ai_forward_training_trades.sql: OK
+2026-12-18T19:53:45.7304188Z db/migrations/093_grid_v31_adaptive_trailing.sql: OK
+2026-12-18T19:53:45.7304521Z db/migrations/094_grid_protective_taker_fallback.sql: OK
+2026-12-18T19:53:45.7304958Z db/migrations/095_nexa_auth_v2.sql: OK
+2026-12-18T19:53:45.7305239Z db/migrations/096_nexa_idempotency.sql: OK
+2026-12-18T19:53:45.7306026Z db/migrations/097_orion_notification_domain_outbox.sql: OK
+2026-12-18T19:53:45.7306336Z db/migrations/098_idca_cycle_trace.sql: OK
+2026-12-18T19:53:45.7306642Z db/migrations/104_orion_domain_events_claim.sql: OK
+2026-12-18T19:53:45.7306936Z server/config/errorAlerts.ts: OK
+2026-12-18T19:53:45.7307196Z server/db.ts: OK
+2026-12-18T19:53:45.7307427Z server/index.ts: OK
+2026-12-18T19:53:45.7307669Z server/migrations/001_create_telegram_chats.sql: OK
+2026-12-18T19:53:45.7308001Z server/routes.ts: OK
+2026-12-18T19:53:45.7308271Z server/routes/__tests__/gridIsolatedRoutes.test.ts: OK
+2026-12-18T19:53:45.7308615Z server/routes/__tests__/gridRecommendationApply.test.ts: OK
+2026-12-18T19:53:45.7308975Z server/routes/__tests__/legacyKrakenTradeRoute.test.ts: OK
+2026-12-18T19:53:45.7309314Z server/routes/__tests__/spotHistoryContract.test.ts: OK
+2026-12-18T19:53:45.7309626Z server/routes/__tests__/spotRoutes.test.ts: OK
+2026-12-18T19:53:45.7309948Z server/routes/admin.routes.ts: OK
+2026-12-18T19:53:45.7310206Z server/routes/ai.routes.ts: OK
+2026-12-18T19:53:45.7310547Z server/routes/ama.routes.ts: OK
+2026-12-18T19:53:45.7310796Z server/routes/audit.routes.ts: OK
+2026-12-18T19:53:45.7311050Z server/routes/authV2.routes.ts: OK
+2026-12-18T19:53:45.7311329Z server/routes/autotuning.routes.ts: OK
+2026-12-18T19:53:45.7311589Z server/routes/backfill.ts: OK
+2026-12-18T19:53:45.7311836Z server/routes/backups.routes.ts: OK
+2026-12-18T19:53:45.7312162Z server/routes/config.ts: OK
+2026-12-18T19:53:45.7312395Z server/routes/dryrun.routes.ts: OK
+2026-12-18T19:53:45.7312669Z server/routes/events.routes.ts: OK
+2026-12-18T19:53:45.7312915Z server/routes/fisco.routes.ts: OK
+2026-12-18T19:53:45.7313163Z server/routes/fiscoAlerts.routes.ts: OK
+2026-12-18T19:53:45.7313441Z server/routes/gridIsolated.routes.ts: OK
+2026-12-18T19:53:45.7313738Z server/routes/idcaConfigPatch.ts: OK
+2026-12-18T19:53:45.7314017Z server/routes/idcaHybrid.routes.ts: OK
+2026-12-18T19:53:45.7314290Z server/routes/institutionalDca.routes.ts: OK
+2026-12-18T19:53:45.7314568Z server/routes/market.routes.ts: OK
+2026-12-18T19:53:45.7315085Z server/routes/marketMetrics.routes.ts: OK
+2026-12-18T19:53:45.7315484Z server/routes/orion.routes.ts: OK
+2026-12-18T19:53:45.7315871Z server/routes/portfolio.routes.ts: OK
+2026-12-18T19:53:45.7316203Z server/routes/positions.routes.ts: OK
+2026-12-18T19:53:45.7316518Z server/routes/signalConfig.ts: OK
+2026-12-18T19:53:45.7316990Z server/routes/spot.routes.ts: OK
+2026-12-18T19:53:45.7317331Z server/routes/spotAi.routes.ts: OK
+2026-12-18T19:53:45.7317639Z server/routes/test.routes.ts: OK
+2026-12-18T19:53:45.7317939Z server/routes/timestop.routes.ts: OK
+2026-12-18T19:53:45.7318264Z server/routes/trades.routes.ts: OK
+2026-12-18T19:53:45.7318627Z server/routes/types.ts: OK
+2026-12-18T19:53:45.7318911Z server/services/AutoMigrationRunner.ts: OK
+2026-12-18T19:53:45.7319270Z server/services/BackupService.ts: OK
+2026-12-18T19:53:45.7319584Z server/services/ConfigService.ts: OK
+2026-12-18T19:53:45.7319920Z server/services/EntryDecisionContext.ts: OK
+2026-12-18T19:53:45.7320335Z server/services/ErrorAlertService.ts: OK
+2026-12-18T19:53:45.7320646Z server/services/FillWatcher.ts: OK
+2026-12-18T19:53:45.7321010Z server/services/FiscoKrakenRetryWorker.ts: OK
+2026-12-18T19:53:45.7321375Z server/services/FiscoRebuildService.ts: OK
+2026-12-18T19:53:45.7321726Z server/services/FiscoScheduler.ts: OK
+2026-12-18T19:53:45.7322090Z server/services/FiscoSyncService.ts: OK
+2026-12-18T19:53:45.7322453Z server/services/FiscoTelegramNotifier.ts: OK
+2026-12-18T19:53:45.7322840Z server/services/LogRetentionScheduler.ts: OK
+2026-12-18T19:53:45.7323193Z server/services/MarketDataService.ts: OK
+2026-12-18T19:53:45.7323552Z server/services/MarkupTracker.ts: OK
+2026-12-18T19:53:45.7323946Z server/services/MomentumExpansionDetector.ts: OK
+2026-12-18T19:53:45.7324289Z server/services/SmartExitEngine.ts: OK
+2026-12-18T19:53:45.7324650Z server/services/SmartExitStateManager.ts: OK
+2026-12-18T19:53:45.7325145Z server/services/SmartTimeStopV2.ts: OK
+2026-12-18T19:53:45.7325523Z server/services/TelegramNotificationCenter.ts: OK
+2026-12-18T19:53:45.7325940Z server/services/TimeStopService.ts: OK
+2026-12-18T19:53:45.7326285Z server/services/TradeMetricsTracker.ts: OK
+2026-12-18T19:53:45.7326659Z server/services/TradeSnapshotService.ts: OK
+2026-12-18T19:53:45.7327082Z server/services/__tests__/aiShadowReport.test.ts: OK
+2026-12-18T19:53:45.7327483Z server/services/__tests__/alertBuilder.test.ts: OK
+2026-12-18T19:53:45.7327908Z server/services/__tests__/amaUxContract.test.ts: OK
+2026-12-18T19:53:45.7328316Z server/services/__tests__/antiCrestaWatch.test.ts: OK
+2026-12-18T19:53:45.7328705Z server/services/__tests__/applyRecommendationPatchAtomically.test.ts: OK
+2026-12-18T19:53:45.7329083Z server/services/__tests__/auditIdcaPnl.test.ts: OK
+2026-12-18T19:53:45.7329424Z server/services/__tests__/auditMetrics.test.ts: OK
+2026-12-18T19:53:45.7329783Z server/services/__tests__/autoMigrationRunner.test.ts: OK
+2026-12-18T19:53:45.7330136Z server/services/__tests__/autotuningPhase2.test.ts: OK
+2026-12-18T19:53:45.7330547Z server/services/__tests__/autotuningPhase4.test.ts: OK
+2026-12-18T19:53:45.7330891Z server/services/__tests__/buildGridAuditViewModel.test.ts: OK
+2026-12-18T19:53:45.7331253Z server/services/__tests__/buildGridMarketViewModel.test.ts: OK
+2026-12-18T19:53:45.7331635Z server/services/__tests__/capitalEfficiencyGate.test.ts: OK
+2026-12-18T19:53:45.7332013Z server/services/__tests__/diagnosticInvariantViolations.test.ts: OK
+2026-12-18T19:53:45.7332392Z server/services/__tests__/dryRunSellMatching.test.ts: OK
+2026-12-18T19:53:45.7332747Z server/services/__tests__/effectiveDecisionContext.test.ts: OK
+2026-12-18T19:53:45.7333237Z server/services/__tests__/entryDecisionContext.test.ts: OK
+2026-12-18T19:53:45.7333589Z server/services/__tests__/executeTrade.test.ts: OK
+2026-12-18T19:53:45.7333897Z server/services/__tests__/exitPipeline.test.ts: OK
+2026-12-18T19:53:45.7334230Z server/services/__tests__/gridActivityFormatter.test.ts: OK
+2026-12-18T19:53:45.7334610Z server/services/__tests__/gridAdaptiveSmartRange.test.ts: OK
+2026-12-18T19:53:45.7335207Z server/services/__tests__/gridAllocationEngine.test.ts: OK
+2026-12-18T19:53:45.7335654Z server/services/__tests__/gridCompactRange.test.ts: OK
+2026-12-18T19:53:45.7336077Z server/services/__tests__/gridDiagnosticBand.test.ts: OK
+2026-12-18T19:53:45.7336569Z server/services/__tests__/gridExecutionGateTtl.test.ts: OK
+2026-12-18T19:53:45.7337079Z server/services/__tests__/gridGeometricLevels.test.ts: OK
+2026-12-18T19:53:45.7337574Z server/services/__tests__/gridIsolatedEngine.shadowCleanup.test.ts: OK
+2026-12-18T19:53:45.7338053Z server/services/__tests__/gridIsolatedEngine.test.ts: OK
+2026-12-18T19:53:45.7338462Z server/services/__tests__/gridIsolatedTypes.test.ts: OK
+2026-12-18T19:53:45.7338872Z server/services/__tests__/gridNetCalculator.test.ts: OK
+2026-12-18T19:53:45.7339319Z server/services/__tests__/gridProfessionalProjectionContext.test.ts: OK
+2026-12-18T19:53:45.7339814Z server/services/__tests__/gridRangeLifecycle.test.ts: OK
+2026-12-18T19:53:45.7340307Z server/services/__tests__/gridRecommendationAlternatives.test.ts: OK
+2026-12-18T19:53:45.7340775Z server/services/__tests__/gridRecommendationFingerprint.test.ts: OK
+2026-12-18T19:53:45.7341273Z server/services/__tests__/gridRecommendationRegistry.test.ts: OK
+2026-12-18T19:53:45.7341749Z server/services/__tests__/gridRecommendationService.test.ts: OK
+2026-12-18T19:53:45.7342257Z server/services/__tests__/gridRecommendationValidation.test.ts: OK
+2026-12-18T19:53:45.7342692Z server/services/__tests__/gridRiskExecution.test.ts: OK
+2026-12-18T19:53:45.7343103Z server/services/__tests__/gridShadowExecutionPrice.test.ts: OK
+2026-12-18T19:53:45.7343553Z server/services/__tests__/gridShadowPolicy.test.ts: OK
+2026-12-18T19:53:45.7343997Z server/services/__tests__/gridSpacingCalculator.test.ts: OK
+2026-12-18T19:53:45.7344429Z server/services/__tests__/gridTranslate.test.ts: OK
+2026-12-18T19:53:45.7344966Z server/services/__tests__/gridUniformGeometric.test.ts: OK
+2026-12-18T19:53:45.7345383Z server/services/__tests__/gridWeightedLevels.test.ts: OK
+2026-12-18T19:53:45.7345828Z server/services/__tests__/idcaBalanceGuard.test.ts: OK
+2026-12-18T19:53:45.7346210Z server/services/__tests__/idcaCyclePnl.test.ts: OK
+2026-12-18T19:53:45.7346636Z server/services/__tests__/idcaEffectiveConfig.test.ts: OK
+2026-12-18T19:53:45.7347079Z server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts: OK
+2026-12-18T19:53:45.7347580Z server/services/__tests__/idcaEntryReferenceResolver.test.ts: OK
+2026-12-18T19:53:45.7348008Z server/services/__tests__/idcaExchangeFees.test.ts: OK
+2026-12-18T19:53:45.7348398Z server/services/__tests__/idcaExitGuards.test.ts: OK
+2026-12-18T19:53:45.7348841Z server/services/__tests__/idcaExitInstructions.test.ts: OK
+2026-12-18T19:53:45.7349237Z server/services/__tests__/idcaFeeResolver.test.ts: OK
+2026-12-18T19:53:45.7349628Z server/services/__tests__/idcaFeeTrackingHotfix.test.ts: OK
+2026-12-18T19:53:45.7350096Z server/services/__tests__/idcaHybrid.test.ts: OK
+2026-12-18T19:53:45.7350484Z server/services/__tests__/idcaHybridEventMapper.test.ts: OK
+2026-12-18T19:53:45.7351028Z server/services/__tests__/idcaLadderAtrp.test.ts: OK
+2026-12-18T19:53:45.7351420Z server/services/__tests__/idcaLogPrefixes.test.ts: OK
+2026-12-18T19:53:45.7351787Z server/services/__tests__/idcaLogs.test.ts: OK
+2026-12-18T19:53:45.7352169Z server/services/__tests__/idcaManualBuy.test.ts: OK
+2026-12-18T19:53:45.7352586Z server/services/__tests__/idcaMarketContextHelpers.test.ts: OK
+2026-12-18T19:53:45.7353066Z server/services/__tests__/idcaMessageFormatter.test.ts: OK
+2026-12-18T19:53:45.7353462Z server/services/__tests__/idcaModeGuard.test.ts: OK
+2026-12-18T19:53:45.7353853Z server/services/__tests__/idcaPairDisabledToggle.test.ts: OK
+2026-12-18T19:53:45.7354334Z server/services/__tests__/idcaPnlCalculator.test.ts: OK
+2026-12-18T19:53:45.7354898Z server/services/__tests__/idcaReasonCatalog.test.ts: OK
+2026-12-18T19:53:45.7355371Z server/services/__tests__/idcaReferenceContext.test.ts: OK
+2026-12-18T19:53:45.7355808Z server/services/__tests__/idcaReplayCausality.test.ts: OK
+2026-12-18T19:53:45.7356208Z server/services/__tests__/idcaReplayLedger.test.ts: OK
+2026-12-18T19:53:45.7356639Z server/services/__tests__/idcaReplayPorts.test.ts: OK
+2026-12-18T19:53:45.7357029Z server/services/__tests__/idcaSliderConfig.test.ts: OK
+2026-12-18T19:53:45.7357446Z server/services/__tests__/idcaSmartLayer.test.ts: OK
+2026-12-18T19:53:45.7357971Z server/services/__tests__/idcaTelegramAlertPolicy.test.ts: OK
+2026-12-18T19:53:45.7358442Z server/services/__tests__/idcaTelegramExecutedGuard.test.ts: OK
+2026-12-18T19:53:45.7358887Z server/services/__tests__/idcaTerminalLogs.test.ts: OK
+2026-12-18T19:53:45.7359291Z server/services/__tests__/idcaTimeStop.test.ts: OK
+2026-12-18T19:53:45.7359728Z server/services/__tests__/idcaTrailingBuyTelegramState.test.ts: OK
+2026-12-18T19:53:45.7360176Z server/services/__tests__/idcaVolumeAndEma.test.ts: OK
+2026-12-18T19:53:45.7360562Z server/services/__tests__/idcaVwapReliability.test.ts: OK
+2026-12-18T19:53:45.7361044Z server/services/__tests__/integrationB1CierreInvariantes.test.ts: OK
+2026-12-18T19:53:45.7361561Z server/services/__tests__/integrationB1Contractual.test.ts: OK
+2026-12-18T19:53:45.7362072Z server/services/__tests__/integrationB1DynamicIsolation.test.ts: OK
+2026-12-18T19:53:45.7362598Z server/services/__tests__/integrationB1R2IdentityAttribution.test.ts: OK
+2026-12-18T19:53:45.7363111Z server/services/__tests__/integrationB1R3Residuals.test.ts: OK
+2026-12-18T19:53:45.7363567Z server/services/__tests__/integrationGatesP0R6.test.ts: OK
+2026-12-18T19:53:45.7364021Z server/services/__tests__/invC3AtomicityRepro.test.ts: OK
+2026-12-18T19:53:45.7364478Z server/services/__tests__/krakenExecutionForbidden.test.ts: OK
+2026-12-18T19:53:45.7365078Z server/services/__tests__/marketDataFreshTickerSnapshot.test.ts: OK
+2026-12-18T19:53:45.7365557Z server/services/__tests__/marketDataHealth.test.ts: OK
+2026-12-18T19:53:45.7365976Z server/services/__tests__/marketDataService.test.ts: OK
+2026-12-18T19:53:45.7366436Z server/services/__tests__/marketDataServiceContract.test.ts: OK
+2026-12-18T19:53:45.7366923Z server/services/__tests__/momentumExpansionDetector.test.ts: OK
+2026-12-18T19:53:45.7367327Z server/services/__tests__/mtfAnalysis.test.ts: OK
+2026-12-18T19:53:45.7367784Z server/services/__tests__/multiLotEntryGate.test.ts: OK
+2026-12-18T19:53:45.7368211Z server/services/__tests__/p1IsolatedPostgres.ts: OK
+2026-12-18T19:53:45.7368634Z server/services/__tests__/portfolioGlobal.test.ts: OK
+2026-12-18T19:53:45.7369106Z server/services/__tests__/smartExitStateManager.test.ts: OK
+2026-12-18T19:53:45.7369566Z server/services/__tests__/smartGuardConfigResolution.test.ts: OK
+2026-12-18T19:53:45.7370001Z server/services/__tests__/spotAiAdapterR8.test.ts: OK
+2026-12-18T19:53:45.7370488Z server/services/__tests__/spotAiAvailabilityCriticalSchemaR10.test.ts: OK
+2026-12-18T19:53:45.7370964Z server/services/__tests__/spotAiAvailabilityR9.test.ts: OK
+2026-12-18T19:53:45.7371335Z server/services/__tests__/spotAiBackfillParityR10.test.ts: OK
+2026-12-18T19:53:45.7371773Z server/services/__tests__/spotAiBackfillParityR9.test.ts: OK
+2026-12-18T19:53:45.7372133Z server/services/__tests__/spotAiBuilderFailClosedR10.test.ts: OK
+2026-12-18T19:53:45.7372562Z server/services/__tests__/spotAiBuilderTrainabilityR11.test.ts: OK
+2026-12-18T19:53:45.7373000Z server/services/__tests__/spotAiCacheSemanticsR12.test.ts: OK
+2026-12-18T19:53:45.7373382Z server/services/__tests__/spotAiCausal.test.ts: OK
+2026-12-18T19:53:45.7373736Z server/services/__tests__/spotAiDatasetBuildThrowR10.test.ts: OK
+2026-12-18T19:53:45.7374094Z server/services/__tests__/spotAiDbMappingR6.test.ts: OK
+2026-12-18T19:53:45.7374457Z server/services/__tests__/spotAiDuplicateR7.test.ts: OK
+2026-12-18T19:53:45.7374985Z server/services/__tests__/spotAiDurable.test.ts: OK
+2026-12-18T19:53:45.7375300Z server/services/__tests__/spotAiDurableR5.test.ts: OK
+2026-12-18T19:53:45.7375688Z server/services/__tests__/spotAiDurableR6.test.ts: OK
+2026-12-18T19:53:45.7376008Z server/services/__tests__/spotAiDurableReadsR9.test.ts: OK
+2026-12-18T19:53:45.7376367Z server/services/__tests__/spotAiEconomic.test.ts: OK
+2026-12-18T19:53:45.7376673Z server/services/__tests__/spotAiEconomicR5.test.ts: OK
+2026-12-18T19:53:45.7376977Z server/services/__tests__/spotAiEconomicR6.test.ts: OK
+2026-12-18T19:53:45.7377335Z server/services/__tests__/spotAiEntryProvenanceR8.test.ts: OK
+2026-12-18T19:53:45.7377749Z server/services/__tests__/spotAiFingerprintR12.test.ts: OK
+2026-12-18T19:53:45.7378101Z server/services/__tests__/spotAiForwardTwin.test.ts: OK
+2026-12-18T19:53:45.7378473Z server/services/__tests__/spotAiForwardTwinFactories.ts: OK
+2026-12-18T19:53:45.7378789Z server/services/__tests__/spotAiGiveback.test.ts: OK
+2026-12-18T19:53:45.7379154Z server/services/__tests__/spotAiGivebackFingerprintR11.test.ts: OK
+2026-12-18T19:53:45.7379537Z server/services/__tests__/spotAiGivebackMaturationR8.test.ts: OK
+2026-12-18T19:53:45.7379918Z server/services/__tests__/spotAiGivebackStorageR9.test.ts: OK
+2026-12-18T19:53:45.7380309Z server/services/__tests__/spotAiInfraErrorClassificationR10.test.ts: OK
+2026-12-18T19:53:45.7380684Z server/services/__tests__/spotAiLifecycleR10.test.ts: OK
+2026-12-18T19:53:45.7381018Z server/services/__tests__/spotAiLifecycleR6.test.ts: OK
+2026-12-18T19:53:45.7381334Z server/services/__tests__/spotAiLifecycleR7.test.ts: OK
+2026-12-18T19:53:45.7381696Z server/services/__tests__/spotAiLifecycleR8.test.ts: OK
+2026-12-18T19:53:45.7382075Z server/services/__tests__/spotAiLifecycleR9.test.ts: OK
+2026-12-18T19:53:45.7382408Z server/services/__tests__/spotAiMidRunOutageR11.test.ts: OK
+2026-12-18T19:53:45.7382786Z server/services/__tests__/spotAiMigrate090IdempotencyR13G.test.ts: OK
+2026-12-18T19:53:45.7383268Z server/services/__tests__/spotAiMigrate090ImportSafetyR13H.test.ts: OK
+2026-12-18T19:53:45.7383761Z server/services/__tests__/spotAiMigrate090RunnerR13G.test.ts: OK
+2026-12-18T19:53:45.7384249Z server/services/__tests__/spotAiMigrationContractR10.test.ts: OK
+2026-12-18T19:53:45.7384876Z server/services/__tests__/spotAiMigrationContractR9.test.ts: OK
+2026-12-18T19:53:45.7385337Z server/services/__tests__/spotAiParityR8.test.ts: OK
+2026-12-18T19:53:45.7385757Z server/services/__tests__/spotAiPolicyProvenanceR9.test.ts: OK
+2026-12-18T19:53:45.7386184Z server/services/__tests__/spotAiPolicyR7.test.ts: OK
+2026-12-18T19:53:45.7386658Z server/services/__tests__/spotAiProductionInsertColumnsR11.test.ts: OK
+2026-12-18T19:53:45.7387143Z server/services/__tests__/spotAiProductionOutageR12.test.ts: OK
+2026-12-18T19:53:45.7387581Z server/services/__tests__/spotAiProvenanceR7.test.ts: OK
+2026-12-18T19:53:45.7388051Z server/services/__tests__/spotAiQualityDuplicateFailureR11.test.ts: OK
+2026-12-18T19:53:45.7388576Z server/services/__tests__/spotAiQualityDuplicatesR9.test.ts: OK
+2026-12-18T19:53:45.7389053Z server/services/__tests__/spotAiQualityMetricsR8.test.ts: OK
+2026-12-18T19:53:45.7389573Z server/services/__tests__/spotAiQualityPartialStatusR10.test.ts: OK
+2026-12-18T19:53:45.7390016Z server/services/__tests__/spotAiQualityR5.test.ts: OK
+2026-12-18T19:53:45.7390539Z server/services/__tests__/spotAiQualityR6.test.ts: OK
+2026-12-18T19:53:45.7390963Z server/services/__tests__/spotAiQualityReconErrorR9.test.ts: OK
+2026-12-18T19:53:45.7391423Z server/services/__tests__/spotAiR14Performance.test.ts: OK
+2026-12-18T19:53:45.7391823Z server/services/__tests__/spotAiRaceR7.test.ts: OK
+2026-12-18T19:53:45.7392278Z server/services/__tests__/spotAiReconciliationR8.test.ts: OK
+2026-12-18T19:53:45.7392713Z server/services/__tests__/spotAiReconciliationR9.test.ts: OK
+2026-12-18T19:53:45.7393044Z server/services/__tests__/spotAiRestart.test.ts: OK
+2026-12-18T19:53:45.7393414Z server/services/__tests__/spotAiSchedulerTimerHandoffR11.test.ts: OK
+2026-12-18T19:53:45.7393881Z server/services/__tests__/spotAiSqlContractR7.test.ts: OK
+2026-12-18T19:53:45.7394204Z server/services/__tests__/spotAiSqlContractR8.test.ts: OK
+2026-12-18T19:53:45.7394601Z server/services/__tests__/spotAiStorageUnavailableR10.test.ts: OK
+2026-12-18T19:53:45.7395122Z server/services/__tests__/spotAiUiV2.test.ts: OK
+2026-12-18T19:53:45.7395489Z server/services/__tests__/spotAuditTracker.test.ts: OK
+2026-12-18T19:53:45.7395826Z server/services/__tests__/spotB15Comprehensive.test.ts: OK
+2026-12-18T19:53:45.7396150Z server/services/__tests__/spotCandleTimestamp.test.ts: OK
+2026-12-18T19:53:45.7396533Z server/services/__tests__/spotCanonicalStrategy.test.ts: OK
+2026-12-18T19:53:45.7396918Z server/services/__tests__/spotContract.test.ts: OK
+2026-12-18T19:53:45.7397411Z server/services/__tests__/spotDryrunCleanup.test.ts: OK
+2026-12-18T19:53:45.7397723Z server/services/__tests__/spotE2E.test.ts: OK
+2026-12-18T19:53:45.7398100Z server/services/__tests__/spotEngine.integration.test.ts: OK
+2026-12-18T19:53:45.7398491Z server/services/__tests__/spotEntryIntent.test.ts: OK
+2026-12-18T19:53:45.7398808Z server/services/__tests__/spotExecutionAdapter.test.ts: OK
+2026-12-18T19:53:45.7399154Z server/services/__tests__/spotExitPolicy.test.ts: OK
+2026-12-18T19:53:45.7399459Z server/services/__tests__/spotFeeModel.test.ts: OK
+2026-12-18T19:53:45.7399789Z server/services/__tests__/spotForwardTwin.test.ts: OK
+2026-12-18T19:53:45.7400128Z server/services/__tests__/spotForwardTwinAudit.test.ts: OK
+2026-12-18T19:53:45.7400482Z server/services/__tests__/spotForwardTwinBenchmark.test.ts: OK
+2026-12-18T19:53:45.7401140Z server/services/__tests__/spotLegacyIsolation.test.ts: OK
+2026-12-18T19:53:45.7401497Z server/services/__tests__/spotMarketContext.test.ts: OK
+2026-12-18T19:53:45.7401856Z server/services/__tests__/spotMax1DurableBoundary.test.ts: OK
+2026-12-18T19:53:45.7402291Z server/services/__tests__/spotMax1SingleLot.test.ts: OK
+2026-12-18T19:53:45.7402679Z server/services/__tests__/spotNoAutoOptimization.test.ts: OK
+2026-12-18T19:53:45.7403045Z server/services/__tests__/spotPairRaceProductive.test.ts: OK
+2026-12-18T19:53:45.7403374Z server/services/__tests__/spotR10Lifecycle.test.ts: OK
+2026-12-18T19:53:45.7403706Z server/services/__tests__/spotR10ModeTransitions.test.ts: OK
+2026-12-18T19:53:45.7404064Z server/services/__tests__/spotR10RealAdapter.test.ts: OK
+2026-12-18T19:53:45.7404395Z server/services/__tests__/spotR10UiInvariants.test.ts: OK
+2026-12-18T19:53:45.7404902Z server/services/__tests__/spotR10v5RealLifecycle.test.ts: OK
+2026-12-18T19:53:45.7405308Z server/services/__tests__/spotR10v6RealLifecycleProductive.test.ts: OK
+2026-12-18T19:53:45.7405834Z server/services/__tests__/spotR10v7RealLifecycleProductive.test.ts: OK
+2026-12-18T19:53:45.7406396Z server/services/__tests__/spotR10v8RealLifecycleProductive.test.ts: OK
+2026-12-18T19:53:45.7406989Z server/services/__tests__/spotR10v9RealLifecycleProductive.test.ts: OK
+2026-12-18T19:53:45.7407525Z server/services/__tests__/spotR3PreDeploy.test.ts: OK
+2026-12-18T19:53:45.7407982Z server/services/__tests__/spotR4AcidGate.test.ts: OK
+2026-12-18T19:53:45.7408496Z server/services/__tests__/spotR5FinalInvariants.test.ts: OK
+2026-12-18T19:53:45.7409034Z server/services/__tests__/spotR6SingleSupervisor.test.ts: OK
+2026-12-18T19:53:45.7409562Z server/services/__tests__/spotR7CanonicalOwnership.test.ts: OK
+2026-12-18T19:53:45.7410263Z server/services/__tests__/spotR8FailClosedOwnership.test.ts: OK
+2026-12-18T19:53:45.7410833Z server/services/__tests__/spotR9LegacyDryExitProvenance.test.ts: OK
+2026-12-18T19:53:45.7411425Z server/services/__tests__/spotR9v1FunctionalProvenance.test.ts: OK
+2026-12-18T19:53:45.7411952Z server/services/__tests__/spotRegimeEngine.test.ts: OK
+2026-12-18T19:53:45.7412416Z server/services/__tests__/spotReplayEngine.test.ts: OK
+2026-12-18T19:53:45.7412899Z server/services/__tests__/spotRiskManager.test.ts: OK
+2026-12-18T19:53:45.7413453Z server/services/__tests__/spotTypes.test.ts: OK
+2026-12-18T19:53:45.7413927Z server/services/__tests__/spotWalkForward.test.ts: OK
+2026-12-18T19:53:45.7414400Z server/services/__tests__/spreadFilter.test.ts: OK
+2026-12-18T19:53:45.7415020Z server/services/__tests__/strategies.test.ts: OK
+2026-12-18T19:53:45.7415476Z server/services/__tests__/telegram-refactor.test.ts: OK
+2026-12-18T19:53:45.7416017Z server/services/__tests__/telegramDeduplication.test.ts: OK
+2026-12-18T19:53:45.7416547Z server/services/__tests__/timeStopDeferred.test.ts: OK
+2026-12-18T19:53:45.7416993Z server/services/ai/EffectiveDecisionContextBuilder.ts: OK
+2026-12-18T19:53:45.7417434Z server/services/aiService.ts: OK
+2026-12-18T19:53:45.7417766Z server/services/alertBuilder.ts: OK
+2026-12-18T19:53:45.7418302Z server/services/ama/__tests__/amaAIObserver.test.ts: OK
+2026-12-18T19:53:45.7418807Z server/services/ama/__tests__/amaAdaptivePlanner.test.ts: OK
+2026-12-18T19:53:45.7419506Z server/services/ama/__tests__/amaCanonicalPrice.test.ts: OK
+2026-12-18T19:53:45.7420036Z server/services/ama/__tests__/amaCapacityResearch.test.ts: OK
+2026-12-18T19:53:45.7421028Z server/services/ama/__tests__/amaDataQuality.test.ts: OK
+2026-12-18T19:53:45.7421598Z server/services/ama/__tests__/amaDeterministicEngine.test.ts: OK
+2026-12-18T19:53:45.7422175Z server/services/ama/__tests__/amaDomainPersistent.test.ts: OK
+2026-12-18T19:53:45.7422696Z server/services/ama/__tests__/amaE2eReadiness.test.ts: OK
+2026-12-18T19:53:45.7423209Z server/services/ama/__tests__/amaFunctionalClosure.test.ts: OK
+2026-12-18T19:53:45.7423781Z server/services/ama/__tests__/amaHistoricalDataProvider.test.ts: OK
+2026-12-18T19:53:45.7424352Z server/services/ama/__tests__/amaHwmBar.test.ts: OK
+2026-12-18T19:53:45.7425112Z server/services/ama/__tests__/amaLabService.test.ts: OK
+2026-12-18T19:53:45.7425649Z server/services/ama/__tests__/amaLoggingEvents.test.ts: OK
+2026-12-18T19:53:45.7426163Z server/services/ama/__tests__/amaMandateStudio.test.ts: OK
+2026-12-18T19:53:45.7426686Z server/services/ama/__tests__/amaMigrationGate.test.ts: OK
+2026-12-18T19:53:45.7427227Z server/services/ama/__tests__/amaPortfolio.test.ts: OK
+2026-12-18T19:53:45.7427715Z server/services/ama/__tests__/amaPortfolioLedger.test.ts: OK
+2026-12-18T19:53:45.7428241Z server/services/ama/__tests__/amaProtectionExits.test.ts: OK
+2026-12-18T19:53:45.7428749Z server/services/ama/__tests__/amaR2Corrections.test.ts: OK
+2026-12-18T19:53:45.7429248Z server/services/ama/__tests__/amaR4Integration.test.ts: OK
+2026-12-18T19:53:45.7429780Z server/services/ama/__tests__/amaR5Invariants.test.ts: OK
+2026-12-18T19:53:45.7430286Z server/services/ama/__tests__/amaR6AtomicReplan.test.ts: OK
+2026-12-18T19:53:45.7430840Z server/services/ama/__tests__/amaR7TrueAtomicity.test.ts: OK
+2026-12-18T19:53:45.7431399Z server/services/ama/__tests__/amaR8MigrationValidator.test.ts: OK
+2026-12-18T19:53:45.7431972Z server/services/ama/__tests__/amaRealExecutionGateway.test.ts: OK
+2026-12-18T19:53:45.7432573Z server/services/ama/__tests__/amaRealLimitedService.test.ts: OK
+2026-12-18T19:53:45.7433096Z server/services/ama/__tests__/amaReplayService.test.ts: OK
+2026-12-18T19:53:45.7433560Z server/services/ama/__tests__/amaRoutes.test.ts: OK
+2026-12-18T19:53:45.7434092Z server/services/ama/__tests__/amaSchedulerRunner.test.ts: OK
+2026-12-18T19:53:45.7434640Z server/services/ama/__tests__/amaSeedTypes.test.ts: OK
+2026-12-18T19:53:45.7435387Z server/services/ama/__tests__/amaService.test.ts: OK
+2026-12-18T19:53:45.7436010Z server/services/ama/__tests__/amaShadowExecutor.test.ts: OK
+2026-12-18T19:53:45.7436545Z server/services/ama/__tests__/amaShadowExecutorSecurity.test.ts: OK
+2026-12-18T19:53:45.7437177Z server/services/ama/__tests__/amaShadowScenarioRunner.test.ts: OK
+2026-12-18T19:53:45.7437763Z server/services/ama/__tests__/amaSources2D2L.test.ts: OK
+2026-12-18T19:53:45.7438341Z server/services/ama/__tests__/amaStagingMigrationGate.test.ts: OK
+2026-12-18T19:53:45.7438888Z server/services/ama/__tests__/amaTypes.test.ts: OK
+2026-12-18T19:53:45.7439328Z server/services/ama/amaAIObserver.ts: OK
+2026-12-18T19:53:45.7439809Z server/services/ama/amaAdaptivePlanner.ts: OK
+2026-12-18T19:53:45.7440241Z server/services/ama/amaBitcoinCore.ts: OK
+2026-12-18T19:53:45.7440637Z server/services/ama/amaCanonicalPrice.ts: OK
+2026-12-18T19:53:45.7441043Z server/services/ama/amaCapacityResearch.ts: OK
+2026-12-18T19:53:45.7441476Z server/services/ama/amaCoinMetrics.ts: OK
+2026-12-18T19:53:45.7441878Z server/services/ama/amaDataQuality.ts: OK
+2026-12-18T19:53:45.7442310Z server/services/ama/amaDatasetManifest.ts: OK
+2026-12-18T19:53:45.7442830Z server/services/ama/amaDerivativesSource.ts: OK
+2026-12-18T19:53:45.7443322Z server/services/ama/amaDeterministicEngine.ts: OK
+2026-12-18T19:53:45.7443803Z server/services/ama/amaDomainPersistent.ts: OK
+2026-12-18T19:53:45.7444235Z server/services/ama/amaEtfSource.ts: OK
+2026-12-18T19:53:45.7444977Z server/services/ama/amaEthereumEras.ts: OK
+2026-12-18T19:53:45.7445409Z server/services/ama/amaFunctionalClosure.ts: OK
+2026-12-18T19:53:45.7445908Z server/services/ama/amaHistoricalDataProvider.ts: OK
+2026-12-18T19:53:45.7446355Z server/services/ama/amaHwmBar.ts: OK
+2026-12-18T19:53:45.7446737Z server/services/ama/amaL2Source.ts: OK
+2026-12-18T19:53:45.7447171Z server/services/ama/amaLabReplayRunner.ts: OK
+2026-12-18T19:53:45.7447594Z server/services/ama/amaLabService.ts: OK
+2026-12-18T19:53:45.7448046Z server/services/ama/amaLoggingEvents.ts: OK
+2026-12-18T19:53:45.7448460Z server/services/ama/amaMacroSource.ts: OK
+2026-12-18T19:53:45.7448884Z server/services/ama/amaMandateRepository.ts: OK
+2026-12-18T19:53:45.7449328Z server/services/ama/amaMandateStudio.ts: OK
+2026-12-18T19:53:45.7449722Z server/services/ama/amaMarketRuntimeService.ts: OK
+2026-12-18T19:53:45.7450132Z server/services/ama/amaPointInTime.ts: OK
+2026-12-18T19:53:45.7450505Z server/services/ama/amaPolicyResolver.ts: OK
+2026-12-18T19:53:45.7450869Z server/services/ama/amaPortfolio.ts: OK
+2026-12-18T19:53:45.7451318Z server/services/ama/amaPortfolioLedger.ts: OK
+2026-12-18T19:53:45.7451712Z server/services/ama/amaProtectionExits.ts: OK
+2026-12-18T19:53:45.7452163Z server/services/ama/amaRealAuthorizationRepository.ts: OK
+2026-12-18T19:53:45.7452609Z server/services/ama/amaRealExecutionGateway.ts: OK
+2026-12-18T19:53:45.7453117Z server/services/ama/amaRealLimitedService.ts: OK
+2026-12-18T19:53:45.7453602Z server/services/ama/amaReplayReadiness.ts: OK
+2026-12-18T19:53:45.7454003Z server/services/ama/amaReplayService.ts: OK
+2026-12-18T19:53:45.7454398Z server/services/ama/amaRepository.ts: OK
+2026-12-18T19:53:45.7454949Z server/services/ama/amaRuntimeService.ts: OK
+2026-12-18T19:53:45.7455398Z server/services/ama/amaSchedulerRunner.ts: OK
+2026-12-18T19:53:45.7455843Z server/services/ama/amaSeedTypes.ts: OK
+2026-12-18T19:53:45.7456222Z server/services/ama/amaService.ts: OK
+2026-12-18T19:53:45.7456617Z server/services/ama/amaShadowExecutor.ts: OK
+2026-12-18T19:53:45.7457059Z server/services/ama/amaShadowExecutorSecurity.ts: OK
+2026-12-18T19:53:45.7457551Z server/services/ama/amaShadowReadinessService.ts: OK
+2026-12-18T19:53:45.7458077Z server/services/ama/amaShadowReplayRepository.ts: OK
+2026-12-18T19:53:45.7458553Z server/services/ama/amaShadowScenarioRunner.ts: OK
+2026-12-18T19:53:45.7458965Z server/services/ama/amaTypes.ts: OK
+2026-12-18T19:53:45.7459432Z server/services/audit/botEventClassification.ts: OK
+2026-12-18T19:53:45.7459865Z server/services/auditMetrics.ts: OK
+2026-12-18T19:53:45.7461044Z server/services/authV2/__tests__/authV2DrizzleStore.test.ts: OK
+2026-12-18T19:53:45.7461780Z server/services/authV2/__tests__/authV2DurableIdempotency.test.ts: OK
+2026-12-18T19:53:45.7462353Z server/services/authV2/__tests__/authV2Enforcement.test.ts: OK
+2026-12-18T19:53:45.7462918Z server/services/authV2/__tests__/authV2Idempotency.test.ts: OK
+2026-12-18T19:53:45.7463491Z server/services/authV2/__tests__/authV2RouteCoverage.test.ts: OK
+2026-12-18T19:53:45.7464011Z server/services/authV2/__tests__/authV2Service.test.ts: OK
+2026-12-18T19:53:45.7464497Z server/services/authV2/__tests__/nexaClientE2E.test.ts: OK
+2026-12-18T19:53:45.7465115Z server/services/authV2/__tests__/nexaPolicyCompatibility.test.ts: OK
+2026-12-18T19:53:45.7465623Z server/services/authV2/authV2DrizzleStore.ts: OK
+2026-12-18T19:53:45.7466060Z server/services/authV2/authV2DurableIdempotency.ts: OK
+2026-12-18T19:53:45.7466475Z server/services/authV2/authV2Enforcement.ts: OK
+2026-12-18T19:53:45.7466901Z server/services/authV2/authV2GatewayAuthority.ts: OK
+2026-12-18T19:53:45.7467328Z server/services/authV2/authV2Idempotency.ts: OK
+2026-12-18T19:53:45.7467743Z server/services/authV2/authV2Middleware.ts: OK
+2026-12-18T19:53:45.7468179Z server/services/authV2/authV2Policy.ts: OK
+2026-12-18T19:53:45.7468566Z server/services/authV2/authV2RateLimit.ts: OK
+2026-12-18T19:53:45.7468953Z server/services/authV2/authV2Runtime.ts: OK
+2026-12-18T19:53:45.7469459Z server/services/authV2/authV2Service.ts: OK
+2026-12-18T19:53:45.7469838Z server/services/botLogger.ts: OK
+2026-12-18T19:53:45.7470237Z server/services/capitalEfficiencyGate.ts: OK
+2026-12-18T19:53:45.7470651Z server/services/deterministicClientOrderId.ts: OK
+2026-12-18T19:53:45.7471082Z server/services/environment.ts: OK
+2026-12-18T19:53:45.7471457Z server/services/eventsWebSocket.ts: OK
+2026-12-18T19:53:45.7471901Z server/services/exchanges/BalanceCache.ts: OK
+2026-12-18T19:53:45.7472342Z server/services/exchanges/ExchangeFactory.ts: OK
+2026-12-18T19:53:45.7472768Z server/services/exchanges/IExchangeService.ts: OK
+2026-12-18T19:53:45.7473238Z server/services/exchanges/NonceManager.ts: OK
+2026-12-18T19:53:45.7473700Z server/services/exchanges/RevolutXRequestScheduler.ts: OK
+2026-12-18T19:53:45.7474176Z server/services/exchanges/RevolutXService.ts: OK
+2026-12-18T19:53:45.7474951Z server/services/exchanges/__tests__/balanceCacheConcurrency.test.ts: OK
+2026-12-18T19:53:45.7475619Z server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts: OK
+2026-12-18T19:53:45.7476332Z server/services/exchanges/__tests__/revolutXPairConstraints.test.ts: OK
+2026-12-18T19:53:45.7476968Z server/services/exchanges/__tests__/revolutXPairConstraintsSchema.test.ts: OK
+2026-12-18T19:53:45.7477598Z server/services/exchanges/__tests__/revolutXPairMetadata.test.ts: OK
+2026-12-18T19:53:45.7478232Z server/services/exchanges/__tests__/revolutXRequestScheduler.test.ts: OK
+2026-12-18T19:53:45.7478853Z server/services/exchanges/__tests__/revolutXSubmissionState.test.ts: OK
+2026-12-18T19:53:45.7479395Z server/services/executors/ITradeExecutor.ts: OK
+2026-12-18T19:53:45.7479829Z server/services/executors/ShadowExecutor.ts: OK
+2026-12-18T19:53:45.7480221Z server/services/exitManager.ts: OK
+2026-12-18T19:53:45.7480661Z server/services/fifoMatcher.ts: OK
+2026-12-18T19:53:45.7481085Z server/services/fisco/ConservativeDisposalService.ts: OK
+2026-12-18T19:53:45.7481575Z server/services/fisco/FiscoAutoSyncService.ts: OK
+2026-12-18T19:53:45.7482035Z server/services/fisco/FiscoComparisonService.ts: OK
+2026-12-18T19:53:45.7482477Z server/services/fisco/FiscoConfigService.ts: OK
+2026-12-18T19:53:45.7483017Z server/services/fisco/FiscoControlSchemaEnsureService.ts: OK
+2026-12-18T19:53:45.7483529Z server/services/fisco/FiscoControlStatusService.ts: OK
+2026-12-18T19:53:45.7483984Z server/services/fisco/FiscoExportService.ts: OK
+2026-12-18T19:53:45.7484421Z server/services/fisco/FiscoHtmlRenderer.ts: OK
+2026-12-18T19:53:45.7485011Z server/services/fisco/FiscoImportService.ts: OK
+2026-12-18T19:53:45.7485548Z server/services/fisco/FiscoInventorySnapshotService.ts: OK
+2026-12-18T19:53:45.7486162Z server/services/fisco/FiscoPendingDetector.ts: OK
+2026-12-18T19:53:45.7486632Z server/services/fisco/FiscoV2ActivationService.ts: OK
+2026-12-18T19:53:45.7487103Z server/services/fisco/FiscoV2EngineService.ts: OK
+2026-12-18T19:53:45.7487563Z server/services/fisco/FiscoV2Normalizer.ts: OK
+2026-12-18T19:53:45.7488023Z server/services/fisco/FiscoV2ReadinessService.ts: OK
+2026-12-18T19:53:45.7488505Z server/services/fisco/FiscoV2SchemaEnsureService.ts: OK
+2026-12-18T19:53:45.7488986Z server/services/fisco/FiscoV2Types.ts: OK
+2026-12-18T19:53:45.7489418Z server/services/fisco/FiscoValidationService.ts: OK
+2026-12-18T19:53:45.7489919Z server/services/fisco/KrakenReconciliationService.ts: OK
+2026-12-18T19:53:45.7490408Z server/services/fisco/MultiYearReportService.ts: OK
+2026-12-18T19:53:45.7490866Z server/services/fisco/TransferMatchingService.ts: OK
+2026-12-18T19:53:45.7491308Z server/services/fisco/__tests__/eurRates.test.ts: OK
+2026-12-18T19:53:45.7491805Z server/services/fisco/__tests__/fiscoAutoSync.test.ts: OK
+2026-12-18T19:53:45.7492341Z server/services/fisco/__tests__/fiscoCentroInformes.test.ts: OK
+2026-12-18T19:53:45.7492898Z server/services/fisco/__tests__/fiscoComparisonDetail.test.ts: OK
+2026-12-18T19:53:45.7493614Z server/services/fisco/__tests__/fiscoConservativeDisposal.test.ts: OK
+2026-12-18T19:53:45.7494184Z server/services/fisco/__tests__/fiscoControlStatus.test.ts: OK
+2026-12-18T19:53:45.7494983Z server/services/fisco/__tests__/fiscoDarkTheme.test.ts: OK
+2026-12-18T19:53:45.7495442Z server/services/fisco/__tests__/fiscoInventorySnapshot.test.ts: OK
+2026-12-18T19:53:45.7495813Z server/services/fisco/__tests__/fiscoLabels.test.ts: OK
+2026-12-18T19:53:45.7496199Z server/services/fisco/__tests__/fiscoLateHistoryDedupDynamic.test.ts: OK
+2026-12-18T19:53:45.7496598Z server/services/fisco/__tests__/fiscoNormalizer.test.ts: OK
+2026-12-18T19:53:45.7497068Z server/services/fisco/__tests__/fiscoPendingDetector.test.ts: OK
+2026-12-18T19:53:45.7497469Z server/services/fisco/__tests__/fiscoRebuild.test.ts: OK
+2026-12-18T19:53:45.7497865Z server/services/fisco/__tests__/fiscoTransaccionesDiagnostico.test.ts: OK
+2026-12-18T19:53:45.7498306Z server/services/fisco/__tests__/fiscoTransferMatching.test.ts: OK
+2026-12-18T19:53:45.7498700Z server/services/fisco/__tests__/fiscoV2Activation.test.ts: OK
+2026-12-18T19:53:45.7499091Z server/services/fisco/__tests__/fiscoV2AeatNote.test.ts: OK
+2026-12-18T19:53:45.7499474Z server/services/fisco/__tests__/fiscoV2Engine.test.ts: OK
+2026-12-18T19:53:45.7499849Z server/services/fisco/__tests__/fiscoV2FeeDiffSeparation.test.ts: OK
+2026-12-18T19:53:45.7500317Z server/services/fisco/__tests__/fiscoV2Historical.test.ts: OK
+2026-12-18T19:53:45.7500690Z server/services/fisco/__tests__/fiscoV2Hotfix3.test.ts: OK
+2026-12-18T19:53:45.7501105Z server/services/fisco/__tests__/fiscoV2HotfixNegativeInventory.test.ts: OK
+2026-12-18T19:53:45.7501554Z server/services/fisco/__tests__/fiscoV2HotfixScoping.test.ts: OK
+2026-12-18T19:53:45.7501941Z server/services/fisco/__tests__/fiscoV2MigrationSafety.test.ts: OK
+2026-12-18T19:53:45.7502366Z server/services/fisco/__tests__/fiscoV2Readiness.test.ts: OK
+2026-12-18T19:53:45.7502759Z server/services/fisco/__tests__/fiscoV2ShadowComplete.test.ts: OK
+2026-12-18T19:53:45.7503150Z server/services/fisco/__tests__/fiscoValidation.test.ts: OK
+2026-12-18T19:53:45.7503554Z server/services/fisco/eur-rates.ts: OK
+2026-12-18T19:53:45.7503836Z server/services/fisco/fifo-engine.ts: OK
+2026-12-18T19:53:45.7504149Z server/services/fisco/normalizer.ts: OK
+2026-12-18T19:53:45.7504444Z server/services/fisco/rebuild-state.ts: OK
+2026-12-18T19:53:45.7504996Z server/services/gridIsolated/__tests__/buildGridOperationalViewModel.test.ts: OK
+2026-12-18T19:53:45.7505494Z server/services/gridIsolated/__tests__/gridAdaptiveTrailing.test.ts: OK
+2026-12-18T19:53:45.7505931Z server/services/gridIsolated/__tests__/gridCircuitBreakerV3.test.ts: OK
+2026-12-18T19:53:45.7506367Z server/services/gridIsolated/__tests__/gridCycleEconomicPnl.test.ts: OK
+2026-12-18T19:53:45.7506912Z server/services/gridIsolated/__tests__/gridCycleExitSelector.test.ts: OK
+2026-12-18T19:53:45.7507357Z server/services/gridIsolated/__tests__/gridCycleOwnedTarget.test.ts: OK
+2026-12-18T19:53:45.7507833Z server/services/gridIsolated/__tests__/gridCycleOwnedV3Engine.test.ts: OK
+2026-12-18T19:53:45.7508271Z server/services/gridIsolated/__tests__/gridCycleOwnedV3Lifecycle.test.ts: OK
+2026-12-18T19:53:45.7508718Z server/services/gridIsolated/__tests__/gridCycleOwnedV3Recovery.test.ts: OK
+2026-12-18T19:53:45.7509145Z server/services/gridIsolated/__tests__/gridCycleStartupService.test.ts: OK
+2026-12-18T19:53:45.7509558Z server/services/gridIsolated/__tests__/gridCycleTargetResolver.test.ts: OK
+2026-12-18T19:53:45.7510037Z server/services/gridIsolated/__tests__/gridEffectiveExecutionPolicy.test.ts: OK
+2026-12-18T19:53:45.7510491Z server/services/gridIsolated/__tests__/gridEntrySpacing.test.ts: OK
+2026-12-18T19:53:45.7510932Z server/services/gridIsolated/__tests__/gridExecutionCapabilityResolver.test.ts: OK
+2026-12-18T19:53:45.7511415Z server/services/gridIsolated/__tests__/gridExecutionServiceTakerFallback.test.ts: OK
+2026-12-18T19:53:45.7511872Z server/services/gridIsolated/__tests__/gridFillsConfirmation.test.ts: OK
+2026-12-18T19:53:45.7512296Z server/services/gridIsolated/__tests__/gridForensicJsonb.test.ts: OK
+2026-12-18T19:53:45.7512722Z server/services/gridIsolated/__tests__/gridLevelConstraintNormalizer.test.ts: OK
+2026-12-18T19:53:45.7513210Z server/services/gridIsolated/__tests__/gridMigrationsRegistered.test.ts: OK
+2026-12-18T19:53:45.7513666Z server/services/gridIsolated/__tests__/gridModeAuthGuard.test.ts: OK
+2026-12-18T19:53:45.7514099Z server/services/gridIsolated/__tests__/gridModerateRegimePipeline.test.ts: OK
+2026-12-18T19:53:45.7514562Z server/services/gridIsolated/__tests__/gridOpenCycleShadowClose.test.ts: OK
+2026-12-18T19:53:45.7515152Z server/services/gridIsolated/__tests__/gridPlanningBlockerMetadata.test.ts: OK
+2026-12-18T19:53:45.7515604Z server/services/gridIsolated/__tests__/gridPlanningContextResolver.test.ts: OK
+2026-12-18T19:53:45.7516073Z server/services/gridIsolated/__tests__/gridReferenceMarketResolver.test.ts: OK
+2026-12-18T19:53:45.7516513Z server/services/gridIsolated/__tests__/gridRegimeNormalization.test.ts: OK
+2026-12-18T19:53:45.7516979Z server/services/gridIsolated/__tests__/gridRuntimeSnapshotResolver.test.ts: OK
+2026-12-18T19:53:45.7517414Z server/services/gridIsolated/__tests__/gridShadowEndToEndClosure.test.ts: OK
+2026-12-18T19:53:45.7517835Z server/services/gridIsolated/__tests__/gridShadowLowApiWorkload.test.ts: OK
+2026-12-18T19:53:45.7518280Z server/services/gridIsolated/__tests__/gridShadowMakerPendingLifecycle.test.ts: OK
+2026-12-18T19:53:45.7518809Z server/services/gridIsolated/__tests__/gridShadowOrphanDiagnosis.test.ts: OK
+2026-12-18T19:53:45.7519261Z server/services/gridIsolated/__tests__/gridV2IndependentCycles.test.ts: OK
+2026-12-18T19:53:45.7519699Z server/services/gridIsolated/__tests__/gridV31EngineSingleExit.test.ts: OK
+2026-12-18T19:53:45.7520214Z server/services/gridIsolated/__tests__/gridV31PolicySnapshot.test.ts: OK
+2026-12-18T19:53:45.7520675Z server/services/gridIsolated/__tests__/gridV31TrailingPrecedence.test.ts: OK
+2026-12-18T19:53:45.7521148Z server/services/gridIsolated/__tests__/gridV32CanonicalFeeResolver.test.ts: OK
+2026-12-18T19:53:45.7521608Z server/services/gridIsolated/__tests__/gridV32HardeningIntegration.test.ts: OK
+2026-12-18T19:53:45.7522069Z server/services/gridIsolated/__tests__/gridV32ProtectiveTakerFallback.test.ts: OK
+2026-12-18T19:53:45.7522518Z server/services/gridIsolated/__tests__/gridV3OperationalViewModel.test.ts: OK
+2026-12-18T19:53:45.7522970Z server/services/gridIsolated/buildGridAuditViewModel.ts: OK
+2026-12-18T19:53:45.7523367Z server/services/gridIsolated/buildGridMarketViewModel.ts: OK
+2026-12-18T19:53:45.7523809Z server/services/gridIsolated/buildGridOperationalViewModel.ts: OK
+2026-12-18T19:53:45.7524195Z server/services/gridIsolated/gridActivityFormatter.ts: OK
+2026-12-18T19:53:45.7524540Z server/services/gridIsolated/gridAdaptiveTrailing.ts: OK
+2026-12-18T19:53:45.7525136Z server/services/gridIsolated/gridAllocationEngine.ts: OK
+2026-12-18T19:53:45.7525478Z server/services/gridIsolated/gridBacktest.ts: OK
+2026-12-18T19:53:45.7525803Z server/services/gridIsolated/gridBandAdapter.ts: OK
+2026-12-18T19:53:45.7526158Z server/services/gridIsolated/gridCapitalAllocator.ts: OK
+2026-12-18T19:53:45.7526514Z server/services/gridIsolated/gridCycleEconomicPnl.ts: OK
+2026-12-18T19:53:45.7526932Z server/services/gridIsolated/gridCycleExitSelector.ts: OK
+2026-12-18T19:53:45.7527287Z server/services/gridIsolated/gridCycleOwnedTarget.ts: OK
+2026-12-18T19:53:45.7527653Z server/services/gridIsolated/gridCycleRangeVersionLoader.ts: OK
+2026-12-18T19:53:45.7528050Z server/services/gridIsolated/gridCycleStartupService.ts: OK
+2026-12-18T19:53:45.7528425Z server/services/gridIsolated/gridCycleTargetResolver.ts: OK
+2026-12-18T19:53:45.7528886Z server/services/gridIsolated/gridExecutionCapabilityResolver.ts: OK
+2026-12-18T19:53:45.7529263Z server/services/gridIsolated/gridExecutionFeeResolver.ts: OK
+2026-12-18T19:53:45.7529596Z server/services/gridIsolated/gridExecutionGateTtl.ts: OK
+2026-12-18T19:53:45.7529994Z server/services/gridIsolated/gridExecutionMarketSnapshot.ts: OK
+2026-12-18T19:53:45.7530344Z server/services/gridIsolated/gridExecutionService.ts: OK
+2026-12-18T19:53:45.7530703Z server/services/gridIsolated/gridGeometricLevels.ts: OK
+2026-12-18T19:53:45.7531071Z server/services/gridIsolated/gridIsolatedEngine.ts: OK
+2026-12-18T19:53:45.7531384Z server/services/gridIsolated/gridIsolatedTypes.ts: OK
+2026-12-18T19:53:45.7531729Z server/services/gridIsolated/gridJsonbValidators.ts: OK
+2026-12-18T19:53:45.7532082Z server/services/gridIsolated/gridLevelConstraintNormalizer.ts: OK
+2026-12-18T19:53:45.7532457Z server/services/gridIsolated/gridModeAuthGuard.ts: OK
+2026-12-18T19:53:45.7532811Z server/services/gridIsolated/gridModeLockService.ts: OK
+2026-12-18T19:53:45.7533698Z server/services/gridIsolated/gridNetCalculator.ts: OK
+2026-12-18T19:53:45.7534087Z server/services/gridIsolated/gridPlanningBlockerMetadata.ts: OK
+2026-12-18T19:53:45.7534475Z server/services/gridIsolated/gridPlanningContextResolver.ts: OK
+2026-12-18T19:53:45.7535073Z server/services/gridIsolated/gridProfessionalProjectionContext.ts: OK
+2026-12-18T19:53:45.7535465Z server/services/gridIsolated/gridRangeLifecycle.ts: OK
+2026-12-18T19:53:45.7535819Z server/services/gridIsolated/gridRecommendationRegistry.ts: OK
+2026-12-18T19:53:45.7536246Z server/services/gridIsolated/gridRecommendationService.ts: OK
+2026-12-18T19:53:45.7536627Z server/services/gridIsolated/gridReconciliationRunner.ts: OK
+2026-12-18T19:53:45.7537009Z server/services/gridIsolated/gridReferenceMarketResolver.ts: OK
+2026-12-18T19:53:45.7537350Z server/services/gridIsolated/gridRiskManager.ts: OK
+2026-12-18T19:53:45.7537687Z server/services/gridIsolated/gridRuntimeSnapshotResolver.ts: OK
+2026-12-18T19:53:45.7538065Z server/services/gridIsolated/gridShadowExecutionPrice.ts: OK
+2026-12-18T19:53:45.7538437Z server/services/gridIsolated/gridShadowMarketPriceFreshness.ts: OK
+2026-12-18T19:53:45.7538832Z server/services/gridIsolated/gridShadowOpenCycleDiagnosis.ts: OK
+2026-12-18T19:53:45.7539293Z server/services/gridIsolated/gridShadowOrphanDiagnosis.ts: OK
+2026-12-18T19:53:45.7539765Z server/services/gridIsolated/gridShadowPolicy.ts: OK
+2026-12-18T19:53:45.7540297Z server/services/gridIsolated/gridSpacingCalculator.ts: OK
+2026-12-18T19:53:45.7540750Z server/services/gridIsolated/gridUniformGeometric.ts: OK
+2026-12-18T19:53:45.7541136Z server/services/indicators.ts: OK
+2026-12-18T19:53:45.7541470Z server/services/indicators/__tests__/consumerParity.test.ts: OK
+2026-12-18T19:53:45.7541876Z server/services/indicators/__tests__/core.test.ts: OK
+2026-12-18T19:53:45.7542301Z server/services/indicators/__tests__/indicatorShadowCompare.test.ts: OK
+2026-12-18T19:53:45.7542900Z server/services/indicators/core.ts: OK
+2026-12-18T19:53:45.7543239Z server/services/institutionalDca/GridAlertTypes.ts: OK
+2026-12-18T19:53:45.7543634Z server/services/institutionalDca/IdcaAccountingAdjustmentLedger.ts: OK
+2026-12-18T19:53:45.7544222Z server/services/institutionalDca/IdcaAccountingWriterContract.ts: OK
+2026-12-18T19:53:45.7544665Z server/services/institutionalDca/IdcaAtrpEffectivePlan.ts: OK
+2026-12-18T19:53:45.7545445Z server/services/institutionalDca/IdcaCanonicalAccounting.ts: OK
+2026-12-18T19:53:45.7545848Z server/services/institutionalDca/IdcaCleanupService.ts: OK
+2026-12-18T19:53:45.7546257Z server/services/institutionalDca/IdcaConfluenceEngine.ts: OK
+2026-12-18T19:53:45.7546666Z server/services/institutionalDca/IdcaCycleTrace.ts: OK
+2026-12-18T19:53:45.7547069Z server/services/institutionalDca/IdcaDistanceResolver.ts: OK
+2026-12-18T19:53:45.7547527Z server/services/institutionalDca/IdcaDynamicAnchorService.ts: OK
+2026-12-18T19:53:45.7547963Z server/services/institutionalDca/IdcaDynamicDistanceService.ts: OK
+2026-12-18T19:53:45.7548449Z server/services/institutionalDca/IdcaDynamicReboundResolver.ts: OK
+2026-12-18T19:53:45.7548851Z server/services/institutionalDca/IdcaEngine.ts: OK
+2026-12-18T19:53:45.7549234Z server/services/institutionalDca/IdcaEntryPolicy.ts: OK
+2026-12-18T19:53:45.7549708Z server/services/institutionalDca/IdcaEntryReferenceResolver.ts: OK
+2026-12-18T19:53:45.7550107Z server/services/institutionalDca/IdcaEntrySignalState.ts: OK
+2026-12-18T19:53:45.7550513Z server/services/institutionalDca/IdcaExchangeFeePresets.ts: OK
+2026-12-18T19:53:45.7550974Z server/services/institutionalDca/IdcaExecutionManager.ts: OK
+2026-12-18T19:53:45.7551332Z server/services/institutionalDca/IdcaExecutionScope.ts: OK
+2026-12-18T19:53:45.7551710Z server/services/institutionalDca/IdcaExitExecutor.ts: OK
+2026-12-18T19:53:45.7552079Z server/services/institutionalDca/IdcaExitInstructionRepository.ts: OK
+2026-12-18T19:53:45.7552466Z server/services/institutionalDca/IdcaExitManager.ts: OK
+2026-12-18T19:53:45.7552791Z server/services/institutionalDca/IdcaGridOverlay.ts: OK
+2026-12-18T19:53:45.7553180Z server/services/institutionalDca/IdcaHistoricalDuplicateCleanupService.ts: OK
+2026-12-18T19:53:45.7553677Z server/services/institutionalDca/IdcaHybridAlertService.ts: OK
+2026-12-18T19:53:45.7554054Z server/services/institutionalDca/IdcaHybridDecisionService.ts: OK
+2026-12-18T19:53:45.7554437Z server/services/institutionalDca/IdcaLadderAtrpService.ts: OK
+2026-12-18T19:53:45.7555002Z server/services/institutionalDca/IdcaLiveAccounting.ts: OK
+2026-12-18T19:53:45.7555357Z server/services/institutionalDca/IdcaLiveAtomicApply.ts: OK
+2026-12-18T19:53:45.7555770Z server/services/institutionalDca/IdcaLiveExecutionGuard.ts: OK
+2026-12-18T19:53:45.7556140Z server/services/institutionalDca/IdcaLiveOrderReconciler.ts: OK
+2026-12-18T19:53:45.7556504Z server/services/institutionalDca/IdcaLiveReservations.ts: OK
+2026-12-18T19:53:45.7556901Z server/services/institutionalDca/IdcaManualBuyService.ts: OK
+2026-12-18T19:53:45.7557259Z server/services/institutionalDca/IdcaManualBuyVerification.ts: OK
+2026-12-18T19:53:45.7557685Z server/services/institutionalDca/IdcaMarketContextService.ts: OK
+2026-12-18T19:53:45.7558076Z server/services/institutionalDca/IdcaMarketDataHealthService.ts: OK
+2026-12-18T19:53:45.7558459Z server/services/institutionalDca/IdcaMeanReversionOverlay.ts: OK
+2026-12-18T19:53:45.7558830Z server/services/institutionalDca/IdcaMessageFormatter.ts: OK
+2026-12-18T19:53:45.7559192Z server/services/institutionalDca/IdcaMigrationService.ts: OK
+2026-12-18T19:53:45.7559564Z server/services/institutionalDca/IdcaMonthlyBias.ts: OK
+2026-12-18T19:53:45.7559931Z server/services/institutionalDca/IdcaP0FillCoverage.ts: OK
+2026-12-18T19:53:45.7560282Z server/services/institutionalDca/IdcaP0ManualEvidence.ts: OK
+2026-12-18T19:53:45.7560697Z server/services/institutionalDca/IdcaP0VerifiedEvidence.ts: OK
+2026-12-18T19:53:45.7561076Z server/services/institutionalDca/IdcaPhantomRecovery.ts: OK
+2026-12-18T19:53:45.7561435Z server/services/institutionalDca/IdcaPnlCalculator.ts: OK
+2026-12-18T19:53:45.7561772Z server/services/institutionalDca/IdcaReasonCatalog.ts: OK
+2026-12-18T19:53:45.7562097Z server/services/institutionalDca/IdcaReferenceContext.ts: OK
+2026-12-18T19:53:45.7562522Z server/services/institutionalDca/IdcaRegimeAdapter.ts: OK
+2026-12-18T19:53:45.7562893Z server/services/institutionalDca/IdcaRepository.ts: OK
+2026-12-18T19:53:45.7563265Z server/services/institutionalDca/IdcaSellReconciliationMatcher.ts: OK
+2026-12-18T19:53:45.7563637Z server/services/institutionalDca/IdcaSliderConfig.ts: OK
+2026-12-18T19:53:45.7563967Z server/services/institutionalDca/IdcaSmartExitPolicy.ts: OK
+2026-12-18T19:53:45.7564323Z server/services/institutionalDca/IdcaSmartLayer.ts: OK
+2026-12-18T19:53:45.7564851Z server/services/institutionalDca/IdcaStartupReconciliationService.ts: OK
+2026-12-18T19:53:45.7565287Z server/services/institutionalDca/IdcaTelegramAlertPolicy.ts: OK
+2026-12-18T19:53:45.7565665Z server/services/institutionalDca/IdcaTelegramNotifier.ts: OK
+2026-12-18T19:53:45.7566045Z server/services/institutionalDca/IdcaTrailingBuyCanonical.ts: OK
+2026-12-18T19:53:45.7566453Z server/services/institutionalDca/IdcaTrailingBuyTelegramState.ts: OK
+2026-12-18T19:53:45.7566824Z server/services/institutionalDca/IdcaTypes.ts: OK
+2026-12-18T19:53:45.7567156Z server/services/institutionalDca/IdcaValidationService.ts: OK
+2026-12-18T19:53:45.7567508Z server/services/institutionalDca/TrailingBuyManager.ts: OK
+2026-12-18T19:53:45.7567878Z server/services/institutionalDca/__tests__/GridAlertTypes.test.ts: OK
+2026-12-18T19:53:45.7568355Z server/services/institutionalDca/__tests__/IdcaConfluenceEngine.test.ts: OK
+2026-12-18T19:53:45.7568817Z server/services/institutionalDca/__tests__/IdcaCycleAnchor.test.ts: OK
+2026-12-18T19:53:45.7569229Z server/services/institutionalDca/__tests__/IdcaDistanceResolver.test.ts: OK
+2026-12-18T19:53:45.7569658Z server/services/institutionalDca/__tests__/IdcaDynamicDistance.test.ts: OK
+2026-12-18T19:53:45.7570106Z server/services/institutionalDca/__tests__/IdcaDynamicReboundResolver.test.ts: OK
+2026-12-18T19:53:45.7570564Z server/services/institutionalDca/__tests__/IdcaFillReconciliation.test.ts: OK
+2026-12-18T19:53:45.7571014Z server/services/institutionalDca/__tests__/IdcaLiveExecutionGuard.test.ts: OK
+2026-12-18T19:53:45.7571512Z server/services/institutionalDca/__tests__/IdcaPhantomBuyReconciliation.test.ts: OK
+2026-12-18T19:53:45.7572010Z server/services/institutionalDca/__tests__/IdcaSellQuantityGuard.test.ts: OK
+2026-12-18T19:53:45.7572521Z server/services/institutionalDca/__tests__/IdcaTrailingBuyReferenceRefresh.test.ts: OK
+2026-12-18T19:53:45.7573103Z server/services/institutionalDca/__tests__/entryDiagnostics.test.ts: OK
+2026-12-18T19:53:45.7573530Z server/services/institutionalDca/__tests__/entryMode.test.ts: OK
+2026-12-18T19:53:45.7573922Z server/services/institutionalDca/__tests__/helpers/idcaPgliteDb.ts: OK
+2026-12-18T19:53:45.7574410Z server/services/institutionalDca/__tests__/idcaAdoptionStrictMatrix.test.ts: OK
+2026-12-18T19:53:45.7575024Z server/services/institutionalDca/__tests__/idcaAtomicApplyPglite.test.ts: OK
+2026-12-18T19:53:45.7575494Z server/services/institutionalDca/__tests__/idcaAtrpEffectivePlan.test.ts: OK
+2026-12-18T19:53:45.7576025Z server/services/institutionalDca/__tests__/idcaBuyRouteGuards.test.ts: OK
+2026-12-18T19:53:45.7576499Z server/services/institutionalDca/__tests__/idcaCanonicalAccountingJourney.test.ts: OK
+2026-12-18T19:53:45.7577015Z server/services/institutionalDca/__tests__/idcaConfluenceEnforcement.test.ts: OK
+2026-12-18T19:53:45.7577475Z server/services/institutionalDca/__tests__/idcaCounterauditFixes.test.ts: OK
+2026-12-18T19:53:45.7577920Z server/services/institutionalDca/__tests__/idcaCycleTracePglite.test.ts: OK
+2026-12-18T19:53:45.7578380Z server/services/institutionalDca/__tests__/idcaDataGate.test.ts: OK
+2026-12-18T19:53:45.7578805Z server/services/institutionalDca/__tests__/idcaDataGateCallSite.test.ts: OK
+2026-12-18T19:53:45.7579312Z server/services/institutionalDca/__tests__/idcaEditImportedPatchGuard.test.ts: OK
+2026-12-18T19:53:45.7579769Z server/services/institutionalDca/__tests__/idcaEngineGateE2E.test.ts: OK
+2026-12-18T19:53:45.7580207Z server/services/institutionalDca/__tests__/idcaEntryPolicy.test.ts: OK
+2026-12-18T19:53:45.7580722Z server/services/institutionalDca/__tests__/idcaExecutionManagerScope.test.ts: OK
+2026-12-18T19:53:45.7581184Z server/services/institutionalDca/__tests__/idcaExecutionScopeFlow.test.ts: OK
+2026-12-18T19:53:45.7581721Z server/services/institutionalDca/__tests__/idcaIntegrationMigrationOrder.test.ts: OK
+2026-12-18T19:53:45.7582177Z server/services/institutionalDca/__tests__/idcaLiveOrderReconciler.test.ts: OK
+2026-12-18T19:53:45.7582619Z server/services/institutionalDca/__tests__/idcaMarketScoreCallSite.test.ts: OK
+2026-12-18T19:53:45.7583107Z server/services/institutionalDca/__tests__/idcaMigration102Precision.test.ts: OK
+2026-12-18T19:53:45.7583561Z server/services/institutionalDca/__tests__/idcaMigrationFullBaseSchema.test.ts: OK
+2026-12-18T19:53:45.7583994Z server/services/institutionalDca/__tests__/idcaMonthlyBias.test.ts: OK
+2026-12-18T19:53:45.7584409Z server/services/institutionalDca/__tests__/idcaOpportunityEmission.test.ts: OK
+2026-12-18T19:53:45.7585004Z server/services/institutionalDca/__tests__/idcaP0AccountingWriters.test.ts: OK
+2026-12-18T19:53:45.7585457Z server/services/institutionalDca/__tests__/idcaP0BuyPathE2E.test.ts: OK
+2026-12-18T19:53:45.7585871Z server/services/institutionalDca/__tests__/idcaP0FillCoverage.test.ts: OK
+2026-12-18T19:53:45.7586399Z server/services/institutionalDca/__tests__/idcaP0ManualBuyVerification.test.ts: OK
+2026-12-18T19:53:45.7586862Z server/services/institutionalDca/__tests__/idcaP0ManualEvidence.test.ts: OK
+2026-12-18T19:53:45.7587276Z server/services/institutionalDca/__tests__/idcaP0ManualVerifyHttp.test.ts: OK
+2026-12-18T19:53:45.7587738Z server/services/institutionalDca/__tests__/idcaP0RealEngineBuyPathE2E.test.ts: OK
+2026-12-18T19:53:45.7588175Z server/services/institutionalDca/__tests__/idcaP0RealPgWriters.test.ts: OK
+2026-12-18T19:53:45.7588654Z server/services/institutionalDca/__tests__/idcaP0S5Http.test.ts: OK
+2026-12-18T19:53:45.7589085Z server/services/institutionalDca/__tests__/idcaP0TangoIntegration.test.ts: OK
+2026-12-18T19:53:45.7589536Z server/services/institutionalDca/__tests__/idcaP0VerifiedEvidence.test.ts: OK
+2026-12-18T19:53:45.7589981Z server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts: OK
+2026-12-18T19:53:45.7590407Z server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts: OK
+2026-12-18T19:53:45.7590835Z server/services/institutionalDca/__tests__/idcaP3TrailingRecovery.test.ts: OK
+2026-12-18T19:53:45.7591276Z server/services/institutionalDca/__tests__/idcaP4ExitConsumer.test.ts: OK
+2026-12-18T19:53:45.7591677Z server/services/institutionalDca/__tests__/idcaP4SmartExit.test.ts: OK
+2026-12-18T19:53:45.7592158Z server/services/institutionalDca/__tests__/idcaP5JointLifecycle.test.ts: OK
+2026-12-18T19:53:45.7592627Z server/services/institutionalDca/__tests__/idcaP5SimClosePort.test.ts: OK
+2026-12-18T19:53:45.7593063Z server/services/institutionalDca/__tests__/idcaRealPgConcurrency.test.ts: OK
+2026-12-18T19:53:45.7593530Z server/services/institutionalDca/__tests__/idcaReboundVariants.test.ts: OK
+2026-12-18T19:53:45.7593976Z server/services/institutionalDca/__tests__/idcaResidualExitCaller.test.ts: OK
+2026-12-18T19:53:45.7594455Z server/services/institutionalDca/__tests__/idcaS5UncertaintyConsumers.test.ts: OK
+2026-12-18T19:53:45.7595081Z server/services/institutionalDca/__tests__/idcaSellReconciliationMatcher.test.ts: OK
+2026-12-18T19:53:45.7595586Z server/services/institutionalDca/__tests__/idcaStartupReconciliationIdempotence.test.ts: OK
+2026-12-18T19:53:45.7596166Z server/services/institutionalDca/__tests__/idcaSubmissionMatrixAndValidation.test.ts: OK
+2026-12-18T19:53:45.7596691Z server/services/institutionalDca/__tests__/idcaTrailingBuyCanonical.test.ts: OK
+2026-12-18T19:53:45.7597159Z server/services/institutionalDca/__tests__/idcaUnifiedSellPaths.test.ts: OK
+2026-12-18T19:53:45.7597550Z server/services/institutionalDca/idcaDataGate.ts: OK
+2026-12-18T19:53:45.7597899Z server/services/institutionalDca/idcaHybridEventMapper.ts: OK
+2026-12-18T19:53:45.7598358Z server/services/institutionalDca/idcaLog.ts: OK
+2026-12-18T19:53:45.7598681Z server/services/institutionalDca/idcaLogParser.ts: OK
+2026-12-18T19:53:45.7599007Z server/services/institutionalDca/index.ts: OK
+2026-12-18T19:53:45.7599305Z server/services/kraken.ts: OK
+2026-12-18T19:53:45.7599603Z server/services/logStreamService.ts: OK
+2026-12-18T19:53:45.7599968Z server/services/marketData/MarketCandleRepository.ts: OK
+2026-12-18T19:53:45.7600343Z server/services/marketData/__tests__/epochNormalizer.test.ts: OK
+2026-12-18T19:53:45.7600742Z server/services/marketData/__tests__/marketDataContract.test.ts: OK
+2026-12-18T19:53:45.7601120Z server/services/marketData/epochNormalizer.ts: OK
+2026-12-18T19:53:45.7601448Z server/services/marketData/marketDataContract.ts: OK
+2026-12-18T19:53:45.7601844Z server/services/marketData/providers/BitstampCandleProvider.ts: OK
+2026-12-18T19:53:45.7602282Z server/services/marketData/providers/__tests__/bitstampCandleProvider.test.ts: OK
+2026-12-18T19:53:45.7602738Z server/services/marketMetrics/MarketMetricsEngine.ts: OK
+2026-12-18T19:53:45.7603110Z server/services/marketMetrics/MarketMetricsService.ts: OK
+2026-12-18T19:53:45.7603466Z server/services/marketMetrics/MarketMetricsTypes.ts: OK
+2026-12-18T19:53:45.7603879Z server/services/marketMetrics/__tests__/deFiLlamaStablecoins.test.ts: OK
+2026-12-18T19:53:45.7604361Z server/services/marketMetrics/__tests__/marketMetricsAdvisory.test.ts: OK
+2026-12-18T19:53:45.7604913Z server/services/marketMetrics/__tests__/marketMetricsAlcanzabilidad.test.ts: OK
+2026-12-18T19:53:45.7605410Z server/services/marketMetrics/__tests__/marketMetricsDiagnostics.test.ts: OK
+2026-12-18T19:53:45.7605925Z server/services/marketMetrics/__tests__/marketMetricsEngineQuality.test.ts: OK
+2026-12-18T19:53:45.7606378Z server/services/marketMetrics/__tests__/marketMetricsRefresh.test.ts: OK
+2026-12-18T19:53:45.7606822Z server/services/marketMetrics/__tests__/marketMetricsServiceDerived.test.ts: OK
+2026-12-18T19:53:45.7607282Z server/services/marketMetrics/__tests__/marketMetricsStartupIdempotence.test.ts: OK
+2026-12-18T19:53:45.7607792Z server/services/marketMetrics/__tests__/marketMetricsStorageDedupe.test.ts: OK
+2026-12-18T19:53:45.7608248Z server/services/marketMetrics/__tests__/openInterestDelta.test.ts: OK
+2026-12-18T19:53:45.7608609Z server/services/marketMetrics/index.ts: OK
+2026-12-18T19:53:45.7608993Z server/services/marketMetrics/marketMetricsAdvisory.ts: OK
+2026-12-18T19:53:45.7609396Z server/services/marketMetrics/marketMetricsAlcanzabilidad.ts: OK
+2026-12-18T19:53:45.7609795Z server/services/marketMetrics/openInterestDelta.ts: OK
+2026-12-18T19:53:45.7610189Z server/services/marketMetrics/providers/BinanceFuturesProvider.ts: OK
+2026-12-18T19:53:45.7610594Z server/services/marketMetrics/providers/CoinGlassProvider.ts: OK
+2026-12-18T19:53:45.7611002Z server/services/marketMetrics/providers/CoinMetricsProvider.ts: OK
+2026-12-18T19:53:45.7611399Z server/services/marketMetrics/providers/DeFiLlamaProvider.ts: OK
+2026-12-18T19:53:45.7611798Z server/services/marketMetrics/providers/IMetricsProvider.ts: OK
+2026-12-18T19:53:45.7612214Z server/services/marketMetrics/providers/WhaleAlertProvider.ts: OK
+2026-12-18T19:53:45.7612596Z server/services/mlTrainer.py: OK
+2026-12-18T19:53:45.7612905Z server/services/mtfAnalysis.ts: OK
+2026-12-18T19:53:45.7613278Z server/services/orion/OrionNotificationProducer.ts: OK
+2026-12-18T19:53:45.7613637Z server/services/orion/OrionNotificationService.ts: OK
+2026-12-18T19:53:45.7613974Z server/services/orion/OrionPushDispatcher.ts: OK
+2026-12-18T19:53:45.7614257Z server/services/orion/OrionRuntime.ts: OK
+2026-12-18T19:53:45.7614599Z server/services/orion/__tests__/orionCommitInverse.test.ts: OK
+2026-12-18T19:53:45.7615085Z server/services/orion/__tests__/orionGatewayMinimal.test.ts: OK
+2026-12-18T19:53:45.7615494Z server/services/orion/__tests__/orionMarketContext.test.ts: OK
+2026-12-18T19:53:45.7615882Z server/services/orion/__tests__/orionMarketContextFlow.test.ts: OK
+2026-12-18T19:53:45.7616258Z server/services/orion/__tests__/orionMarketContextRoute.test.ts: OK
+2026-12-18T19:53:45.7616747Z server/services/orion/__tests__/orionNotifications.pglite.test.ts: OK
+2026-12-18T19:53:45.7617136Z server/services/orion/__tests__/orionPairingGateway.test.ts: OK
+2026-12-18T19:53:45.7617505Z server/services/orion/__tests__/orionReadOnlySetup.test.ts: OK
+2026-12-18T19:53:45.7617868Z server/services/orion/orionMarketContext.ts: OK
+2026-12-18T19:53:45.7618164Z server/services/orion/orionSetup.ts: OK
+2026-12-18T19:53:45.7618476Z server/services/pairAllowlist.ts: OK
+2026-12-18T19:53:45.7618780Z server/services/portfolio/PortfolioAllocationGuard.ts: OK
+2026-12-18T19:53:45.7619129Z server/services/portfolio/PortfolioBootstrapService.ts: OK
+2026-12-18T19:53:45.7619518Z server/services/portfolio/PortfolioIntegrationAdapter.ts: OK
+2026-12-18T19:53:45.7619902Z server/services/portfolio/PortfolioReconciliationService.ts: OK
+2026-12-18T19:53:45.7620289Z server/services/portfolio/__tests__/migrationAudit.test.ts: OK
+2026-12-18T19:53:45.7620685Z server/services/portfolio/__tests__/portfolioAllocationGuard.test.ts: OK
+2026-12-18T19:53:45.7621122Z server/services/portfolio/__tests__/portfolioConcurrency.integration.test.ts: OK
+2026-12-18T19:53:45.7621612Z server/services/portfolio/__tests__/portfolioGlobal.test.ts: OK
+2026-12-18T19:53:45.7622020Z server/services/portfolio/__tests__/portfolioIntegrationAdapter.test.ts: OK
+2026-12-18T19:53:45.7622493Z server/services/portfolio/__tests__/portfolioInvariants.test.ts: OK
+2026-12-18T19:53:45.7622878Z server/services/portfolio/__tests__/portfolioLedger.test.ts: OK
+2026-12-18T19:53:45.7623275Z server/services/portfolio/__tests__/portfolioModeIntegration.test.ts: OK
+2026-12-18T19:53:45.7623733Z server/services/portfolio/__tests__/portfolioReconciliationService.test.ts: OK
+2026-12-18T19:53:45.7624161Z server/services/portfolio/__tests__/portfolioReservations.test.ts: OK
+2026-12-18T19:53:45.7624526Z server/services/portfolio/portfolioDbRepository.ts: OK
+2026-12-18T19:53:45.7625013Z server/services/portfolio/portfolioGlobalService.ts: OK
+2026-12-18T19:53:45.7625346Z server/services/portfolio/portfolioLedger.ts: OK
+2026-12-18T19:53:45.7625689Z server/services/portfolio/portfolioReservations.ts: OK
+2026-12-18T19:53:45.7626011Z server/services/portfolio/portfolioTypes.ts: OK
+2026-12-18T19:53:45.7626305Z server/services/positionsWebSocket.ts: OK
+2026-12-18T19:53:45.7626595Z server/services/regimeDetection.ts: OK
+2026-12-18T19:53:45.7626885Z server/services/regimeManager.ts: OK
+2026-12-18T19:53:45.7627167Z server/services/serverLogsService.ts: OK
+2026-12-18T19:53:45.7627442Z server/services/signalAccumulator.ts: OK
+2026-12-18T19:53:45.7627793Z server/services/spot/__tests__/closedCandleContract.test.ts: OK
+2026-12-18T19:53:45.7628191Z server/services/spot/__tests__/closedCandleFastEquivalence.test.ts: OK
+2026-12-18T19:53:45.7628570Z server/services/spot/__tests__/entryV3.test.ts: OK
+2026-12-18T19:53:45.7628941Z server/services/spot/__tests__/replayExpectedProfitFeeModel.test.ts: OK
+2026-12-18T19:53:45.7629326Z server/services/spot/__tests__/replayFastPath.test.ts: OK
+2026-12-18T19:53:45.7629694Z server/services/spot/__tests__/replayFeeModel.test.ts: OK
+2026-12-18T19:53:45.7630066Z server/services/spot/__tests__/replaySizingGate.test.ts: OK
+2026-12-18T19:53:45.7630446Z server/services/spot/__tests__/spotActivityLogger.test.ts: OK
+2026-12-18T19:53:45.7630858Z server/services/spot/__tests__/spotAdaptiveMarketState.test.ts: OK
+2026-12-18T19:53:45.7631245Z server/services/spot/__tests__/spotC1F2EconomicParity.test.ts: OK
+2026-12-18T19:53:45.7631625Z server/services/spot/__tests__/spotC1F2ForwardTwinParity.test.ts: OK
+2026-12-18T19:53:45.7632056Z server/services/spot/__tests__/spotC1F2ProductionIntegration.test.ts: OK
+2026-12-18T19:53:45.7632488Z server/services/spot/__tests__/spotC1F2StructureInvalidation.test.ts: OK
+2026-12-18T19:53:45.7632878Z server/services/spot/__tests__/spotC1F2V3RealGate.test.ts: OK
+2026-12-18T19:53:45.7633254Z server/services/spot/__tests__/spotC1F3EconomicReplay.test.ts: OK
+2026-12-18T19:53:45.7633743Z server/services/spot/__tests__/spotC1F3ForwardTwinParity.test.ts: OK
+2026-12-18T19:53:45.7634247Z server/services/spot/__tests__/spotC1F3ProductionIntegration.test.ts: OK
+2026-12-18T19:53:45.7634663Z server/services/spot/__tests__/spotC1F3ReplayGap.test.ts: OK
+2026-12-18T19:53:45.7635230Z server/services/spot/__tests__/spotC1F3StructureInvalidation.test.ts: OK
+2026-12-18T19:53:45.7635657Z server/services/spot/__tests__/spotC1F4ReplayIdentity.test.ts: OK
+2026-12-18T19:53:45.7636054Z server/services/spot/__tests__/spotC1F4StructureAndGap.test.ts: OK
+2026-12-18T19:53:45.7636472Z server/services/spot/__tests__/spotC1F5ForwardTwinFidelity.test.ts: OK
+2026-12-18T19:53:45.7636903Z server/services/spot/__tests__/spotCacheBoundaryFinality.test.ts: OK
+2026-12-18T19:53:45.7637334Z server/services/spot/__tests__/spotContextExecution.test.ts: OK
+2026-12-18T19:53:45.7637737Z server/services/spot/__tests__/spotContextSnapshot.test.ts: OK
+2026-12-18T19:53:45.7638126Z server/services/spot/__tests__/spotForwardTwinParity.test.ts: OK
+2026-12-18T19:53:45.7638539Z server/services/spot/__tests__/spotHistoricalAntiLookahead.test.ts: OK
+2026-12-18T19:53:45.7638967Z server/services/spot/__tests__/spotHistoryDetailContract.test.ts: OK
+2026-12-18T19:53:45.7639358Z server/services/spot/__tests__/spotHistoryListContract.test.ts: OK
+2026-12-18T19:53:45.7639761Z server/services/spot/__tests__/spotPairRace.test.ts: OK
+2026-12-18T19:53:45.7640168Z server/services/spot/__tests__/spotPairToggle.test.ts: OK
+2026-12-18T19:53:45.7640593Z server/services/spot/__tests__/spotReplayTemporal.test.ts: OK
+2026-12-18T19:53:45.7640974Z server/services/spot/__tests__/spotSizingBlockCodeEs.test.ts: OK
+2026-12-18T19:53:45.7641351Z server/services/spot/__tests__/spotSpanishLocalization.test.ts: OK
+2026-12-18T19:53:45.7641769Z server/services/spot/__tests__/spotTerminalPagination.test.ts: OK
+2026-12-18T19:53:45.7642155Z server/services/spot/__tests__/spotTerminalStream.test.ts: OK
+2026-12-18T19:53:45.7642544Z server/services/spot/__tests__/spotTerminalUiEs.test.ts: OK
+2026-12-18T19:53:45.7642893Z server/services/spot/candleTimestamp.ts: OK
+2026-12-18T19:53:45.7643213Z server/services/spot/closedCandleContract.ts: OK
+2026-12-18T19:53:45.7643568Z server/services/spot/feeModel.ts: OK
+2026-12-18T19:53:45.7643855Z server/services/spot/legacyIsolation.ts: OK
+2026-12-18T19:53:45.7644206Z server/services/spot/research/REPORT.md: OK
+2026-12-18T19:53:45.7644502Z server/services/spot/research/TEST_RESULTS.md: OK
+2026-12-18T19:53:45.7644924Z server/services/spot/research/downloadKrakenData.ts: OK
+2026-12-18T19:53:45.7645269Z server/services/spot/research/downloadTradesData.ts: OK
+2026-12-18T19:53:45.7645591Z server/services/spot/research/entryV3Comparison.ts: OK
+2026-12-18T19:53:45.7645919Z server/services/spot/research/fastResearchReplay.ts: OK
+2026-12-18T19:53:45.7646368Z server/services/spot/research/krakenDatasetValidator.ts: OK
+2026-12-18T19:53:45.7646716Z server/services/spot/research/krakenHistoricalLoader.ts: OK
+2026-12-18T19:53:45.7647049Z server/services/spot/research/microbenchmark.ts: OK
+2026-12-18T19:53:45.7647372Z server/services/spot/research/runBaseline.ts: OK
+2026-12-18T19:53:45.7647677Z server/services/spot/research/runEntryV3Wfo.ts: OK
+2026-12-18T19:53:45.7647977Z server/services/spot/research/runEntryV4Wfo.ts: OK
+2026-12-18T19:53:45.7648289Z server/services/spot/research/spotBaselineResearch.ts: OK
+2026-12-18T19:53:45.7648644Z server/services/spot/research/spotEntryV4Research.ts: OK
+2026-12-18T19:53:45.7648956Z server/services/spot/research/testEntryV4.ts: OK
+2026-12-18T19:53:45.7649337Z server/services/spot/research/testEntryV4Certification.ts: OK
+2026-12-18T19:53:45.7649695Z server/services/spot/research/testEntryV4CounterAudit.ts: OK
+2026-12-18T19:53:45.7650047Z server/services/spot/research/testEntryV4ProductionParity.ts: OK
+2026-12-18T19:53:45.7650440Z server/services/spot/research/testFastReplayEquivalence.ts: OK
+2026-12-18T19:53:45.7650815Z server/services/spot/research/testObjectiveMonotonicity.ts: OK
+2026-12-18T19:53:45.7651180Z server/services/spot/research/testStrictWindowEquivalence.ts: OK
+2026-12-18T19:53:45.7651581Z server/services/spot/spotActivityLogger.ts: OK
+2026-12-18T19:53:45.7651892Z server/services/spot/spotAdaptiveMarketState.ts: OK
+2026-12-18T19:53:45.7652224Z server/services/spot/spotAuditTracker.ts: OK
+2026-12-18T19:53:45.7652545Z server/services/spot/spotCanonicalStrategy.ts: OK
+2026-12-18T19:53:45.7652897Z server/services/spot/spotContextSnapshot.ts: OK
+2026-12-18T19:53:45.7653313Z server/services/spot/spotContextSnapshotStore.ts: OK
+2026-12-18T19:53:45.7653618Z server/services/spot/spotEngine.ts: OK
+2026-12-18T19:53:45.7653908Z server/services/spot/spotEntryIntent.ts: OK
+2026-12-18T19:53:45.7654234Z server/services/spot/spotEntryQualityFeatures.ts: OK
+2026-12-18T19:53:45.7654573Z server/services/spot/spotEntryV3.ts: OK
+2026-12-18T19:53:45.7655035Z server/services/spot/spotEntryV4.ts: OK
+2026-12-18T19:53:45.7655333Z server/services/spot/spotExecutionAdapter.ts: OK
+2026-12-18T19:53:45.7655665Z server/services/spot/spotExecutionModeStore.ts: OK
+2026-12-18T19:53:45.7655997Z server/services/spot/spotExitPolicy.ts: OK
+2026-12-18T19:53:45.7656299Z server/services/spot/spotForwardTwinBuilder.ts: OK
+2026-12-18T19:53:45.7656632Z server/services/spot/spotForwardTwinCollector.ts: OK
+2026-12-18T19:53:45.7656941Z server/services/spot/spotForwardTwinTypes.ts: OK
+2026-12-18T19:53:45.7657239Z server/services/spot/spotHistoryService.ts: OK
+2026-12-18T19:53:45.7657622Z server/services/spot/spotMarketContext.ts: OK
+2026-12-18T19:53:45.7657941Z server/services/spot/spotNoAutoOptimization.ts: OK
+2026-12-18T19:53:45.7658266Z server/services/spot/spotOrderIntentStore.ts: OK
+2026-12-18T19:53:45.7658552Z server/services/spot/spotOwnership.ts: OK
+2026-12-18T19:53:45.7658831Z server/services/spot/spotPairToggle.ts: OK
+2026-12-18T19:53:45.7659143Z server/services/spot/spotRealReadiness.ts: OK
+2026-12-18T19:53:45.7659435Z server/services/spot/spotRegimeEngine.ts: OK
+2026-12-18T19:53:45.7659732Z server/services/spot/spotReplayEngine.ts: OK
+2026-12-18T19:53:45.7660021Z server/services/spot/spotReplayEngineV3.ts: OK
+2026-12-18T19:53:45.7660342Z server/services/spot/spotRiskManager.ts: OK
+2026-12-18T19:53:45.7660656Z server/services/spot/spotTerminalStream.ts: OK
+2026-12-18T19:53:45.7660935Z server/services/spot/spotTypes.ts: OK
+2026-12-18T19:53:45.7661696Z server/services/spot/spotWalkForward.ts: OK
+2026-12-18T19:53:45.7662023Z server/services/spotAiForwardTwin/spotAiAdvisoryService.ts: OK
+2026-12-18T19:53:45.7662413Z server/services/spotAiForwardTwin/spotAiCompletedTradeNormalizer.ts: OK
+2026-12-18T19:53:45.7662882Z server/services/spotAiForwardTwin/spotAiCompletedTradeRepository.ts: OK
+2026-12-18T19:53:45.7663274Z server/services/spotAiForwardTwin/spotAiCompletedTrades.ts: OK
+2026-12-18T19:53:45.7663640Z server/services/spotAiForwardTwin/spotAiDatasetBuilder.ts: OK
+2026-12-18T19:53:45.7664044Z server/services/spotAiForwardTwin/spotAiDuplicateIdentity.ts: OK
+2026-12-18T19:53:45.7664424Z server/services/spotAiForwardTwin/spotAiDurableTrainingStore.ts: OK
+2026-12-18T19:53:45.7664990Z server/services/spotAiForwardTwin/spotAiFeatureBuilder.ts: OK
+2026-12-18T19:53:45.7665376Z server/services/spotAiForwardTwin/spotAiForwardTwinTypes.ts: OK
+2026-12-18T19:53:45.7665749Z server/services/spotAiForwardTwin/spotAiLabelBuilder.ts: OK
+2026-12-18T19:53:45.7666122Z server/services/spotAiForwardTwin/spotAiModelRegistry.ts: OK
+2026-12-18T19:53:45.7666488Z server/services/spotAiForwardTwin/spotAiTrainerService.ts: OK
+2026-12-18T19:53:45.7666830Z server/services/spreadFilter.ts: OK
+2026-12-18T19:53:45.7667110Z server/services/strategies.ts: OK
+2026-12-18T19:53:45.7667361Z server/services/telegram.ts: OK
+2026-12-18T19:53:45.7667668Z server/services/telegram/__snapshots__/templates.test.ts.snap: OK
+2026-12-18T19:53:45.7668024Z server/services/telegram/deduplication.ts: OK
+2026-12-18T19:53:45.7668313Z server/services/telegram/index.ts: OK
+2026-12-18T19:53:45.7668585Z server/services/telegram/templates.test.ts: OK
+2026-12-18T19:53:45.7668854Z server/services/telegram/templates.ts: OK
+2026-12-18T19:53:45.7669206Z server/services/telegram/types.ts: OK
+2026-12-18T19:53:45.7669494Z server/services/terminalWebSocket.ts: OK
+2026-12-18T19:53:45.7669801Z server/services/tradingEngine.ts: OK
+2026-12-18T19:53:45.7670050Z server/smoke.test.ts: OK
+2026-12-18T19:53:45.7670266Z server/static.ts: OK
+2026-12-18T19:53:45.7670505Z server/storage.ts: OK
+2026-12-18T19:53:45.7670753Z server/test/chatSelectorTest.ts: OK
+2026-12-18T19:53:45.7671013Z server/test/errorAlertTest.ts: OK
+2026-12-18T19:53:45.7671295Z server/test/testIdcaMarketContextService.js: OK
+2026-12-18T19:53:45.7671586Z server/test/testTelegramDirect.cjs: OK
+2026-12-18T19:53:45.7671862Z server/test/testTelegramDirect.js: OK
+2026-12-18T19:53:45.7672164Z server/test/testTelegramFix.cjs: OK
+2026-12-18T19:53:45.7672416Z server/test/testTelegramFix.js: OK
+2026-12-18T19:53:45.7672675Z server/tests/config.test.ts: OK
+2026-12-18T19:53:45.7672929Z server/tests/phantomBuyFix.test.ts: OK
+2026-12-18T19:53:45.7673229Z server/tests/revolutxTradeNormalization.test.ts: OK
+2026-12-18T19:53:45.7673556Z server/tests/smartguard-sizing-test.ts: OK
+2026-12-18T19:53:45.7673816Z server/utils/confidence.ts: OK
+2026-12-18T19:53:45.7674089Z server/utils/exitReasonClassifier.ts: OK
+2026-12-18T19:53:45.7674361Z server/utils/krakenRateLimiter.ts: OK
+2026-12-18T19:53:45.7674647Z server/utils/logger.ts: OK
+2026-12-18T19:53:45.7675082Z server/utils/revolutxTradeNormalization.ts: OK
+2026-12-18T19:53:45.7675417Z server/utils/tradeId.ts: OK
+2026-12-18T19:53:45.7675672Z server/vite.ts: OK
+2026-12-18T19:53:45.7675897Z shared/config-schema.ts: OK
+2026-12-18T19:53:45.7676142Z shared/gridConfigAdvisor.ts: OK
+2026-12-18T19:53:45.7676428Z shared/gridRecommendationHelper.ts: OK
+2026-12-18T19:53:45.7676691Z shared/idcaCyclePnl.ts: OK
+2026-12-18T19:53:45.7676928Z shared/schema.ts: OK
+2026-12-18T19:53:47.3696992Z WORKFLOW_SHA=34f03b605227d98303607acc75143512b9170fd6 RUNTIME_SHA=34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:47.3885305Z ##[group]Run actions/setup-node@v4
+2026-12-18T19:53:47.3885510Z with:
+2026-12-18T19:53:47.3885667Z   node-version: 22.16.0
+2026-12-18T19:53:47.3885823Z   always-auth: false
+2026-12-18T19:53:47.3885982Z   check-latest: false
+2026-12-18T19:53:47.3887935Z   token: ***
+2026-12-18T19:53:47.3888078Z env:
+2026-12-18T19:53:47.3888212Z   NODE_ENV: test
+2026-12-18T19:53:47.3888506Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:47.3888709Z ##[endgroup]
+2026-12-18T19:53:47.5253139Z Attempting to download 22.16.0...
+2026-12-18T19:53:47.5413566Z (node:2918) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T19:53:47.5415106Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T19:53:48.3015293Z Acquiring 22.16.0 - x64 from https://github.com/actions/node-versions/releases/download/22.16.0-15177438473/node-22.16.0-linux-x64.tar.gz
+2026-12-18T19:53:48.8602466Z Extracting ...
+2026-12-18T19:53:48.8706661Z [command]/usr/bin/tar xz --strip 1 --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/754403e4-f4f5-4c2f-9128-fb6623672e86 -f /home/runner/work/_temp/eb129e49-de27-481d-b57a-b69029221f3e
+2026-12-18T19:53:49.8406190Z Adding to the cache ...
+2026-12-18T19:53:50.8392745Z ##[group]Environment details
+2026-12-18T19:53:51.2635565Z node: v22.16.0
+2026-12-18T19:53:51.2635822Z npm: 10.9.2
+2026-12-18T19:53:51.2636000Z yarn: 1.22.22
+2026-12-18T19:53:51.2636498Z ##[endgroup]
+2026-12-18T19:53:51.2736904Z ##[group]Run set -euo pipefail
+2026-12-18T19:53:51.2737135Z [36;1mset -euo pipefail[0m
+2026-12-18T19:53:51.2737314Z [36;1mgit rev-parse HEAD[0m
+2026-12-18T19:53:51.2737491Z [36;1mnode --version[0m
+2026-12-18T19:53:51.2737659Z [36;1mnpm --version[0m
+2026-12-18T19:53:51.2737817Z [36;1mdf -h .[0m
+2026-12-18T19:53:51.2737957Z [36;1mfree -h[0m
+2026-12-18T19:53:51.2738213Z [36;1mpsql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT version(), current_database();"[0m
+2026-12-18T19:53:51.2738593Z [36;1mtest "$(psql "$DATABASE_URL" -Atc 'SHOW server_version_num')" -ge 180000[0m
+2026-12-18T19:53:51.2769780Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:53:51.2769985Z env:
+2026-12-18T19:53:51.2770133Z   NODE_ENV: test
+2026-12-18T19:53:51.2770775Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:51.2770977Z ##[endgroup]
+2026-12-18T19:53:51.2831118Z 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:53:51.2849659Z v22.16.0
+2026-12-18T19:53:51.3335050Z 10.9.2
+2026-12-18T19:53:51.3362275Z Filesystem            Size  Used Avail Use% Mounted on
+2026-12-18T19:53:51.3362721Z /dev/mapper/cow-root  145G   58G   87G  41% /
+2026-12-18T19:53:51.3395483Z                total        used        free      shared  buff/cache   available
+2026-12-18T19:53:51.3395959Z Mem:            15Gi       1.3Gi        11Gi        64Mi       2.5Gi        13Gi
+2026-12-18T19:53:51.3396296Z Swap:          3.0Gi          0B       3.0Gi
+2026-12-18T19:53:51.6129494Z                                                       version                                                       | current_database 
+2026-12-18T19:53:51.6130381Z --------------------------------------------------------------------------------------------------------------------+------------------
+2026-12-18T19:53:51.6131215Z  PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit | b1synthetic
+2026-12-18T19:53:51.6131789Z (1 row)
+2026-12-18T19:53:51.6131937Z 
+2026-12-18T19:53:51.6406018Z ##[group]Run npm ci --no-audit --no-fund
+2026-12-18T19:53:51.6406277Z [36;1mnpm ci --no-audit --no-fund[0m
+2026-12-18T19:53:51.6435496Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:53:51.6435700Z env:
+2026-12-18T19:53:51.6435846Z   NODE_ENV: test
+2026-12-18T19:53:51.6436259Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:51.6436464Z ##[endgroup]
+2026-12-18T19:53:52.8351097Z npm warn deprecated ts-ev@0.4.0: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+2026-12-18T19:53:53.1270963Z npm warn deprecated node-kraken-api@2.2.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+2026-12-18T19:53:53.2533148Z npm warn deprecated request@2.88.2: request has been deprecated, see https://github.com/request/request/issues/3142
+2026-12-18T19:53:53.3731388Z npm warn deprecated har-validator@5.1.5: this library is no longer supported
+2026-12-18T19:53:54.1008160Z npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.is
+2026-12-18T19:53:54.1218620Z npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.is
+2026-12-18T19:53:54.3225585Z npm warn deprecated uuid@3.4.0: Please upgrade  to version 7 or higher.  Older versions may use Math.random() in certain circumstances, which is known to be problematic.  See https://v8.dev/blog/math-random for details.
+2026-12-18T19:53:57.5757303Z 
+2026-12-18T19:53:57.5758392Z added 704 packages in 6s
+2026-12-18T19:53:57.6130537Z ##[group]Run npm run check
+2026-12-18T19:53:57.6130765Z [36;1mnpm run check[0m
+2026-12-18T19:53:57.6158547Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:53:57.6158771Z env:
+2026-12-18T19:53:57.6158916Z   NODE_ENV: test
+2026-12-18T19:53:57.6159343Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:53:57.6159547Z ##[endgroup]
+2026-12-18T19:53:57.6816102Z 
+2026-12-18T19:53:57.6816665Z > rest-express@1.0.0 check
+2026-12-18T19:53:57.6816956Z > tsc
+2026-12-18T19:53:57.6817049Z 
+2026-12-18T19:54:21.2508448Z ##[group]Run npm run build
+2026-12-18T19:54:21.2508675Z [36;1mnpm run build[0m
+2026-12-18T19:54:21.2552975Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:54:21.2553192Z env:
+2026-12-18T19:54:21.2553346Z   NODE_ENV: test
+2026-12-18T19:54:21.2553806Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:54:21.2554017Z ##[endgroup]
+2026-12-18T19:54:21.3240528Z 
+2026-12-18T19:54:21.3240965Z > rest-express@1.0.0 build
+2026-12-18T19:54:21.3241339Z > tsx script/build.ts
+2026-12-18T19:54:21.3241542Z 
+2026-12-18T19:54:21.8203640Z building client...
+2026-12-18T19:54:21.9319070Z [36mvite v7.1.12 [32mbuilding for production...[36m[39m
+2026-12-18T19:54:22.0805952Z transforming...
+2026-12-18T19:54:26.7598917Z [32m✓[39m 2652 modules transformed.
+2026-12-18T19:54:27.7356782Z rendering chunks...
+2026-12-18T19:54:27.7804512Z computing gzip size...
+2026-12-18T19:54:27.8380573Z [2m../dist/public/[22m[32mindex.html                                            [39m[1m[2m    1.71 kB[22m[1m[22m[2m │ gzip:   0.66 kB[22m
+2026-12-18T19:54:27.8381500Z [2m../dist/public/[22m[2massets/[22m[32mdark_digital_hex_grid_background-CH-7zMzl.png  [39m[1m[2m1,414.45 kB[22m[1m[22m
+2026-12-18T19:54:27.8382328Z [2m../dist/public/[22m[2massets/[22m[35mindex-YofN_ypp.css                             [39m[1m[2m  194.12 kB[22m[1m[22m[2m │ gzip:  28.75 kB[22m
+2026-12-18T19:54:27.8382818Z [33m
+2026-12-18T19:54:27.8383193Z (!) Some chunks are larger than 500 kB after minification. Consider:
+2026-12-18T19:54:27.8383654Z - Using dynamic import() to code-split the application
+2026-12-18T19:54:27.8384410Z - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+2026-12-18T19:54:27.8386867Z - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+2026-12-18T19:54:27.8387650Z [2m../dist/public/[22m[2massets/[22m[36mindex-ToRIEFrm.js                              [39m[1m[33m4,931.54 kB[39m[22m[2m │ gzip: 778.85 kB[22m
+2026-12-18T19:54:27.8388091Z [32m✓ built in 5.78s[39m
+2026-12-18T19:54:27.8388288Z building server...
+2026-12-18T19:54:28.1612840Z 
+2026-12-18T19:54:28.1614130Z   dist/index.cjs  5.1mb ⚠️
+2026-12-18T19:54:28.1614332Z 
+2026-12-18T19:54:28.1614445Z ⚡ Done in 321ms
+2026-12-18T19:54:28.2361631Z ##[group]Run git rev-parse HEAD
+2026-12-18T19:54:28.2361884Z [36;1mgit rev-parse HEAD[0m
+2026-12-18T19:54:28.2362108Z [36;1mdf -h .[0m
+2026-12-18T19:54:28.2362257Z [36;1mfree -h[0m
+2026-12-18T19:54:28.2391784Z shell: /usr/bin/bash -e {0}
+2026-12-18T19:54:28.2391997Z env:
+2026-12-18T19:54:28.2392147Z   NODE_ENV: test
+2026-12-18T19:54:28.2392726Z   DATABASE_URL: ***127.0.0.1:5432/b1synthetic
+2026-12-18T19:54:28.2392934Z ##[endgroup]
+2026-12-18T19:54:28.2448038Z 34f03b605227d98303607acc75143512b9170fd6
+2026-12-18T19:54:28.2458028Z Filesystem            Size  Used Avail Use% Mounted on
+2026-12-18T19:54:28.2458350Z /dev/mapper/cow-root  145G   59G   86G  41% /
+2026-12-18T19:54:28.2470607Z                total        used        free      shared  buff/cache   available
+2026-12-18T19:54:28.2471039Z Mem:            15Gi       1.6Gi        10Gi        67Mi       3.1Gi        13Gi
+2026-12-18T19:54:28.2471325Z Swap:          3.0Gi          0B       3.0Gi
+2026-12-18T19:54:28.2529387Z Post job cleanup.
+2026-12-18T19:54:28.3433146Z (node:3315) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-18T19:54:28.3433849Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-18T19:54:28.3557598Z Post job cleanup.
+2026-12-18T19:54:28.4223640Z [command]/usr/bin/git version
+2026-12-18T19:54:28.4258473Z git version 2.56.1
+2026-12-18T19:54:28.4289391Z Temporarily overriding HOME='/home/runner/work/_temp/8da706da-6f63-4d6d-b5cc-8eb1c9787db1' before making global git config changes
+2026-12-18T19:54:28.4290675Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T19:54:28.4293423Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/overlay
+2026-12-18T19:54:28.4321225Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:54:28.4345665Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:54:28.4558342Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:54:28.4595077Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:54:28.4830344Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:54:28.4863210Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:54:28.5176650Z Post job cleanup.
+2026-12-18T19:54:28.5855605Z [command]/usr/bin/git version
+2026-12-18T19:54:28.5882002Z git version 2.56.1
+2026-12-18T19:54:28.5912751Z Temporarily overriding HOME='/home/runner/work/_temp/1d04dfbc-82bb-41cf-a9e5-cbafc2ce52e8' before making global git config changes
+2026-12-18T19:54:28.5913384Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-18T19:54:28.5917612Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Kraken-Autotrade/Kraken-Autotrade/runtime
+2026-12-18T19:54:28.5947995Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-18T19:54:28.5972515Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-18T19:54:28.6145135Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-18T19:54:28.6168292Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-18T19:54:28.6355630Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-18T19:54:28.6379201Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-18T19:54:28.6619138Z Print service container logs: 5308e8cc87cb4e36afd9acc7045a4f95_postgres18_f8bd5b
+2026-12-18T19:54:28.6623926Z ##[command]/usr/bin/docker logs --details 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:54:28.6759269Z  The files belonging to this database system will be owned by user "postgres".
+2026-12-18T19:54:28.6759715Z  This user must also own the server process.
+2026-12-18T19:54:28.6759938Z  
+2026-12-18T19:54:28.6760148Z  The database cluster will be initialized with locale "en_US.utf8".
+2026-12-18T19:54:28.6760462Z  The default database encoding has accordingly been set to "UTF8".
+2026-12-18T19:54:28.6760767Z  The default text search configuration will be set to "english".
+2026-12-18T19:54:28.6761000Z  
+2026-12-18T19:54:28.6761143Z  Data page checksums are enabled.
+2026-12-18T19:54:28.6761319Z  
+2026-12-18T19:54:28.6761542Z  fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+2026-12-18T19:54:28.6761881Z  creating subdirectories ... ok
+2026-12-18T19:54:28.6762111Z  selecting dynamic shared memory implementation ... posix
+2026-12-18T19:54:28.6762370Z  selecting default "max_connections" ... 100
+2026-12-18T19:54:28.6762593Z  selecting default "shared_buffers" ... 128MB
+2026-12-18T19:54:28.6762803Z  selecting default time zone ... Etc/UTC
+2026-12-18T19:54:28.6763015Z  creating configuration files ... ok
+2026-12-18T19:54:28.6763211Z  running bootstrap script ... ok
+2026-12-18T19:54:28.6763424Z  performing post-bootstrap initialization ... ok
+2026-12-18T19:54:28.6763644Z  syncing data to disk ... ok
+2026-12-18T19:54:28.6763809Z  
+2026-12-18T19:54:28.6763929Z  
+2026-12-18T19:54:28.6764094Z  Success. You can now start the database server using:
+2026-12-18T19:54:28.6764311Z  
+2026-12-18T19:54:28.6764495Z      pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+2026-12-18T19:54:28.6767340Z  initdb: warning: enabling "trust" authentication for local connections
+2026-12-18T19:54:28.6767854Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-12-18T19:54:28.6768695Z  2026-12-18 19:53:24.899 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18T19:54:28.6769195Z  2026-12-18 19:53:24.900 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18T19:54:28.6769525Z  2026-12-18 19:53:24.900 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18T19:54:28.6769882Z  2026-12-18 19:53:24.900 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18T19:54:28.6770271Z  2026-12-18 19:53:24.902 UTC [75] LOG:  database system was shut down at 2026-12-18 19:53:24 UTC
+2026-12-18T19:54:28.6770630Z  2026-12-18 19:53:24.904 UTC [1] LOG:  database system is ready to accept connections
+2026-12-18T19:54:28.6770882Z  
+2026-12-18T19:54:28.6771309Z  waiting for server to start....2026-12-18 19:53:24.633 UTC [53] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18T19:54:28.6771905Z  2026-12-18 19:53:24.634 UTC [53] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18T19:54:28.6772289Z  2026-12-18 19:53:24.635 UTC [59] LOG:  database system was shut down at 2026-12-18 19:53:24 UTC
+2026-12-18T19:54:28.6772645Z  2026-12-18 19:53:24.637 UTC [53] LOG:  database system is ready to accept connections
+2026-12-18T19:54:28.6772901Z   done
+2026-12-18T19:54:28.6773136Z  server started
+2026-12-18T19:54:28.6773289Z  CREATE DATABASE
+2026-12-18T19:54:28.6773438Z  
+2026-12-18T19:54:28.6773563Z  
+2026-12-18T19:54:28.6773799Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-12-18T19:54:28.6774095Z  
+2026-12-18T19:54:28.6774354Z  waiting for server to shut down...2026-12-18 19:53:24.786 UTC [53] LOG:  received fast shutdown request
+2026-12-18T19:54:28.6775024Z  .2026-12-18 19:53:24.786 UTC [53] LOG:  aborting any active transactions
+2026-12-18T19:54:28.6775547Z  2026-12-18 19:53:24.787 UTC [53] LOG:  background worker "logical replication launcher" (PID 62) exited with exit code 1
+2026-12-18T19:54:28.6775957Z  2026-12-18 19:53:24.787 UTC [57] LOG:  shutting down
+2026-12-18T19:54:28.6776261Z  2026-12-18 19:53:24.788 UTC [57] LOG:  checkpoint starting: shutdown immediate
+2026-12-18T19:54:28.6777047Z  2026-12-18 19:53:24.800 UTC [57] LOG:  checkpoint complete: wrote 952 buffers (5.8%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.011 s, sync=0.002 s, total=0.013 s; sync files=303, longest=0.001 s, average=0.001 s; distance=4428 kB, estimate=4428 kB; lsn=0/1BC6EB0, redo lsn=0/1BC6EB0
+2026-12-18T19:54:28.6777810Z  2026-12-18 19:53:24.804 UTC [53] LOG:  database system is shut down
+2026-12-18T19:54:28.6778036Z   done
+2026-12-18T19:54:28.6778171Z  server stopped
+2026-12-18T19:54:28.6778317Z  
+2026-12-18T19:54:28.6778508Z  PostgreSQL init process complete; ready for start up.
+2026-12-18T19:54:28.6778724Z  
+2026-12-18T19:54:28.6786506Z Stop and remove container: 5308e8cc87cb4e36afd9acc7045a4f95_postgres18_f8bd5b
+2026-12-18T19:54:28.6789877Z ##[command]/usr/bin/docker rm --force 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:54:28.7845603Z 510c742950ac2bc61d94f42ae640c49b378c5b7f7a18e47b8e3e8b3b02222d9d
+2026-12-18T19:54:28.7866044Z Remove container network: github_network_6f82d812a27d4a8f9e5afcb8b35d3496
+2026-12-18T19:54:28.7869279Z ##[command]/usr/bin/docker network rm github_network_6f82d812a27d4a8f9e5afcb8b35d3496
+2026-12-18T19:54:28.8995822Z github_network_6f82d812a27d4a8f9e5afcb8b35d3496
+2026-12-18T19:54:28.9057394Z Cleaning up orphan processes
+2026-12-18T19:54:28.9309276Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

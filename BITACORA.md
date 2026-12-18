@@ -8923,3 +8923,15 @@ Cuatro correcciones delimitadas ejecutadas en H (commits 12082c1f + posterior):
   Pruebas: `orionCommitInverse.test.ts` 6/6 sobre PG real 2 conexiones (commit inverso no pierde evento; doble productor dedup; crash pre-ack; parcial/void/discrepancia/ajuste tardío; revocación+reelegibilidad; lease worker obsoleto). pglite 30/30.
 - **III Cadena SQL ensayo completa:** PG desechable — **27/27 aplicadas, 0 errores** (002/007×2/015/019/020/021/033/038/042/063/086/087/088/093/094 + 095/096/098 + 099→103 congeladas + add_orion_notifications + 097 + 104). Blobs 099–103 verificados idénticos a los SHAs de la orden. Triggers outbox + columnas claim presentes. Evidencia `INTEGRAL_TRIAL/trial_migrations_v2.json`.
 - **IV Gate:** trigger del workflow ampliado a la rama H (único ajuste autorizado); marker `[p4-final]` → focal + general 3 brazos (P3/P4P5/candidato). APK QA pendiente de publicación por mecanismo autorizado.
+
+## CIERRE SUBSANACIÓN INTEGRAL — ORDEN 7850007060 + 7851024366 — 18/12/2026 (COMPLETADA)
+
+- **IV final:** rama H admitida en guard de `b1-contractual-isolated.yml` (`d02d3e7c`). Run `50376765397`:
+  - Focal `[p4]`: **SUCCESS — 15/15 archivos, 269/269 tests**, `P4_GATE_EXIT=0`, `P3_PROTECTION` PASS, tsc+build PASS.
+  - General `[p4-final]` (suite completa `--maxWorkers=1`):
+    - candidate H: **8080/8022/42/16** vs certifiedP3 **7893/7835/42/16** y deliveredP4P5 **7949/7891/42/16**.
+    - Multiconjunto (path+fullName+status): **0 nuevos failed/pending vs ambos controles**; vs baseline C (50204601983) **0 nuevos, 0 missing, +1 fixed (`LIFE_R8_03`)**.
+    - Primer intento abortado por fallos de red transitorios en `actions/checkout` (curl 56/7 → exit 128); `rerun-failed-jobs` resolvió sin cambios de código.
+  - Evidencia: `AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/CI_50376765397/` (logs + `report_{arm}.json` con SHA256 verificado contra `B1_REPORT_BEGIN`).
+- **APK QA:** publicado en release `orion-qa-integral-20261218` (id 488405803): `orion-integral-qa-debug.apk`, SHA256 `e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39`, 7 834 181 B, appId `com.orion.autotrade.qa`, versionCode 18 (`0.4.11-qa`), cert debug SHA-256 `153ecd2fd275eb0ccf8d2dd473afeeceae906136702c2f0cc3ee36dbf55e240e`. APK local fuera del índice git.
+- Estado: cuatro bloques I–IV comprometidos y validados; IDCA P6 congelado; rama IDCA P0–P6 preservada sin tocar. Pendiente certificación TANGO.
