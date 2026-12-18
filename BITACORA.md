@@ -8889,3 +8889,11 @@ Port suite 24/24 · lifecycle 5/5 · P4 smart-exit 42/42 · scope-flow 84/84 · 
 - Run intermedio `50203503584` (`d14027ee`): focal rojo en contrato-B (aserción de congelación SIM); re-alcanceado y revalidado.
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50204601983/`.
 NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pendiente TANGO.**
+
+## Veredicto TANGO comment-7834579743 — P6 funcional ACEPTADO y CONGELADO
+
+- Alcance funcional P6 IDCA aceptado y congelado en `aeccfbea` (HEAD remoto `db5fc887`, delta docs-only). Sin reapertura ni mejoras.
+- Único gate pendiente: timeout 5000 ms de `LIFE_R8_03` (spot-AI LIFE) en run 50204601983. Aislamiento comparativo ordenado ejecutado: **40/40 verde en control `e9853462` y 40/40 en candidato** (archivo ×20 + focal ×20 por revisión, mismo entorno Node v24.12.0, deps/config idénticas, blobs del test y store byte-idénticos en ambas revisiones). **No reproducido → registrado pendiente de integración general SPOT, NO atribuible a IDCA.** Evidencia: `AUDITORIAS/TANGO_7457906744/R8_LIFE_R8_03/`.
+- Aritmética documental rectificada: passed +75 vs P3, +19 vs P4P5, +2 vs `2b862f02`; totales +76/+20/+3.
+- `AGENTS.md` revisado (existe, raíz del repo); `CORRECCIONES_Y_ACTUALIZACIONES.md` **ausente** — documentado, no recreado.
+- Veredicto: **P6 IDCA congelado; único gate pendiente = integración general SPOT (LIFE_R8_03), pendiente TANGO.**

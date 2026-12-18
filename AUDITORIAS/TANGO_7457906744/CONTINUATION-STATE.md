@@ -1070,3 +1070,10 @@ Tercera contrauditoría TANGO: la 4-route fix se aceptó pero certificación ret
 - **Remoto `50204601983`:** focal SUCCESS 15/15, **269/269 tests**; general `7969/7910/43/16` → **0 nuevos pending/ausentes**, **+1 failed `LIFE_R8_03`** (subsistema LIFE ajeno, pasa local, ausente de runs previos → intermitente sin causa demostrada); +19/+75 passed vs controles (+2 vs `2b862f02`; totales +76/+20/+3 — aritmética rectificada por TANGO comment-7834579743).
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50204601983/`.
 NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pendiente TANGO.**
+
+## Veredicto TANGO comment-7834579743 — P6 congelado + gate SPOT
+
+- **P6 funcional IDCA aceptado y congelado** en `aeccfbea`/`db5fc887`. Prohibido reabrir/mejorar.
+- **LIFE_R8_03 aislado:** 40/40 verde por revisión (control `e9853462` + candidato), archivo+focal, mismo entorno/deps; blobs byte-idénticos; timeout CI 5000 ms no reproducido → **pendiente de integración general SPOT, no atribuible a IDCA**. Evidencia `R8_LIFE_R8_03/`.
+- Aritmética rectificada (+19/+75/+2 passed; +76/+20/+3 total). AGENTS.md existe; CORRECCIONES_Y_ACTUALIZACIONES.md ausente (documentado).
+NEXT_ACTION: publicar respuesta breve en Issue #29. Veredicto: **P6 congelado; único gate pendiente SPOT — pendiente TANGO.**
