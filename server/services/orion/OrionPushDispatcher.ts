@@ -23,6 +23,7 @@ export interface PushTransports {
 export class OrionPushDispatcher {
   private timer?: NodeJS.Timeout;
   private running = false;
+  private readonly claimToken = `dsp-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
   constructor(
     private svc: OrionNotificationService,
     private sendPush: PushSender | PushTransports | null,
@@ -49,18 +50,21 @@ export class OrionPushDispatcher {
       // tienen ningún destinatario elegible. El aviso permanece visible en app.
       await this.svc.preparePushDeliveries(200);
       out.disabled += await this.svc.disableUndeliveredNotices();
-      const jobs = await this.svc.claimPushDeliveries(50);
+      const jobs = await this.svc.claimPushDeliveries(this.claimToken, 50);
       for (const job of jobs) {
         const sender = this.senderFor(job.platform);
         if (!sender) {
           if (job.attempts >= 4) {
-            await this.svc.failDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`);
+            await this.svc.failDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`, this.claimToken);
             out.failed++;
           } else {
-            await this.svc.requeueDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`);
+            await this.svc.requeueDelivery(job.delivery_id, `transport_${job.platform || "unknown"}_unavailable`, this.claimToken);
           }
           continue;
         }
+        // Re-verificación justo antes del envío: no push tras revocación,
+        // caducidad, preferencia deshabilitada o pérdida del lease.
+        if (!(await this.svc.stillDeliverable(job.delivery_id, this.claimToken))) continue;
         const payload = JSON.stringify({
           title: job.title,
           body: job.body,
@@ -71,7 +75,7 @@ export class OrionPushDispatcher {
         });
         try {
           await sender(job.subscription, payload);
-          await this.svc.markDeliverySent(job.delivery_id);
+          await this.svc.markDeliverySent(job.delivery_id, this.claimToken);
           out.sent++;
         } catch (e: any) {
           const status = Number(e?.statusCode ?? e?.status ?? 0);
@@ -80,10 +84,10 @@ export class OrionPushDispatcher {
           }
           const msg = String(e?.message ?? e).slice(0, 200);
           if (job.attempts >= 4 || status === 404 || status === 410) {
-            await this.svc.failDelivery(job.delivery_id, msg || `status_${status}`);
+            await this.svc.failDelivery(job.delivery_id, msg || `status_${status}`, this.claimToken);
             out.failed++;
           } else {
-            await this.svc.requeueDelivery(job.delivery_id, msg || "retry");
+            await this.svc.requeueDelivery(job.delivery_id, msg || "retry", this.claimToken);
           }
         }
       }

@@ -3,7 +3,7 @@ name: B1 Contractual Isolated Validation
 
 on:
   push:
-    branches: [integration/idca-p0-r6-20261210]
+    branches: [integration/idca-p0-r6-20261210, integration/bot-integral-20261218]
     paths: [.github/workflows/b1-contractual-isolated.yml]
 
 permissions:

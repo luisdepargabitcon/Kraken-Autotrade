@@ -44,64 +44,99 @@ function validQty(v: unknown): number | null {
 
 const WATERMARK_KEY = "producer_watermark";
 const PAGE = 200;
+const CLAIM_LEASE_MS = 60_000;
 
 interface Watermark {
   initialized: boolean;
-  lastDomainEventId: number;  // cursor causal durable sobre orion_domain_events
 }
 
 export class OrionNotificationProducer {
+  private readonly instanceId = `producer-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
+
   constructor(private db: any, private svc: OrionNotificationService, private now: () => number = () => Date.now()) {}
 
   private async loadWatermark(): Promise<Watermark> {
     const w = await this.svc.getState(WATERMARK_KEY);
-    return {
-      initialized: !!w?.initialized,
-      lastDomainEventId: Number(w?.lastDomainEventId ?? w?.lastCycleEventId ?? 0),
-    };
+    return { initialized: !!w?.initialized };
   }
   private async saveWatermark(w: Watermark): Promise<void> {
     await this.svc.setState(WATERMARK_KEY, w);
   }
 
   /**
-   * Escaneo causal sobre el outbox durable de transiciones. El cursor consume
-   * orion_domain_events.id (orden de commit del hecho), no el ID de la orden:
-   * una orden antigua que pasa a filled tarde emite una transición nueva y jamás
-   * queda fuera por estar por debajo del último ID observado.
+   * Escaneo causal sobre el outbox durable por CLAIM POR EVENTO (orden
+   * 7850007060 §II). BIGSERIAL se asigna en INSERT dentro de la transacción, no
+   * en commit: un cursor numérico perdería un evento cuya tx confirma tarde con
+   * id inferior a otro ya observado. Cada evento lleva estado durable
+   * (claimed_by/claimed_at/consumed_at): se reclama bajo FOR UPDATE SKIP
+   * LOCKED + lease, se consume y se asienta (ack). Un crash tras publicar pero
+   * antes del ack deja el evento reclamado; expirado el lease se reclama de
+   * nuevo y la dedup por event_key convierte la republicación en no-op.
    */
   async scan(): Promise<{ published: number; scanned: { cycleEvents: number; fiscal: number }; initialized: boolean }> {
     let published = 0;
     const wm = await this.loadWatermark();
     const firstRun = !wm.initialized;
-    let maxDomainEventId = wm.lastDomainEventId;
     let scannedEvents = 0;
     let scannedFiscal = 0;
 
-    for (;;) {
-      const batch = rows(await this.db.execute(sql`
-        select id, event_type, aggregate_id
-        from orion_domain_events
-        where id > ${maxDomainEventId}
-        order by id asc
-        limit ${PAGE}`));
-      if (!batch.length) break;
-      for (const event of batch) {
-        maxDomainEventId = Math.max(maxDomainEventId, Number(event.id));
-        if (event.event_type === "fiscal_persisted") scannedFiscal++;
-        else scannedEvents++;
-        if (!firstRun) published += await this.consumeDomainEvent(event);
-      }
-      if (batch.length < PAGE) break;
-    }
-
     if (firstRun) {
-      // Arranque sin lluvia: solo el aviso vigente más reciente de cada tipo, si existe.
+      // Arranque sin lluvia con snapshot coherente: todos los eventos YA
+      // visibles (commit aplicado) se marcan consumidos por la siembra sin
+      // emitir. Un evento dentro de una tx aún no confirmada NO es visible:
+      // al confirmar aparecerá como pendiente y se consumirá — nunca se pierde.
+      const seeded = rows(await this.db.execute(sql`
+        update orion_domain_events
+        set consumed_at = now(), consumed_by = ${"seed:" + this.instanceId}
+        where consumed_at is null and claimed_at is null
+        returning id, event_type`));
+      for (const e of seeded) (e.event_type === "fiscal_persisted" ? scannedFiscal++ : scannedEvents++);
       published += await this.seedLatestRelevant();
+    } else {
+      for (;;) {
+        const claimed = await this.claimBatch();
+        if (!claimed.length) break;
+        for (const event of claimed) {
+          if (event.event_type === "fiscal_persisted") scannedFiscal++;
+          else scannedEvents++;
+          try {
+            published += await this.consumeDomainEvent(event);
+            await this.db.execute(sql`
+              update orion_domain_events
+              set consumed_at = now(), consumed_by = ${this.instanceId},
+                  claimed_by = null, claimed_at = null
+              where id = ${event.id}`);
+          } catch (e) {
+            // El claim expira por lease y otro ciclo lo reclama — sin pérdida.
+            console.error(`[orion-producer] consume failed for domain event ${event.id}:`, e);
+          }
+        }
+        if (claimed.length < PAGE) break;
+      }
     }
 
-    await this.saveWatermark({ initialized: true, lastDomainEventId: maxDomainEventId });
+    await this.saveWatermark({ initialized: true });
     return { published, scanned: { cycleEvents: scannedEvents, fiscal: scannedFiscal }, initialized: firstRun };
+  }
+
+  /**
+   * Reclama una página de eventos pendientes con UN UPDATE atómico: lease
+   * vigente solo por su dueño, expirado por cualquiera. Si dos productores
+   * reclaman a la vez el mismo evento, ambos lo procesan pero la dedup por
+   * event_key mantiene exactamente un aviso por hecho — la corrección no
+   * depende de la exclusividad del claim.
+   */
+  private async claimBatch(): Promise<any[]> {
+    return rows(await this.db.execute(sql`
+      update orion_domain_events
+      set claimed_by = ${this.instanceId}, claimed_at = now()
+      where id in (
+        select id from orion_domain_events
+        where consumed_at is null
+          and (claimed_at is null or claimed_at < now() - (${CLAIM_LEASE_MS} || ' milliseconds')::interval)
+        order by id asc
+        limit ${PAGE})
+      returning id, event_type, aggregate_id`));
   }
 
   /** Traduce una transición durable del dominio al aviso correspondiente. */
@@ -177,11 +212,23 @@ export class OrionNotificationProducer {
       }
     }
 
-    // Cierre total confirmado: ciclo closed + venta final filled + residual VÁLIDO cero.
-    // Cantidad ausente o inválida jamás equivale a cero: no se notifica (queda pendiente).
+    // Cierre total confirmado: ciclo closed + venta final filled + residual
+    // APLICADO cero — computado desde fills reales no anulados (compras − ventas),
+    // no solo el campo total_quantity del ciclo. Exigimos acuerdo canónico:
+    // residual aplicado < dust Y total_quantity < dust; discrepancia (campo vs
+    // fills, fill pendiente, void) → sin aviso, queda pendiente de ajuste tardío.
     if (ev.side === "sell" && ev.cycle_status === "closed") {
+      const sums = rows(await this.db.execute(sql`
+        select
+          coalesce(sum(quantity::numeric) filter (where side='buy'), 0) as buys,
+          coalesce(sum(quantity::numeric) filter (where side='sell'), 0) as sells
+        from institutional_dca_orders
+        where cycle_id = ${ev.cycle_id} and execution_status = 'filled' and voided_at is null`))[0];
+      const appliedResidual = validQty(sums?.buys) != null && validQty(sums?.sells) != null
+        ? Number(sums.buys) - Number(sums.sells)
+        : null;
       const residual = validQty(ev.total_quantity);
-      if (residual !== null && residual < 1e-12) {
+      if (appliedResidual !== null && appliedResidual < 1e-8 && residual !== null && residual < 1e-8) {
         const pnl = ev.realized_pnl_usd != null ? Number(ev.realized_pnl_usd) : null;
         const resultado = pnl != null && Number.isFinite(pnl)
           ? `Resultado ${pnl >= 0 ? "+" : ""}${usd(pnl)}`
@@ -260,6 +307,15 @@ export class OrionNotificationProducer {
       ts,
     });
     return r;
+  }
+
+  /**
+   * Reevaluación negativa inmediata: revoca las oportunidades vigentes de la
+   * MISMA identidad (par/nivel/entorno). Otra identidad no se toca; una nueva
+   * evaluación válida revive el aviso vía upsert (expirada → republicable).
+   */
+  async revokeOpportunity(input: { pair: string; level?: number | string | null; mode?: string | null }): Promise<number> {
+    return this.svc.expireOpportunities({ pair: input.pair, level: input.level ?? null, mode: input.mode ?? null });
   }
 }
 

@@ -8913,3 +8913,13 @@ Orden TANGO #29 comment-7836324254. Rama de ensayo desde `5a63e398` (P6 congelad
 - D migraciones ensayo PG desechable: 11/11 OK (095/096/add_orion_notifications/097/098 + precondiciones), triggers outbox verificados.
 
 Estado: CANDIDATO INTEGRAL AISLADO — PENDIENTE DE TANGO. Sin merge/prod/VPS/REAL.
+
+## 2026-12-18 (tarde) — SUBSANACIÓN INTEGRAL orden 7850007060/7851024366 (rama integration/bot-integral-20261218)
+
+Cuatro correcciones delimitadas ejecutadas en H (commits 12082c1f + posterior):
+
+- **I Higiene+MAX1:** retiradas 84 rutas `deploy/orion/` añadidas vs C (copias/escritores/logs/scripts excluidos; BFF activo `nexa-v2/bff` conservado); tests repunteados al BFF activo (19/19). `persistAndReserveRealEntryIntentAtomic`: resolución idempotente de fila existente ANTES de MAX1/capital (replay ACK-perdido con presupuesto agotado → EXISTING_ACTIVE); `NOT EXISTS` limitado al conjunto canónico contado (pair+policy_version). Test durable: ganador observado, replay balance==reserva, fixture posición ajena. 5/5 + 23/23.
+- **II ORIÓN commit-inverso:** migración aditiva `104_orion_domain_events_claim.sql` (claimed_by/claimed_at/consumed_at en events + claimed_by/at en deliveries). Productor reescrito: claim atómico por evento + lease + ack — sin cursor numérico; arranque sin lluvia = consumir visibles sin emitir (uncommitted no visible → al confirmar se procesa). Residual canónico desde fills aplicados (buy−sell < dust Y total_quantity < dust; discrepancia → sin aviso). `expireOpportunities` revoca por identidad par/nivel/entorno; publish hace revive-upsert solo de filas caducadas (reelegibilidad). Entregas push: lease con token `claimed_by`, mutaciones exigen token; `stillDeliverable` re-verifica revocación/caducidad/preferencia antes de enviar. ORION_NOTIFICATIONS OFF.
+  Pruebas: `orionCommitInverse.test.ts` 6/6 sobre PG real 2 conexiones (commit inverso no pierde evento; doble productor dedup; crash pre-ack; parcial/void/discrepancia/ajuste tardío; revocación+reelegibilidad; lease worker obsoleto). pglite 30/30.
+- **III Cadena SQL ensayo completa:** PG desechable — **27/27 aplicadas, 0 errores** (002/007×2/015/019/020/021/033/038/042/063/086/087/088/093/094 + 095/096/098 + 099→103 congeladas + add_orion_notifications + 097 + 104). Blobs 099–103 verificados idénticos a los SHAs de la orden. Triggers outbox + columnas claim presentes. Evidencia `INTEGRAL_TRIAL/trial_migrations_v2.json`.
+- **IV Gate:** trigger del workflow ampliado a la rama H (único ajuste autorizado); marker `[p4-final]` → focal + general 3 brazos (P3/P4P5/candidato). APK QA pendiente de publicación por mecanismo autorizado.

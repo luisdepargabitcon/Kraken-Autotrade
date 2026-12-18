@@ -57,6 +57,8 @@ async function makeDb() {
   await pg.exec(mig("015_fisco_tables.sql"));
   // Outbox causal ORIÓN: debe aplicarse después de las tablas del dominio reales.
   await pg.exec(mig("097_orion_notification_domain_outbox.sql"));
+  // Delta aditivo de ensayo: claim/ack por evento + lease en entregas.
+  await pg.exec(mig("104_orion_domain_events_claim.sql"));
   return { pg, db: drizzle(pg) };
 }
 function mig2(name: string): string {

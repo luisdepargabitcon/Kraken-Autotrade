@@ -20,15 +20,15 @@
       "lookback": 120,
       "windowComplete": false,
       "candlesUsed": 60,
-      "dataAsOf": "2026-12-03T23:19:56.000Z",
-      "computedAt": "2026-12-03T23:19:56.270Z",
+      "dataAsOf": "2026-12-18T19:42:00.000Z",
+      "computedAt": "2026-12-18T19:42:00.984Z",
       "source": "MarketDataService.getCandles",
       "venue": null,
       "quality": {
         "validity": "valid",
         "reason": "ok",
         "dataQuality": "good",
-        "ageMs": 270,
+        "ageMs": 984,
         "missing": [],
         "gaps": 0,
         "duplicates": 0,
@@ -70,8 +70,8 @@
         "dataQuality": "good",
         "anchorSource": "vwap",
         "anchorAgeHours": 3,
-        "priceUpdatedAt": "2026-12-03T23:19:56.270Z",
-        "lastUpdated": "2026-12-03T23:19:56.270Z",
+        "priceUpdatedAt": "2026-12-18T19:42:00.984Z",
+        "lastUpdated": "2026-12-18T19:42:00.984Z",
         "effectiveReferenceSource": "vwap_anchor"
       }
     }
@@ -103,15 +103,15 @@
       "lookback": 120,
       "windowComplete": false,
       "candlesUsed": 60,
-      "dataAsOf": "2026-12-03T23:19:56.000Z",
-      "computedAt": "2026-12-03T23:19:56.286Z",
+      "dataAsOf": "2026-12-18T19:42:01.000Z",
+      "computedAt": "2026-12-18T19:42:01.000Z",
       "source": "MarketDataService.getCandles",
       "venue": null,
       "quality": {
         "validity": "valid",
         "reason": "ok",
         "dataQuality": "good",
-        "ageMs": 286,
+        "ageMs": 0,
         "missing": [],
         "gaps": 0,
         "duplicates": 0,
@@ -153,8 +153,8 @@
         "dataQuality": "good",
         "anchorSource": "vwap",
         "anchorAgeHours": 3,
-        "priceUpdatedAt": "2026-12-03T23:19:56.286Z",
-        "lastUpdated": "2026-12-03T23:19:56.286Z",
+        "priceUpdatedAt": "2026-12-18T19:42:01.000Z",
+        "lastUpdated": "2026-12-18T19:42:01.000Z",
         "effectiveReferenceSource": "vwap_anchor"
       }
     }
@@ -174,15 +174,15 @@
       "lookback": 120,
       "windowComplete": false,
       "candlesUsed": 0,
-      "dataAsOf": "2026-12-03T23:19:56.000Z",
-      "computedAt": "2026-12-03T23:19:56.294Z",
+      "dataAsOf": "2026-12-18T19:42:01.000Z",
+      "computedAt": "2026-12-18T19:42:01.008Z",
       "source": "MarketDataService.getCandles",
       "venue": null,
       "quality": {
         "validity": "valid",
         "reason": "warmup",
         "dataQuality": "good",
-        "ageMs": 294,
+        "ageMs": 8,
         "missing": [
           "warmup"
         ],
@@ -210,8 +210,8 @@
         "dataQuality": "good",
         "anchorSource": "vwap",
         "anchorAgeHours": 3,
-        "priceUpdatedAt": "2026-12-03T23:19:56.294Z",
-        "lastUpdated": "2026-12-03T23:19:56.294Z",
+        "priceUpdatedAt": "2026-12-18T19:42:01.008Z",
+        "lastUpdated": "2026-12-18T19:42:01.008Z",
         "effectiveReferenceSource": "vwap_anchor"
       }
     }

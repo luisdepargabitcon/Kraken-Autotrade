@@ -1077,3 +1077,13 @@ NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pen
 - **LIFE_R8_03 aislado:** 40/40 verde por revisión (control `e9853462` + candidato), archivo+focal, mismo entorno/deps; blobs byte-idénticos; timeout CI 5000 ms no reproducido → **pendiente de integración general SPOT, no atribuible a IDCA**. Evidencia `R8_LIFE_R8_03/`.
 - Aritmética rectificada (+19/+75/+2 passed; +76/+20/+3 total). AGENTS.md existe; CORRECCIONES_Y_ACTUALIZACIONES.md ausente (documentado).
 NEXT_ACTION: publicar respuesta breve en Issue #29. Veredicto: **P6 congelado; único gate pendiente SPOT — pendiente TANGO.**
+
+## SUBSANACIÓN INTEGRAL — ORDEN 7850007060 + 7851024366 — 18/12/2026 (EN CURSO)
+
+Rama de trabajo ÚNICA: `integration/bot-integral-20261218` (worktree `nexa-bot-integral`). HEAD previo `793bc5af` verificado contra remoto. Base comparativa C `5a63e398` (NO la punta IDCA — los commits `bffbd649`/`57d5ef1e` de la rama IDCA quedan como evidencia conservada, no incorporados).
+
+- **I:** `git rm` 84 rutas `deploy/orion/`; tests repunteados a `nexa-v2/bff`; idempotencia previa a MAX1/capital; NOT EXISTS canónico; test durable corregido (ganador observado + replay presupuesto agotado + fixture ajena). Commit `12082c1f`. Verde 5/5 durable, 23/23 singleLot, 19/19 orion BFF.
+- **II:** commit-inverso resuelto por claim/ack por evento (migración `104`, productor sin cursor numérico); residual canónico por fills aplicados; `revokeOpportunity` + revive-upsert; lease token en entregas + `stillDeliverable`. Test PG real 2 conexiones 6/6; pglite 30/30; total orion 83/83.
+- **III:** ensayo 27/27 migraciones, 0 errores, blobs 099–103 idénticos a SHAs orden; evidencia trial_migrations_v2.json.
+- **IV EN CURSO:** push `[p4-final]` con rama H añadida al trigger → focal + general vs P3/P4P5; APK QA por mecanismo autorizado; informe único #29.
+NEXT_ACTION: push, extraer stats CI, comparación multiconjunto, publicar APK, informe #29 + enlace #24.

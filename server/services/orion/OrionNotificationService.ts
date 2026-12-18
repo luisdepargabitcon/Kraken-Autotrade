@@ -59,7 +59,12 @@ export class OrionNotificationService {
       values (${input.eventKey}, ${input.kind}, ${input.title.slice(0, 200)}, ${(input.body ?? "").slice(0, 1000)},
         ${input.payload ? JSON.stringify(input.payload) : null}::jsonb, ${input.seq ?? null},
         ${new Date(created)}, ${expires})
-      on conflict (event_key) do nothing
+      on conflict (event_key) do update set
+        title=excluded.title, body=excluded.body, payload=excluded.payload, seq=excluded.seq,
+        created_at=excluded.created_at, expires_at=excluded.expires_at,
+        push_status='pending', push_attempts=0, push_sent_at=null, push_last_error=null
+      where orion_notifications.expires_at is not null
+        and orion_notifications.expires_at <= excluded.created_at
       returning id`));
     return { inserted: r.length > 0 };
   }
@@ -218,8 +223,8 @@ export class OrionNotificationService {
     return rs.length;
   }
 
-  /** Reclama trabajos de forma segura entre procesos (SKIP LOCKED). */
-  async claimPushDeliveries(limit = 50): Promise<any[]> {
+  /** Reclama trabajos de forma segura entre procesos (SKIP LOCKED + lease con token). */
+  async claimPushDeliveries(claimedBy: string, limit = 50): Promise<any[]> {
     return rows(await this.db.execute(sql`
       with picked as (
         select d2.id, d2.notification_id, d2.subscription_id, d2.attempts,
@@ -234,28 +239,65 @@ export class OrionNotificationService {
         limit ${limit}
         for update skip locked
       )
-      update orion_notification_deliveries d set status='sending', updated_at=now()
+      update orion_notification_deliveries d set status='sending', claimed_by=${claimedBy}, claimed_at=now(), updated_at=now()
       from picked p
       where d.id = p.id
       returning d.id as delivery_id, p.notification_id, p.subscription_id, p.attempts,
                 p.event_key, p.kind, p.title, p.body, p.payload, p.created_at,
                 p.endpoint, p.subscription, p.platform, p.device_id`));
   }
-  async markDeliverySent(deliveryId: number): Promise<void> {
-    await this.db.execute(sql`update orion_notification_deliveries set status='sent', sent_at=now(), attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+
+  /**
+   * Verificación justo antes del envío: la entrega sigue reclamada por ESTE
+   * despachador, la suscripción no está revocada, el aviso no ha caducado ni ha
+   * sido revocado y la preferencia del dispositivo sigue habilitada.
+   */
+  async stillDeliverable(deliveryId: number, claimedBy: string): Promise<boolean> {
+    const r = rows(await this.db.execute(sql`
+      select d.id from orion_notification_deliveries d
+      join orion_notifications n on n.id=d.notification_id
+      join orion_push_subscriptions s on s.id=d.subscription_id and s.revoked_at is null
+      left join orion_push_preferences p on p.device_id=s.device_id and p.kind=n.kind
+      where d.id=${deliveryId} and d.status='sending' and d.claimed_by=${claimedBy}
+        and (n.expires_at is null or n.expires_at > ${new Date(this.now())})
+        and coalesce(p.enabled, true)`));
+    return r.length > 0;
+  }
+
+  // Todas las mutaciones posteriores al claim exigen el token del lease —
+  // un worker obsoleto no puede completar entregas ajenas.
+  async markDeliverySent(deliveryId: number, claimedBy: string): Promise<void> {
+    const r = await this.db.execute(sql`update orion_notification_deliveries set status='sent', sent_at=now(), attempts=attempts+1, updated_at=now() where id=${deliveryId} and claimed_by=${claimedBy} and status='sending' returning id`);
+    if (!rows(r).length) return;
     await this.refreshNoticePushStatus(deliveryId);
   }
-  async requeueDelivery(deliveryId: number, error: string): Promise<void> {
-    await this.db.execute(sql`update orion_notification_deliveries set status='pending', last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+  async requeueDelivery(deliveryId: number, error: string, claimedBy: string): Promise<void> {
+    const r = await this.db.execute(sql`update orion_notification_deliveries set status='pending', claimed_by=null, claimed_at=null, last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId} and claimed_by=${claimedBy} and status='sending' returning id`);
+    if (!rows(r).length) return;
     await this.refreshNoticePushStatus(deliveryId);
   }
-  async failDelivery(deliveryId: number, error: string): Promise<void> {
-    await this.db.execute(sql`update orion_notification_deliveries set status='failed', last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId}`);
+  async failDelivery(deliveryId: number, error: string, claimedBy: string): Promise<void> {
+    const r = await this.db.execute(sql`update orion_notification_deliveries set status='failed', last_error=${String(error).slice(0, 300)}, attempts=attempts+1, updated_at=now() where id=${deliveryId} and claimed_by=${claimedBy} and status='sending' returning id`);
+    if (!rows(r).length) return;
     await this.refreshNoticePushStatus(deliveryId);
   }
-  async disableDelivery(deliveryId: number): Promise<void> {
-    await this.db.execute(sql`update orion_notification_deliveries set status='disabled', updated_at=now() where id=${deliveryId}`);
+  async disableDelivery(deliveryId: number, claimedBy: string): Promise<void> {
+    const r = await this.db.execute(sql`update orion_notification_deliveries set status='disabled', updated_at=now() where id=${deliveryId} and claimed_by=${claimedBy} and status='sending' returning id`);
+    if (!rows(r).length) return;
     await this.refreshNoticePushStatus(deliveryId);
+  }
+
+  /** Revocación inmediata de una oportunidad (reevaluación negativa del motor). */
+  async expireOpportunities(f: { pair: string; level?: unknown; mode?: unknown }): Promise<number> {
+    const r = await this.db.execute(sql`
+      update orion_notifications
+      set expires_at = ${new Date(this.now())}
+      where kind = 'oportunidad'
+        and (expires_at is null or expires_at > ${new Date(this.now())})
+        and payload->>'pair' = ${f.pair}
+        and payload->>'level' is not distinct from ${f.level != null ? String(f.level) : null}
+        and payload->>'mode' is not distinct from ${f.mode != null ? String(f.mode) : null}`);
+    return Number((r as any).rowCount ?? 0);
   }
 
   /** Estado agregado honesto: sent solo cuando todas las entregas activas terminaron. */

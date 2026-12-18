@@ -101,3 +101,10 @@ Sin VPS/NAS/staging/prod, sin merge, sin órdenes reales, sin activación REAL, 
 
 - Comparación general CI vs controles P3/P4P5 (el workflow `b1-contractual-isolated` solo corre en `integration/idca-p0-r6-20261210`; no se duplica para no abrir CI masiva — la evidencia local está en suites ejecutadas).
 - R14–R16 (A2) diferido con evidencia.
+
+## 7. SUBSANACIÓN 7850007060 (bloques I–IV)
+
+- **I:** retirada `deploy/orion/` (84 rutas); BFF activo `nexa-v2/bff`; idempotencia previa a gates (resolveExistingIntentRowTx); NOT EXISTS canónico (pair+policy); test durable corregido. Commit 12082c1f.
+- **II:** `db/migrations/104_orion_domain_events_claim.sql` (claim/ack/lease); productor por claim — commit inverso cubierto; residual canónico por fills; `revokeOpportunity` + revive-upsert; lease token + stillDeliverable. Test `orionCommitInverse.test.ts` 6/6 PG real 2 conexiones.
+- **III:** `trial_migrations_v2.json` — 27/27 aplicadas, 0 errores; 099–103 blobs = SHAs de la orden.
+- **IV:** trigger workflow +rama H; run [p4-final]; APK QA: sha256 e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39 (7834181 B) — publicación por release QA.
