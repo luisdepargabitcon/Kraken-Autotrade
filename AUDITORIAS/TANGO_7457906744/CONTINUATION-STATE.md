@@ -1077,3 +1077,11 @@ NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pen
 - **LIFE_R8_03 aislado:** 40/40 verde por revisión (control `e9853462` + candidato), archivo+focal, mismo entorno/deps; blobs byte-idénticos; timeout CI 5000 ms no reproducido → **pendiente de integración general SPOT, no atribuible a IDCA**. Evidencia `R8_LIFE_R8_03/`.
 - Aritmética rectificada (+19/+75/+2 passed; +76/+20/+3 total). AGENTS.md existe; CORRECCIONES_Y_ACTUALIZACIONES.md ausente (documentado).
 NEXT_ACTION: publicar respuesta breve en Issue #29. Veredicto: **P6 congelado; único gate pendiente SPOT — pendiente TANGO.**
+
+## Orden comment-7850007060 — REPRO verbatim añadido
+
+- HEAD remoto `5a63e398` ya contiene el fix (residual-3, `d14027ee`/`aeccfbea`). La orden verificó `e9853462` (pre-fix).
+- `idcaStaleEconomyRepro.test.ts` reproduce la secuencia literal TANGO (mismo manager, ATR=1, legacy, drift 100→80): **RED en `e9853462`, GREEN en `5a63e398`**. Añadido a targets focales del workflow.
+- Suites re-verificadas en HEAD: port 24/24, consumer/smart/residual-caller 56/56, protección PASS, tsc limpio.
+- Runtime sin cambios desde `aeccfbea` → sin comparación general (orden: solo si cambia runtime).
+NEXT_ACTION: publicar Issue #29 + run focal CI. Veredicto: **pendiente TANGO.**

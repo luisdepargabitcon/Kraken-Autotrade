@@ -8897,3 +8897,13 @@ NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pen
 - Aritmética documental rectificada: passed +75 vs P3, +19 vs P4P5, +2 vs `2b862f02`; totales +76/+20/+3.
 - `AGENTS.md` revisado (existe, raíz del repo); `CORRECCIONES_Y_ACTUALIZACIONES.md` **ausente** — documentado, no recreado.
 - Veredicto: **P6 IDCA congelado; único gate pendiente = integración general SPOT (LIFE_R8_03), pendiente TANGO.**
+
+## Cierre orden comment-7850007060 — re-verificación del defecto de economía obsoleta
+
+La orden acepta el delta residual-2 (`2b862f02`, run 50189671010) y exige cerrar el defecto de reevaluación con economía obsoleta. **El defecto ya estaba cerrado en HEAD `5a63e398`** por la subsanación residual 3 (`d14027ee`/`aeccfbea`):
+
+- REPRO verbatim TANGO (mismo manager, ATR=1, política legacy, avg=100/qty=.5, precio 84 → drift 80/1/80/2) añadido como `idcaStaleEconomyRepro.test.ts` y registrado en los targets focales del workflow: **RED en `e9853462`** (repite `fail_safe` con AVG=100), **GREEN en `5a63e398`** (sin `fail_safe`; manager nuevo → `[]`).
+- Pruebas exigidas por dispatcher real ya entregadas en residual-3 y re-verificadas: port suite **24/24**, consumer/smart/residual-caller **56/56**, protección PASS, tsc limpio.
+- Runtime sin cambios desde `aeccfbea` → sin comparación general nueva (orden: solo si cambia runtime). Baseline vigente run `50204601983` (7969/7910/43/16; `LIFE_R8_03` único failed nuevo, pendiente SPOT, no atribuible a IDCA).
+
+NEXT_ACTION: publicar Issue #29. Veredicto: **orden satisfecha por el runtime congelado + evidencia REPRO RED/GREEN — pendiente TANGO.**

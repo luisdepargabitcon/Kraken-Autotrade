@@ -1,5 +1,5 @@
 name: B1 Contractual Isolated Validation
-# p4-general marker: compares candidate vs certified P3 b943f32b (remediation runtime) — p4p5-close; p6: deliveredP4P5=8f0ce1e9; p6-residual-3b
+# p4-general marker: compares candidate vs certified P3 b943f32b (remediation runtime) — p4p5-close; p6: deliveredP4P5=8f0ce1e9; p6-residual-4
 
 on:
   push:
@@ -133,7 +133,7 @@ jobs:
         run: |
           set -uo pipefail
           set +e
-          targets=(server/services/institutionalDca/__tests__/idcaP4SmartExit.test.ts server/services/institutionalDca/__tests__/idcaP4ExitConsumer.test.ts server/services/institutionalDca/__tests__/idcaP5JointLifecycle.test.ts server/services/institutionalDca/__tests__/idcaP5SimClosePort.test.ts server/services/institutionalDca/__tests__/idcaResidualExitCaller.test.ts server/services/institutionalDca/__tests__/idcaUnifiedSellPaths.test.ts server/services/institutionalDca/__tests__/idcaExecutionScopeFlow.test.ts server/services/__tests__/idcaPairDisabledToggle.test.ts server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts server/services/__tests__/idcaExitInstructions.test.ts server/services/__tests__/smartExitStateManager.test.ts server/services/__tests__/idcaExitGuards.test.ts server/services/__tests__/idcaSmartLayer.test.ts)
+          targets=(server/services/institutionalDca/__tests__/idcaP4SmartExit.test.ts server/services/institutionalDca/__tests__/idcaP4ExitConsumer.test.ts server/services/institutionalDca/__tests__/idcaP5JointLifecycle.test.ts server/services/institutionalDca/__tests__/idcaP5SimClosePort.test.ts server/services/institutionalDca/__tests__/idcaResidualExitCaller.test.ts server/services/institutionalDca/__tests__/idcaUnifiedSellPaths.test.ts server/services/institutionalDca/__tests__/idcaExecutionScopeFlow.test.ts server/services/__tests__/idcaPairDisabledToggle.test.ts server/services/institutionalDca/__tests__/idcaP3EngineLifecycle.test.ts server/services/institutionalDca/__tests__/idcaP3DurableSignals.test.ts server/services/institutionalDca/__tests__/idcaStaleEconomyRepro.test.ts server/services/__tests__/idcaEffectiveConfigEndpoint.test.ts server/services/__tests__/idcaExitInstructions.test.ts server/services/__tests__/smartExitStateManager.test.ts server/services/__tests__/idcaExitGuards.test.ts server/services/__tests__/idcaSmartLayer.test.ts)
           npx vitest run "${targets[@]}" --maxWorkers=1 --reporter=default --reporter=json --outputFile=p4-harness.json 2>&1 | tee p4-harness.log
           result=${PIPESTATUS[0]}
           echo "P4_GATE_EXIT=$result"

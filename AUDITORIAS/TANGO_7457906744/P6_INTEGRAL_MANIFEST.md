@@ -197,3 +197,16 @@ Pruebas en consumidor real (`handleActiveStateForTest` → `evaluateExitSignals`
 - Sin runtime real/Shadow continuo: todo el alcance probado es harness SIM aislado + PG desechable.
 - Cierre técnico probado ≠ aprobación operativa/económica: queda certificación independiente TANGO.
 - Migraciones descritas, no ejecutadas. PR23/PR27 mapeados, no re-portados. PR28/ORIÓN no tocados.
+
+## 8d. Cierre de la orden comment-7850007060 (aceptación residual-2 + re-verificación del defecto de economía obsoleta)
+
+La orden acepta el delta de las 4 rutas (`2b862f02`) y exige cerrar el defecto de economía obsoleta en la reevaluación (mismo requisito de reautorización de comment-7825234935). **El defecto ya estaba corregido en HEAD** por la subsanación residual 3 (`d14027ee`/`aeccfbea`, §8c): la reconciliación económica de `evaluateExitSignals` corre bajo `candidateActive || cycle.mode === "simulation"`.
+
+Verificación contra la reproducción literal de la orden (nuevo `idcaStaleEconomyRepro.test.ts`, añadido a los targets focales del workflow):
+
+- Mismo manager, misma parametrización TANGO (ATR=1, política legacy `{}`, asset TP15/TR3.5/M1.5, fila SIM avg=100/qty=.5/cost=50, precio 84) → `fail_safe` legítimo; drift a 80/1/80/2 → **misma instancia ya no emite `fail_safe`** (trigger recalculado 70.4 < 84). RED verificado en worktree `e9853462` (falla: repite `fail_safe` con AVG=100 cacheado), GREEN en `5a63e398`.
+- Manager nuevo sobre la fila tras drift → `[]` (equivalencia de decisión, ya existente).
+
+Pruebas exigidas por la orden ya entregadas en §8c y re-verificadas en HEAD `5a63e398`: port suite **24/24** (identity_stale ×4, 4 rutas cero-efecto, dispatcher real, eval a 84 no vende, una venta válida, hard stop armado vende tras rechazo sin perder piso); suites focales hermanas verdes (consumer/smart/residual-caller **56/56**); protección PASS (`approved_hunks_not_unchanged`); tsc limpio.
+
+**Runtime sin cambios desde `aeccfbea`** → no corresponde comparación general nueva (orden: solo si cambia runtime). Baseline vigente: run `50204601983` → candidato 7969/7910/43/16, 0 nuevos pending/ausentes vs controles, único failed nuevo `LIFE_R8_03` (pendiente integración SPOT, no atribuible a IDCA).
