@@ -262,6 +262,33 @@ function exitPairCriticalSection(pair: string): void {
   pairCriticalSectionCount.set(normalized, Math.max(0, current - 1));
 }
 
+// ─── MAX1: per-pair entry mutex ─────────────────────────────────────────────
+// pairCriticalSectionCount is a drain counter, NOT mutual exclusion — two
+// concurrent same-pair entries can be inside the "critical section" at once.
+// With maxLotsPerPair=1 both could pass the sizing gate (openLots counted
+// before the section) and materialize two lots. This FIFO promise-chain lock
+// serializes the same-pair window (re-check → persist/reserve → materialize).
+// Different pairs use independent chains and are never serialized against
+// each other. The map stores the CHAINED promise so the tail entry can be
+// deleted on release (the reference implementation stored prev.then(...) but
+// compared against the inner gate promise — cleanup never matched).
+
+const pairEntryLocks = new Map<string, Promise<void>>();
+
+async function acquirePairEntryLock(pair: string): Promise<() => void> {
+  const normalized = normalizePair(pair);
+  const prev = pairEntryLocks.get(normalized) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const chained = prev.then(() => gate, () => gate);
+  pairEntryLocks.set(normalized, chained);
+  await prev;
+  return () => {
+    release();
+    if (pairEntryLocks.get(normalized) === chained) pairEntryLocks.delete(normalized);
+  };
+}
+
 // Export for spotPairToggle integration
 export async function _invalidatePairEntryGenerationAndDrain(pair: string): Promise<DrainResult> {
   return invalidatePairEntryGenerationAndDrain(pair);
@@ -2041,8 +2068,44 @@ async function executeEntry(intent: SpotEntryIntent, ctx: SpotMarketContext, mod
   let pairCriticalSectionEntered = false;
   enterPairCriticalSection(intent.pair);
   pairCriticalSectionEntered = true;
+  // MAX1: serialize same-pair execution — the sizing gate ran BEFORE this point
+  // and a concurrent same-pair entry may otherwise materialize concurrently.
+  const releasePairEntryLock = await acquirePairEntryLock(intent.pair);
 
   try {
+    // MAX1 race guard: the sizing gate (evaluateSizing with openLots) ran BEFORE
+    // this section was entered. A concurrent same-pair evaluation could have
+    // passed sizing and materialized a position/intent in between — and a
+    // PENDING_FILL intent lives in order_intents without an open_positions row.
+    // Inside the per-pair critical section, re-count open lots + in-flight entry
+    // intents and block if the per-pair limit would be exceeded. In-flight
+    // counting is mode-agnostic, matching countOpenLotsForPair: C's per-pair lot
+    // budget already counts REAL and SHADOW lots together (MAX1 rule blocks new
+    // accumulation while ANY open/pending/accepted/partial/uncertain exists).
+    const samePairOccupancy = await countOpenLotsForPair(intent.pair)
+      + await countInFlightEntryIntentsForPair(db, intent.pair, internalIntentId);
+    if (samePairOccupancy >= DEFAULT_SPOT_RISK_CONFIG.maxLotsPerPair) {
+      logActivity({
+        pair: intent.pair,
+        category: "RISK",
+        severity: "INFO",
+        title: `Entry blocked inside critical section — max lots per pair`,
+        explanation: `MAX1 race guard: ${samePairOccupancy} open/in-flight lot(s) for ${intent.pair} detected inside the per-pair critical section (limit ${DEFAULT_SPOT_RISK_CONFIG.maxLotsPerPair}).`,
+        decision: "BLOCKED",
+        executionMode: mode,
+        reasonCode: "MAX_LOTS_REACHED",
+        intentId: internalIntentId,
+      });
+      return {
+        executed: false,
+        stage: "SIZING",
+        reasonCode: "MAX_LOTS_REACHED",
+        reason: `Max lots per pair reached inside critical section (${samePairOccupancy}/${DEFAULT_SPOT_RISK_CONFIG.maxLotsPerPair})`,
+        sizing,
+        submitted: false,
+      };
+    }
+
     // ─── REAL: persist+reserve + outcome handling ──────────────────────────────
     if (mode === ExecutionMode.REAL) {
       let venue: string;
@@ -2612,6 +2675,7 @@ async function executeEntry(intent: SpotEntryIntent, ctx: SpotMarketContext, mod
     });
     return { executed: true, stage: "EXECUTED", reasonCode: "ENTRY_FILLED", reason: `Posición abierta: ${lotId} @ ${result.fillPrice}`, sizing, submitted: true };
   } finally {
+    releasePairEntryLock();
     if (entryCriticalSectionEntered) exitEntryCriticalSection();
     if (pairCriticalSectionEntered) exitPairCriticalSection(intent.pair);
   }
@@ -3456,6 +3520,20 @@ async function persistAndReserveRealEntryIntentAtomic(
     `);
     const otherEnginesPending = Number(otherEnginesRes.rows[0]?.pending_other ?? 0) || 0;
 
+    // MAX1 durable revalidation: the in-process per-pair mutex cannot serialize
+    // across Node processes — the shared advisory lock CAN. Inside this
+    // transactional boundary, re-count open lots + in-flight entry intents for
+    // the pair (same owner/NULL-provenance semantics as the in-process guard)
+    // and fail closed if the MAX1 limit is already reached. The caller's own
+    // intent id is excluded (idempotent replay of the same signal).
+    const pairOpenLots = await countOpenLotsForPair(params.pair, tx);
+    const pairInFlight = await countInFlightEntryIntentsForPair(tx, params.pair, params.internalIntentId);
+    if (pairOpenLots + pairInFlight >= DEFAULT_SPOT_RISK_CONFIG.maxLotsPerPair) {
+      throw new RealIntentPersistenceError(
+        `persistAndReserve: MAX1 pair limit reached inside reservation lock — openLots=${pairOpenLots} inFlight=${pairInFlight} limit=${DEFAULT_SPOT_RISK_CONFIG.maxLotsPerPair} pair=${params.pair}`
+      );
+    }
+
     // R10.7-9: ALWAYS validate notionalUsd <= available capital INSIDE the lock —
     // there is no code path that reserves without checking balance.
     const available = grossQuoteBalance - currentReserved - otherEnginesPending;
@@ -3573,9 +3651,11 @@ async function persistAndReserveRealEntryIntentAtomic(
 /**
  * Count open SPOT positions for a pair (B03: only SPOT_CANONICAL).
  */
-async function countOpenLotsForPair(pair: string): Promise<number> {
+type SqlExecutor = { execute: (query: any) => Promise<{ rows: any[] }> };
+
+async function countOpenLotsForPair(pair: string, executor: SqlExecutor = db): Promise<number> {
   try {
-    const result = await db.execute(sql`
+    const result = await executor.execute(sql`
       SELECT COUNT(*) as count FROM open_positions
       WHERE pair = ${pair} AND status != 'CLOSED'
         AND policy_version = ${SPOT_POLICY_VERSION}
@@ -3587,6 +3667,49 @@ async function countOpenLotsForPair(pair: string): Promise<number> {
     // BUY that violates max-lots-per-pair risk limits. Callers MUST block on this throw.
     console.error(`[SpotEngine] R10.9-4: countOpenLotsForPair(${pair}) DB error — cannot conclude 0 open lots:`, error.message);
     throw new Error(`REAL_OPEN_LOTS_QUERY_FAILED_FAIL_CLOSED: countOpenLotsForPair(${pair}): ${error.message}`);
+  }
+}
+
+/**
+ * MAX1: count in-flight SPOT entry order_intents for a pair — statuses that can
+ * still materialize a position ('submitting','accepted_pending','pending',
+ * 'accepted','uncertain','partial','PENDING_FILL') but are not yet represented
+ * in open_positions. Adapted (not ported literally) from fix/spot-single-lot:
+ *  - owner: only SPOT_CANONICAL or NULL (unknown provenance = blocking
+ *    uncertainty; IDCA/GRID/legacy intents never count as SPOT occupancy).
+ *  - internal_intent_id IS DISTINCT FROM — a NULL internal_intent_id is
+ *    unknown provenance and MUST count (the reference `!=` silently excluded
+ *    NULL rows, making them invisible).
+ *  - NOT EXISTS open lot for the intent's lot_id — a lot already materialized
+ *    is counted once by countOpenLotsForPair, never double-counted here.
+ *  - only the caller's own unequivocal replay intent (same deterministic
+ *    internal_intent_id) is excluded.
+ * Mode-agnostic on purpose: countOpenLotsForPair counts REAL+SHADOW lots
+ * together — the per-pair budget is shared across modes.
+ * Fail-closed: a DB error is UNKNOWN occupancy, never "0 in-flight".
+ */
+async function countInFlightEntryIntentsForPair(
+  executor: SqlExecutor,
+  pair: string,
+  excludeInternalIntentId: string,
+): Promise<number> {
+  try {
+    const result = await executor.execute(sql`
+      SELECT COUNT(*) AS count FROM order_intents oi
+      WHERE oi.pair = ${pair}
+        AND lower(oi.side) = 'buy'
+        AND oi.status IN ('submitting','accepted_pending','pending','accepted','uncertain','partial','PENDING_FILL')
+        AND (oi.engine_owner = ${SPOT_ENGINE_OWNER} OR oi.engine_owner IS NULL)
+        AND oi.internal_intent_id IS DISTINCT FROM ${excludeInternalIntentId}
+        AND NOT EXISTS (
+          SELECT 1 FROM open_positions op
+          WHERE op.lot_id = oi.lot_id AND op.status != 'CLOSED'
+        )
+    `);
+    return Number(result.rows[0]?.count ?? 0);
+  } catch (error: any) {
+    console.error(`[SpotEngine] MAX1: countInFlightEntryIntentsForPair(${pair}) DB error — cannot conclude 0 in-flight intents:`, error.message);
+    throw new Error(`IN_FLIGHT_INTENTS_QUERY_FAILED_FAIL_CLOSED: countInFlightEntryIntentsForPair(${pair}): ${error.message}`);
   }
 }
 
