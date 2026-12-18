@@ -1,0 +1,59 @@
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase entryPrice as number — not undefined (regression guard)
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase exitPrice as number
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase netPnl as number
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has camelCase grossPnl as number
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has required identity fields: tradeId, lotId, pair, side
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has holdTimeMinutes as number
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_REQUIRED_FIELDS each trade has executionMode as string
+server/routes/__tests__/spotHistoryContract.test.ts :: SPOT_HISTORY_STAGING_CONTRACT ETH/USD staging fixture matches full DTO shape
+server/services/__tests__/gridRiskExecution.test.ts :: GridRiskManager — Stop Loss triggers soft stop loss at 2% loss
+server/services/__tests__/gridRiskExecution.test.ts :: GridRiskManager — Stop Loss triggers hard stop loss at 5% loss
+server/services/__tests__/gridRiskExecution.test.ts :: GridRiskManager — Stop Loss triggers emergency stop loss at 10% loss
+server/services/__tests__/gridShadowPolicy.test.ts :: selectShadowCycleForSell pairs with the oldest profitable buy cycle in the same range
+server/services/__tests__/gridShadowPolicy.test.ts :: selectShadowCycleForSell rejects cycles that are not profitable
+server/services/__tests__/gridShadowPolicy.test.ts :: selectShadowCycleForSell rejects cycles from other ranges
+server/services/__tests__/gridShadowPolicy.test.ts :: selectShadowCycleForSell rejects completed cycles
+server/services/__tests__/spotAiProvenanceR7.test.ts :: R7 PROVENANCE tests — giveback schema + policy fail-closed PROVENANCE_R7_04: schema 3 → fail closed
+server/services/__tests__/spotAiQualityR6.test.ts :: R6 QUALITY_SCHEMA tests — exact schema per snapshot type QUALITY_R6_SCHEMA_07: SUPERVISOR v3 => mismatch
+server/services/__tests__/spotB15Comprehensive.test.ts :: B15 — SPOT Canonical Engine Comprehensive Tests B01_ENTRY_INTENT_FLOW B. evaluateSpotCanonical returns signal with valid context
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_MACRO_BEARISH_BLOCK blocks BUY when macro 4h is bearish
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_TRANSITION_BLOCK blocks BUY when regime is TRANSITION
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_RANGE_BLOCK blocks BUY when regime is RANGE
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_CANONICAL — full pipeline returns NONE when macro blocks
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_CANONICAL — full pipeline returns NONE when regime blocks
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_CANONICAL — full pipeline returns contextId for traceability
+server/services/__tests__/spotCanonicalStrategy.test.ts :: SPOT_CANONICAL — full pipeline SPOT = LONG ONLY: never returns SHORT signal
+server/services/__tests__/spotEngine.integration.test.ts :: SpotEngine Integration Tests 9. evaluateSpotCanonical: returns NONE or BUY with valid context
+server/services/__tests__/spotEngine.integration.test.ts :: SpotEngine Integration Tests 22. Full SHADOW lifecycle: signal → intent → sizing → execute → audit → exit
+server/services/__tests__/spotForwardTwin.test.ts :: Forward Twin 10. Builder: buildSupervisorSnapshot produces correct shape
+server/services/__tests__/spotForwardTwin.test.ts :: Forward Twin 13. Replay V3: processes SUPERVISOR snapshots and closes positions
+server/services/__tests__/spotForwardTwin.test.ts :: Forward Twin 14. Replay V3: processes FILL snapshots and verifies fills
+server/services/__tests__/spotReplayEngine.test.ts :: SpotReplayEngine returns empty trades when no candles
+server/services/telegram/templates.test.ts :: Trade Buy Template should render buy notification with all fields
+server/services/telegram/templates.test.ts :: Trade Sell Template should handle null P&L
+server/services/telegram/templates.test.ts :: Error Alert Template should render error with meta
+server/services/telegram/templates.test.ts :: Anti-Placeholder Compliance TradeBuy should not contain placeholder values
+server/services/telegram/templates.test.ts :: Anti-Placeholder Compliance TradeBuy should contain CHESTER BOT branding
+server/services/telegram/templates.test.ts :: Anti-Placeholder Compliance TradeSell should not contain placeholder values
+server/services/telegram/templates.test.ts :: Anti-Placeholder Compliance TradeSell should contain CHESTER BOT branding
+server/services/telegram/templates.test.ts :: Template Snapshots TradeBuy snapshot
+server/services/telegram/templates.test.ts :: Template Snapshots TradeSell snapshot
+server/services/ama/__tests__/amaStagingMigrationGate.test.ts :: AMA Migration Gate does not print DATABASE_URL or passwords in output
+server/services/fisco/__tests__/fiscoAutoSync.test.ts :: FiscoAutoSyncService 19. calculateNextRetry returns correct times for each attempt
+---PENDING---
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should detect exact duplicate sells by type+pair+price+amount+reason+time
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should preserve the lowest ID as canonical when duplicates exist
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should archive duplicates before deleting from main table
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should mark legacy TimeStop losses as excluded_from_pnl, not delete them
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should not auto-delete UNKNOWN reason trades
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should verify IDCA tables exist and are separate from dry_run_trades
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should calculate clean PnL excluding excluded_from_pnl trades
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should preserve gross PnL including excluded trades
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should handle idempotent re-run after archive succeeds but delete fails
+server/services/__tests__/spotDryrunCleanup.test.ts :: SPOT DRY RUN Cleanup should complete full cleanup flow and allow idempotent re-run
+client/src/components/spot/SpotErrorBoundary.test.tsx :: SpotErrorBoundary renders Spanish fallback when a child throws
+server/services/fisco/__tests__/fiscoRebuild.test.ts :: FiscoRebuildService.commitToOfficial FK handling FK-01: commitToOfficial handles FK constraints without throwing FK violation
+server/services/fisco/__tests__/fiscoRebuild.test.ts :: FiscoRebuildService.commitToOfficial FK handling FK-02: commitToOfficial generates warnings when statement items cannot be reattached
+server/services/fisco/__tests__/fiscoRebuild.test.ts :: FiscoRebuildService.commitToOfficial FK handling FK-03: commitToOfficial handles transfer links correctly
+server/services/fisco/__tests__/fiscoRebuild.test.ts :: FiscoRebuildService.commitToOfficial FK handling FK-04: commitToOfficial works normally without external references
+server/services/fisco/__tests__/fiscoRebuild.test.ts :: FiscoRebuildService.commitToOfficial FK handling FK-05: errors_json contains detail if commit fails

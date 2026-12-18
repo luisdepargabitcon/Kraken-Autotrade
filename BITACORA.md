@@ -8935,3 +8935,11 @@ Cuatro correcciones delimitadas ejecutadas en H (commits 12082c1f + posterior):
   - Evidencia: `AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/CI_50376765397/` (logs + `report_{arm}.json` con SHA256 verificado contra `B1_REPORT_BEGIN`).
 - **APK QA:** publicado en release `orion-qa-integral-20261218` (id 488405803): `orion-integral-qa-debug.apk`, SHA256 `e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39`, 7 834 181 B, appId `com.orion.autotrade.qa`, versionCode 18 (`0.4.11-qa`), cert debug SHA-256 `153ecd2fd275eb0ccf8d2dd473afeeceae906136702c2f0cc3ee36dbf55e240e`. APK local fuera del índice git.
 - Estado: cuatro bloques I–IV comprometidos y validados; IDCA P6 congelado; rama IDCA P0–P6 preservada sin tocar. Pendiente certificación TANGO.
+
+## CIERRE DEL ENSAYO INTEGRAL Y EXPEDIENTE VPS — PROTOCOLO 1 — 18/12/2026
+
+- Consolidadas evidencias sin repetir suites: MAX1 (5/5 durable + 23/23), ORIÓN (83/83 + app 70/70), 27/27 migraciones, run 50376765397 (focal 269/269; general 8080/8022/42/16 con 0 nuevos vs controles y baseline C; +1 fixed LIFE_R8_03).
+- Clasificación de deuda histórica en `EXPEDIENTE_PROMOCION_VPS.md` §2: 42 failed + 16 pending, idénticos en los 3 brazos → ninguno introducido por el candidato; ninguno bloquea promoción SHADOW; grupos SPOT/GRID a auditar antes de REAL; `spotHistoryContract` a verificar tras despliegue; gate AMA no se usa en el procedimiento.
+- Procedencia APK acreditada: `com.orion.autotrade.qa`, v18/0.4.11-qa, minSdk 24/targetSdk 36, cert debug SHA-256 `153ecd2f…`, SHA256 APK `e19a3c10…`; actualización paralela `.qa` (no sobre `com.orion.autotrade`), upgrade entre QA solo con mismo keystore y versionCode creciente.
+- Expediente VPS preparado sin ejecutar: Fase 0 auditoría read-only, orden de migraciones ensayado (27/27, sufijo pendiente), protección de ciclos/posiciones/HOLD/órdenes/reservas/contabilidad, backups + restauración comprobable, ventana sin escritores, despliegue/validación/rollback, compatibilidad backend/web/APK, GO/NO-GO objetivos.
+- Sin VPS/NAS/prod, sin migraciones operativas, sin merge, sin REAL/ORION_NOTIFICATIONS, sin P7/R14–R16, sin certificación propia. Siguiente: certificación TANGO + autorización de auditoría operativa VPS.

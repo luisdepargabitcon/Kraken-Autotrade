@@ -1087,3 +1087,9 @@ Rama de trabajo ÚNICA: `integration/bot-integral-20261218` (worktree `nexa-bot-
 - **III:** ensayo 27/27 migraciones, 0 errores, blobs 099–103 idénticos a SHAs orden; evidencia trial_migrations_v2.json.
 - **IV COMPLETO:** guard de rama ampliado a H (`d02d3e7c`); run `50376765397` — focal SUCCESS 269/269 gate=0 protección PASS; general candidate **8080/8022/42/16** vs certifiedP3 7893/7835/42/16 y deliveredP4P5 7949/7891/42/16 → **0 nuevos failed/pending** vs ambos controles y vs baseline C (+1 fixed LIFE_R8_03). Primer intento abortado por red transitoria → rerun-failed-jobs. APK publicado en release `orion-qa-integral-20261218`.
 NEXT_ACTION: commit docs+evidencia, informe único #29 (7850007060+7851024366), enlace APK en #24.
+
+## CIERRE ENSAYO + EXPEDIENTE PROMOCIÓN VPS — PROTOCOLO 1 — 18/12/2026
+
+- `INTEGRAL_TRIAL/EXPEDIENTE_PROMOCION_VPS.md`: evidencias consolidadas, clasificación deuda (42F/16P — 0 introducidos; ninguno bloquea SHADOW; SPOT/GRID a auditar antes de REAL), procedencia APK y procedimiento VPS sin ejecutar (Fase 0 read-only, orden migraciones, protección datos, backups comprobables, ventana sin escritores, rollback, GO/NO-GO).
+- `general_candidate_failures.txt`: lista exacta extraída de `report_candidate.json`.
+NEXT_ACTION: commit docs selectivo, push, comentario único #29 con SHA remoto + bloqueantes + procedimiento. Pendiente: certificación TANGO + autorización auditoría VPS.

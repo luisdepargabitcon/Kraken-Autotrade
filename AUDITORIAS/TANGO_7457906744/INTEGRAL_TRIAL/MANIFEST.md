@@ -115,3 +115,9 @@ Sin VPS/NAS/staging/prod, sin merge, sin órdenes reales, sin activación REAL, 
     - Comparación multiconjunto (path+fullName+status): **0 nuevos failed, 0 nuevos pending** vs ambos controles; vs baseline C (50204601983): **0 nuevos, 0 missing, +1 fixed** (`LIFE_R8_03` flake conocido, verde).
     - Nota: 1er intento abortó por fallos transitorios de red en checkout (curl 56/7, exit 128); `rerun-failed-jobs` lo resolvió.
   - **APK QA**: release GitHub `orion-qa-integral-20261218` (id 488405803) → `orion-integral-qa-debug.apk` sha256 `e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39` (7 834 181 B), appId `com.orion.autotrade.qa`, versionCode 18 / `0.4.11-qa`, cert debug SHA-256 `153ecd2f…`.
+
+## 8. CIERRE DEL ENSAYO Y EXPEDIENTE DE PROMOCIÓN (PROTOCOLO 1)
+
+- `EXPEDIENTE_PROMOCION_VPS.md` — documento consolidado: evidencias MAX1/ORIÓN/27 migraciones/CI, clasificación de la deuda (42 failed + 16 pending → 0 introducidos por el candidato; bloqueantes reales: ninguno para SHADOW; grupos SPOT/GRID a auditar antes de REAL), procedencia APK (build, firma, versionCode, compatibilidad `.qa` paralela) y procedimiento VPS preparado sin ejecutar (auditoría read-only, orden de migraciones, protección de datos, backups verificables, ventana sin escritores, despliegue/validación/rollback, GO/NO-GO).
+- `general_candidate_failures.txt` — lista exacta de los 42 failed + 16 pending del reporte `report_candidate.json` (run 50376765397).
+- Sin repetición de pruebas masivas; sin certificación propia — pendiente TANGO + autorización específica de auditoría VPS.
