@@ -1093,3 +1093,13 @@ NEXT_ACTION: commit docs+evidencia, informe único #29 (7850007060+7851024366), 
 - `INTEGRAL_TRIAL/EXPEDIENTE_PROMOCION_VPS.md`: evidencias consolidadas, clasificación deuda (42F/16P — 0 introducidos; ninguno bloquea SHADOW; SPOT/GRID a auditar antes de REAL), procedencia APK y procedimiento VPS sin ejecutar (Fase 0 read-only, orden migraciones, protección datos, backups comprobables, ventana sin escritores, rollback, GO/NO-GO).
 - `general_candidate_failures.txt`: lista exacta extraída de `report_candidate.json`.
 NEXT_ACTION: commit docs selectivo, push, comentario único #29 con SHA remoto + bloqueantes + procedimiento. Pendiente: certificación TANGO + autorización auditoría VPS.
+
+## FASE 0 PREPARADA — ORDEN 7855533654 — 18/12/2026
+
+- Aceptación documental TANGO de 7854697998 (solo aceptación; NO certificación ni GO). H y C congelados.
+- `INTEGRAL_TRIAL/FASE0_INVENTARIO_READONLY.md`: runbook read-only para operador autorizado (identidad/servicios/BFF, modos efectivos por módulo sin asumir SHADOW, esquema migración a migración sin asumir sufijo, datos operativos con marcas de corte, logs, superficie HTTP sin credenciales).
+- Incidencia APK permanente analizada sin probar códigos: matriz HTTP→causa, hipótesis ordenadas (env ausente, build antiguo sin redeem permanente, espacios en valor, límite dispositivos, conflicto deviceId, rate limit, proxy `/api/v2/*`), comprobaciones read-only y compatibilidad NEXA/ORIÓN QA.
+- Plan corregido en EXPEDIENTE: backup definitivo TRAS quiescencia; reconciliación exchange+fills durante parada; rollback condicionado (nunca ciego sobre datos posteriores).
+- Deuda reclasificada por modos efectivos: grupos SPOT/GRID bloqueantes si Fase 0 muestra módulo activo/REAL.
+- **BLOQUEANTE declarado: ejecución de Fase 0 requiere operador con autorización específica del propietario — sin acceso autorizado, no se ejecuta.**
+NEXT_ACTION: esperar autorización específica del propietario para auditoría Fase 0 (operador autorizado) o nuevas instrucciones TANGO.

@@ -102,9 +102,20 @@ Todos los fallos son **idénticos en los tres brazos** (0 nuevos vs certifiedP3 
 ### 2.5 Veredicto de bloqueo
 
 - **Ninguno de los 58 ítems es introducido por el candidato** (idénticos en ambos controles y en la base C).
-- **Bloqueantes reales de promoción:** ninguno detectado para despliegue en modo SHADOW/observación, que es el estado operativo actual y obligatorio (REAL prohibido sin autorización).
+- **Bloqueantes reales de promoción:** ninguno detectado para despliegue en modo SHADOW/observación — **condicionado al modo efectivo verificado en Fase 0** (Bloque B del runbook): no se asume SHADOW global. Si el inventario muestra algún módulo SPOT/GRID en modo activo/REAL, la deuda del grupo 2.1 correspondiente pasa a ser **bloqueante específica de ese módulo** hasta su auditoría. No se acepta riesgo por ser histórico: la clasificación se fija sobre los modos efectivos observados, no sobre el estado deseado.
 - **Condiciones previas a cualquier futura activación REAL en SPOT/GRID:** los grupos 2.1 deberán auditarse (los tests codifican semántica de bloqueos y stops — su divergencia debe resolverse o documentarse antes de operar con dinero real en esos subsistemas).
 - `spotHistoryContract` (2.2) merece verificación manual del endpoint tras despliegue — riesgo de UI incompleta, no de órdenes.
+
+### 1.6 Incidencia observada — rechazo del código permanente en la APK (7855533654)
+
+- Incidencia reportada: la APK rechaza el código permanente del propietario en el servidor configurado. Diagnóstico read-only completo en `FASE0_INVENTARIO_READONLY.md` Bloque G.
+- Hipótesis ordenadas (a verificar en Fase 0, sin probar códigos ni crear sesiones):
+  1. `ORION_PERSONAL_CODE` ausente en el entorno del servidor (→ `invalid_or_expired_code` estructural).
+  2. Build desplegado anterior al candidato sin `redeemPermanentPersonalCode` (rechazo estructural 403).
+  3. Valor configurado con espacios/comillas/newline laterales (se compara el hash del valor crudo; el presentado sí se trimmea).
+  4. `AUTHV2_MAX_DEVICES` (20) alcanzado, o `device_key_conflict` (409) por re-clave con mismo `deviceId`.
+  5. Rate limit (429), fallo de store (503), o proxy que no enruta `/api/v2/*` (404/405).
+- Ninguna resolución implica cambios de código ni de config en esta fase — solo diagnóstico.
 
 ---
 
@@ -128,7 +139,7 @@ Obtener **sin escribir nada**:
 
 ### 3.3 Orden exacto de migraciones y precondiciones
 
-Orden ensayado (27/27 OK en PG desechable). Aplicar solo el sufijo no presente en el VPS:
+Orden ensayado (27/27 OK en PG desechable). **El sufijo pendiente no se asume contiguo**: la Fase 0 (Bloque C de `FASE0_INVENTARIO_READONLY.md`) verifica cada objeto/dependencia y el registro migración a migración; pueden existir aplicaciones parciales u objetos huérfanos. Aplicar solo lo que falte, en el orden ensayado:
 
 1. Precondiciones (verificar ya aplicadas o aplicar en orden): `002`, `007_master_backups`, `007_order_intents`, `015`, `019`, `020`, `021`, `033`, `038`, `042`, `063`, `086`, `087`, `088`, `093`, `094`.
 2. Cadena candidata: `095` → `096` → `098` → `099` → `100` → `101` → `102` → `103` → `add_orion_notifications` → `097` → `104`.
@@ -144,11 +155,14 @@ Antes de cualquier migración, capturar y verificar:
 - Órdenes pendientes en el exchange (read API) — listar para reconciliación post.
 - Ninguna migración de la cadena toca filas de ciclos/posiciones/reservas (097/104 son aditivas sobre `orion_domain_events`; 099–103 son aditivas/contables nuevas) — pero la protección se verifica igualmente.
 
-### 3.5 Copias de seguridad y restauración comprobable
+### 3.5 Copias de seguridad y restauración comprobable (corregido por 7855533654)
 
-- `pg_dump` completo (custom format) + `pg_dump --schema-only` + export de las tablas críticas a CSV, con SHA256 de cada artefacto, antes de detener escritores.
-- Restauración comprobable: restaurar el dump en una instancia PG temporal (contenedor o embebida) y ejecutar la misma auditoría de conteos — documentar resultado antes de proceder.
-- Snapshot de volumen/VM si la infraestructura lo permite; conservar artefactos fuera del VPS (NAS u otro destino autorizado).
+- Secuencia correcta: **primero quiescencia de escritores** (§3.6.1: scheduler/bot detenido, cero conexiones INSERT/UPDATE activas) y **después** el backup definitivo — el dump se toma sobre el sistema ya parado, no antes, para que sea consistente con la marca de corte.
+- Durante la parada (antes del dump): **reconciliar exchange y fills** — comparar órdenes abiertas/fills del exchange contra `order_intents`/posiciones/contabilidad; cualquier divergencia queda anotada en el acta y condiciona el GO.
+- `pg_dump` completo (custom) + `--schema-only` + CSV de tablas críticas, SHA256 por artefacto.
+- Restauración comprobable: restaurar el dump en una instancia PG temporal y repetir conteos — documentado antes de proceder.
+- **Rollback condicionado**: solo sobre el punto de corte del dump. Si entre el dump y el fallo se produjo alguna operación nueva (imposible si los escritores siguen parados — por eso la ventana es obligatoria), **nunca restaurar ciegamente sobre datos posteriores**: rollback = restaurar dump + **reconciliación explícita** de operaciones posteriores con el exchange, o declaración de NO-GO y parada segura.
+- Snapshot de volumen/VM si la infraestructura lo permite; artefactos fuera del VPS en destino autorizado.
 
 ### 3.6 Despliegue, validación y recuperación
 

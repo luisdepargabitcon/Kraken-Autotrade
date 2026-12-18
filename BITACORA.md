@@ -8943,3 +8943,12 @@ Cuatro correcciones delimitadas ejecutadas en H (commits 12082c1f + posterior):
 - Procedencia APK acreditada: `com.orion.autotrade.qa`, v18/0.4.11-qa, minSdk 24/targetSdk 36, cert debug SHA-256 `153ecd2f…`, SHA256 APK `e19a3c10…`; actualización paralela `.qa` (no sobre `com.orion.autotrade`), upgrade entre QA solo con mismo keystore y versionCode creciente.
 - Expediente VPS preparado sin ejecutar: Fase 0 auditoría read-only, orden de migraciones ensayado (27/27, sufijo pendiente), protección de ciclos/posiciones/HOLD/órdenes/reservas/contabilidad, backups + restauración comprobable, ventana sin escritores, despliegue/validación/rollback, compatibilidad backend/web/APK, GO/NO-GO objetivos.
 - Sin VPS/NAS/prod, sin migraciones operativas, sin merge, sin REAL/ORION_NOTIFICATIONS, sin P7/R14–R16, sin certificación propia. Siguiente: certificación TANGO + autorización de auditoría operativa VPS.
+
+## FASE 0 PREPARADA (ORDEN 7855533654) — 18/12/2026
+
+- Aceptación documental TANGO del expediente (sin certificación ni GO). Congelados H (`integration/bot-integral-20261218`) y C (`5a63e398`).
+- Runbook read-only `FASE0_INVENTARIO_READONLY.md` para operador autorizado: identidad/servicios/BFF, modos efectivos por módulo (sin asumir SHADOW global), esquema verificado migración a migración (sin asumir sufijo contiguo), conteos/marcas de corte, logs, HTTP sin credenciales, incidencia APK.
+- Incidencia APK (rechazo código permanente): matriz de causas por código HTTP y hipótesis ordenadas verificadas contra el código (`ORION_PERSONAL_CODE` env, build sin `redeemPermanentPersonalCode`, espacios laterales, límite 20 dispositivos, conflicto deviceId, 429/503/404). Compatibilidad NEXA/ORIÓN QA documentada.
+- Plan corregido: backup definitivo tras quiescencia; reconciliación exchange+fills durante la parada; rollback condicionado a ausencia de operaciones nuevas o reconciliación explícita — nunca ciego.
+- Deuda reclasificada por modos efectivos (no aceptada por histórica): grupos SPOT/GRID pasan a bloqueantes si Fase 0 observa módulo activo/REAL.
+- BLOQUEANTE: ejecución Fase 0 pendiente de autorización específica del propietario.
