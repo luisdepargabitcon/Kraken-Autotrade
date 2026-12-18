@@ -218,7 +218,7 @@ jobs:
       - name: Record comparable isolated revision and resources
         run: |
           set -euo pipefail
-          test "${{ github.ref }}" = "refs/heads/integration/idca-p0-r6-20261210"
+          test "${{ github.ref }}" = "refs/heads/integration/idca-p0-r6-20261210" -o "${{ github.ref }}" = "refs/heads/integration/bot-integral-20261218"
           test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
           git diff --exit-code
           git rev-parse HEAD
