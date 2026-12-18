@@ -8885,7 +8885,7 @@ Port suite 24/24 · lifecycle 5/5 · P4 smart-exit 42/42 · scope-flow 84/84 · 
 
 ### Remoto — run `50204601983` (`aeccfbea`) COMPLETADO
 - Focal SUCCESS **15/15 archivos, 269/269 tests**, protección PASS, tsc+build PASS.
-- General: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7969/7910/43/16** → multiconjunto: **0 nuevos pending/ausentes** vs ambos controles; **1 failed nuevo**: `LIFE_R8_03` (spot-AI LIFE, ajeno a IDCA; pasa local 3/3, ausente de todos los runs previos → intermitente sin causa demostrada). +17 passed vs P4P5, +75 vs P3.
+- General: certifiedP3 7893/7835/42/16 · deliveredP4P5 7949/7891/42/16 · **candidate 7969/7910/43/16** → multiconjunto: **0 nuevos pending/ausentes** vs ambos controles; **1 failed nuevo**: `LIFE_R8_03` (spot-AI LIFE, ajeno a IDCA; pasa local 3/3, ausente de todos los runs previos → intermitente sin causa demostrada). +19 passed vs P4P5, +75 vs P3, +2 vs `2b862f02` (aritmética rectificada por TANGO comment-7834579743).
 - Run intermedio `50203503584` (`d14027ee`): focal rojo en contrato-B (aserción de congelación SIM); re-alcanceado y revalidado.
 - Evidencia + SHA256: `AUDITORIAS/TANGO_7457906744/P4_REMOTE_RUNS/50204601983/`.
 NEXT_ACTION: publicar Issue #29. Veredicto: **P6 subsanación residual 3 — pendiente TANGO.**

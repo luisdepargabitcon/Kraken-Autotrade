@@ -30,8 +30,10 @@
   `IdcaExitManager.evaluateExitSignals` (reconciliación económica SIM) + tests.
 - **Pending nuevos: 0** vs ambos controles.
 - **Absent (failed/pending en control, no en candidato): 0** vs ambos controles.
-- Diferencia passed: +17 vs certifiedP3 (7910-7835), +19 vs deliveredP4P5 (7910-7891):
-  las pruebas nuevas de residuales 1–3 (9 + 5 + 3) más tests adicionados en iteraciones.
+- Diferencias (aritmética rectificada por TANGO comment-7834579743): **passed +75** vs
+  certifiedP3 (7910-7835), **+19** vs deliveredP4P5 (7910-7891), **+2** vs candidato
+  anterior `2b862f02` (7910-7908). **Total +76/+20/+3** respectivamente
+  (7969-7893 / 7969-7949 / 7969-7966).
 
 ## Evidencia
 
