@@ -1,0 +1,185 @@
+{
+  "started": "2026-12-19T19:39:05.196Z",
+  "pg_version": "16.11",
+  "steps": [
+    {
+      "name": "restore_fidelity",
+      "pgv": "16.11",
+      "tables": {
+        "decl": 145,
+        "real": 145,
+        "missing": []
+      },
+      "indexes": {
+        "decl": 295,
+        "missing": [],
+        "extra_implicit": 206
+      },
+      "constraints": {
+        "decl": 374,
+        "missing": [],
+        "extra_inferred": 0
+      },
+      "triggers": {
+        "decl": 8,
+        "missing": []
+      },
+      "functions": {
+        "decl": 12,
+        "missing": [],
+        "extra": []
+      }
+    },
+    {
+      "name": "matrix_corrected",
+      "m020_human_cols_in_events": true,
+      "m021_dynamic_tp_in_config": true,
+      "m033_exit_instructions": true,
+      "m038_execution_status": true,
+      "m063_grid": true,
+      "telegram_stack": true
+    },
+    {
+      "name": "registry_synthetic",
+      "rows": 16,
+      "sample": [
+        "001_init",
+        "002_api_config",
+        "007_order_intents_master"
+      ]
+    },
+    {
+      "name": "snapshot_pre",
+      "tables": 10,
+      "rows": 27,
+      "sha256": "6dcb932ce42651ab"
+    },
+    {
+      "0": {
+        "f": "095_nexa_auth_v2",
+        "s": "applied",
+        "h": "e9260415bcbc"
+      },
+      "1": {
+        "f": "096_nexa_idempotency",
+        "s": "applied",
+        "h": "a4d8a9f4bbd5"
+      },
+      "2": {
+        "f": "098_idca_cycle_trace",
+        "s": "applied",
+        "h": "25430d00e0e6"
+      },
+      "3": {
+        "f": "099_idca_accounting_adjustments",
+        "s": "applied",
+        "h": "60814030b112"
+      },
+      "4": {
+        "f": "095_nexa_auth_v2",
+        "s": "skipped_registered",
+        "h": "e9260415bcbc"
+      },
+      "5": {
+        "f": "096_nexa_idempotency",
+        "s": "skipped_registered",
+        "h": "a4d8a9f4bbd5"
+      },
+      "6": {
+        "f": "098_idca_cycle_trace",
+        "s": "skipped_registered",
+        "h": "25430d00e0e6"
+      },
+      "7": {
+        "f": "099_idca_accounting_adjustments",
+        "s": "skipped_registered",
+        "h": "60814030b112"
+      },
+      "8": {
+        "f": "100_idca_writer_provenance",
+        "s": "applied",
+        "h": "cf3e5d5155db"
+      },
+      "9": {
+        "f": "101_idca_adjustment_superseded",
+        "s": "applied",
+        "h": "3f9ac6af2c07"
+      },
+      "10": {
+        "f": "102_idca_order_money_scale",
+        "s": "applied",
+        "h": "331b2f54bb86"
+      },
+      "11": {
+        "f": "103_legacy_fill_ledger",
+        "s": "applied",
+        "h": "fd842b9df555"
+      },
+      "12": {
+        "f": "add_orion_notifications",
+        "s": "applied",
+        "h": "9e9747e6dbd4"
+      },
+      "13": {
+        "f": "097_orion_notification_domain_outbox",
+        "s": "applied",
+        "h": "8def332f9380"
+      },
+      "14": {
+        "f": "104_orion_domain_events_claim",
+        "s": "applied",
+        "h": "3ffe6f83fd07"
+      },
+      "name": "migrations"
+    },
+    {
+      "name": "invariants_deep",
+      "pre": "6dcb932ce42651ab",
+      "post": "fe174fbf7a9f12af",
+      "diffs": [],
+      "match": true
+    },
+    {
+      "name": "monetary_check",
+      "idca_net_usd": 1028.5
+    },
+    {
+      "0": "idca_cycle_observations",
+      "1": "institutional_dca_accounting_adjustments",
+      "2": "legacy_fill_ledger",
+      "3": "nexa_auth_challenges",
+      "4": "nexa_auth_devices",
+      "5": "nexa_auth_pair_codes",
+      "6": "nexa_auth_sessions",
+      "7": "nexa_idempotency_keys",
+      "8": "orion_domain_events",
+      "9": "orion_notification_deliveries",
+      "10": "orion_notification_state",
+      "11": "orion_notifications",
+      "12": "orion_push_preferences",
+      "13": "orion_push_subscriptions",
+      "name": "new_objects"
+    },
+    {
+      "name": "registry_post",
+      "rows": 27
+    },
+    {
+      "name": "backup_verify",
+      "tables": 158,
+      "restored_rows": 54,
+      "diffs": [],
+      "backup_sha256": "51e344e5411ce77b"
+    },
+    {
+      "name": "backup_restore",
+      "ok": true,
+      "tables": 158,
+      "rows": 54,
+      "backup_sha256": "51e344e5411ce77b9d2b57b5a2b2aca53d7e963cc7627d2200c65ad7f0028175"
+    }
+  ],
+  "failures": [],
+  "finished": "2026-12-19T19:39:32.577Z",
+  "result": "PASS"
+}
