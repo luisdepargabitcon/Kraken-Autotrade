@@ -1,0 +1,184 @@
+{
+  "started": "2026-12-19T14:18:26.255Z",
+  "steps": [
+    {
+      "name": "restore_schema",
+      "tables": 145,
+      "expected": 145
+    },
+    {
+      "name": "fidelity",
+      "triggers": 8,
+      "indexes": 501
+    },
+    {
+      "name": "matrix_pre",
+      "002_api_config": true,
+      "007_order_intents": true,
+      "007_master_backups": true,
+      "015_fisco": true,
+      "019_idca": true,
+      "020_human_messages_cols": false,
+      "020_human_messages_table": false,
+      "021_dynamic_tp": false,
+      "033_exit_instructions": true,
+      "038_execution_traceability": true,
+      "042_fee_tracking": true,
+      "063_grid_isolated": true,
+      "086_spot_canonical": true,
+      "087_order_intents_provenance": true,
+      "088_forward_twin": true,
+      "telegram_stack": true,
+      "095_nexa_auth_v2": false,
+      "096_idempotency": false,
+      "098_cycle_trace": false,
+      "099_accounting_adj": false,
+      "103_fill_ledger": false,
+      "add_orion": false,
+      "097_outbox": false
+    },
+    {
+      "name": "invariants_pre",
+      "idca_paused": 1,
+      "grid_buy_filled": 2,
+      "intents_active": 3,
+      "fisco_ops": 1,
+      "open_positions": 0,
+      "trades": 0
+    },
+    {
+      "name": "migration",
+      "file": "095_nexa_auth_v2.sql",
+      "sha256": "e9260415bcbcfa43",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "096_nexa_idempotency.sql",
+      "sha256": "a4d8a9f4bbd58642",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "098_idca_cycle_trace.sql",
+      "sha256": "25430d00e0e63150",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "099_idca_accounting_adjustments.sql",
+      "sha256": "60814030b112898c",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "100_idca_writer_provenance.sql",
+      "sha256": "cf3e5d5155db5de2",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "101_idca_adjustment_superseded.sql",
+      "sha256": "3f9ac6af2c073c67",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "102_idca_order_money_scale.sql",
+      "sha256": "331b2f54bb86fb0e",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "103_legacy_fill_ledger.sql",
+      "sha256": "fd842b9df555151d",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "add_orion_notifications.sql",
+      "sha256": "9e9747e6dbd40c3c",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "097_orion_notification_domain_outbox.sql",
+      "sha256": "8def332f93803ed4",
+      "status": "applied"
+    },
+    {
+      "name": "migration",
+      "file": "104_orion_domain_events_claim.sql",
+      "sha256": "3ffe6f83fd07ad59",
+      "status": "applied"
+    },
+    {
+      "name": "invariants_post",
+      "idca_paused": 1,
+      "grid_buy_filled": 2,
+      "intents_active": 3,
+      "fisco_ops": 1,
+      "open_positions": 0,
+      "trades": 0
+    },
+    {
+      "name": "invariants_match",
+      "match": true
+    },
+    {
+      "0": "institutional_dca_accounting_adjustments",
+      "1": "legacy_fill_ledger",
+      "2": "nexa_auth_challenges",
+      "3": "nexa_auth_devices",
+      "4": "nexa_auth_pair_codes",
+      "5": "nexa_auth_sessions",
+      "6": "nexa_idempotency_keys",
+      "7": "orion_domain_events",
+      "8": "orion_notification_deliveries",
+      "9": "orion_notification_state",
+      "10": "orion_notifications",
+      "11": "orion_push_preferences",
+      "12": "orion_push_subscriptions",
+      "name": "new_objects"
+    },
+    {
+      "0": "orion_cycle_closed_outbox@institutional_dca_cycles",
+      "1": "orion_cycle_closed_outbox@institutional_dca_cycles",
+      "2": "orion_fisco_persisted_outbox@fisco_operations",
+      "3": "orion_order_filled_outbox@institutional_dca_orders",
+      "4": "orion_order_filled_outbox@institutional_dca_orders",
+      "name": "orion_triggers"
+    },
+    {
+      "name": "104_columns",
+      "claimed_by": true,
+      "claimed_at": true,
+      "consumed_at": true
+    },
+    {
+      "0": "claimed_by",
+      "1": "claimed_at",
+      "name": "104_delivery_cols"
+    },
+    {
+      "name": "registry_table",
+      "schema_migrations": true
+    },
+    {
+      "name": "registry_rows",
+      "n": 0,
+      "last5": []
+    },
+    {
+      "name": "recovery",
+      "method": "crash_wal_replay",
+      "marker_committed": 1,
+      "uncommitted_tx_rows": 0,
+      "tables": 158,
+      "idca_paused": 1,
+      "claim_col": 1,
+      "ok": true
+    }
+  ],
+  "finished": "2026-12-19T14:18:39.498Z"
+}
