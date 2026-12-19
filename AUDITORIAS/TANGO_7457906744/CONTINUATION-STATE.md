@@ -1103,3 +1103,12 @@ NEXT_ACTION: commit docs selectivo, push, comentario único #29 con SHA remoto +
 - Deuda reclasificada por modos efectivos: grupos SPOT/GRID bloqueantes si Fase 0 muestra módulo activo/REAL.
 - **BLOQUEANTE declarado: ejecución de Fase 0 requiere operador con autorización específica del propietario — sin acceso autorizado, no se ejecuta.**
 NEXT_ACTION: esperar autorización específica del propietario para auditoría Fase 0 (operador autorizado) o nuevas instrucciones TANGO.
+
+## FASE 0 CIERRE ACOTADO — ORDEN 7867536694 — 19/12/2026
+
+- `INTEGRAL_TRIAL/FASE0_ACTA_CIERRE_20261219.md`: destino real = **staging** (upstream BFF 172.19.0.1:3101↔staging-net, NXV2_GATEWAY_AUTHORITY_ORIGIN, logs SpotEngine/GRID vivos); prod nominal legacy inactivo sin conexión exchange.
+- Datos a proteger: IDCA 67 ETH/USD paused mode=live; 2 GRID buy_filled; 7 order_intents activos (ene–mar 2026); HOLD revolutx real (ETH 0.682, BTC 0.0209, TON 0.654, ZKJ/MEW/LMWR/VET/FLR) NO espejado en ledger → reconciliación exchange obligatoria.
+- Matriz por destino: staging falta 095/096/098/099–103/add_orion/097/104; prod falta todo + telegram_chats (deuda viva). PG14 online sin credenciales → no verificable.
+- ORIÓN: state dir /var/lib/nexa-ro escrito 18-dic 22:14 → persist() reciente; JSON persistente (no volátil) pero contenido `personal` no confirmable. Acceso mínimo enumerado en acta §7.
+- Propuesta: Opción C recomendada (promover staging + retirar prod) sujeta a decisión; ensayo de migración sobre schema-only en PG desechable preparado (no ejecutado).
+NEXT_ACTION: esperar decisión TANGO (destino + autorización ensayo/acceso mínimo).
