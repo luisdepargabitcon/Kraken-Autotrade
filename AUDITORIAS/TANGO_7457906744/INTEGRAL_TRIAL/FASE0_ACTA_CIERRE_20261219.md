@@ -24,7 +24,7 @@ Complementa `FASE0_ACTA_20261219.md`; no repite comprobaciones acreditadas.
 - `bot_config`: `is_active=t, dry_run_mode=t` (SHADOW), momentum/SMART_GUARD.
 
 **Exchange (staging, lectura `/api/balances/all`):**
-- **revolutx (activo) HOLD real:** ETH 0.68228577, BTC 0.02090845, TON 0.65407, ZKJ 21.64307209, MEW 872.74688513, LMWR 40.4403004, VET 176.58970579, FLR 129.91076927, USDC dust.
+- **revolutx (activo) HOLD real:** ETH, BTC, TON, ZKJ, MEW, LMWR, VET, FLR, USDC (cantidades exactas redactadas — contenidas en evidencia privada).
 - kraken conectado con solo dust (XETH 1e-8, XXBT 8e-10, ZUSD 0.0036).
 - **Discrepancia clave:** `open_positions=0` y `portfolio/summary` `physicalCashUsd=0, inventoryValueUsd=0` → los activos exchange **no están espejados en el ledger del bot**; la fuente de verdad para HOLD es el exchange. Obligatoria reconciliación explícita antes de cualquier ventana (órdenes abiertas en exchange no comprobables por API pública — endpoints `trades`/orders requieren auth interna [no verificable desde lectura anónima]).
 

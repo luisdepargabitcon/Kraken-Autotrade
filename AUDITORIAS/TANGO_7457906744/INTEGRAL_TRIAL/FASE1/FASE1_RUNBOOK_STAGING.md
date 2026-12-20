@@ -20,10 +20,10 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
 - **Escritores**: 3 conexiones idle de la app + psql. Sin workers externos.
 - **Ciclo 67 `ETH/USD`**: transicionó `paused live → closed` el 19-dic 17:12.
   Su `final_sell` (orden 878) quedó `pending` en DB **pero ejecutó en venue**
-  (`6b26baeb…`, 0.36141509 ETH vendidos) — divergencia venue↔ledger conocida.
-- **HOLD real revolutx** (getBalance autenticado 20-dic): USD 560.44,
-  ETH 0.32087068, BTC 0.02090845, TON 0.65407, ZKJ 21.64307209,
-  MEW 872.74688513, LMWR 40.4403004, VET 176.58970579, FLR 129.91076927.
+  (oid `<redactado>` — vendió parte del HOLD ETH) — divergencia venue↔ledger conocida.
+- **HOLD real revolutx** (getBalance autenticado 20-dic): activos con
+  saldo = USD, ETH, BTC, TON, ZKJ, MEW, LMWR, VET, FLR — cantidades exactas
+  redactadas; tomar del inventario autenticado fresco el día de la ventana.
   No espejado en `portfolio_holdings`/`open_positions` (0 filas).
 - **7 order_intents activos** (`engine_owner`/`policy_version`/`execution_mode`
   NULL → invisibles para el cargador REAL del SPOT; reconciliados abajo).
@@ -53,20 +53,35 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    Si aparece alguno antes de la ventana → NO-GO.
 5. Backup verificado (§2) antes de tocar nada.
 
-## 1. Ventana sin escritores
+## 1. Ventana sin escritores + bloqueo de ejecución real (verificable)
 
 1. `docker compose -f /opt/krakenbot-staging/docker-compose.staging.yml stop krakenbot-staging-app`
-   (o `docker stop krakenbot-staging-app`). Detiene SpotEngine/GRID/IDCA.
+   (o `docker stop krakenbot-staging-app`). Detiene SpotEngine/GRID/IDCA,
+   reconciliadores y schedulers dentro del mismo contenedor.
 2. Confirmar quiescencia: `pg_stat_activity` sin queries de la app;
-   `pg_locks` sin locks de aplicación.
+   `pg_locks` sin locks de aplicación. **El backup §2 se toma DESPUÉS de
+   esta quiescencia y ANTES de cualquier migración.**
 3. El BFF (`nexa-readonly.service`, :3101) es read-only HTTP — con el app
    parado devuelve errores pero no escribe en la DB. Puede quedar corriendo.
-4. **Bloqueo de ejecución real durante arranque/recuperación**: no basta
-   asumir SHADOW — las env del contenedor no exponen flags REAL y
-   `is_active=f`, pero el arranque debe hacerse con `ORION_NOTIFICATIONS=0`
-   y verificar en logs que ningún engine envía órdenes (§4.5). SHADOW no
-   cubre escritores ajenos (reconciliadores, schedulers): verificar
-   `pg_stat_activity` también durante el primer arranque.
+4. **Bloqueo preventivo de ejecución real (obligatorio, verificable —
+   no confiar en `ORION_NOTIFICATIONS=0` ni en logs):**
+   a. Egress: regla `iptables` en el host que bloquee la salida del
+      contenedor staging hacia los venues antes de arrancar:
+      `iptables -I DOCKER-USER -i krakenbot-staging_krakenbot-staging-net -d revx.revolut.com -j DROP`
+      (y `api.kraken.com` si aplica). Resolver IPs antes de fijar la regla
+      o usar `-m string --string "revx.revolut.com" --algo bm` en OUTPUT.
+   b. **Verificación previa al arranque**: desde el contenedor parado no
+      se puede probar — verificar la regla con `iptables -L DOCKER-USER -n`
+      (regla presente) y, tras el arranque, `docker exec` un `curl` con
+      timeout corto a `https://revx.revolut.com` debe fallar por timeout,
+      no por 401/200. Registrar el resultado.
+   c. Schedulers/recovery: al parar el contenedor se detiene TODO lo que
+      corre dentro (AMA scheduler, durable reconciliation, engines). No
+      existen workers externos confirmados (`pg_stat_activity`: solo la
+      app). Si el recovery implica reiniciar, la regla egress debe seguir
+      activa — retirarla solo tras GO explícito.
+   d. `ORION_NOTIFICATIONS=0` explícito en el arranque (capa adicional,
+      no sustituto del bloqueo egress).
 
 ## 2. Backup y restauración comprobable (ensayado nativamente)
 
@@ -74,11 +89,14 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    `docker exec krakenbot-staging-db pg_dump -U krakenstaging -Fc -d krakenbot_staging > staging_pre_<fecha>.dump`
    (ensayado con binario nativo PG 16.11: `pg_dump -Fc` → `pg_restore` en
    instancia aislada, 145 tablas, secuencias preservadas, 0 diffs).
-2. Verificación de restauración (obligatoria):
-   - `pg_restore -l` del dump (lista objetos).
-   - Restaurar en DB temporal del mismo cluster (`createdb staging_restore_check`)
-     comparando conteos por tabla, secuencias (`pg_sequences.last_value`) y
-     contenido de las tablas protegidas.
+2. Verificación de restauración (obligatoria) — **en instancia PG16.11
+   separada, nunca en el cluster operativo, ni PG14 del host, ni NAS**:
+   `docker run -d --name pg16-verify --network none postgres:16-alpine`
+   (o instancia desechable equivalente), `createdb` + `pg_restore`,
+   comparación canónica: conteos por tabla, `pg_sequences.last_value`,
+   lista de objetos (`pg_restore -l`) y contenido normalizado de las tablas
+   protegidas (decimal-exacto, sin `Number`).
+   - `pg_restore -l` del dump (lista objetos) antes de restaurar.
    - **Restauración con triggers ORIÓN presentes**: si se restaura sobre un
      esquema que ya incluye los outbox ORIÓN, usar
      `session_replication_role='replica'` (los triggers disparan en INSERT).
@@ -114,12 +132,23 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
   desde la siguiente sin registrar. Al omitir una registrada, comparar el
   checksum almacenado con el sha256 del archivo: **mismatch aborta**
   (verificado en el ensayo v2).
+- **Registro atómico DDL+id+sha256 en la misma transacción** (comando
+  exacto ensayado sintéticamente — psql, sin tocar el runner runtime):
+  `psql "$DB" -v ON_ERROR_STOP=1 -1 -f <archivo>` aplica el DDL en una
+  transacción única; el registro va dentro del mismo archivo/txn:
+  `psql "$DB" -v ON_ERROR_STOP=1 -c "BEGIN; \i <archivo>;
+   INSERT INTO schema_migrations (id,checksum) VALUES ('<id>','<sha256>')
+   ON CONFLICT (id) DO NOTHING; COMMIT;"`
+  con verificación previa `SELECT checksum FROM schema_migrations WHERE id='<id>'`
+  → si existe y difiere del sha256 del archivo, abortar (mismatch fail-closed).
 
 ## 4. Despliegue y arranque
 
-1. Actualizar imagen de `krakenbot-staging-app` al candidato
-   (`integration/bot-integral-20261218` @ HEAD aprobado). Imagen previa a
-   conservar para rollback: `sha256:a838d3881a00…` (VERSION `1560557`).
+1. **Candidato fijado**: `integration/bot-integral-20261218` @
+   `a43e16f7678452c531f36818efe0e25c44f1a7c3` (SHA completo). Imagen previa
+   a conservar para rollback: `sha256:a838d3881a00…` (VERSION `1560557`).
+   El digest de la imagen candidata se fija al construir — registrarlo.
+   Actualizar imagen de `krakenbot-staging-app` al candidato.
 2. Arrancar con `ORION_NOTIFICATIONS=0` explícito en el primer arranque.
 3. Modo efectivo: `institutional_dca_config.mode` actual = simulation;
    `is_active=f`, `dry_run_mode=f` en bot_config — sin flags REAL.
@@ -147,18 +176,19 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
    (no 404/405) si la ruta alcanza el backend — ver §6.
 6. **Estado de los 7 intents (ya reconciliado, evidencia 20-dic)**:
 
-| intent | client_order_id[0:8] | DB | venue | veredicto |
-|---|---|---|---|---|
-| 2 | 0e6e489f (exOid 29ff1db5) | accepted | filled (1a5d95bb) | stale — ejecutado |
-| 6855 | 257dd4d9 | pending | filled (58159994) | stale — ejecutado |
-| 18852 | bc1c3187 | pending | sin match por client_id (sell ~idéntico 0.593055 con otro id) | ejecutado probable, id divergente |
-| 18881 | fa16a933 | pending | filled (0ba56589) | stale — ejecutado |
-| 18907 | bc20c456 | pending | filled (4bb1c882) | stale — ejecutado |
-| 18913 | b81d2038 | pending | filled (05677c56) | stale — ejecutado |
-| 18915 | 584817dc | pending | filled (1a531a5a) | stale — ejecutado |
+| intent | DB | venue | veredicto |
+|---|---|---|---|
+| 2 (SOL sell) | accepted | filled | stale — ejecutado |
+| 6855 (TON buy) | pending | filled | stale — ejecutado |
+| 18852 (SOL sell) | pending | sin match por client_id | **no confirmado** — id divergente |
+| 18881 (SOL buy) | pending | filled | stale — ejecutado |
+| 18907 (BTC sell) | pending | filled | stale — ejecutado |
+| 18913 (XRP sell) | pending | filled | stale — ejecutado |
+| 18915 (XRP sell) | pending | filled | stale — ejecutado |
+   (ids de venue y client_order_ids redactados — evidencia privada)
 
    + orden IDCA 878 `final_sell` (ciclo 67): DB `pending` ↔ venue **filled**
-   `6b26baeb` 0.36141509 ETH @ 2026-12-19T17:12:12Z.
+   (oid `<redactado>`) @ 2026-12-19T17:12:12Z — vendió parte del HOLD ETH.
    **Nunca cancelar/adoptar/modificar estos registros** — la clasificación
    contable final es decisión del propietario tras la promoción.
 
@@ -192,6 +222,17 @@ qué escribió el candidato en ellas.
   restaurar backup y reimportar lo válido, o mantener el sistema nuevo y
   corregir hacia adelante con autorización.
 - Revertir el contenedor a la imagen anterior (`a838d388…`) y rearrancar.
+
+## 7b. Ventana de observación y abortos
+
+- Observación mínima tras arranque: **60 min** con el bloqueo egress activo.
+- Abortar (volver a §7) si: cualquier `relation ... does not exist` en logs;
+  `gridMigrationsSucceeded=false` persistente; INSERT en `order_intents`/
+  `institutional_dca_orders`; cambio de status en intents/ciclos; diff de
+  saldos venue; health down >5 min; cualquier intento de orden.
+- Punto de aborto último: antes del GO definitivo (retirada de egress +
+  habilitación operativa) — el rollback §7 sigue disponible mientras no
+  haya escrituras nuevas del candidato.
 
 ## 8. GO/NO-GO
 

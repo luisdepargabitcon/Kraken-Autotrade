@@ -18,6 +18,8 @@ const SCHEMA = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/st
 const REPORT = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/fase1_boot_trial.json");
 const APPLOG = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/fase1_boot_app.log");
 
+const INJECT_FAIL = process.argv.includes("--inject-fail");
+const shaHex = s => crypto.createHash("sha256").update(s).digest("hex");
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 const mid = f => path.basename(f).replace(/\.sql$/, "");
 const PENDING = [
@@ -111,7 +113,7 @@ async function main() {
     for (const [i, it] of intents.entries())
       await ins("order_intents", { client_order_id: "fase1-synth-" + i, pair: it[2], side: it[1], status: it[0], exchange: "kraken",
         volume: 1.5, price: 100, reason: "synthetic_fase1", created_at: new Date("2026-03-10"), updated_at: new Date("2026-03-10") });
-    for (const [asset, qty, cb] of [["ETH", 0.68228577, 1400], ["BTC", 0.02090845, 2000], ["TON", 0.65407, 5]])
+    for (const [asset, qty, cb] of [["ETH", 0.5, 1400], ["BTC", 0.02, 2000], ["TON", 0.65, 5]])
       await ins("portfolio_holdings", { asset, exchange: "revolutx", quantity: qty, cost_basis_usd: cb, current_value_usd: cb });
     await ins("fisco_operations", { exchange: "revolutx", external_id: "fase1-fisco-1", op_type: "buy", asset: "BTC", amount: 0.01, price_eur: 50000, total_eur: 500, executed_at: new Date("2026-06-01") });
     await ins("fisco_operations", { exchange: "revolutx", external_id: "fase1-fisco-2", op_type: "sell", asset: "ETH", amount: 0.5, price_eur: 1800, total_eur: 900, executed_at: new Date("2026-07-01") });
@@ -135,11 +137,28 @@ async function main() {
     const preCounts = await allCounts();
     step("snapshot_pre_boot", { patrimonial_rows: Object.values(pre).reduce((a, r) => a + r.length, 0) });
 
-    // ===== 4. Arranque real del candidato (env sintético) =====
+    // ===== 3b. Identidad ficticia authV2 (device + session roles=["*"]) =====
+    // authV2 exige bearer de 64 hex chars (getSessionByToken regex)
+    const FAKE_TOKEN = crypto.randomBytes(32).toString("hex");
+    await c.query(`INSERT INTO nexa_auth_devices (device_id, public_key_spki_b64, roles, paired_at)
+                   VALUES ($1,$2,$3::jsonb, now()) ON CONFLICT (device_id) DO NOTHING`,
+      ["fase1-fictitious-device", Buffer.from(crypto.randomBytes(32)).toString("base64"), JSON.stringify(["*"])]);
+    await c.query(`INSERT INTO nexa_auth_sessions (token_hash, device_id, roles, csrf_hash, created_at, expires_at, revoked_at)
+                   VALUES ($1,$2,$3::jsonb,$4, now(), now() + interval '1 hour', NULL)`,
+      [shaHex(FAKE_TOKEN), "fase1-fictitious-device", JSON.stringify(["*"]), shaHex("fase1-csrf")]);
+    step("fictitious_identity", { device: "fase1-fictitious-device", roles: ["*"] });
+    if (INJECT_FAIL) throw new Error("INJECTED_FAIL — harness must abort with non-zero exit");
+
+    // ===== 4. Arranque real del candidato (env sintético allowlist) =====
     const appPort = 38500 + (process.pid % 200);
     const appLog = fs.createWriteStream(APPLOG);
+    // Allowlist explícita: NO heredar process.env (cero secretos del host en la app).
     const env = {
-      ...process.env,
+      PATH: process.env.PATH,
+      SystemRoot: process.env.SystemRoot || process.env.SYSTEMROOT,
+      COMSPEC: process.env.ComSpec || process.env.COMSPEC,
+      TEMP: process.env.TEMP, TMP: process.env.TMP,
+      USERPROFILE: process.env.USERPROFILE, HOME: process.env.HOME || process.env.USERPROFILE,
       DATABASE_URL: `postgres://fase1:fase1@127.0.0.1:${port}/postgres`,
       PORT: String(appPort), HOST: "127.0.0.1",
       NODE_ENV: "development",
@@ -193,6 +212,25 @@ async function main() {
     }
     step("get_contract", contract);
 
+    // ===== 5b. Contratos GET AUTENTICADOS (identidad ficticia roles=*) =====
+    const authContract = [];
+    const AUTH_GETS = ["/api/health", "/api/institutional-dca/cycles", "/api/institutional-dca/summary",
+      "/api/spot/status", "/api/spot/positions", "/api/grid-isolated/status", "/api/grid-isolated/cycles",
+      "/api/fisco/summary", "/api/open-positions"];
+    for (const p of AUTH_GETS) {
+      try {
+        const r = await fetch(base + p, { headers: { Authorization: `Bearer ${FAKE_TOKEN}` }, signal: AbortSignal.timeout(15000) });
+        const body = await r.text();
+        authContract.push({ path: p, status: r.status, bytes: body.length });
+      } catch (e) { authContract.push({ path: p, status: "ERR", error: String(e.message).slice(0, 100) }); }
+    }
+    const authOk = authContract.filter(c => typeof c.status === "number" && c.status >= 200 && c.status < 500).length;
+    const auth401 = authContract.filter(c => c.status === 401).length;
+    step("get_contract_auth", { results: authContract, ok: authOk, unauthorized: auth401 });
+    // la identidad ficticia debe autenticar: ningún 401 y al menos respuestas válidas
+    assert.equal(auth401, 0, "fictitious identity must authenticate (no 401 expected)");
+    assert.ok(authOk >= 5, "authenticated contract must return valid responses");
+
     // ===== 6. Post-verificación: patrimonio intacto =====
     const post = await snapshot();
     const diffs = [];
@@ -210,10 +248,19 @@ async function main() {
     const techWrites = Object.keys(postCounts).filter(t => postCounts[t] !== preCounts[t] && !PATRIMONIAL.includes(t));
     step("post_boot", { patrimonial_diffs: diffs, technical_writes: techWrites.map(t => `${t}:${preCounts[t]}->${postCounts[t]}`) });
 
-    // órdenes reales: ningún envío (sin credenciales) — verificar ausencia en log
+    // órdenes reales + red hacia venues: contadores exigidos, no solo ausencia
     const logText = Buffer.concat(appOut.map(b => Buffer.isBuffer(b) ? b : Buffer.from(b))).toString("utf8");
-    const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submit.*order|order.*submitted|reemit|re-emit|adopt/i.test(l) && !/shadow|dry|test|synthetic/i.test(l));
-    step("order_safety", { suspicious_log_lines: orderLines.slice(0, 10), orion_notifications: "0 (off)" });
+    const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submit.*order|order.*submitted|reemit|re-emit|adopt|Using clientOrderId/i.test(l) && !/shadow|dry|test|synthetic/i.test(l));
+    const venueHits = (logText.match(/revx\.revolut\.com|api\.kraken\.com|pro\.kraken\.com|signedFetch|X-Revx/gi) || []).length;
+    const intentCountPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
+    step("order_safety", {
+      order_log_lines: orderLines.slice(0, 10), order_log_count: orderLines.length,
+      venue_attempt_count: venueHits, order_intents_rows: intentCountPost,
+      orion_notifications: "0 (off)",
+    });
+    assert.equal(orderLines.length, 0, "zero order-submission log lines required");
+    assert.equal(venueHits, 0, "zero outbound venue attempts required (network-level evidence)");
+    assert.equal(intentCountPost, pre.order_intents.length, "order_intents row count must be unchanged");
 
     report.result = "PASS";
   } catch (e) {

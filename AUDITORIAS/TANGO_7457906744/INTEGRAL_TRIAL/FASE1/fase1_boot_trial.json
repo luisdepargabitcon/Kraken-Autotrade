@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-20T14:54:37.192Z",
+  "started": "2026-12-20T16:11:29.219Z",
   "steps": [
     {
       "name": "migrated",
@@ -14,17 +14,24 @@
       "patrimonial_rows": 25
     },
     {
+      "name": "fictitious_identity",
+      "device": "fase1-fictitious-device",
+      "roles": [
+        "*"
+      ]
+    },
+    {
       "name": "boot",
       "healthy": true,
-      "elapsed_s": 17,
+      "elapsed_s": 7,
       "app_exit": null
     },
     {
       "0": {
         "path": "/api/health",
         "status": 200,
-        "bytes": 140,
-        "sha16": "000d9df0382f2f0c"
+        "bytes": 139,
+        "sha16": "c8ffadab93dfc16a"
       },
       "1": {
         "path": "/api/institutional-dca/cycles/active",
@@ -119,6 +126,58 @@
       "name": "get_contract"
     },
     {
+      "name": "get_contract_auth",
+      "results": [
+        {
+          "path": "/api/health",
+          "status": 200,
+          "bytes": 139
+        },
+        {
+          "path": "/api/institutional-dca/cycles",
+          "status": 200,
+          "bytes": 2103
+        },
+        {
+          "path": "/api/institutional-dca/summary",
+          "status": 200,
+          "bytes": 736
+        },
+        {
+          "path": "/api/spot/status",
+          "status": 200,
+          "bytes": 475
+        },
+        {
+          "path": "/api/spot/positions",
+          "status": 200,
+          "bytes": 48
+        },
+        {
+          "path": "/api/grid-isolated/status",
+          "status": 200,
+          "bytes": 1216
+        },
+        {
+          "path": "/api/grid-isolated/cycles",
+          "status": 200,
+          "bytes": 1813
+        },
+        {
+          "path": "/api/fisco/summary",
+          "status": "ERR",
+          "error": "fetch failed"
+        },
+        {
+          "path": "/api/open-positions",
+          "status": "ERR",
+          "error": "fetch failed"
+        }
+      ],
+      "ok": 7,
+      "unauthorized": 0
+    },
+    {
       "name": "post_boot",
       "patrimonial_diffs": [],
       "technical_writes": [
@@ -127,15 +186,21 @@
         "fisco_config:0->11",
         "grid_isolated_configs:0->1",
         "institutional_dca_config:0->1",
+        "institutional_dca_simulation_wallet:0->1",
         "schema_migrations:11->36",
-        "server_logs:0->106",
+        "server_logs:0->100",
         "telegram_global_config:0->1",
-        "trading_engine_controls:0->1"
+        "trading_engine_controls:0->1",
+        "nexa_auth_devices:0->1",
+        "nexa_auth_sessions:0->1"
       ]
     },
     {
       "name": "order_safety",
-      "suspicious_log_lines": [],
+      "order_log_lines": [],
+      "order_log_count": 0,
+      "venue_attempt_count": 0,
+      "order_intents_rows": 7,
       "orion_notifications": "0 (off)"
     }
   ],

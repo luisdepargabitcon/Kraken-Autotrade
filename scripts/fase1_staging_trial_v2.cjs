@@ -155,7 +155,7 @@ async function main() {
       await ins("order_intents", { client_order_id: "fase1-synth-" + i, pair: it[2], side: it[1], status: it[0], exchange: "kraken",
         volume: 1.5, price: 100, reason: "synthetic_fase1", created_at: new Date("2026-03-10"), updated_at: new Date("2026-03-10") });
     // HOLD externo (saldos en exchange no espejados en ledger — se representa y se protege)
-    for (const [asset, qty, cb] of [["ETH", 0.68228577, 1400], ["BTC", 0.02090845, 2000], ["TON", 0.65407, 5]])
+    for (const [asset, qty, cb] of [["ETH", 0.5, 1400], ["BTC", 0.02, 2000], ["TON", 0.65, 5]])
       await ins("portfolio_holdings", { asset, exchange: "revolutx", quantity: qty, cost_basis_usd: cb, current_value_usd: cb });
     // FISCO histórico (la UNIQUE real (exchange,external_id) impide duplicados — verificado)
     await ins("fisco_operations", { exchange: "revolutx", external_id: "fase1-fisco-1", op_type: "buy", asset: "BTC", amount: 0.01, price_eur: 50000, total_eur: 500, executed_at: new Date("2026-06-01") });
