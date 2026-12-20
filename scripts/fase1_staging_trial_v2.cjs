@@ -6,8 +6,10 @@ const fs = require("fs");
 const os = require("os");
 const crypto = require("crypto");
 const assert = require("assert/strict");
-const EP = require("C:/Users/JSLUI/fase1-pg16/node_modules/embedded-postgres/dist/index.js");
-const { Client } = require("C:/Users/JSLUI/fase1-pg16/node_modules/pg");
+// Reproducible: PG16.11 modules resolved via FASE1_PG16_MODULES or ~/fase1-pg16.
+const PG16_MODULES = process.env.FASE1_PG16_MODULES || path.resolve(os.homedir(), "fase1-pg16", "node_modules");
+const EP = require(path.join(PG16_MODULES, "embedded-postgres", "dist", "index.js"));
+const { Client } = require(path.join(PG16_MODULES, "pg"));
 const EmbeddedPostgres = EP.default || EP;
 
 const SCHEMA = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/staging_schema_sanitized.sql");
@@ -182,12 +184,25 @@ async function main() {
       && pre.portfolio_reservations.length === 1 && pre.strategy_capital_reservations.length === 1 && pre.trade_fills.length === 3,
       "fixture row counts must be exact (7 active intents + 2 logical dups)");
 
+    // Riesgo 102: capturar (precisión,escala) previa de las columnas reescaladas
+    const MONEY_COLS = ["gross_value_usd", "fees_usd", "slippage_usd", "net_value_usd", "executed_usd"];
+    const numMeta = async () => Object.fromEntries((await q(
+      `SELECT column_name c, numeric_precision p, numeric_scale s FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='institutional_dca_orders'
+         AND column_name IN (${MONEY_COLS.map(x => `'${x}'`).join(",")})`
+    )).map(r => [r.c, `${r.p},${r.s}`]));
+    const preScale = await numMeta();
+
     // ===== 6. Aplicación fail-closed del sufijo =====
     const results = [];
     const applyOne = async (f) => {
       const migId = mid(f), fileSha = sha(f);
-      const already = (await q(`SELECT count(*)::int n FROM schema_migrations WHERE id='${migId}'`))[0].n > 0;
-      if (already) { results.push({ file: migId, status: "skipped_registered", sha256: fileSha }); return; }
+      const already = (await q(`SELECT checksum FROM schema_migrations WHERE id='${migId}'`))[0];
+      if (already) {
+        // checksum completo al omitir una registrada: mismatch aborta.
+        assert.equal(already.checksum, fileSha, `checksum mismatch on registered migration ${migId}`);
+        results.push({ file: migId, status: "skipped_registered", sha256: fileSha }); return;
+      }
       if (INJECT_FAIL && migId === "100_idca_writer_provenance") {
         results.push({ file: migId, status: "INJECTED_FAIL" });
         throw new Error("INJECTED_FAIL at " + migId + " — harness must abort here");
@@ -216,11 +231,28 @@ async function main() {
     assert.equal(applied, PENDING.length, "all 11 pending must apply across phase A + resume");
     assert.equal(skipped, 4, "resume must skip the 4 already-registered");
 
+    // Riesgo 102 numeric(24,8): la escala solo puede ampliarse (18,2 → 24,8),
+    // nunca reducirse — si bajara, datos existentes perderían decimales.
+    const postScale = await numMeta();
+    for (const col of Object.keys(preScale)) {
+      const [pp, ps] = preScale[col].split(",").map(Number);
+      const [qp, qs] = (postScale[col] || "0,0").split(",").map(Number);
+      assert.ok(qs >= ps && qp - qs >= pp - ps, `numeric scale/precision must not shrink on ${col}: ${preScale[col]} -> ${postScale[col]}`);
+    }
+    step("money_scale_102", { pre: preScale, post: postScale, verdict: "widening_only_no_precision_loss" });
+
     // ===== 7. Post-verificación: invariantes profundas + objetos =====
     const post = await snapshot();
     // comparar solo columnas pre-existentes, con valores normalizados
     // (las migraciones pueden añadir columnas o reescalar numéricos: 102 numeric→numeric(24,8))
-    const norm = v => (v !== null && v !== undefined && v !== "" && !isNaN(v) && typeof v !== "boolean") ? Number(v) : v;
+    // comparación decimal-exacta: los numéricos se normalizan como cadena
+    // canónica (sin Number → sin redondeo binario) recortando ceros a la derecha.
+    const dec = v => {
+      if (typeof v !== "string" || !/^-?\d+(\.\d+)?$/.test(v)) return v;
+      const n = v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+      return n === "-0" ? "0" : n;
+    };
+    const norm = v => (typeof v === "string" ? dec(v) : v);
     const proj = (rows, ks) => rows.map(r => { const o = {}; for (const k of ks) o[k] = norm(r[k]); return o; });
     const diffs = [];
     for (const t of Object.keys(pre)) {

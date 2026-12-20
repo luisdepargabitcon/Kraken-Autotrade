@@ -1,0 +1,130 @@
+[NonceManager] Initialized — padding=10000ms, initialNonce=1797778512867000 (2026-12-20T14:55:12.867Z)
+[startup] BUILD_COMMIT: unknown
+3:55:02 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+3:55:02 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+3:55:02 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+3:55:02 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+[IDCA] Routes registered under /api/institutional-dca/*
+[startup] Institutional DCA routes registered
+[startup] ORION routes registered (notifications read-only)
+[startup] IDCA Hybrid routes registered
+[schema] Migration completed. Columns added: bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] Auto-migration: added bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] AutoMigrationRunner using migrations dir: C:\Users\JSLUI\nexa-bot-integral\db\migrations
+[auto-migrate] PENDING  049_telegram_alert_dedupe
+[auto-migrate] APPLIED  049_telegram_alert_dedupe
+[auto-migrate] PENDING  052_smart_exit_state
+[auto-migrate] APPLIED  052_smart_exit_state
+[auto-migrate] PENDING  053_add_telegram_alert_config_to_bot_config
+[auto-migrate] APPLIED  053_add_telegram_alert_config_to_bot_config
+[auto-migrate] PENDING  056_ai_shadow_decisions
+[auto-migrate] APPLIED  056_ai_shadow_decisions
+[auto-migrate] PENDING  057_idca_hybrid_intelligent_layers
+[auto-migrate] APPLIED  057_idca_hybrid_intelligent_layers
+[auto-migrate] PENDING  058_ai_effective_decision_context
+[auto-migrate] APPLIED  058_ai_effective_decision_context
+[auto-migrate] PENDING  059_fisco_v2_import_config
+[auto-migrate] APPLIED  059_fisco_v2_import_config
+[auto-migrate] PENDING  060_idca_hybrid_grid_traceability
+[auto-migrate] APPLIED  060_idca_hybrid_grid_traceability
+[auto-migrate] PENDING  061_audit_tables
+[auto-migrate] APPLIED  061_audit_tables
+[auto-migrate] PENDING  062_capital_efficiency_gate
+[auto-migrate] APPLIED  062_capital_efficiency_gate
+[auto-migrate] PENDING  063_grid_isolated
+[auto-migrate] APPLIED  063_grid_isolated
+[auto-migrate] PENDING  064_grid_wallet_execution
+[auto-migrate] APPLIED  064_grid_wallet_execution
+[auto-migrate] PENDING  065_telegram_global_config
+[auto-migrate] APPLIED  065_telegram_global_config
+[auto-migrate] PENDING  066_telegram_bot_tokens
+[auto-migrate] APPLIED  066_telegram_bot_tokens
+[auto-migrate] PENDING  067_telegram_alert_rules
+[auto-migrate] APPLIED  067_telegram_alert_rules
+[auto-migrate] PENDING  068_disable_legacy_alert_rules
+[auto-migrate] APPLIED  068_disable_legacy_alert_rules
+[auto-migrate] PENDING  069_grid_compact_range_control
+[auto-migrate] APPLIED  069_grid_compact_range_control
+[auto-migrate] PENDING  070_grid_adaptive_smart_range
+[auto-migrate] APPLIED  070_grid_adaptive_smart_range
+[auto-migrate] PENDING  071_grid_cycle_target_sell
+[auto-migrate] APPLIED  071_grid_cycle_target_sell
+[auto-migrate] PENDING  072_grid_maker_only_defaults
+[auto-migrate] APPLIED  072_grid_maker_only_defaults
+[auto-migrate] PENDING  086_spot_canonical_fields
+[auto-migrate] APPLIED  086_spot_canonical_fields
+[auto-migrate] PENDING  087_spot_order_intents_provenance
+[auto-migrate] APPLIED  087_spot_order_intents_provenance
+[auto-migrate] PENDING  088_spot_forward_twin
+[auto-migrate] APPLIED  088_spot_forward_twin
+[auto-migrate] PENDING  093_grid_v31_adaptive_trailing
+[auto-migrate] APPLIED  093_grid_v31_adaptive_trailing
+[auto-migrate] PENDING  094_grid_protective_taker_fallback
+[auto-migrate] APPLIED  094_grid_protective_taker_fallback
+[auto-migrate] All tracked migrations up to date.
+[startup] AutoMigrationRunner completed
+[FISCO_V2_SCHEMA] ensuring import/config tables
+[FISCO_V2_SCHEMA] ensured import/config tables
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+[ExchangeFactory] Trading: none, Data: kraken
+[startup] ExchangeFactory initialized. Active: none
+3:55:03 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
+3:55:03 PM [trading] [EXCHANGE] Trading: none, Data: kraken
+[telegram] Heartbeat iniciado (cada 12h)
+[telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
+[startup] TelegramService injected into ErrorAlertService
+[startup] RevolutX daily sync scheduled: 0 2 * * * (UTC)
+[FiscoRetryWorker] Initialized — tick every minute, reset exhausted at midnight
+[LogRetentionScheduler] Initialized. Checking if initial purge is needed...
+3:55:03 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+[LogRetentionScheduler] Running scheduled purge (never run)
+[LogRetentionScheduler] server_logs purge complete: -0 rows (retention: 7d)
+[LogRetentionScheduler] bot_events purge complete: -0 rows (retention: 14d)
+[startup] SPOT Engine: runtimeOwner=SpotEngine, mode=OFF, canonical=true
+[SpotEngine] Starting with mode=OFF, owner=SpotEngine
+[SpotEngine] Loaded 0 open positions from DB
+[SpotEngine] R10.2: No pending REAL order_intents to reconcile
+[SpotEngine] R10.4: REAL reconciler started (interval=120000ms)
+[SpotEngine] OFF mode: entry scanner=0, position supervisor=0 (no open positions)
+[IDCA_FEES] Auto-injected default executionFeesJson: exchange=revolut_x maker=0% taker=0.09% source=default
+[startup] Institutional DCA module idle (toggle off or mode disabled)
+[startup] Grid Isolated routes registered
+[startup] AMA routes registered
+[startup] Portfolio Global routes registered
+[FISCO] Tables ensured with correct schema
+[startup] Grid SHADOW startup result: {
+  started: false,
+  mode: 'OFF',
+  isActive: false,
+  isRunning: false,
+  reason: 'Mode is OFF; SHADOW required for auto-start'
+}
+[BackupService] Initialized with scriptsDir=/app/scripts, backupDir=/app/backups
+[FISCO Scheduler] Initializing auto-sync job...
+[FISCO Scheduler] Auto-sync job scheduled for 00:00 Europe/Madrid
+[FISCO Scheduler] Retry job scheduled every 5 minutes
+[FISCO Scheduler] Annual report job scheduled for 10:00 on January 1st Europe/Madrid
+[startup] FISCO Scheduler initialized successfully
+[startup] Market Metrics scheduler initialized: 0 */4 * * *
+[metrics-tracker] MFE/MAE scheduler started (5min interval)
+[startup] TradeMetricsTracker scheduler initialized
+3:55:06 PM [express] serving on port 38544
+[AMA] Scheduler runner started (60s interval)
+[SpotAiDurable] Scheduler started: interval=600000ms gen=1
+3:55:10 PM [express] GET /api/health 200 in 2269ms :: {"status":"ok","timestamp":"2026-12-20T14:55:10.769Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":16.6357366}
+3:55:10 PM [express] GET /api/health 200 in 82ms :: {"status":"ok","timestamp":"2026-12-20T14:55:10.859Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":16.7257609}
+3:55:10 PM [express] GET /api/institutional-dca/cycles/active 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/institutional-dca/config/effective 401 in 0ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/institutional-dca/summary 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/spot/status 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/spot/positions 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/spot/intents 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/spot/real-readiness 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/grid-isolated/status 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/grid-isolated/cycles 401 in 0ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/grid-isolated/config 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/fisco/summary 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/fisco/operations 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/open-positions 401 in 1ms :: {"error":"auth_required"}
+3:55:10 PM [express] GET /api/balances/all 401 in 1ms :: {"error":"auth_required"}

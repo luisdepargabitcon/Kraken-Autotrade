@@ -1,0 +1,144 @@
+{
+  "started": "2026-12-20T14:54:37.192Z",
+  "steps": [
+    {
+      "name": "migrated",
+      "count": 11
+    },
+    {
+      "name": "fixtures",
+      "patrimonial_tables": 10
+    },
+    {
+      "name": "snapshot_pre_boot",
+      "patrimonial_rows": 25
+    },
+    {
+      "name": "boot",
+      "healthy": true,
+      "elapsed_s": 17,
+      "app_exit": null
+    },
+    {
+      "0": {
+        "path": "/api/health",
+        "status": 200,
+        "bytes": 140,
+        "sha16": "000d9df0382f2f0c"
+      },
+      "1": {
+        "path": "/api/institutional-dca/cycles/active",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "2": {
+        "path": "/api/institutional-dca/cycles",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "3": {
+        "path": "/api/institutional-dca/config/effective",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "4": {
+        "path": "/api/institutional-dca/summary",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "5": {
+        "path": "/api/spot/status",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "6": {
+        "path": "/api/spot/positions",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "7": {
+        "path": "/api/spot/intents",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "8": {
+        "path": "/api/spot/real-readiness",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "9": {
+        "path": "/api/grid-isolated/status",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "10": {
+        "path": "/api/grid-isolated/cycles",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "11": {
+        "path": "/api/grid-isolated/config",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "12": {
+        "path": "/api/fisco/summary",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "13": {
+        "path": "/api/fisco/operations",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "14": {
+        "path": "/api/open-positions",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "15": {
+        "path": "/api/balances/all",
+        "status": 401,
+        "bytes": 25,
+        "sha16": "5bf29da24d13f102"
+      },
+      "name": "get_contract"
+    },
+    {
+      "name": "post_boot",
+      "patrimonial_diffs": [],
+      "technical_writes": [
+        "api_config:0->1",
+        "bot_config:0->1",
+        "fisco_config:0->11",
+        "grid_isolated_configs:0->1",
+        "institutional_dca_config:0->1",
+        "schema_migrations:11->36",
+        "server_logs:0->106",
+        "telegram_global_config:0->1",
+        "trading_engine_controls:0->1"
+      ]
+    },
+    {
+      "name": "order_safety",
+      "suspicious_log_lines": [],
+      "orion_notifications": "0 (off)"
+    }
+  ],
+  "failures": [],
+  "result": "PASS"
+}

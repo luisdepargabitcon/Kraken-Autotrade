@@ -1,0 +1,67 @@
+{
+  "started": "2026-12-20T15:04:16.142Z",
+  "steps": [
+    {
+      "name": "premigration_state",
+      "tables": 145,
+      "seqs": 116
+    },
+    {
+      "name": "pg_dump_fc",
+      "bytes": 580671,
+      "sha256": "d839feff97b6e3ac"
+    },
+    {
+      "name": "pg_restore",
+      "exit": 0,
+      "warnings": []
+    },
+    {
+      "name": "restore_verify",
+      "tables": 145,
+      "seq_diffs": [],
+      "row_diffs": [],
+      "patrimonial_diffs": []
+    },
+    {
+      "name": "prev_boot",
+      "healthy": true,
+      "health_code": 200,
+      "elapsed_s": 7,
+      "app_exit": null,
+      "repo": "3ae18319"
+    },
+    {
+      "name": "prev_contract",
+      "gets": [
+        {
+          "path": "/api/health",
+          "status": 200
+        },
+        {
+          "path": "/api/institutional-dca/cycles/active",
+          "status": 200
+        },
+        {
+          "path": "/api/spot/status",
+          "status": 200
+        },
+        {
+          "path": "/api/grid-isolated/status",
+          "status": 200
+        },
+        {
+          "path": "/api/fisco/summary",
+          "status": 200
+        },
+        {
+          "path": "/api/open-positions",
+          "status": 200
+        }
+      ],
+      "patrimonial_diffs_after_prev_boot": []
+    }
+  ],
+  "failures": [],
+  "result": "PASS"
+}

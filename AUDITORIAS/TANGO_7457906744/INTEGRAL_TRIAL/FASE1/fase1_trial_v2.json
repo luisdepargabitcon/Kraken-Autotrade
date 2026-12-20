@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-19T19:39:05.196Z",
+  "started": "2026-12-20T14:54:28.498Z",
   "pg_version": "16.11",
   "steps": [
     {
@@ -52,7 +52,7 @@
       "name": "snapshot_pre",
       "tables": 10,
       "rows": 27,
-      "sha256": "6dcb932ce42651ab"
+      "sha256": "441d1dcde6ed8d88"
     },
     {
       "0": {
@@ -133,9 +133,27 @@
       "name": "migrations"
     },
     {
+      "name": "money_scale_102",
+      "pre": {
+        "gross_value_usd": "18,2",
+        "fees_usd": "18,2",
+        "slippage_usd": "18,2",
+        "net_value_usd": "18,2",
+        "executed_usd": "18,2"
+      },
+      "post": {
+        "gross_value_usd": "24,8",
+        "fees_usd": "24,8",
+        "slippage_usd": "24,8",
+        "net_value_usd": "24,8",
+        "executed_usd": "24,8"
+      },
+      "verdict": "widening_only_no_precision_loss"
+    },
+    {
       "name": "invariants_deep",
-      "pre": "6dcb932ce42651ab",
-      "post": "fe174fbf7a9f12af",
+      "pre": "441d1dcde6ed8d88",
+      "post": "5e727d4cf081ed0d",
       "diffs": [],
       "match": true
     },
@@ -169,17 +187,17 @@
       "tables": 158,
       "restored_rows": 54,
       "diffs": [],
-      "backup_sha256": "51e344e5411ce77b"
+      "backup_sha256": "0d518c954bd6a9f3"
     },
     {
       "name": "backup_restore",
       "ok": true,
       "tables": 158,
       "rows": 54,
-      "backup_sha256": "51e344e5411ce77b9d2b57b5a2b2aca53d7e963cc7627d2200c65ad7f0028175"
+      "backup_sha256": "0d518c954bd6a9f3181305c46cfc09d29e9cee544457751d04d19c12ccd51e98"
     }
   ],
   "failures": [],
-  "finished": "2026-12-19T19:39:32.577Z",
+  "finished": "2026-12-20T14:54:58.677Z",
   "result": "PASS"
 }
