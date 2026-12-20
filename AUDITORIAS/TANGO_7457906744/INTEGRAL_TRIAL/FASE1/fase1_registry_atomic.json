@@ -1,0 +1,45 @@
+{
+  "started": "2026-12-20T21:57:56.139Z",
+  "pg_version": "16.11",
+  "steps": [
+    {
+      "name": "apply_ok",
+      "t": "2026-12-20T21:58:06.001Z",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "name": "inject_ddl_failure",
+      "t": "2026-12-20T21:58:06.134Z",
+      "exit": 3,
+      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-m5trJb/mig_bad.sql:1: ERROR:  syntax error at or near \"THIS\"\r\nLINE 1: THIS IS NOT VALID SQL;\r\n        ^"
+    },
+    {
+      "name": "inject_registry_failure",
+      "t": "2026-12-20T21:58:06.268Z",
+      "exit": 3,
+      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-m5trJb/apply_wrapper.sql:6: ERROR:  new row for relation \"schema_migrations\" violates check constraint \"schema_migrations_checksum_check\"\r\nDETAIL:  Failing row contains (mig_regfail, 2026-12-20 22:58:06.261311+01, ZZZ-invalid)."
+    },
+    {
+      "name": "resume_after_failure",
+      "t": "2026-12-20T21:58:06.457Z",
+      "probe_failed_exit": 3,
+      "resume_exit": 0
+    },
+    {
+      "name": "checksum_mismatch_abort",
+      "t": "2026-12-20T21:58:06.584Z",
+      "stored": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "file_sha": "11dd879abb6110da77003acb1b49956d72e8d4a08ad7aa68b67a72c8797e146f",
+      "decision": "abort"
+    },
+    {
+      "name": "serialization_check",
+      "t": "2026-12-20T21:58:06.761Z",
+      "first": 0,
+      "second": 3,
+      "rows": 1
+    }
+  ],
+  "result": "PASS"
+}

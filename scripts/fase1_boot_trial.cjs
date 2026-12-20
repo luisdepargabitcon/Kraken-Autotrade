@@ -152,6 +152,17 @@ async function main() {
     // ===== 4. Arranque real del candidato (env sintético allowlist) =====
     const appPort = 38500 + (process.pid % 200);
     const appLog = fs.createWriteStream(APPLOG);
+    const NETBLOCK = path.resolve("scripts/fase1_netblock.cjs");
+    const NBFILE = path.join(os.tmpdir(), `fase1-netblock-${process.pid}.log`);
+    try { fs.unlinkSync(NBFILE); } catch {}
+    // Prueba negativa: el preload DEBE bloquear+contar un intento saliente.
+    const probe = require("child_process").spawnSync(process.execPath,
+      ["-e", `require("net").connect({host:"1.1.1.1",port:443}).on("error",e=>{console.log("blocked:"+e.code)});require("dns").lookup("example.com",e=>console.log("dns:"+e.code))`],
+      { env: { ...process.env, NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }, encoding: "utf8", timeout: 20000 });
+    const probeBlocked = (fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").length : 0);
+    step("netblock_negative_probe", { output: probe.stdout.trim(), blocked_count: probeBlocked });
+    assert.equal(probeBlocked, 2, "netblock must block+count the outbound probe (net+dns)");
+    fs.unlinkSync(NBFILE); // contador limpio para la app
     // Allowlist explícita: NO heredar process.env (cero secretos del host en la app).
     const env = {
       PATH: process.env.PATH,
@@ -166,6 +177,9 @@ async function main() {
       NXV2_GATEWAY_AUTHORITY_ORIGIN: "",
       SESSION_SECRET: "fase1-synthetic-session-secret",
       TELEGRAM_BOT_TOKEN: "", TELEGRAM_CHAT_ID: "",
+      // Aislamiento real deny-by-default (preload, no regex):
+      NODE_OPTIONS: `--require ${NETBLOCK}`,
+      FASE1_NETBLOCK_FILE: NBFILE,
     };
     app = spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"],
       { env, cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] });
@@ -213,23 +227,53 @@ async function main() {
     step("get_contract", contract);
 
     // ===== 5b. Contratos GET AUTENTICADOS (identidad ficticia roles=*) =====
-    const authContract = [];
-    const AUTH_GETS = ["/api/health", "/api/institutional-dca/cycles", "/api/institutional-dca/summary",
-      "/api/spot/status", "/api/spot/positions", "/api/grid-isolated/status", "/api/grid-isolated/cycles",
-      "/api/fisco/summary", "/api/open-positions"];
-    for (const p of AUTH_GETS) {
-      try {
-        const r = await fetch(base + p, { headers: { Authorization: `Bearer ${FAKE_TOKEN}` }, signal: AbortSignal.timeout(15000) });
-        const body = await r.text();
-        authContract.push({ path: p, status: r.status, bytes: body.length });
-      } catch (e) { authContract.push({ path: p, status: "ERR", error: String(e.message).slice(0, 100) }); }
+    // Exigencia: 200 + JSON válido + schema/valores esperados por ruta.
+    const getJson = async (p, headers) => {
+      for (let i = 0; i < 2; i++) {
+        try {
+          const r = await fetch(base + p, { headers, signal: AbortSignal.timeout(15000) });
+          const body = await r.text();
+          return { status: r.status, body };
+        } catch (e) { if (i === 1) return { status: "ERR", error: String(e.message).slice(0, 100) }; }
+      }
+    };
+    const arrOf = v => Array.isArray(v) ? v : (v && Array.isArray(v.cycles) ? v.cycles : Array.isArray(v.items) ? v.items : []);
+    // Sin sesión primero (las rutas de módulos deben 401 antes de llegar a handlers)
+    const UNAUTH_EXPECT_401 = ["/api/institutional-dca/cycles", "/api/spot/status", "/api/grid-isolated/status", "/api/fisco/summary", "/api/open-positions"];
+    for (const p of UNAUTH_EXPECT_401) {
+      const r = await getJson(p, {});
+      assert.equal(r.status, 401, `unauthenticated ${p} must return 401, got ${r.status}`);
     }
-    const authOk = authContract.filter(c => typeof c.status === "number" && c.status >= 200 && c.status < 500).length;
-    const auth401 = authContract.filter(c => c.status === 401).length;
-    step("get_contract_auth", { results: authContract, ok: authOk, unauthorized: auth401 });
-    // la identidad ficticia debe autenticar: ningún 401 y al menos respuestas válidas
-    assert.equal(auth401, 0, "fictitious identity must authenticate (no 401 expected)");
-    assert.ok(authOk >= 5, "authenticated contract must return valid responses");
+    step("unauth_401_asserted", UNAUTH_EXPECT_401.length);
+
+    // grid/cycles va ÚLTIMO: defecto F1 conocido — un resolveRuntimeSnapshot no
+    // awaitado en esa ruta puede rechazar tras el 200 y tumbar el proceso.
+    const AUTH_CONTRACT = [
+      { path: "/api/health", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/institutional-dca/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.some(x => x.id === 9001 && x.status === "paused" && x.mode === "live"); } },
+      { path: "/api/institutional-dca/summary", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/spot/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/spot/positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
+      { path: "/api/grid-isolated/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/fisco/summary", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/open-positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
+      { path: "/api/grid-isolated/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.filter(x => x.status === "buy_filled").length === 2; } },
+    ];
+    const authContract = [];
+    for (const { path: p, check } of AUTH_CONTRACT) {
+      const r = await getJson(p, { Authorization: `Bearer ${FAKE_TOKEN}` });
+      let valid = false;
+      if (r.status === 200) { try { valid = check(r.body) === true; } catch { valid = false; } }
+      authContract.push({ path: p, status: r.status, schema_ok: valid });
+    }
+    step("get_contract_auth", authContract);
+    for (const c of authContract)
+      assert.ok(c.status === 200 && c.schema_ok, `authenticated contract ${c.path}: status=${c.status} schema_ok=${c.schema_ok}`);
+    // F1: tras grid/cycles el proceso puede morir por unhandled rejection
+    await new Promise(r => setTimeout(r, 1500));
+    const aliveProbe = await getJson("/api/health", {}).catch(() => ({ status: "ERR" }));
+    step("app_survival_after_grid_cycles", { process_alive: app.exitCode === null, health_probe: aliveProbe.status });
+    // no se afirma supervivencia: se documenta el defecto (requiere fix runtime autorizado)
 
     // ===== 6. Post-verificación: patrimonio intacto =====
     const post = await snapshot();
@@ -252,14 +296,17 @@ async function main() {
     const logText = Buffer.concat(appOut.map(b => Buffer.isBuffer(b) ? b : Buffer.from(b))).toString("utf8");
     const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submit.*order|order.*submitted|reemit|re-emit|adopt|Using clientOrderId/i.test(l) && !/shadow|dry|test|synthetic/i.test(l));
     const venueHits = (logText.match(/revx\.revolut\.com|api\.kraken\.com|pro\.kraken\.com|signedFetch|X-Revx/gi) || []).length;
+    const netblockHits = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(Boolean) : [];
     const intentCountPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
     step("order_safety", {
       order_log_lines: orderLines.slice(0, 10), order_log_count: orderLines.length,
       venue_attempt_count: venueHits, order_intents_rows: intentCountPost,
+      netblock_blocked_attempts: netblockHits.length, netblock_targets: netblockHits.slice(0, 10),
       orion_notifications: "0 (off)",
     });
     assert.equal(orderLines.length, 0, "zero order-submission log lines required");
     assert.equal(venueHits, 0, "zero outbound venue attempts required (network-level evidence)");
+    assert.equal(netblockHits.length, 0, `netblock recorded outbound attempts: ${netblockHits}`);
     assert.equal(intentCountPost, pre.order_intents.length, "order_intents row count must be unchanged");
 
     report.result = "PASS";

@@ -51,7 +51,9 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    owner+policy+mode) → no hay riesgo de reemisión estructural.
 4. Ningún ciclo IDCA live activo/paused — hoy ninguno (`status<>'closed'` = 0).
    Si aparece alguno antes de la ventana → NO-GO.
-5. Backup verificado (§2) antes de tocar nada.
+5. Backup verificado (§2): se toma DESPUÉS de la quiescencia (§1.2) y
+   ANTES de la primera escritura DDL — no antes de detener la app (el
+   orden quiescencia → backup → DDL es el canónico; no hay contradicción).
 
 ## 1. Ventana sin escritores + bloqueo de ejecución real (verificable)
 
@@ -65,9 +67,16 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    parado devuelve errores pero no escribe en la DB. Puede quedar corriendo.
 4. **Bloqueo preventivo de ejecución real (obligatorio, verificable —
    no confiar en `ORION_NOTIFICATIONS=0` ni en logs):**
-   a. Egress: regla `iptables` en el host que bloquee la salida del
-      contenedor staging hacia los venues antes de arrancar:
-      `iptables -I DOCKER-USER -i krakenbot-staging_krakenbot-staging-net -d revx.revolut.com -j DROP`
+   a. Egress: bloquear TODA la salida de la red bridge de staging hacia
+      internet (no por nombre de venue ni DNS/TLS — drop total):
+      `BR=$(docker network inspect krakenbot-staging_krakenbot-staging-net -f '{{index .Options "com.docker.network.bridge.name"}}')`
+      `iptables -I DOCKER-USER -i "$BR" -j DROP`
+      (el tráfico intra-bridge contenedor↔postgres NO pasa por DOCKER-USER
+      — la DB sigue accesible; verificar con `docker exec … pg_isready`).
+   a2. Verificación obligatoria (prueba negativa, contador real):
+      `docker exec krakenbot-staging-app curl -m 5 -s https://revx.revolut.com`
+      → debe TIMEOUT; `docker exec … curl -m 5 -s https://api.kraken.com`
+      → debe TIMEOUT. Si cualquiera responde → NO-GO.
       (y `api.kraken.com` si aplica). Resolver IPs antes de fijar la regla
       o usar `-m string --string "revx.revolut.com" --algo bm` en OUTPUT.
    b. **Verificación previa al arranque**: desde el contenedor parado no
@@ -132,15 +141,27 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
   desde la siguiente sin registrar. Al omitir una registrada, comparar el
   checksum almacenado con el sha256 del archivo: **mismatch aborta**
   (verificado en el ensayo v2).
-- **Registro atómico DDL+id+sha256 en la misma transacción** (comando
-  exacto ensayado sintéticamente — psql, sin tocar el runner runtime):
-  `psql "$DB" -v ON_ERROR_STOP=1 -1 -f <archivo>` aplica el DDL en una
-  transacción única; el registro va dentro del mismo archivo/txn:
-  `psql "$DB" -v ON_ERROR_STOP=1 -c "BEGIN; \i <archivo>;
-   INSERT INTO schema_migrations (id,checksum) VALUES ('<id>','<sha256>')
-   ON CONFLICT (id) DO NOTHING; COMMIT;"`
-  con verificación previa `SELECT checksum FROM schema_migrations WHERE id='<id>'`
-  → si existe y difiere del sha256 del archivo, abortar (mismatch fail-closed).
+- **Registro atómico DDL+id+sha256+lock en una transacción única** —
+  mecanismo ensayado en `fase1_registry_atomic` (PASS en PG16.11):
+  pre-check por id; wrapper-file con `BEGIN; pg_advisory_xact_lock;
+  \i :mig_file; INSERT schema_migrations; COMMIT;`. Cualquier fallo
+  (DDL o registro) hace rollback total — probado por inyección.
+  Comando exacto:
+  `psql "$DB" -v mig_file=<archivo> -v mig_id=<id> -v mig_sha=<sha256> -f wrapper.sql`
+  con wrapper.sql:
+  ```sql
+  \set ON_ERROR_STOP on
+  BEGIN;
+  SET LOCAL lock_timeout = '15s';
+  SELECT pg_advisory_xact_lock(7457906744);
+  \i :mig_file
+  INSERT INTO public.schema_migrations (id, checksum) VALUES (:'mig_id', :'mig_sha');
+  COMMIT;
+  ```
+  Pre-check por archivo: `SELECT checksum FROM schema_migrations WHERE id='<id>'`
+  → existe e igual → skip; existe y difiere → ABORT (mismatch fail-closed).
+  Cliente fijado: `psql/pg_dump/pg_restore` binarios **16.11** (EDB zip,
+  `psql --version` → `psql (PostgreSQL) 16.11`), mismo tren que el servidor.
 
 ## 4. Despliegue y arranque
 
