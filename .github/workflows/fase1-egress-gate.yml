@@ -50,6 +50,11 @@ jobs:
           docker run -d --name candidate --network "$BR_NAME" \
             -v "$PWD":/app -w /app node:24-bookworm-slim sleep infinity
           BR_IF=$(docker network inspect "$BR_NAME" -f '{{index .Options "com.docker.network.bridge.name"}}')
+          # Si docker autonombra la interfaz, es br-<id12>:
+          if [ -z "$BR_IF" ]; then
+            BR_IF="br-$(docker network inspect "$BR_NAME" -f '{{.Id}}' | cut -c1-12)"
+          fi
+          ip link show "$BR_IF" >/dev/null || { echo "bridge iface $BR_IF missing"; exit 1; }
           echo "BR_IF=$BR_IF" >> "$GITHUB_ENV"
           echo "bridge_iface=$BR_IF subnet=$V4_SUBNET" | tee -a gate_evidence_versions.txt
           # Digests fijados de las imágenes usadas (evidencia de procedencia).
