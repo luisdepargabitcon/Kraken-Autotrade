@@ -100,8 +100,8 @@ jobs:
         id: probes
         run: |
           set -euo pipefail
-          GW=$(docker network inspect "$BR_NAME" -f '{{range .IPAM.Config}}{{println .Subnet .Gateway}}{{end}}' | awk '$1 ~ /\./ {print $2; exit}')
-          [ -n "$GW" ] || { echo "no IPv4 gateway on $BR_NAME"; exit 1; }
+          GW=$(ip -4 -o addr show dev "$BR_IF" | awk '{split($4,a,"/"); print a[1]; exit}')
+          [ -n "$GW" ] || { echo "no IPv4 address on $BR_IF"; exit 1; }
           docker exec -e GW="$GW" candidate node -e '
             const dns=require("dns"),net=require("net");
             const t=(n,p)=>p.then(v=>n+":"+v).catch(e=>n+":ERR:"+(e.code||e.message));
