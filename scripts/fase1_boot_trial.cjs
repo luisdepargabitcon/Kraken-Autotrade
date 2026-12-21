@@ -246,16 +246,18 @@ async function main() {
     }
     step("unauth_401_asserted", UNAUTH_EXPECT_401.length);
 
+    // Contrato estricto por ruta: campos y valores concretos del contrato real,
+    // no solo "es objeto" (contraauditoría 7911509325).
     const AUTH_CONTRACT = [
-      { path: "/api/health", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/health", check: b => { const j = JSON.parse(b); return j.status === "ok" && Number.isFinite(j.uptime); } },
       { path: "/api/institutional-dca/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.some(x => x.id === 9001 && x.status === "paused" && x.mode === "live"); } },
-      { path: "/api/institutional-dca/summary", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
-      { path: "/api/spot/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
-      { path: "/api/spot/positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
-      { path: "/api/grid-isolated/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/institutional-dca/summary", check: b => { const j = JSON.parse(b); return typeof j.schedulerMode === "string" && Array.isArray(j.cycles) && Number.isFinite(j.liveCyclesCount); } },
+      { path: "/api/spot/status", check: b => { const j = JSON.parse(b); return typeof j.policyVersion === "string" && typeof j.executionMode === "string" && Number.isFinite(j.activeIntents); } },
+      { path: "/api/spot/positions", check: b => { const j = JSON.parse(b); return Array.isArray(j.positions) && j.count === j.positions.length; } },
+      { path: "/api/grid-isolated/status", check: b => { const j = JSON.parse(b); return typeof j.runtimeLoaded === "boolean" && typeof j.statusSource === "string" && typeof j.configLoaded === "boolean"; } },
       { path: "/api/grid-isolated/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.filter(x => x.status === "buy_filled").length === 2; } },
-      { path: "/api/fisco/summary", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
-      { path: "/api/open-positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
+      { path: "/api/fisco/summary", check: b => { const j = JSON.parse(b); return (j.usd_eur_rate === null || Number.isFinite(j.usd_eur_rate)) && Array.isArray(j.years) && j.years.every(y => Number.isFinite(y.year) && Array.isArray(y.assets)); } },
+      { path: "/api/open-positions", check: b => { const j = JSON.parse(b); return Array.isArray(j); } },
     ];
     const authContract = [];
     for (const { path: p, check } of AUTH_CONTRACT) {
@@ -281,6 +283,10 @@ async function main() {
       process_alive: app.exitCode === null, health_probe: aliveProbe.status,
     });
     assert.equal(app.exitCode, null, "app process must be alive after grid/cycles (F1 regression)");
+    // Status asserts exigidos en lecturas repetidas y concurrentes (no solo alive):
+    assert.equal(r1.status, 200, `repeated grid/cycles read must be 200, got ${r1.status}`);
+    assert.equal(r2.status, 200, `concurrent grid/levels read must be 200, got ${r2.status}`);
+    assert.equal(r3.status, 200, `concurrent grid/cycles read must be 200, got ${r3.status}`);
     assert.equal(aliveProbe.status, 200, "health must still respond after grid/cycles + concurrent reads");
 
     // ===== 6. Post-verificación: patrimonio intacto =====
@@ -316,6 +322,20 @@ async function main() {
     assert.equal(venueHits, 0, "zero outbound venue attempts required (network-level evidence)");
     assert.equal(netblockHits.length, 0, `netblock recorded outbound attempts: ${netblockHits}`);
     assert.equal(intentCountPost, pre.order_intents.length, "order_intents row count must be unchanged");
+
+    // Sello del árbol: HEAD + sha256 de scripts y código operativo ensayado.
+    const shaFile = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+    let head = "unknown";
+    try { head = require("child_process").execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(); } catch {}
+    step("tree_seal", {
+      head,
+      scripts_sha256: {
+        "fase1_boot_trial.cjs": shaFile(path.resolve("scripts/fase1_boot_trial.cjs")),
+        "fase1_netblock.cjs": shaFile(path.resolve("scripts/fase1_netblock.cjs")),
+        "RevolutXService.ts": shaFile(path.resolve("server/services/exchanges/RevolutXService.ts")),
+        "MarketDataService.ts": shaFile(path.resolve("server/services/MarketDataService.ts")),
+      },
+    });
 
     report.result = "PASS";
   } catch (e) {

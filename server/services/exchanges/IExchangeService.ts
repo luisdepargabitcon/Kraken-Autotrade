@@ -12,9 +12,16 @@ export interface Ticker {
   ask: number;
   last: number;
   volume24h?: number;
-  // Provenance of the market read (e.g. "public_order_book", "tickers").
+  // Provenance of the market read (e.g. "book:public_order_book_v2|last:public_tickers").
   // Additive/optional — consumers that don't read it are unaffected.
   marketDataSource?: string;
+  // Source of the executable bilateral book (bid/ask) and of the informative
+  // last price, plus real venue timestamps (epoch ms). Optional/additive.
+  bookSource?: string;
+  priceSource?: string;
+  sourceTsMs?: number;
+  bookTsMs?: number;
+  region?: string;
 }
 
 export type SubmissionState = "ACCEPTED" | "REJECTED" | "AMBIGUOUS";

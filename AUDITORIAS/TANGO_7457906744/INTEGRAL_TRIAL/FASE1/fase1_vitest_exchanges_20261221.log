@@ -1,0 +1,1030 @@
+
+ RUN  v4.0.17 C:/Users/JSLUI/nexa-bot-integral
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+ ✓ server/services/exchanges/__tests__/balanceCacheConcurrency.test.ts (4 tests) 7ms
+ ✓ server/services/exchanges/__tests__/revolutXRequestScheduler.test.ts (9 tests) 37ms
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts
+[NonceManager] Initialized — padding=10000ms, initialNonce=1797856276470000 (2026-12-21T12:31:16.470Z)
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > construction defaults to no execution venue and keeps Kraken as data exchange
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > absent configuration selects null and records not_selected
+[ExchangeFactory] Trading: none, Data: kraken
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > empty object configuration never defaults silently to a venue
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > empty object configuration never defaults silently to a venue
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > empty object configuration never defaults silently to a venue
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > persisted kraken selection is forbidden and is not coerced to revolutx
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > persisted kraken selection is forbidden and is not coerced to revolutx
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > persisted kraken selection is forbidden and is not coerced to revolutx
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > bogus persisted selection is forbidden and selects null
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > bogus persisted selection is forbidden and selects null
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=bogus; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > undefined persisted selection does not authorize revolutx even when credentials exist
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > undefined persisted selection does not authorize revolutx even when credentials exist
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit revolutx without credentials remains not_initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit revolutx without credentials remains not_initialized
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_initialized configured=revolutx; no fallback or automatic Revolut X authorization is allowed
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit revolutx without credentials remains not_initialized
+[ExchangeFactory] VENUE_UNAVAILABLE:not_initialized: Revolut X execution venue unavailable
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit revolutx with revolutxEnabled:false remains disabled
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit revolutx with revolutxEnabled:false remains disabled
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=disabled configured=revolutx; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > explicit valid revolutx selection resolves as sole execution venue
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: revolutx, Data: kraken
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > activeExchange revolutx is an explicit valid selection when tradingExchange is absent
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: revolutx, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > getExchange('revolutx') is fail-closed when uninitialized
+[ExchangeFactory] VENUE_UNAVAILABLE:not_initialized: Revolut X not initialized; no fallback venue allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_selected configured=undefined; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_initialized configured=revolutx; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_initialized: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=disabled configured=revolutx; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:disabled: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=not_initialized configured=revolutx; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: revolutx, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:not_initialized: Revolut X execution venue unavailable
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=bogus; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=bogus; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=bogus; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=bogus; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=LIVE; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=LIVE; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=LIVE; no fallback or automatic Revolut X authorization is allowed
+
+stdout | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] Revolut X initialized
+[ExchangeFactory] Trading: none, Data: kraken
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=LIVE; no fallback or automatic Revolut X authorization is allowed
+
+stderr | server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts > ExchangeFactory venue separation (P0) > property-style matrix: getTradingExchange never returns Kraken in any configuration
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+
+ ✓ server/services/exchanges/__tests__/exchangeFactoryVenueSeparation.test.ts (14 tests) 15ms
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R1: placeOrder returns REJECTED for NaN volume
+[revolutx] placeOrder BLOCKED: Invalid volume { volume: NaN, volumeNum: NaN, pair: 'BTC/USD', type: 'buy' }
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R2: placeOrder returns REJECTED for negative volume
+[revolutx] placeOrder BLOCKED: Invalid volume { volume: '-0.1', volumeNum: -0.1, pair: 'BTC/USD', type: 'buy' }
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R3: placeOrder returns REJECTED for zero volume
+[revolutx] placeOrder BLOCKED: Invalid volume { volume: '0', volumeNum: 0, pair: 'BTC/USD', type: 'buy' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R4: placeOrder returns REJECTED for HTTP 4xx
+[revolutx] Using clientOrderId: test-4 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "test-4",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v2 falla → v1 público con prueba de par/venue embebida (aid/pc/ve)
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v2 falla → v1 público con prueba de par/venue embebida (aid/pc/ve)
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v2 falla → v1 público con prueba de par/venue embebida (aid/pc/ve)
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v1 con aid/pc de otro par → rechazado, no sirve datos cruzados
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v1 con aid/pc de otro par → rechazado, no sirve datos cruzados
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 401 HTTP_401' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v1 con aid/pc de otro par → rechazado, no sirve datos cruzados
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 401 HTTP_401
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v1 con aid/pc de otro par → rechazado, no sirve datos cruzados
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 401 HTTP_401'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > v1 con aid/pc de otro par → rechazado, no sirve datos cruzados
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 401 HTTP_401
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers: match EXACTO del símbolo — nunca rows[0] de otro par
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 404
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_01_AUTH_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers: match EXACTO del símbolo — nunca rows[0] de otro par
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 404 HTTP_404' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 404 HTTP_404'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > tickers sin match exacto del par → no adopta precio ajeno
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 404 HTTP_404' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 404 HTTP_404'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book cruzado (bid >= ask) → fuente rechazada
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 404 HTTP_404' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 404 HTTP_404'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > book caducado (metadata.timestamp viejo) → fuente rechazada
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 404 HTTP_404' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 404 HTTP_404'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > FAIL-CLOSED: solo last-trades (sin book) → throw; jamás bid/ask sintéticos
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] public order-book v2 failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] public order-book v1 failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] public tickers failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] public last-trades failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'fetch failed' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] auth tickers failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] signedGetJson error: { path: '/api/1.0/order-book/BTC-USD', error: 'fetch failed' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > desconexión total / 5xx → throw explícito
+[revolutx] auth order-book failed for BTC/USD: fetch failed
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R4: placeOrder returns REJECTED for HTTP 4xx
+[revolutx] placeOrder error response: { message: 'insufficient_funds' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R5: placeOrder returns ACCEPTED for 2xx with orderId
+[revolutx] Using clientOrderId: test-5 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "test-5",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R5: placeOrder returns ACCEPTED for 2xx with orderId
+[revolutx] placeOrder RESPONSE: { venue_order_id: undefined, state: undefined, client_order_id: undefined, clientOrderId: test-5 }
+[revolutx] Order placed successfully: venue-order-123
+[revolutx] Order response data: {
+  "id": "venue-order-123",
+  "status": "filled",
+  "filled_size": "0.1",
+  "average_price": "100000"
+}
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R6: placeOrder returns AMBIGUOUS for transport error
+[revolutx] Using clientOrderId: test-6 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "test-6",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService placeOrder submissionState > R10.6-R6: placeOrder returns AMBIGUOUS for transport error
+[revolutx] placeOrder error: Network timeout
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService loadPairMetadata baseCurrency/quoteCurrency > R10.6-R7: getPairMetadata should return baseCurrency and quoteCurrency after loadPairMetadata
+[revolutx] Loading pair metadata for: BTC/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > uses the exact public regional URL only after the authenticated request fails
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: 'RevolutX API error 500'
+}
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.6: RevolutXService loadPairMetadata baseCurrency/quoteCurrency > R10.6-R7: getPairMetadata should return baseCurrency and quoteCurrency after loadPairMetadata
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] Pair metadata loaded: 1/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > uses the exact public regional URL only after the authenticated request fails
+[revolutx] pair constraints authenticated resolution failed { pair: 'BTC-USD', reason: 'RevolutX API error 500' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 400 explicit → REJECTED
+[revolutx] Using clientOrderId: r108-400 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-400",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 400 explicit → REJECTED
+[revolutx] placeOrder error response: { message: 'invalid_request' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 408 (request timeout) → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-408 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-408",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 408 (request timeout) → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'timeout' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 409 (conflict) → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-409 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-409",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 409 (conflict) → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'conflict' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 425 (too early) → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-425 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-425",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 425 (too early) → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'too_early' }
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: "Cannot read properties of undefined (reading 'clone')"
+}
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 429 (rate limited) → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-429 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-429",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] pair constraints authenticated resolution failed {
+  pair: 'BTC-USD',
+  reason: "Cannot read properties of undefined (reading 'clone')"
+}
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_01_AUTH_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] pair constraints public resolution failed {
+  pair: 'BTC-USD',
+  region: 'EEA',
+  reason: "Cannot read properties of undefined (reading 'ok')"
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 429 (rate limited) → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'rate_limited' }
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: 'RevolutX API error 500'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] pair constraints authenticated resolution failed { pair: 'BTC-USD', reason: 'RevolutX API error 500' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 500 → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-500 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-500",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > keeps region caches isolated, expires them without sliding TTL, and clears explicitly
+[revolutx] pair constraints public resolution failed {
+  pair: 'BTC-USD',
+  region: 'EEA',
+  reason: 'RevolutX public configuration error 500'
+}
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_02_PUBLIC_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > uses a still-valid cache after both network sources fail
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: "Cannot read properties of undefined (reading 'clone')"
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > uses a still-valid cache after both network sources fail
+[revolutx] pair constraints authenticated resolution failed {
+  pair: 'BTC-USD',
+  reason: "Cannot read properties of undefined (reading 'clone')"
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_02_PUBLIC_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: 'RevolutX API error 401 Unauthorized'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > uses a still-valid cache after both network sources fail
+[revolutx] pair constraints public resolution failed {
+  pair: 'BTC-USD',
+  region: 'EEA',
+  reason: "Cannot read properties of undefined (reading 'ok')"
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_02_PUBLIC_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] batch metadata: authenticated configuration/pairs failed { reason: 'RevolutX API error 401 Unauthorized' }
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_02_PUBLIC_BATCH_5_OF_5_ONE_REQUEST
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_public_configuration_pairs_eea quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_public_configuration_pairs_eea quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_public_configuration_pairs_eea quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_public_configuration_pairs_eea quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_public_configuration_pairs_eea quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_03_AUTH_PUBLIC_TOTAL_FAILURE
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_03_AUTH_PUBLIC_TOTAL_FAILURE
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: 'RevolutX API error 401 Unauthorized'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_03_AUTH_PUBLIC_TOTAL_FAILURE
+[revolutx] batch metadata: authenticated configuration/pairs failed { reason: 'RevolutX API error 401 Unauthorized' }
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_03_AUTH_PUBLIC_TOTAL_FAILURE
+[revolutx] batch metadata: public configuration/pairs failed { region: 'EEA', reason: 'RevolutX public configuration error 503' }
+[revolutx] Batch metadata: both auth and public endpoints failed — 0/5 resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_04_READINESS_5_OF_5
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_04_READINESS_5_OF_5
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_05_READINESS_4_OF_5_FAIL_CLOSED
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_05_READINESS_4_OF_5_FAIL_CLOSED
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] Pair metadata loaded: 4/5 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_05_READINESS_4_OF_5_FAIL_CLOSED
+[revolutx] TON/USD: not found in revolut_x_authenticated_configuration_pairs — metadata NOT cached (fail-closed)
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > fails closed for nonexistent pair
+[revolutx] pair constraints public resolution failed {
+  pair: 'BTC-USD',
+  region: 'EEA',
+  reason: "Cannot read properties of undefined (reading 'ok')"
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairConstraints.test.ts > RevolutXService.resolveGridPairConstraints > fails closed for no fuzzy matching
+[revolutx] pair constraints public resolution failed {
+  pair: 'BTC-USD',
+  region: 'EEA',
+  reason: "Cannot read properties of undefined (reading 'ok')"
+}
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_06_INACTIVE_PAIR
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_06_INACTIVE_PAIR
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_06_INACTIVE_PAIR
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_NOT_ACTIVE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_07_INVALID_BASE_STEP
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_07_INVALID_BASE_STEP
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_07_INVALID_BASE_STEP
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_08_INVALID_QUOTE_STEP
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_08_INVALID_QUOTE_STEP
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_08_INVALID_QUOTE_STEP
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_09_INVALID_MIN_ORDER_BASE
+[revolutx] Loading pair metadata for: BTC/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_09_INVALID_MIN_ORDER_BASE
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_09_INVALID_MIN_ORDER_BASE
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+ ✓ server/services/exchanges/__tests__/revolutXPairConstraintsSchema.test.ts (33 tests) 40ms
+ ✓ server/services/exchanges/__tests__/revolutXPairConstraints.test.ts (16 tests) 50ms
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_10_INVALID_MIN_ORDER_QUOTE
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_10_INVALID_MIN_ORDER_QUOTE
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_10_INVALID_MIN_ORDER_QUOTE
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_11_INVALID_MAX_ORDER
+[revolutx] Loading pair metadata for: BTC/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_11_INVALID_MAX_ORDER
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_11_INVALID_MAX_ORDER
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_12_MAX_LT_MIN
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_12_MAX_LT_MIN
+[revolutx] Pair metadata loaded: 0/1 pairs resolved
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_12_MAX_LT_MIN
+[revolutx] BTC/USD: constraints not verified (reasonCode=PAIR_CONSTRAINTS_UNAVAILABLE) — metadata NOT cached (fail-closed)
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_13_QUANTITY_STEP_EXACT
+[revolutx] Loading pair metadata for: BTC/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_13_QUANTITY_STEP_EXACT
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] Pair metadata loaded: 1/1 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_14_OFFICIAL_ROOT_PAIR_MAP
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_14_OFFICIAL_ROOT_PAIR_MAP
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_15_NO_LEGACY_ENDPOINTS
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_15_NO_LEGACY_ENDPOINTS
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] BTC/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1e-8 orderMin=0.0001
+[revolutx] ETH/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.00001 orderMin=0.01
+[revolutx] SOL/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.01 orderMin=0.1
+[revolutx] XRP/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=1 orderMin=1
+[revolutx] TON/USD: metadata resolved — source=revolut_x_authenticated_configuration_pairs quantityStep=0.001 orderMin=0.01
+[revolutx] Pair metadata loaded: 5/5 pairs resolved
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] Loading pair metadata for: BTC/USD, ETH/USD, SOL/USD, XRP/USD, TON/USD
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[ErrorAlert] No TelegramService injected — error alerts will NOT be sent
+
+stdout | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] Circuit breaker OPENED for /api/1.0/configuration/pairs (retry after 5 minutes)
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/configuration/pairs',
+  error: 'RevolutX API error 401 Unauthorized'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] batch metadata: authenticated configuration/pairs failed { reason: 'RevolutX API error 401 Unauthorized' }
+
+stderr | server/services/exchanges/__tests__/revolutXPairMetadata.test.ts > RevolutXService.loadPairMetadata — batch mode (1 auth + 1 public max) > META_16_STALE_CACHE_REMOVED_AFTER_FAILURE
+[revolutx] batch metadata: public configuration/pairs failed { region: 'EEA', reason: 'RevolutX public configuration error 503' }
+[revolutx] Batch metadata: both auth and public endpoints failed — 0/5 resolved
+
+ ✓ server/services/exchanges/__tests__/revolutXPairMetadata.test.ts (20 tests) 51ms
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 429
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 429
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 429
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 429
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] signedGetJson error: { path: '/api/1.0/tickers', error: 'RevolutX API error 429 HTTP_429' }
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] auth tickers failed for BTC/USD: RevolutX API error 429 HTTP_429
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 500 → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'internal_error' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 502 → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-502 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-502",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 502 → AMBIGUOUS
+[revolutx] placeOrder error response: { message: 'bad_gateway' }
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 503 non-JSON body → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-503 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-503",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 503 non-JSON body → AMBIGUOUS
+[revolutx] placeOrder error: Unexpected token in JSON
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > network timeout (fetch rejects) → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-timeout (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-timeout",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > network timeout (fetch rejects) → AMBIGUOUS
+[revolutx] placeOrder error: ETIMEDOUT
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > JSON parse failure on a 2xx response → AMBIGUOUS
+[revolutx] Using clientOrderId: r108-parsefail (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-parsefail",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stderr | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > JSON parse failure on a 2xx response → AMBIGUOUS
+[revolutx] placeOrder error: Unexpected end of JSON input
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 200 valid response → ACCEPTED
+[revolutx] Using clientOrderId: r108-200 (caller-provided: true)
+[revolutx] Placing order: {
+  "client_order_id": "r108-200",
+  "symbol": "BTC-USD",
+  "side": "BUY",
+  "order_configuration": {
+    "market": {
+      "base_size": "0.1"
+    }
+  }
+}
+
+stdout | server/services/exchanges/__tests__/revolutXSubmissionState.test.ts > R10.8-3/10: RevolutXService placeOrder HTTP status classification (direct, real placeOrder) > HTTP 200 valid response → ACCEPTED
+[revolutx] placeOrder RESPONSE: { venue_order_id: undefined, state: undefined, client_order_id: undefined, clientOrderId: r108-200 }
+[revolutx] Order placed successfully: venue-order-200
+[revolutx] Order response data: {
+  "id": "venue-order-200",
+  "status": "filled",
+  "filled_size": "0.1",
+  "average_price": "100000"
+}
+
+ ✓ server/services/exchanges/__tests__/revolutXSubmissionState.test.ts (20 tests) 6709ms
+     ✓ HTTP 500 → AMBIGUOUS  2361ms
+     ✓ network timeout (fetch rejects) → AMBIGUOUS  4308ms
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/order-book/BTC-USD',
+  error: 'RevolutX API error 429 HTTP_429'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > 429 persistente → throw tras el único reintento acotado
+[revolutx] auth order-book failed for BTC/USD: RevolutX API error 429 HTTP_429
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > público caído → fallback firmado /api/1.0/tickers con match exacto
+[revolutx] public order-book v2 failed for BTC/USD: RevolutX public API error 503
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > público caído → fallback firmado /api/1.0/tickers con match exacto
+[revolutx] public order-book v1 failed for BTC/USD: RevolutX public API error 503
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > público caído → fallback firmado /api/1.0/tickers con match exacto
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 503
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > público caído → fallback firmado /api/1.0/tickers con match exacto
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 503
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > precisión decimal preservada en niveles v2 (price strings)
+[revolutx] public tickers failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > precisión decimal preservada en niveles v2 (price strings)
+[revolutx] public last-trades failed for BTC/USD: RevolutX public API error 404
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > OHLC 404/500 total → [] explícito; filas inválidas descartadas
+[revolutx] signedGetJson error: {
+  path: '/api/1.0/candles/BTC-USD',
+  error: 'RevolutX API error 404 HTTP_404'
+}
+
+stderr | server/services/exchanges/__tests__/revolutXMarketRead.test.ts > P-2 RevolutX market-read — contratos oficiales vigentes > OHLC 404/500 total → [] explícito; filas inválidas descartadas
+[revolutx] getOHLC failed for BTC/USD: RevolutX API error 404 HTTP_404
+
+ ✓ server/services/exchanges/__tests__/revolutXMarketRead.test.ts (16 tests) 20151ms
+     ✓ 429 persistente → throw tras el único reintento acotado  10071ms
+     ✓ público caído → fallback firmado /api/1.0/tickers con match exacto  10012ms
+
+ Test Files  8 passed (8)
+      Tests  132 passed (132)
+   Start at  13:31:05
+   Duration  21.80s (transform 1.74s, setup 141ms, import 5.50s, tests 27.06s, environment 1ms)
+

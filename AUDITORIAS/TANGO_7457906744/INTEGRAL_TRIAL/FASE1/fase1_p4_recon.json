@@ -1,34 +1,39 @@
 {
+  "pg_version": "16.11",
   "steps": [
     {
-      "name": "fixture",
+      "name": "real_ddl",
+      "applied": 9,
+      "skipped": []
+    },
+    {
+      "name": "schema_real",
+      "idca_order_cols": 40,
+      "order_intent_cols": 26
+    },
+    {
+      "name": "fixtures_ficticios",
+      "intent": 990001,
+      "order": 990002
+    },
+    {
+      "name": "deteccion_pending",
+      "intents": 1,
+      "orders": 1
+    },
+    {
+      "name": "vinculo_inequivoco",
+      "intent_venue_id_persisted": false,
+      "order_venue_id_persisted": false,
+      "conclusión": "sin venue_order_id persistido el vínculo venue↔fila NO es inequívoco"
+    },
+    {
+      "name": "no_mutacion",
       "intents": 1,
       "orders": 1,
-      "states": "pending"
-    },
-    {
-      "name": "recon_pass1",
-      "rows_affected": 2,
-      "expected": 2
-    },
-    {
-      "name": "state_after_pass1",
-      "intent_state": "unconfirmed_manual",
-      "intent_status": "pending",
-      "ord_status": "filled",
-      "ord_has_venue": true
-    },
-    {
-      "name": "recon_pass2_idempotent",
-      "rows_affected": 0,
-      "expected": 0
-    },
-    {
-      "name": "no_reemission",
-      "total_intents": "1",
-      "engine_owned": "0"
+      "venue_ids": 0
     }
   ],
   "result": "PASS",
-  "pg_version": "16.11"
+  "note": "Propuesta no mutadora: la contabilización real requiere escritor canónico (IdcaLiveOrderReconciler/ledger) + autorización expresa. Este ensayo NO contiene ni ejecuta UPDATEs operativos."
 }

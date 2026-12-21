@@ -105,7 +105,7 @@ async function main() {
     //    ganar, el otro fallar fail-closed (DDL o PK duplicada), 1 fila.
     const migC = path.join(tmp, "mig_conc.sql"); fs.writeFileSync(migC, "CREATE TABLE atomic_conc (id int)");
     const s = sha(migC);
-    const runAsync = () => new Promise<{ status: number | null }>((resolve) => {
+    const runAsync = () => new Promise((resolve) => {
       const { spawn } = require("child_process");
       const p = spawn(PSQL, [...baseArgs, "-v", `mig_file=${fwd(migC)}`, "-v", "mig_id=mig_conc", "-v", `mig_sha=${s}`, "-f", wpath],
         { env: { ...process.env, PGPASSWORD: "postgres" } });

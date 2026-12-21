@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-21T08:09:49.888Z",
+  "started": "2026-12-21T12:29:52.928Z",
   "steps": [
     {
       "name": "migrated",
@@ -22,21 +22,21 @@
     },
     {
       "name": "netblock_negative_probe",
-      "output": "blocked:ECONNREFUSED\ndns:ECONNREFUSED",
-      "blocked_count": 2
+      "output": "v4:ECONNREFUSED\nv6:ECONNREFUSED\ndns:ECONNREFUSED",
+      "blocked_count": 3
     },
     {
       "name": "boot",
       "healthy": true,
-      "elapsed_s": 10,
+      "elapsed_s": 4,
       "app_exit": null
     },
     {
       "0": {
         "path": "/api/health",
         "status": 200,
-        "bytes": 140,
-        "sha16": "fe7d306a6fea33fb"
+        "bytes": 139,
+        "sha16": "f6e63d620c04b25f"
       },
       "1": {
         "path": "/api/institutional-dca/cycles/active",
@@ -200,7 +200,7 @@
         "institutional_dca_config:0->1",
         "institutional_dca_simulation_wallet:0->1",
         "schema_migrations:11->36",
-        "server_logs:0->148",
+        "server_logs:0->140",
         "telegram_global_config:0->1",
         "trading_engine_controls:0->1",
         "nexa_auth_devices:0->1",
@@ -216,6 +216,16 @@
       "netblock_blocked_attempts": 0,
       "netblock_targets": [],
       "orion_notifications": "0 (off)"
+    },
+    {
+      "name": "tree_seal",
+      "head": "4951e832b2bf79dd95bb5ab8c8a1457f53b8065a",
+      "scripts_sha256": {
+        "fase1_boot_trial.cjs": "f28945fd79c5569d332fdea108d35b539bb26b53ea8c5ccfb629e336899e5e09",
+        "fase1_netblock.cjs": "6c3d5d8c743313336306ecfd78366eceff1d685476ac3215c1d58c84f4ce29a1",
+        "RevolutXService.ts": "d60b83056666350db72344626cabf14f40a9df67f6be1b439657d29fe9054135",
+        "MarketDataService.ts": "bc67558560d8eca8d1277d9abbbaca1701e0bc832dc370f738a88924d6a02ed7"
+      }
     }
   ],
   "failures": [],

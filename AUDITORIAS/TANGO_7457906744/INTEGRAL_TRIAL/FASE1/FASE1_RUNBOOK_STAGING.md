@@ -36,7 +36,7 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
 
 ## 0. Precondiciones GO (todas deben cumplirse)
 
-1. Dump schema-only fresco de `krakenbot_staging` == sha256 `c649de16…` del
+1. Dump schema-only fresco de `krakenbot_staging` == sha256 `c649de1669775702cbd01a2fdbec151cafe34f8661dadffb36c712ee746dc729` del
    dump ensayado, o repetir el ensayo v2 sobre el nuevo dump.
 2. Conteos de corte pre-parada registrados: `institutional_dca_cycles` por
    status (hoy: 57 todas closed — 48 live + 9 simulation),
@@ -73,17 +73,17 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
       `iptables -I DOCKER-USER -i "$BR" -j DROP`
       (el tráfico intra-bridge contenedor↔postgres NO pasa por DOCKER-USER
       — la DB sigue accesible; verificar con `docker exec … pg_isready`).
-   a2. Verificación obligatoria (prueba negativa, contador real):
-      `docker exec krakenbot-staging-app curl -m 5 -s https://revx.revolut.com`
-      → debe TIMEOUT; `docker exec … curl -m 5 -s https://api.kraken.com`
-      → debe TIMEOUT. Si cualquiera responde → NO-GO.
-      (y `api.kraken.com` si aplica). Resolver IPs antes de fijar la regla
-      o usar `-m string --string "revx.revolut.com" --algo bm` en OUTPUT.
-   b. **Verificación previa al arranque**: desde el contenedor parado no
-      se puede probar — verificar la regla con `iptables -L DOCKER-USER -n`
-      (regla presente) y, tras el arranque, `docker exec` un `curl` con
-      timeout corto a `https://revx.revolut.com` debe fallar por timeout,
-      no por 401/200. Registrar el resultado.
+   a2. Verificación obligatoria ANTES del arranque del candidato
+      (prueba negativa con contenedor desechable en la MISMA bridge —
+      nunca el contenedor de la app parado ni post-arranque):
+      `docker run --rm --network <bridge> curlimages/curl -m 5 -s https://revx.revolut.com`
+      → debe TIMEOUT; igual con `https://api.kraken.com` → debe TIMEOUT.
+      Si cualquiera responde → NO-GO. Registrar ambos resultados.
+   b. Verificación de regla presente: `iptables -L DOCKER-USER -n`
+      muestra la DROP de la bridge; el tráfico contenedor↔postgres
+      intra-bridge sigue funcionando (`docker exec krakenbot-staging-db
+      pg_isready` OK). Sin contradicción: la prueba negativa usa el
+      contenedor desechable, la app está parada.
    c. Schedulers/recovery: al parar el contenedor se detiene TODO lo que
       corre dentro (AMA scheduler, durable reconciliation, engines). No
       existen workers externos confirmados (`pg_stat_activity`: solo la
@@ -100,8 +100,9 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    instancia aislada, 145 tablas, secuencias preservadas, 0 diffs).
 2. Verificación de restauración (obligatoria) — **en instancia PG16.11
    separada, nunca en el cluster operativo, ni PG14 del host, ni NAS**:
-   `docker run -d --name pg16-verify --network none postgres:16-alpine`
-   (o instancia desechable equivalente), `createdb` + `pg_restore`,
+   `docker run -d --name pg16-verify --network none postgres@sha256:<digest-16.11-fijado-el-día>`
+   (digest COMPLETO fijado en la ventana — nunca tag mutable; alternativa:
+   binarios/instancia embebida PG16.11 ya ensayados), `createdb` + `pg_restore`,
    comparación canónica: conteos por tabla, `pg_sequences.last_value`,
    lista de objetos (`pg_restore -l`) y contenido normalizado de las tablas
    protegidas (decimal-exacto, sin `Number`).
@@ -165,10 +166,13 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
 
 ## 4. Despliegue y arranque
 
-1. **Candidato fijado**: `integration/bot-integral-20261218` @
-   `a43e16f7678452c531f36818efe0e25c44f1a7c3` (SHA completo). Imagen previa
-   a conservar para rollback: `sha256:a838d3881a00…` (VERSION `1560557`).
-   El digest de la imagen candidata se fija al construir — registrarlo.
+1. **Candidato fijado**: `integration/bot-integral-20261218` @ el HEAD
+   completo sellado en `fase1_boot_trial.json → tree_seal.head` de la
+   entrega vigente (el runbook no fija un SHA que quedaría obsoleto — el
+   sello del ensayo ES la referencia canónica). Imagen previa a conservar
+   para rollback: `sha256:a838d3881a00bde715f46355f2ffab826f766ca57d1f5c26188b93a8beec1427`
+   (VERSION `1560557`). El digest de la imagen candidata se fija al
+   construir — registrarlo completo (nunca tag mutable).
    Actualizar imagen de `krakenbot-staging-app` al candidato.
 2. Arrancar con `ORION_NOTIFICATIONS=0` explícito en el primer arranque.
 3. Modo efectivo: `institutional_dca_config.mode` actual = simulation;
@@ -193,8 +197,9 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
 2. Saldos RevolutX post == pre — el HOLD externo no debe cambiar.
 3. 2 GRID `buy_filled` intactos; intents activos sin cambio de status.
 4. `schema_migrations` contiene las 11 filas nuevas con sus sha256.
-5. ORIÓN: `POST /api/v2/pair/redeem` con código ficticio debe responder 403
-   (no 404/405) si la ruta alcanza el backend — ver §6.
+5. ORIÓN/BFF: solo lecturas GET — `GET /api/v2/…` read-only que el BFF
+   sirva; **ningún POST mutador** (incl. /pair/redeem) en la ventana — la
+   sonda POST de incidente quedó documentada y no se repite. Ver §6.
 6. **Estado de los 7 intents (ya reconciliado, evidencia 20-dic)**:
 
 | intent | DB | venue | veredicto |
@@ -222,7 +227,7 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
 - La autoridad de emparejamiento efectiva es el BFF (`devices.json` +
   `POST /pair/personal/issue` loopback). El authV2 del candidato solo sería
   alcanzable si el BFF proxificara `/api/v2/*` al backend — **hoy no lo hace**.
-- APK QA (`com.orion.autotrade.qa`, sha256 `e19a3c10…`, v18/`0.4.11-qa`)
+- APK QA (`com.orion.autotrade.qa`, sha256 `e19a3c102175790c71a33e85dc1212727fbd5bd55c12f90d1b6becd352cace39`, v18/`0.4.11-qa`)
   empareja contra el BFF — la compatibilidad depende del BFF, no del candidato.
 - Pendiente (no verificable read-only): `devices.json` (`personal` emitido),
   env de la unit `nexa-ro` — requiere autorización específica.
@@ -265,3 +270,27 @@ qué escribió el candidato en ellas.
   live/paused nuevo; discrepancia de saldos/conteos post; fallo en cualquier
   migración (reanudar, no improvisar); BFF sin ruta a `/api/v2/*` si el
   alcance incluye APK; evidencia de emisión de órdenes en arranque.
+
+## 9. Gate pendiente — aislamiento egress a nivel OS/contenedor (NO ensayado localmente)
+
+El preload `fase1_netblock.cjs` es instrumentación **a nivel proceso**, NO una
+frontera OS — no se presenta como sustituto. El equipo local carece de
+Docker/WSL/admin → el gate OS-level queda **pendiente** hasta una ventana
+autorizada. Plan ejecutable (a aplicar en la ventana §1, antes del arranque
+del candidato, sin secretos):
+
+1. **Sonda aislada previa** (contenedor desechable en la bridge staging):
+   `docker run --rm --network <bridge> curlimages/curl -m 5 -s <destino>`
+   → sin regla: responde; tras DROP en DOCKER-USER: timeout. Ambos
+   resultados se registran como evidencia.
+2. **Permitido**: únicamente DB `krakenbot-staging-db:5432` intra-bridge
+   (IPv4) y loopback — verificar `pg_isready` y, si el stack expone IPv6 en
+   la bridge, probar `curl -g -m5 http://[::1]`/DB IPv6 equivalente.
+3. **Denegado**: todo egress externo IPv4+IPv6 desde la bridge
+   (`iptables`/`ip6tables` -I DOCKER-USER -i "$BR" -j DROP en ambas familias),
+   sin rutas alternativas (verificar que el contenedor no tenga `host` mode
+   ni otra interfaz: `docker inspect <app> --format '{{json .NetworkSettings.Networks}}'`).
+4. **Regla retirada solo tras GO explícito**; mientras, el candidato arranca
+   y opera con egress bloqueado — prueba real de no-llamada a venues.
+
+Gate status: **PENDIENTE** — sin este ensayo, P-6 no se solicita.
