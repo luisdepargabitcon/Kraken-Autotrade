@@ -33,12 +33,12 @@ COMMIT; id_borrar |          trade_id          | id_mantener |    trade_mantener
         91 | K-TCYKXJ-U                 |          90 | K-T4KZUM-E
         94 | K-TPN7VL-L                 |          93 | K-TRS7HG-3
         98 | K-TILBM5-I                 |          97 | K-TJDJPH-Z
-       344 | KRAKEN-TDFHX3-5FYXR-26DBAB |         341 | AUTO-1766265327744
-       343 | KRAKEN-TRTRKT-GL4GS-6Y74ZL |         342 | AUTO-1766265901677
+       344 | KRAKEN-TDFHX3-5FYXR-26DBAB |         341 | <id:redactado>
+       343 | KRAKEN-TRTRKT-GL4GS-6Y74ZL |         342 | <id:redactado>
         81 | K-TI5DQR-V                 |          79 | K-T3JXEY-F
         88 | K-TIAQFN-L                 |          87 | K-T4JYBE-L
-       320 | KRAKEN-TQQ6JO-AMUPV-HMA6YJ |         283 | MANUAL-1766158697566
-       319 | KRAKEN-TKMFNY-MB2U7-EKBI5M |         284 | MANUAL-1766159288272
+       320 | KRAKEN-TQQ6JO-AMUPV-HMA6YJ |         283 | <id:redactado>
+       319 | KRAKEN-TKMFNY-MB2U7-EKBI5M |         284 | <id:redactado>
 (10 rows)
 
 krakenbot=*#

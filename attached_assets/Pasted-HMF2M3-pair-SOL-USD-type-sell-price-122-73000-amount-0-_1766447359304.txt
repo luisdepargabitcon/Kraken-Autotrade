@@ -1,4 +1,4 @@
-HMF2M3","pair":"SOL/USD","type":"sell","price":"122.73000","amount":"0.29513616","cost":"36.22206","fee":"0.14489","time":"2025-12-18T18:30:13.567Z","status":"filled"},{"id":"TYAAAL-T5X","krakenOrderId":"TYAAAL-T5XYO-ODXF5G","pair":"SOL/USD","type":"buy","price":"127.06000","amount":"0.59027231","cost":"75.00000","fee":"0.30000","time":"2025-12-18T16:45:12.990Z","status":"filled"}]
+HMF2M3","pair":"SOL/USD","type":"sell","price":"122.73000","amount":"<redactado>","cost":"<redactado>","fee":"<redactado>","time":"2025-12-18T18:30:13.567Z","status":"filled"},{"id":"TYAAAL-T5X","krakenOrderId":"<oid:redactado>","pair":"SOL/USD","type":"buy","price":"127.06000","amount":"<redactado>","cost":"<redactado>","fee":"<redactado>","time":"2025-12-18T16:45:12.990Z","status":"filled"}]
 11:48:54 PM [express] GET /api/dashboard 500 in 4ms :: {"error":"Failed to get dashboard data"}
 11:48:54 PM [express] GET /api/dashboard 500 in 14ms :: {"error":"Failed to get dashboard data"}
 11:48:55 PM [express] GET /api/scan/diagnostic 500 in 12ms :: {"error":"Error obteniendo diagnóstico del scan"}

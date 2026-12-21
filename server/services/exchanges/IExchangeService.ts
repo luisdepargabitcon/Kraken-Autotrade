@@ -12,6 +12,9 @@ export interface Ticker {
   ask: number;
   last: number;
   volume24h?: number;
+  // Provenance of the market read (e.g. "public_order_book", "tickers").
+  // Additive/optional — consumers that don't read it are unaffected.
+  marketDataSource?: string;
 }
 
 export type SubmissionState = "ACCEPTED" | "REJECTED" | "AMBIGUOUS";

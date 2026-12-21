@@ -157,11 +157,11 @@ async function main() {
     try { fs.unlinkSync(NBFILE); } catch {}
     // Prueba negativa: el preload DEBE bloquear+contar un intento saliente.
     const probe = require("child_process").spawnSync(process.execPath,
-      ["-e", `require("net").connect({host:"1.1.1.1",port:443}).on("error",e=>{console.log("blocked:"+e.code)});require("dns").lookup("example.com",e=>console.log("dns:"+e.code))`],
+      ["-e", `require("net").connect({host:"1.1.1.1",port:443}).on("error",e=>{console.log("v4:"+e.code)});require("net").connect({host:"2606:4700:4700::1111",port:443}).on("error",e=>{console.log("v6:"+e.code)});require("dns").lookup("example.com",e=>console.log("dns:"+e.code))`],
       { env: { ...process.env, NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }, encoding: "utf8", timeout: 20000 });
     const probeBlocked = (fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").length : 0);
     step("netblock_negative_probe", { output: probe.stdout.trim(), blocked_count: probeBlocked });
-    assert.equal(probeBlocked, 2, "netblock must block+count the outbound probe (net+dns)");
+    assert.equal(probeBlocked, 3, "netblock must block+count the outbound probe (IPv4+IPv6+DNS)");
     fs.unlinkSync(NBFILE); // contador limpio para la app
     // Allowlist explícita: NO heredar process.env (cero secretos del host en la app).
     const env = {
@@ -246,8 +246,6 @@ async function main() {
     }
     step("unauth_401_asserted", UNAUTH_EXPECT_401.length);
 
-    // grid/cycles va ÚLTIMO: defecto F1 conocido — un resolveRuntimeSnapshot no
-    // awaitado en esa ruta puede rechazar tras el 200 y tumbar el proceso.
     const AUTH_CONTRACT = [
       { path: "/api/health", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
       { path: "/api/institutional-dca/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.some(x => x.id === 9001 && x.status === "paused" && x.mode === "live"); } },
@@ -255,9 +253,9 @@ async function main() {
       { path: "/api/spot/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
       { path: "/api/spot/positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
       { path: "/api/grid-isolated/status", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
+      { path: "/api/grid-isolated/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.filter(x => x.status === "buy_filled").length === 2; } },
       { path: "/api/fisco/summary", check: b => { const j = JSON.parse(b); return typeof j === "object" && j !== null; } },
       { path: "/api/open-positions", check: b => { const j = JSON.parse(b); return Array.isArray(j) || typeof j === "object"; } },
-      { path: "/api/grid-isolated/cycles", check: b => { const j = JSON.parse(b); const c = arrOf(j); return c.filter(x => x.status === "buy_filled").length === 2; } },
     ];
     const authContract = [];
     for (const { path: p, check } of AUTH_CONTRACT) {
@@ -269,11 +267,21 @@ async function main() {
     step("get_contract_auth", authContract);
     for (const c of authContract)
       assert.ok(c.status === 200 && c.schema_ok, `authenticated contract ${c.path}: status=${c.status} schema_ok=${c.schema_ok}`);
-    // F1: tras grid/cycles el proceso puede morir por unhandled rejection
+    // F1-regresión: el proceso DEBE seguir vivo tras grid/cycles — lectura
+    // repetida + concurrente y health posterior; muerte => FAIL del harness.
+    await new Promise(r => setTimeout(r, 1500));
+    const r1 = await getJson("/api/grid-isolated/cycles", { Authorization: `Bearer ${FAKE_TOKEN}` });
+    const r2p = getJson("/api/grid-isolated/levels", { Authorization: `Bearer ${FAKE_TOKEN}` });
+    const r3p = getJson("/api/grid-isolated/cycles", { Authorization: `Bearer ${FAKE_TOKEN}` });
+    const [r2, r3] = await Promise.all([r2p, r3p]);
     await new Promise(r => setTimeout(r, 1500));
     const aliveProbe = await getJson("/api/health", {}).catch(() => ({ status: "ERR" }));
-    step("app_survival_after_grid_cycles", { process_alive: app.exitCode === null, health_probe: aliveProbe.status });
-    // no se afirma supervivencia: se documenta el defecto (requiere fix runtime autorizado)
+    step("app_survival_after_grid_cycles", {
+      repeat_cycles: r1.status, conc_levels: r2.status, conc_cycles: r3.status,
+      process_alive: app.exitCode === null, health_probe: aliveProbe.status,
+    });
+    assert.equal(app.exitCode, null, "app process must be alive after grid/cycles (F1 regression)");
+    assert.equal(aliveProbe.status, 200, "health must still respond after grid/cycles + concurrent reads");
 
     // ===== 6. Post-verificación: patrimonio intacto =====
     const post = await snapshot();

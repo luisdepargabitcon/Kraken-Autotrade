@@ -17,8 +17,8 @@ Líneas: 262
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:25:59.962Z",
   "loopLatencyMs": 30049,
@@ -54,8 +54,8 @@ Líneas: 262
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:27:00.001Z",
   "loopLatencyMs": 29948,
@@ -121,8 +121,8 @@ Líneas: 262
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:27:59.973Z",
   "loopLatencyMs": 29992,
@@ -177,8 +177,8 @@ Líneas: 262
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:28:59.976Z",
   "loopLatencyMs": 29985,
@@ -224,8 +224,8 @@ Líneas: 262
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:29:59.976Z",
   "loopLatencyMs": 29987,

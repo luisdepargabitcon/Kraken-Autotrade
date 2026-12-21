@@ -259,9 +259,25 @@ export class RevolutXService implements IExchangeService {
     return NaN;
   }
 
+  // Public endpoints (official contract): GET /api/1.0/public/* — no auth,
+  // own rate limit (20 req / 10s). Plain fetch with explicit timeout.
+  private async publicGetJson<T>(path: string, params?: Record<string, string | number | undefined>, orderedKeys?: string[]): Promise<T> {
+    const queryString = params && orderedKeys ? this.buildQueryString(params, orderedKeys) : '';
+    const url = `${API_BASE_URL}${path}${queryString ? `?${queryString}` : ''}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error(`RevolutX public API error ${res.status}`);
+    return (await res.json()) as T;
+  }
+
   private parseOrderBookTopLevels(data: any): { bestBid?: number; bestAsk?: number } {
-    const bids = data?.bids || data?.bid || data?.buy || data?.buys || [];
-    const asks = data?.asks || data?.ask || data?.sell || data?.sells || [];
+    // Official shape: {data:{asks:[{p,q,s,...}],bids:[{p,q,s,...}]},metadata}
+    const book = data?.data && (data.data.asks || data.data.bids) ? data.data : data;
+    const bids = book?.bids || book?.bid || book?.buy || book?.buys || [];
+    const asks = book?.asks || book?.ask || book?.sell || book?.sells || [];
 
     const extractPrice = (lvl: any): number => {
       if (Array.isArray(lvl)) return this.parseNumeric(lvl[0]);
@@ -596,48 +612,84 @@ export class RevolutXService implements IExchangeService {
 
   async getTicker(pair: string): Promise<Ticker> {
     const symbol = this.formatPair(pair);
-
-    // Prefer order book to derive bid/ask + mid.
-    // NOTE: Even though docs label some endpoints as "public", Revolut X REST authentication is generally required.
-    const orderBookPaths = [
-      `/api/1.0/order-book/${symbol}`,
-      `/api/1.0/order_book/${symbol}`,
-      `/api/1.0/orderbook/${symbol}`,
-    ];
+    const [base, quote] = pair.split('/');
 
     let bestBid: number | undefined;
     let bestAsk: number | undefined;
-
+    let last: number | undefined;
+    let volume24h: number | undefined;
+    const sources: string[] = [];
     let lastError: any;
-    for (const path of orderBookPaths) {
+
+    // 1) Public order book — documented, NO auth required.
+    //    {data:{asks:[{p,q,s,...}],bids:[...]},metadata}; asks asc, bids desc.
+    try {
+      const ob = await this.publicGetJson<any>(`/api/1.0/public/order-book/${symbol}`, { limit: 1 }, ['limit']);
+      const top = this.parseOrderBookTopLevels(ob);
+      if (top.bestBid || top.bestAsk) {
+        bestBid = top.bestBid;
+        bestAsk = top.bestAsk;
+        sources.push('public_order_book');
+      }
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[revolutx] public order-book failed for ${pair}: ${err.message}`);
+    }
+
+    // 2) Authenticated tickers snapshot — documented; gives bid/ask/mid/last/volume_24h
+    //    {data:[{symbol:"BTC/USD",bid,ask,mid,last_price,...}]}
+    if (!bestBid || !bestAsk || !last) {
       try {
-        const ob = await this.signedGetJson<any>(path);
+        const tk = await this.signedGetJson<any>('/api/1.0/tickers', { symbols: symbol }, ['symbols'], false);
+        const rows = Array.isArray(tk?.data) ? tk.data : [];
+        const rec = rows.find((r: any) => r?.symbol === `${base}/${quote}`) ?? rows[0];
+        if (rec) {
+          const bid = this.parseNumeric(rec.bid);
+          const ask = this.parseNumeric(rec.ask);
+          const lp = this.parseNumeric(rec.last_price ?? rec.last);
+          const vol = this.parseNumeric(rec.volume_24h);
+          if (Number.isFinite(bid) && bid > 0) bestBid = bestBid ?? bid;
+          if (Number.isFinite(ask) && ask > 0) bestAsk = bestAsk ?? ask;
+          if (Number.isFinite(lp) && lp > 0) last = last ?? lp;
+          if (Number.isFinite(vol)) volume24h = vol;
+          sources.push('tickers');
+        }
+      } catch (err: any) {
+        lastError = err;
+        console.warn(`[revolutx] tickers failed for ${pair}: ${err.message}`);
+      }
+    }
+
+    // 3) Public last trades — documented, NO auth; all pairs, filter by aid/pc.
+    if (!last) {
+      try {
+        const lt = await this.publicGetJson<any>('/api/1.0/public/last-trades');
+        const recs = Array.isArray(lt?.data) ? lt.data : [];
+        const rec = recs.find((r: any) => r?.aid === base && r?.pc === quote);
+        const px = rec ? this.parseNumeric(rec.p) : NaN;
+        if (Number.isFinite(px) && px > 0) {
+          last = px;
+          sources.push('public_last_trades');
+        }
+      } catch (err: any) {
+        lastError = err;
+        console.warn(`[revolutx] public last-trades failed for ${pair}: ${err.message}`);
+      }
+    }
+
+    // 4) Authenticated order book — documented path kept as last resort.
+    if (!bestBid && !bestAsk) {
+      try {
+        const ob = await this.signedGetJson<any>(`/api/1.0/order-book/${symbol}`, { limit: 1 }, ['limit'], false);
         const top = this.parseOrderBookTopLevels(ob);
         if (top.bestBid || top.bestAsk) {
           bestBid = top.bestBid;
           bestAsk = top.bestAsk;
-          break;
+          sources.push('order_book_auth');
         }
       } catch (err: any) {
         lastError = err;
-      }
-    }
-
-    // Last trades as a fallback for `last`
-    const tradePaths = [
-      `/api/1.0/trades/${symbol}`,
-      `/api/1.0/trades/public/${symbol}`,
-      `/api/1.0/trades/public/${symbol}/last`,
-    ];
-
-    let last: number | undefined;
-    for (const path of tradePaths) {
-      try {
-        const trades = await this.signedGetJson<any>(path);
-        last = this.parseLastTradePrice(trades);
-        if (last) break;
-      } catch {
-        // ignore
+        console.warn(`[revolutx] auth order-book failed for ${pair}: ${err.message}`);
       }
     }
 
@@ -651,6 +703,8 @@ export class RevolutXService implements IExchangeService {
       bid: bestBid ?? inferred,
       ask: bestAsk ?? inferred,
       last: last ?? inferred,
+      ...(volume24h !== undefined ? { volume24h } : {}),
+      marketDataSource: sources.join('+') || 'none',
     };
   }
 
@@ -663,10 +717,10 @@ export class RevolutXService implements IExchangeService {
   async getOHLC(pair: string, interval: number = 5): Promise<OHLC[]> {
     const symbol = this.formatPair(pair);
 
+    // Official contract: GET /api/1.0/candles/{symbol}?interval=<min> (auth).
+    // Response {data:[{start(ms),open,high,low,close,volume}]}. No public variant.
     const candidates = [
       `/api/1.0/candles/${symbol}`,
-      `/api/1.0/candles/${symbol}/history`,
-      `/api/1.0/market-data/candles/${symbol}`,
     ];
 
     let lastErr: any;
@@ -699,7 +753,9 @@ export class RevolutXService implements IExchangeService {
             continue;
           }
 
-          const t = this.parseNumeric(r?.time ?? r?.t ?? r?.start ?? r?.start_time ?? r?.ts);
+          const tRaw = this.parseNumeric(r?.time ?? r?.t ?? r?.start ?? r?.start_time ?? r?.ts);
+          // Official `start` is int64 ms; OHLC.time contract is seconds (Kraken parity).
+          const t = Number.isFinite(tRaw) && tRaw > 1e12 ? tRaw / 1000 : tRaw;
           const o = this.parseNumeric(r?.open ?? r?.o);
           const h = this.parseNumeric(r?.high ?? r?.h);
           const l = this.parseNumeric(r?.low ?? r?.l);

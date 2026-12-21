@@ -63,7 +63,7 @@ REGLAS DE CALIDAD (obligatorias)
 EJEMPLO 1 (caso probable: bloqueo por mínimo 100 USD)
 {
   "event":"PAIR_DECISION_TRACE",
-  "scanId":"scan-XXXXX",
+  "scanId":"<id:redactado>",
   "scanTime":"2025-12-25T20:45:30.937Z",
   "pair":"TON/USD",
   "regime":"TREND",
@@ -90,7 +90,7 @@ EJEMPLO 1 (caso probable: bloqueo por mínimo 100 USD)
 EJEMPLO 2 (sin señal: no llega al umbral)
 {
   "event":"PAIR_DECISION_TRACE",
-  "scanId":"scan-XXXXX",
+  "scanId":"<id:redactado>",
   "scanTime":"2025-12-25T20:45:30.937Z",
   "pair":"XRP/USD",
   "regime":"RANGE",

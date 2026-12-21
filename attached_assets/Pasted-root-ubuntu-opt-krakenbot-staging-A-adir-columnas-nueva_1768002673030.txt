@@ -203,8 +203,8 @@ Using 'pg' driver for database querying
 11:50:27 PM [trading] [INFO] Modo DRY_RUN activado desde configuración
 11:50:27 PM [trading] Balance inicial USD: $1.61
 11:50:27 PM [trading] Motor de trading iniciado
-11:50:27 PM [trading] Posición recuperada: BTC/USD (LOT-BTCUSD-1767589216189-j3focf) - 0.00378107 @ $92566.30000000 (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
-11:50:27 PM [trading] Posición recuperada: ETH/USD (LOT-ETHUSD-1767818729954-it0mjc) - 0.03570389 @ $3132.91000000 (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
+11:50:27 PM [trading] Posición recuperada: BTC/USD (<id:redactado>) - <redactado> @ $<redactado> (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
+11:50:27 PM [trading] Posición recuperada: ETH/USD (<id:redactado>) - <redactado> @ $<redactado> (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
 11:50:27 PM [trading] 2 posiciones abiertas (2 lotes) cargadas desde la base de datos
 [2026-01-09T23:50:27.549Z] [INFO] [BOT_STARTED] Motor de trading iniciado
   Meta: {
@@ -239,8 +239,8 @@ Using 'pg' driver for database querying
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:50:27 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (LOT-BTCUSD-1767589216189-j3focf)
-11:50:27 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-BTCUSD-1767589216189-j3focf: momentum_candles_15m/15m
+11:50:27 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (<id:redactado>)
+11:50:27 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:50:27 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.00378107 BTC/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:50:27.870Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {
@@ -263,8 +263,8 @@ Using 'pg' driver for database querying
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:50:28 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (LOT-ETHUSD-1767818729954-it0mjc)
-11:50:28 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-ETHUSD-1767818729954-it0mjc: momentum_candles_15m/15m
+11:50:28 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (<id:redactado>)
+11:50:28 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:50:28 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.03570389 ETH/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:50:28.142Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {
@@ -288,8 +288,8 @@ Using 'pg' driver for database querying
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:50:57 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (LOT-BTCUSD-1767589216189-j3focf)
-11:50:57 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-BTCUSD-1767589216189-j3focf: momentum_candles_15m/15m
+11:50:57 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (<id:redactado>)
+11:50:57 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:50:57 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.00378107 BTC/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:50:57.910Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {
@@ -312,8 +312,8 @@ Using 'pg' driver for database querying
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:50:58 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (LOT-ETHUSD-1767818729954-it0mjc)
-11:50:58 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-ETHUSD-1767818729954-it0mjc: momentum_candles_15m/15m
+11:50:58 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (<id:redactado>)
+11:50:58 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:50:58 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.03570389 ETH/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:50:58.155Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {

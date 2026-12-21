@@ -9,8 +9,8 @@ Conectado
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-XRPUSD-1766316621021-po6gjs",
-    "LOT-ETHUSD-1766341808309-9nicx1"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-21T23:22:17.150Z",
   "loopLatencyMs": 29980,
@@ -50,8 +50,8 @@ Conectado
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-XRPUSD-1766316621021-po6gjs",
-    "LOT-ETHUSD-1766341808309-9nicx1"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-21T23:23:17.155Z",
   "loopLatencyMs": 29979,
@@ -90,8 +90,8 @@ Conectado
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-XRPUSD-1766316621021-po6gjs",
-    "LOT-ETHUSD-1766341808309-9nicx1"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-21T23:24:17.157Z",
   "loopLatencyMs": 29976,
@@ -129,8 +129,8 @@ Conectado
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-XRPUSD-1766316621021-po6gjs",
-    "LOT-ETHUSD-1766341808309-9nicx1"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-21T23:25:17.158Z",
   "loopLatencyMs": 29979,
@@ -168,8 +168,8 @@ Conectado
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-XRPUSD-1766316621021-po6gjs",
-    "LOT-ETHUSD-1766341808309-9nicx1"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-21T23:26:17.163Z",
   "loopLatencyMs": 29981,

@@ -18,8 +18,8 @@
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:36:59.990Z",
   "loopLatencyMs": 29986,
@@ -77,8 +77,8 @@
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:38:00.010Z",
   "loopLatencyMs": 29960,
@@ -127,8 +127,8 @@
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766387719323-phy3vo",
-    "LOT-XRPUSD-1766316621021-po6gjs"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-24T22:38:59.995Z",
   "loopLatencyMs": 29976,

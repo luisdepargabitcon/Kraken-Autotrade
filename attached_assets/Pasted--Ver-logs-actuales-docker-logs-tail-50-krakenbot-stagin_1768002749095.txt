@@ -11,8 +11,8 @@ docker logs --tail 50 krakenbot-staging-app
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:51:57 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (LOT-BTCUSD-1767589216189-j3focf)
-11:51:57 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-BTCUSD-1767589216189-j3focf: momentum_candles_15m/15m
+11:51:57 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para BTC/USD (<id:redactado>)
+11:51:57 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:51:57 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.00378107 BTC/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:51:57.969Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {
@@ -35,8 +35,8 @@ docker logs --tail 50 krakenbot-staging-app
   "ultimateSL": 5,
   "paramsSource": "SMART_GUARD snapshot"
 }
-11:51:58 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (LOT-ETHUSD-1767818729954-it0mjc)
-11:51:58 PM [trading] [META] Autocompletado strategyMeta desde posición LOT-ETHUSD-1767818729954-it0mjc: momentum_candles_15m/15m
+11:51:58 PM [trading] 🛑 Stop-Loss emergencia SMART_GUARD (-100.00% < -5%) [SMART_GUARD snapshot] para ETH/USD (<id:redactado>)
+11:51:58 PM [trading] [META] Autocompletado strategyMeta desde posición <id:redactado>: momentum_candles_15m/15m
 11:51:58 PM [trading] [NAS/PROD][DRY_RUN] SIMULACIÓN SELL 0.03570389 ETH/USD @ $0.00 (Total: $0.00)
 [2026-01-09T23:51:58.185Z] [INFO] [DRY_RUN_TRADE] [NAS/PROD][DRY_RUN] Trade simulado - NO enviado al exchange
   Meta: {

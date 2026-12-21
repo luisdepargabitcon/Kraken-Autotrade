@@ -20,8 +20,8 @@
 [kraken] Metadata refresh scheduled every 6h
 9:06:26 PM [trading] Balance inicial USD: $158.52
 9:06:26 PM [trading] Motor de trading iniciado
-9:06:26 PM [trading] Posición recuperada: BTC/USD (LOT-BTCUSD-1766261714737-e0dswz) - 0.00085011 @ $88224.10000000 (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
-9:06:26 PM [trading] Posición recuperada: ETH/USD (LOT-ETHUSD-1766261715545-jp6j2n) - 0.02517961 @ $2978.60000000 (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
+9:06:26 PM [trading] Posición recuperada: BTC/USD (<id:redactado>) - <redactado> @ $<redactado> (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
+9:06:26 PM [trading] Posición recuperada: ETH/USD (<id:redactado>) - <redactado> @ $<redactado> (momentum_candles_15m/15m) [snapshot: SMART_GUARD]
 9:06:26 PM [trading] 2 posiciones abiertas (2 lotes) cargadas desde la base de datos
 9:06:26 PM [websocket] [WS] Cliente conectado. Total: 1
 [2025-12-20T21:06:26.412Z] [INFO] [BOT_STARTED] Motor de trading iniciado
@@ -58,8 +58,8 @@
   ],
   "openPositionsCount": 2,
   "openPositionsPairs": [
-    "LOT-BTCUSD-1766261714737-e0dswz",
-    "LOT-ETHUSD-1766261715545-jp6j2n"
+    "<id:redactado>",
+    "<id:redactado>"
   ],
   "lastScanAt": "2025-12-20T21:06:56.585Z",
   "loopLatencyMs": 30004,

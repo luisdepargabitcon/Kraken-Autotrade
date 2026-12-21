@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-20T22:01:59.471Z",
+  "started": "2026-12-21T08:09:49.888Z",
   "steps": [
     {
       "name": "migrated",
@@ -28,15 +28,15 @@
     {
       "name": "boot",
       "healthy": true,
-      "elapsed_s": 7,
+      "elapsed_s": 10,
       "app_exit": null
     },
     {
       "0": {
         "path": "/api/health",
         "status": 200,
-        "bytes": 139,
-        "sha16": "bb19d7dcf0b7b009"
+        "bytes": 140,
+        "sha16": "fe7d306a6fea33fb"
       },
       "1": {
         "path": "/api/institutional-dca/cycles/active",
@@ -165,17 +165,17 @@
         "schema_ok": true
       },
       "6": {
-        "path": "/api/fisco/summary",
+        "path": "/api/grid-isolated/cycles",
         "status": 200,
         "schema_ok": true
       },
       "7": {
-        "path": "/api/open-positions",
+        "path": "/api/fisco/summary",
         "status": 200,
         "schema_ok": true
       },
       "8": {
-        "path": "/api/grid-isolated/cycles",
+        "path": "/api/open-positions",
         "status": 200,
         "schema_ok": true
       },
@@ -183,8 +183,11 @@
     },
     {
       "name": "app_survival_after_grid_cycles",
-      "process_alive": false,
-      "health_probe": "ERR"
+      "repeat_cycles": 200,
+      "conc_levels": 200,
+      "conc_cycles": 200,
+      "process_alive": true,
+      "health_probe": 200
     },
     {
       "name": "post_boot",
@@ -197,7 +200,7 @@
         "institutional_dca_config:0->1",
         "institutional_dca_simulation_wallet:0->1",
         "schema_migrations:11->36",
-        "server_logs:0->100",
+        "server_logs:0->148",
         "telegram_global_config:0->1",
         "trading_engine_controls:0->1",
         "nexa_auth_devices:0->1",

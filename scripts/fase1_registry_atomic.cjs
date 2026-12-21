@@ -100,17 +100,24 @@ async function main() {
     step("checksum_mismatch_abort", { stored: existing, file_sha: sha(migOk), decision });
     assert.equal(decision, "abort", "mismatched registered checksum must abort (fail-closed)");
 
-    // 6) Lock: dos aplicaciones concurrentes de la MISMA migración no duplican registro
+    // 6) Concurrencia REALMENTE simultánea: dos psql lanzados en paralelo
+    //    sobre la MISMA migración — el advisory lock serializa; uno debe
+    //    ganar, el otro fallar fail-closed (DDL o PK duplicada), 1 fila.
     const migC = path.join(tmp, "mig_conc.sql"); fs.writeFileSync(migC, "CREATE TABLE atomic_conc (id int)");
     const s = sha(migC);
-    const pa = run(["-v", `mig_file=${fwd(migC)}`, "-v", "mig_id=mig_conc", "-v", `mig_sha=${s}`, "-f", wpath]);
-    const pb = run(["-v", `mig_file=${fwd(migC)}`, "-v", "mig_id=mig_conc", "-v", `mig_sha=${s}`, "-f", wpath]);
+    const runAsync = () => new Promise<{ status: number | null }>((resolve) => {
+      const { spawn } = require("child_process");
+      const p = spawn(PSQL, [...baseArgs, "-v", `mig_file=${fwd(migC)}`, "-v", "mig_id=mig_conc", "-v", `mig_sha=${s}`, "-f", wpath],
+        { env: { ...process.env, PGPASSWORD: "postgres" } });
+      p.on("close", code => resolve({ status: code }));
+      p.on("error", () => resolve({ status: -1 }));
+    });
+    const [pa, pb] = await Promise.all([runAsync(), runAsync()]);
     const regCount = parseInt(sql("SELECT count(*) FROM schema_migrations WHERE id='mig_conc'"), 10);
-    step("serialization_check", { first: pa.status, second: pb.status, rows: regCount });
-    assert.ok(pa.status === 0, "first apply ok");
-    // segunda aplicación: DDL no idempotente o PK duplicada → debe fallar sin estado parcial
-    assert.ok(pb.status !== 0, "duplicate apply must fail closed");
-    assert.equal(regCount, 1, "exactly one registry row");
+    const winners = [pa, pb].filter(r => r.status === 0).length;
+    step("serialization_check", { a: pa.status, b: pb.status, winners, rows: regCount });
+    assert.equal(winners, 1, "exactly one concurrent apply must win under advisory lock");
+    assert.equal(regCount, 1, "exactly one registry row after concurrent apply");
 
     report.result = "PASS";
   } catch (e) {

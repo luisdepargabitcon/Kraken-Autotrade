@@ -240,7 +240,7 @@ class MarketDataServiceClass {
     })();
 
     this.pendingCandles.set(key, fetch);
-    fetch.finally(() => this.pendingCandles.delete(key));
+    fetch.finally(() => this.pendingCandles.delete(key)).catch(() => {});
     return fetch;
   }
 
@@ -391,7 +391,7 @@ class MarketDataServiceClass {
     })();
 
     this.pendingCandles.set(key, fetch);
-    fetch.finally(() => this.pendingCandles.delete(key));
+    fetch.finally(() => this.pendingCandles.delete(key)).catch(() => {});
     return fetch;
   }
 
@@ -444,7 +444,7 @@ class MarketDataServiceClass {
     })();
 
     this.pendingPrices.set(pair, fetch);
-    fetch.finally(() => this.pendingPrices.delete(pair));
+    fetch.finally(() => this.pendingPrices.delete(pair)).catch(() => {});
 
     return fetch.then(t => t.last).catch((e: unknown) => {
       console.warn(`[MDS] getPrice(${pair}) error: ${(e as Error).message}`);
@@ -489,7 +489,7 @@ class MarketDataServiceClass {
     })();
 
     this.pendingPrices.set(pair, fetch);
-    fetch.finally(() => this.pendingPrices.delete(pair));
+    fetch.finally(() => this.pendingPrices.delete(pair)).catch(() => {});
 
     return fetch.catch((e: unknown) => {
       console.warn(`[MDS] getTicker(${pair}) error: ${(e as Error).message}`);

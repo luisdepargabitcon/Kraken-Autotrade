@@ -50,7 +50,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159660457"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -73,7 +73,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:27:40.366Z",
-      "lastScanId": "scan-1768159660457",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29681,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -131,7 +131,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159600468"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -154,7 +154,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:26:40.370Z",
-      "lastScanId": "scan-1768159600468",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29684,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -212,7 +212,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159540449"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -235,7 +235,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:25:40.365Z",
-      "lastScanId": "scan-1768159540449",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29686,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -293,7 +293,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159480452"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -316,7 +316,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:24:40.360Z",
-      "lastScanId": "scan-1768159480452",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29689,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -374,7 +374,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159420481"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -397,7 +397,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:23:40.352Z",
-      "lastScanId": "scan-1768159420481",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29693,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -455,7 +455,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159360445"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -478,7 +478,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:22:40.351Z",
-      "lastScanId": "scan-1768159360445",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29685,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -536,7 +536,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159300437"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -559,7 +559,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:21:40.348Z",
-      "lastScanId": "scan-1768159300437",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29688,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -617,7 +617,7 @@ Revisa si existen problemas:
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768159240437"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "70b1c7ff5d4c-50"
@@ -640,7 +640,7 @@ Revisa si existen problemas:
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-11T19:20:40.345Z",
-      "lastScanId": "scan-1768159240437",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29687,
       "balanceUsd": 520,
       "isDailyLimitReached": false,

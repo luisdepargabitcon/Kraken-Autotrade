@@ -126,7 +126,7 @@ async function testPortfolioPrices() {
     console.table(breakdown);
     
     console.log(`\n✅ VALOR TOTAL REAL: $${totalValue.toFixed(2)}`);
-    console.log(`   (vs $1,624.14 mostrado en dashboard - diferencia por precios incorrectos)\n`);
+    console.log(`   (vs $<redactado> mostrado en dashboard - diferencia por precios incorrectos)\n`);
     
     await dbClient.end();
     

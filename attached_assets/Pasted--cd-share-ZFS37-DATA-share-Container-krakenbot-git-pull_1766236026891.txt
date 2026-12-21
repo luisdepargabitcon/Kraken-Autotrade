@@ -27,9 +27,9 @@ Date:   Sat Dec 20 12:56:14 2025 +0000
     Update the SMART_GUARD logic to use a configurable minimum trade entry size, preventing trades from falling below the configured threshold.
 
     Replit-Commit-Author: Agent
-    Replit-Commit-Session-Id: b78fb110-ec2d-4d76-8fe7-3bbf48c759ad
+    Replit-Commit-Session-Id: <uuid:redactado>
     Replit-Commit-Checkpoint-Type: full_checkpoint
-    Replit-Commit-Event-Id: ed725b18-368e-446f-b921-38b0573a4e64
-    Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/f2f0b80a-bd4e-47c7-b631-dbdb9559c027/b78fb110-ec2d-4d76-8fe7-3bbf48c759ad/2Q2ba81
+    Replit-Commit-Event-Id: <uuid:redactado>
+    Replit-Commit-Screenshot-Url: https://storage.googleapis.com/screenshot-production-us-central1/<uuid:redactado>/<uuid:redactado>/2Q2ba81
     Replit-Helium-Checkpoint-Created: true
 [/share/ZFS37_DATA/share/Container/krakenbot] #

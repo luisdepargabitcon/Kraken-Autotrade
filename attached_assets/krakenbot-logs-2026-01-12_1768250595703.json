@@ -48,7 +48,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250513561"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -73,7 +73,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:41:53.472Z",
-      "lastScanId": "scan-1768250513561",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29958,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -133,7 +133,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250453564"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -158,7 +158,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:40:53.469Z",
-      "lastScanId": "scan-1768250453564",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29965,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -218,7 +218,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250393553"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -243,7 +243,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:39:53.462Z",
-      "lastScanId": "scan-1768250393553",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29968,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -303,7 +303,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250333551"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -328,7 +328,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:38:53.454Z",
-      "lastScanId": "scan-1768250333551",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29968,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -388,7 +388,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250273586"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -413,7 +413,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:37:53.453Z",
-      "lastScanId": "scan-1768250273586",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29958,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -473,7 +473,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250213540"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -498,7 +498,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:36:53.450Z",
-      "lastScanId": "scan-1768250213540",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29961,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -558,7 +558,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250153518"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -583,7 +583,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:35:53.445Z",
-      "lastScanId": "scan-1768250153518",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29963,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -643,7 +643,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250093538"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -668,7 +668,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:34:53.439Z",
-      "lastScanId": "scan-1768250093538",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29963,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -728,7 +728,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768250033532"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -753,7 +753,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:33:53.428Z",
-      "lastScanId": "scan-1768250033532",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29966,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -813,7 +813,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249973550"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -838,7 +838,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:32:53.426Z",
-      "lastScanId": "scan-1768249973550",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29968,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -898,7 +898,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249913515"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -923,7 +923,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:31:53.423Z",
-      "lastScanId": "scan-1768249913515",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29968,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -983,7 +983,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249853496"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1008,7 +1008,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:30:53.418Z",
-      "lastScanId": "scan-1768249853496",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29969,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1068,7 +1068,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249793482"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1093,7 +1093,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:29:53.411Z",
-      "lastScanId": "scan-1768249793482",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29970,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1153,7 +1153,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249733493"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1178,7 +1178,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:28:53.400Z",
-      "lastScanId": "scan-1768249733493",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29973,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1238,7 +1238,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249673524"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1263,7 +1263,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:27:53.397Z",
-      "lastScanId": "scan-1768249673524",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29975,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1323,7 +1323,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249613484"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1348,7 +1348,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:26:53.394Z",
-      "lastScanId": "scan-1768249613484",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29976,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1408,7 +1408,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249553460"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1433,7 +1433,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:25:53.387Z",
-      "lastScanId": "scan-1768249553460",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29977,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1493,7 +1493,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249493468"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1518,7 +1518,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:24:53.377Z",
-      "lastScanId": "scan-1768249493468",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1578,7 +1578,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249433469"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1603,7 +1603,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:23:53.376Z",
-      "lastScanId": "scan-1768249433469",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29972,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1663,7 +1663,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249373480"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1688,7 +1688,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:22:53.373Z",
-      "lastScanId": "scan-1768249373480",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29973,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1748,7 +1748,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249313497"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1773,7 +1773,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:21:53.370Z",
-      "lastScanId": "scan-1768249313497",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29974,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1833,7 +1833,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249253461"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1858,7 +1858,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:20:53.362Z",
-      "lastScanId": "scan-1768249253461",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29976,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -1918,7 +1918,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249193441"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -1943,7 +1943,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:19:53.353Z",
-      "lastScanId": "scan-1768249193441",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29978,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2003,7 +2003,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249133429"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2028,7 +2028,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:18:53.354Z",
-      "lastScanId": "scan-1768249133429",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29966,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2088,7 +2088,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249073477"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2132,7 +2132,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:17:53.350Z",
-      "lastScanId": "scan-1768249073477",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29969,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2192,7 +2192,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768249013436"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2217,7 +2217,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:16:53.346Z",
-      "lastScanId": "scan-1768249013436",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29968,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2277,7 +2277,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248953423"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2302,7 +2302,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:15:53.337Z",
-      "lastScanId": "scan-1768248953423",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29971,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2362,7 +2362,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248893420"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2387,7 +2387,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:14:53.327Z",
-      "lastScanId": "scan-1768248893420",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29974,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2447,7 +2447,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248833404"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2472,7 +2472,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:13:53.327Z",
-      "lastScanId": "scan-1768248833404",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29973,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2532,7 +2532,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248773478"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2557,7 +2557,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:12:53.322Z",
-      "lastScanId": "scan-1768248773478",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29975,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2617,7 +2617,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248713407"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2680,7 +2680,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:11:53.317Z",
-      "lastScanId": "scan-1768248713407",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29975,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2740,7 +2740,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248653439"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2765,7 +2765,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:10:53.310Z",
-      "lastScanId": "scan-1768248653439",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2825,7 +2825,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248593400"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2850,7 +2850,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:09:53.299Z",
-      "lastScanId": "scan-1768248593400",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29978,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2910,7 +2910,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248533388"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -2935,7 +2935,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:08:53.296Z",
-      "lastScanId": "scan-1768248533388",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29980,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -2995,7 +2995,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248473423"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3020,7 +3020,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:07:53.293Z",
-      "lastScanId": "scan-1768248473423",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3080,7 +3080,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248413357"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3105,7 +3105,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:06:53.286Z",
-      "lastScanId": "scan-1768248413357",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3165,7 +3165,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248353375"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3190,7 +3190,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:05:53.278Z",
-      "lastScanId": "scan-1768248353375",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3250,7 +3250,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248293381"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3275,7 +3275,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:04:53.279Z",
-      "lastScanId": "scan-1768248293381",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29974,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3335,7 +3335,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248233367"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3360,7 +3360,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:03:53.276Z",
-      "lastScanId": "scan-1768248233367",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29976,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3420,7 +3420,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248173429"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3445,7 +3445,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:02:53.270Z",
-      "lastScanId": "scan-1768248173429",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3505,7 +3505,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248113359"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3530,7 +3530,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:01:53.262Z",
-      "lastScanId": "scan-1768248113359",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3590,7 +3590,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768248053342"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3615,7 +3615,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T20:00:53.262Z",
-      "lastScanId": "scan-1768248053342",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29972,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3696,7 +3696,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247993403"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3721,7 +3721,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:59:53.261Z",
-      "lastScanId": "scan-1768247993403",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29963,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3781,7 +3781,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247933364"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3806,7 +3806,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:58:53.258Z",
-      "lastScanId": "scan-1768247933364",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29965,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3866,7 +3866,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247873360"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3891,7 +3891,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:57:53.252Z",
-      "lastScanId": "scan-1768247873360",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29966,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -3951,7 +3951,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247813345"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -3976,7 +3976,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:56:53.251Z",
-      "lastScanId": "scan-1768247813345",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29961,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4036,7 +4036,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247753352"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4061,7 +4061,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:55:53.250Z",
-      "lastScanId": "scan-1768247753352",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29954,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4121,7 +4121,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247693348"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4146,7 +4146,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:54:53.249Z",
-      "lastScanId": "scan-1768247693348",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29955,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4206,7 +4206,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247633344"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4231,7 +4231,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:53:53.244Z",
-      "lastScanId": "scan-1768247633344",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29956,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4291,7 +4291,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247573365"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4316,7 +4316,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:52:53.238Z",
-      "lastScanId": "scan-1768247573365",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29957,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4376,7 +4376,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247513320"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4401,7 +4401,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:51:53.231Z",
-      "lastScanId": "scan-1768247513320",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29958,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4461,7 +4461,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247453293"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4486,7 +4486,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:50:53.219Z",
-      "lastScanId": "scan-1768247453293",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29961,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4546,7 +4546,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247393334"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4571,7 +4571,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:49:53.219Z",
-      "lastScanId": "scan-1768247393334",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29961,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4631,7 +4631,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247333358"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4656,7 +4656,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:48:53.213Z",
-      "lastScanId": "scan-1768247333358",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29964,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4716,7 +4716,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247273330"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4741,7 +4741,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:47:53.207Z",
-      "lastScanId": "scan-1768247273330",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29966,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4801,7 +4801,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247213298"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4826,7 +4826,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:46:53.199Z",
-      "lastScanId": "scan-1768247213298",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29966,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4886,7 +4886,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247153287"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4911,7 +4911,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:45:53.198Z",
-      "lastScanId": "scan-1768247153287",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29957,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -4971,7 +4971,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247093314"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -4996,7 +4996,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:44:53.194Z",
-      "lastScanId": "scan-1768247093314",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29960,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5056,7 +5056,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768247033299"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5081,7 +5081,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:43:53.190Z",
-      "lastScanId": "scan-1768247033299",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29962,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5141,7 +5141,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246973288"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5166,7 +5166,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:42:53.183Z",
-      "lastScanId": "scan-1768246973288",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29964,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5226,7 +5226,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246913273"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5251,7 +5251,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:41:53.175Z",
-      "lastScanId": "scan-1768246913273",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29964,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5311,7 +5311,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246853272"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5336,7 +5336,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:40:53.175Z",
-      "lastScanId": "scan-1768246853272",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29964,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5396,7 +5396,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246793253"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5421,7 +5421,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:39:53.171Z",
-      "lastScanId": "scan-1768246793253",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29965,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5481,7 +5481,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246733262"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5506,7 +5506,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:38:53.167Z",
-      "lastScanId": "scan-1768246733262",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29964,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5566,7 +5566,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246673293"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5591,7 +5591,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:37:53.157Z",
-      "lastScanId": "scan-1768246673293",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29970,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5651,7 +5651,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246613241"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5676,7 +5676,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:36:53.147Z",
-      "lastScanId": "scan-1768246613241",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29972,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5736,7 +5736,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246553231"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5761,7 +5761,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:35:53.139Z",
-      "lastScanId": "scan-1768246553231",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29980,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5821,7 +5821,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246493377"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5846,7 +5846,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:34:53.148Z",
-      "lastScanId": "scan-1768246493377",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29961,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5906,7 +5906,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246433236"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -5931,7 +5931,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:33:53.138Z",
-      "lastScanId": "scan-1768246433236",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29978,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -5991,7 +5991,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246373254"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6016,7 +6016,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:32:53.127Z",
-      "lastScanId": "scan-1768246373254",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29975,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6076,7 +6076,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246313228"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6101,7 +6101,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:31:53.127Z",
-      "lastScanId": "scan-1768246313228",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6161,7 +6161,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246253196"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6186,7 +6186,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:30:53.124Z",
-      "lastScanId": "scan-1768246253196",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6246,7 +6246,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246193210"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6271,7 +6271,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:29:53.120Z",
-      "lastScanId": "scan-1768246193210",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6331,7 +6331,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246133207"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6356,7 +6356,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:28:53.112Z",
-      "lastScanId": "scan-1768246133207",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6416,7 +6416,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246073234"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6441,7 +6441,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:27:53.104Z",
-      "lastScanId": "scan-1768246073234",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6501,7 +6501,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768246013226"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6526,7 +6526,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:26:53.103Z",
-      "lastScanId": "scan-1768246013226",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6586,7 +6586,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245953190"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6611,7 +6611,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:25:53.102Z",
-      "lastScanId": "scan-1768245953190",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6671,7 +6671,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245893200"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6696,7 +6696,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:24:53.097Z",
-      "lastScanId": "scan-1768245893200",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29980,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6756,7 +6756,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245833183"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6781,7 +6781,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:23:53.089Z",
-      "lastScanId": "scan-1768245833183",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6841,7 +6841,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245773230"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6866,7 +6866,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:22:53.079Z",
-      "lastScanId": "scan-1768245773230",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -6926,7 +6926,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245713173"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -6951,7 +6951,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:21:53.077Z",
-      "lastScanId": "scan-1768245713173",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7011,7 +7011,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245653171"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7036,7 +7036,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:20:53.074Z",
-      "lastScanId": "scan-1768245653171",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7096,7 +7096,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245593151"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7121,7 +7121,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:19:53.069Z",
-      "lastScanId": "scan-1768245593151",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7181,7 +7181,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245533151"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7206,7 +7206,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:18:53.061Z",
-      "lastScanId": "scan-1768245533151",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7266,7 +7266,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245473179"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7291,7 +7291,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:17:53.051Z",
-      "lastScanId": "scan-1768245473179",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7351,7 +7351,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245413152"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7376,7 +7376,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:16:53.049Z",
-      "lastScanId": "scan-1768245413152",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7436,7 +7436,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245353152"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7461,7 +7461,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:15:53.046Z",
-      "lastScanId": "scan-1768245353152",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7540,7 +7540,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245293127"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7565,7 +7565,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:14:53.038Z",
-      "lastScanId": "scan-1768245293127",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7625,7 +7625,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245233127"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7650,7 +7650,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:13:53.030Z",
-      "lastScanId": "scan-1768245233127",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7710,7 +7710,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245173154"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7735,7 +7735,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:12:53.031Z",
-      "lastScanId": "scan-1768245173154",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7795,7 +7795,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245113124"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7858,7 +7858,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:11:53.027Z",
-      "lastScanId": "scan-1768245113124",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -7918,7 +7918,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768245053114"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -7943,7 +7943,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:10:53.024Z",
-      "lastScanId": "scan-1768245053114",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8003,7 +8003,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244993117"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8028,7 +8028,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:09:53.017Z",
-      "lastScanId": "scan-1768244993117",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8088,7 +8088,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244933100"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8113,7 +8113,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:08:53.008Z",
-      "lastScanId": "scan-1768244933100",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8173,7 +8173,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244873136"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8198,7 +8198,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:07:53.008Z",
-      "lastScanId": "scan-1768244873136",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29980,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8258,7 +8258,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244813096"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8283,7 +8283,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:06:53.005Z",
-      "lastScanId": "scan-1768244813096",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8343,7 +8343,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244753090"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8368,7 +8368,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:05:53.001Z",
-      "lastScanId": "scan-1768244753090",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8428,7 +8428,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244693124"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8453,7 +8453,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:04:52.993Z",
-      "lastScanId": "scan-1768244693124",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8513,7 +8513,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244633078"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8538,7 +8538,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:03:52.984Z",
-      "lastScanId": "scan-1768244633078",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8598,7 +8598,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244573132"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8623,7 +8623,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:02:52.984Z",
-      "lastScanId": "scan-1768244573132",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8683,7 +8683,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244513077"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8708,7 +8708,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:01:52.981Z",
-      "lastScanId": "scan-1768244513077",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8768,7 +8768,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244453048"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8793,7 +8793,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T19:00:52.974Z",
-      "lastScanId": "scan-1768244453048",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8853,7 +8853,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244393060"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8878,7 +8878,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:59:52.968Z",
-      "lastScanId": "scan-1768244393060",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -8938,7 +8938,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244333048"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -8963,7 +8963,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:58:52.959Z",
-      "lastScanId": "scan-1768244333048",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9023,7 +9023,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244273086"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9048,7 +9048,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:57:52.956Z",
-      "lastScanId": "scan-1768244273086",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29995,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9108,7 +9108,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244213025"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9133,7 +9133,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:56:52.953Z",
-      "lastScanId": "scan-1768244213025",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9193,7 +9193,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244153047"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9218,7 +9218,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:55:52.948Z",
-      "lastScanId": "scan-1768244153047",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9278,7 +9278,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244093037"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9303,7 +9303,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:54:52.938Z",
-      "lastScanId": "scan-1768244093037",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29996,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9363,7 +9363,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768244033067"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9388,7 +9388,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:53:52.937Z",
-      "lastScanId": "scan-1768244033067",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9448,7 +9448,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243973062"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9473,7 +9473,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:52:52.936Z",
-      "lastScanId": "scan-1768243973062",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9533,7 +9533,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243913026"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9558,7 +9558,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:51:52.934Z",
-      "lastScanId": "scan-1768243913026",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9618,7 +9618,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243853019"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9643,7 +9643,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:50:52.928Z",
-      "lastScanId": "scan-1768243853019",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9703,7 +9703,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243793009"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9728,7 +9728,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:49:52.919Z",
-      "lastScanId": "scan-1768243793009",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9788,7 +9788,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243733015"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9813,7 +9813,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:48:52.917Z",
-      "lastScanId": "scan-1768243733015",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9873,7 +9873,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243673046"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9898,7 +9898,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:47:52.913Z",
-      "lastScanId": "scan-1768243673046",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -9958,7 +9958,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243613004"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -9983,7 +9983,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:46:52.910Z",
-      "lastScanId": "scan-1768243613004",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10043,7 +10043,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243552978"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10068,7 +10068,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:45:52.905Z",
-      "lastScanId": "scan-1768243552978",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10147,7 +10147,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243492990"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10172,7 +10172,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:44:52.893Z",
-      "lastScanId": "scan-1768243492990",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10232,7 +10232,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243432983"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10257,7 +10257,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:43:52.892Z",
-      "lastScanId": "scan-1768243432983",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10317,7 +10317,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243373015"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10342,7 +10342,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:42:52.890Z",
-      "lastScanId": "scan-1768243373015",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10402,7 +10402,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243312985"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10446,7 +10446,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:41:52.884Z",
-      "lastScanId": "scan-1768243312985",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10506,7 +10506,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243252971"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10531,7 +10531,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:40:52.877Z",
-      "lastScanId": "scan-1768243252971",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10591,7 +10591,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243192972"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10616,7 +10616,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:39:52.866Z",
-      "lastScanId": "scan-1768243192972",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29992,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10676,7 +10676,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243132960"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10701,7 +10701,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:38:52.864Z",
-      "lastScanId": "scan-1768243132960",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10761,7 +10761,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243073014"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10786,7 +10786,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:37:52.859Z",
-      "lastScanId": "scan-1768243073014",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29995,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10846,7 +10846,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768243012946"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10871,7 +10871,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:36:52.857Z",
-      "lastScanId": "scan-1768243012946",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29993,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -10931,7 +10931,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242952946"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -10956,7 +10956,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:35:52.848Z",
-      "lastScanId": "scan-1768242952946",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29997,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11016,7 +11016,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242892921"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11041,7 +11041,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:34:52.846Z",
-      "lastScanId": "scan-1768242892921",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11101,7 +11101,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242832951"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11126,7 +11126,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:33:52.844Z",
-      "lastScanId": "scan-1768242832951",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11186,7 +11186,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242772970"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11211,7 +11211,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:32:52.843Z",
-      "lastScanId": "scan-1768242772970",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11271,7 +11271,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242712959"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11296,7 +11296,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:31:52.835Z",
-      "lastScanId": "scan-1768242712959",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11356,7 +11356,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242652901"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11381,7 +11381,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:30:52.827Z",
-      "lastScanId": "scan-1768242652901",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11441,7 +11441,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242592930"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11466,7 +11466,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:29:52.826Z",
-      "lastScanId": "scan-1768242592930",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11526,7 +11526,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242532918"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11551,7 +11551,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:28:52.824Z",
-      "lastScanId": "scan-1768242532918",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11611,7 +11611,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242472961"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11636,7 +11636,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:27:52.819Z",
-      "lastScanId": "scan-1768242472961",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11696,7 +11696,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242412900"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11721,7 +11721,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:26:52.810Z",
-      "lastScanId": "scan-1768242412900",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11781,7 +11781,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242352897"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11806,7 +11806,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:25:52.801Z",
-      "lastScanId": "scan-1768242352897",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11866,7 +11866,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242292903"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11891,7 +11891,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:24:52.803Z",
-      "lastScanId": "scan-1768242292903",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -11951,7 +11951,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242232900"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -11976,7 +11976,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:23:52.797Z",
-      "lastScanId": "scan-1768242232900",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12036,7 +12036,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242172905"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12061,7 +12061,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:22:52.792Z",
-      "lastScanId": "scan-1768242172905",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12121,7 +12121,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242112872"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12146,7 +12146,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:21:52.784Z",
-      "lastScanId": "scan-1768242112872",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12206,7 +12206,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768242052915"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12231,7 +12231,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:20:52.774Z",
-      "lastScanId": "scan-1768242052915",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12291,7 +12291,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241992869"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12316,7 +12316,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:19:52.773Z",
-      "lastScanId": "scan-1768241992869",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12376,7 +12376,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241932844"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12401,7 +12401,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:18:52.770Z",
-      "lastScanId": "scan-1768241932844",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12461,7 +12461,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241872917"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12486,7 +12486,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:17:52.762Z",
-      "lastScanId": "scan-1768241872917",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29995,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12546,7 +12546,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241812849"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12571,7 +12571,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:16:52.756Z",
-      "lastScanId": "scan-1768241812849",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12631,7 +12631,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241752856"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12656,7 +12656,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:15:52.757Z",
-      "lastScanId": "scan-1768241752856",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12716,7 +12716,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241692863"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12741,7 +12741,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:14:52.753Z",
-      "lastScanId": "scan-1768241692863",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12801,7 +12801,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241632846"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12826,7 +12826,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:13:52.748Z",
-      "lastScanId": "scan-1768241632846",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12886,7 +12886,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241572871"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12911,7 +12911,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:12:52.742Z",
-      "lastScanId": "scan-1768241572871",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -12971,7 +12971,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241512824"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -12996,7 +12996,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:11:52.732Z",
-      "lastScanId": "scan-1768241512824",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13056,7 +13056,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241452807"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13081,7 +13081,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:10:52.731Z",
-      "lastScanId": "scan-1768241452807",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13141,7 +13141,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241392857"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13166,7 +13166,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:09:52.727Z",
-      "lastScanId": "scan-1768241392857",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13226,7 +13226,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241332828"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13251,7 +13251,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:08:52.722Z",
-      "lastScanId": "scan-1768241332828",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13311,7 +13311,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241272842"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13336,7 +13336,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:07:52.716Z",
-      "lastScanId": "scan-1768241272842",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13396,7 +13396,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241212781"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13421,7 +13421,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:06:52.707Z",
-      "lastScanId": "scan-1768241212781",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13481,7 +13481,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241152820"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13506,7 +13506,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:05:52.704Z",
-      "lastScanId": "scan-1768241152820",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29992,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13566,7 +13566,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241092804"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13591,7 +13591,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:04:52.703Z",
-      "lastScanId": "scan-1768241092804",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13651,7 +13651,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768241032805"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13676,7 +13676,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:03:52.697Z",
-      "lastScanId": "scan-1768241032805",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13736,7 +13736,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240972821"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13761,7 +13761,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:02:52.687Z",
-      "lastScanId": "scan-1768240972821",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29995,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13821,7 +13821,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240912790"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13846,7 +13846,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:01:52.678Z",
-      "lastScanId": "scan-1768240912790",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13906,7 +13906,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240852760"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -13931,7 +13931,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T18:00:52.674Z",
-      "lastScanId": "scan-1768240852760",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -13991,7 +13991,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240792781"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14016,7 +14016,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:59:52.671Z",
-      "lastScanId": "scan-1768240792781",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14076,7 +14076,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240732807"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14101,7 +14101,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:58:52.665Z",
-      "lastScanId": "scan-1768240732807",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29999,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14161,7 +14161,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240672790"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14186,7 +14186,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:57:52.655Z",
-      "lastScanId": "scan-1768240672790",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30021,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14246,7 +14246,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240612734"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14271,7 +14271,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:56:52.654Z",
-      "lastScanId": "scan-1768240612734",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29993,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14331,7 +14331,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240552752"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14356,7 +14356,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:55:52.654Z",
-      "lastScanId": "scan-1768240552752",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14416,7 +14416,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240492748"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14441,7 +14441,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:54:52.655Z",
-      "lastScanId": "scan-1768240492748",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14501,7 +14501,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240432736"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14526,7 +14526,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:53:52.653Z",
-      "lastScanId": "scan-1768240432736",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14586,7 +14586,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240372799"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14611,7 +14611,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:52:52.651Z",
-      "lastScanId": "scan-1768240372799",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29978,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14671,7 +14671,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240312746"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14696,7 +14696,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:51:52.651Z",
-      "lastScanId": "scan-1768240312746",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29978,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14756,7 +14756,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240252743"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14781,7 +14781,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:50:52.651Z",
-      "lastScanId": "scan-1768240252743",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29977,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14841,7 +14841,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240192745"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14866,7 +14866,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:49:52.649Z",
-      "lastScanId": "scan-1768240192745",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29979,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -14926,7 +14926,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240132752"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -14951,7 +14951,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:48:52.647Z",
-      "lastScanId": "scan-1768240132752",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15011,7 +15011,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240072771"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15036,7 +15036,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:47:52.647Z",
-      "lastScanId": "scan-1768240072771",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15096,7 +15096,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768240012749"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15121,7 +15121,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:46:52.646Z",
-      "lastScanId": "scan-1768240012749",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29983,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15181,7 +15181,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239952734"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15206,7 +15206,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:45:52.646Z",
-      "lastScanId": "scan-1768239952734",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15266,7 +15266,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239892756"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15291,7 +15291,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:44:52.646Z",
-      "lastScanId": "scan-1768239892756",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15351,7 +15351,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239832743"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15376,7 +15376,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:43:52.648Z",
-      "lastScanId": "scan-1768239832743",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29981,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15436,7 +15436,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239772781"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15461,7 +15461,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:42:52.646Z",
-      "lastScanId": "scan-1768239772781",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29982,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15521,7 +15521,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239712739"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15546,7 +15546,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:41:52.648Z",
-      "lastScanId": "scan-1768239712739",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29980,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15606,7 +15606,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239652749"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15631,7 +15631,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:40:52.644Z",
-      "lastScanId": "scan-1768239652749",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15691,7 +15691,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239592733"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15716,7 +15716,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:39:52.644Z",
-      "lastScanId": "scan-1768239592733",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29984,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15776,7 +15776,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239532737"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15801,7 +15801,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:38:52.643Z",
-      "lastScanId": "scan-1768239532737",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15861,7 +15861,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239472772"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15886,7 +15886,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:37:52.642Z",
-      "lastScanId": "scan-1768239472772",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -15946,7 +15946,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239412771"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -15971,7 +15971,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:36:52.642Z",
-      "lastScanId": "scan-1768239412771",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16031,7 +16031,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239352775"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16056,7 +16056,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:35:52.642Z",
-      "lastScanId": "scan-1768239352775",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16116,7 +16116,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239292764"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16141,7 +16141,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:34:52.642Z",
-      "lastScanId": "scan-1768239292764",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16201,7 +16201,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239232741"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16226,7 +16226,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:33:52.640Z",
-      "lastScanId": "scan-1768239232741",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16286,7 +16286,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239172784"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16311,7 +16311,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:32:52.639Z",
-      "lastScanId": "scan-1768239172784",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16371,7 +16371,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239112739"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16396,7 +16396,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:31:52.639Z",
-      "lastScanId": "scan-1768239112739",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16456,7 +16456,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768239052721"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16481,7 +16481,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:30:52.639Z",
-      "lastScanId": "scan-1768239052721",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16560,7 +16560,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238992725"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16585,7 +16585,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:29:52.631Z",
-      "lastScanId": "scan-1768238992725",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16645,7 +16645,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238932728"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16670,7 +16670,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:28:52.639Z",
-      "lastScanId": "scan-1768238932728",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16730,7 +16730,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238872775"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16755,7 +16755,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:27:52.637Z",
-      "lastScanId": "scan-1768238872775",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16815,7 +16815,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238812712"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16840,7 +16840,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:26:52.637Z",
-      "lastScanId": "scan-1768238812712",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16900,7 +16900,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238752804"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -16925,7 +16925,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:25:52.636Z",
-      "lastScanId": "scan-1768238752804",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -16985,7 +16985,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238692727"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17029,7 +17029,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:24:52.636Z",
-      "lastScanId": "scan-1768238692727",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17089,7 +17089,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238632727"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17114,7 +17114,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:23:52.638Z",
-      "lastScanId": "scan-1768238632727",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29985,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17174,7 +17174,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238572766"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17199,7 +17199,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:22:52.637Z",
-      "lastScanId": "scan-1768238572766",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29986,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17259,7 +17259,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238512725"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17284,7 +17284,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:21:52.635Z",
-      "lastScanId": "scan-1768238512725",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29987,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17344,7 +17344,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238452729"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17369,7 +17369,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:20:52.633Z",
-      "lastScanId": "scan-1768238452729",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17429,7 +17429,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238392710"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17454,7 +17454,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:19:52.633Z",
-      "lastScanId": "scan-1768238392710",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29988,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17514,7 +17514,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238332734"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17539,7 +17539,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:18:52.631Z",
-      "lastScanId": "scan-1768238332734",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29990,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17599,7 +17599,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238272764"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17624,7 +17624,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:17:52.631Z",
-      "lastScanId": "scan-1768238272764",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17684,7 +17684,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238212725"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17709,7 +17709,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:16:52.631Z",
-      "lastScanId": "scan-1768238212725",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17769,7 +17769,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238152702"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17794,7 +17794,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:15:52.630Z",
-      "lastScanId": "scan-1768238152702",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29991,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17854,7 +17854,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238092739"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17879,7 +17879,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:14:52.628Z",
-      "lastScanId": "scan-1768238092739",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29992,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -17939,7 +17939,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768238032744"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -17964,7 +17964,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:13:52.627Z",
-      "lastScanId": "scan-1768238032744",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18024,7 +18024,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237972784"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18049,7 +18049,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:12:52.627Z",
-      "lastScanId": "scan-1768237972784",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29993,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18109,7 +18109,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237912710"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18134,7 +18134,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:11:52.627Z",
-      "lastScanId": "scan-1768237912710",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29993,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18194,7 +18194,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237852769"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18219,7 +18219,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:10:52.625Z",
-      "lastScanId": "scan-1768237852769",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18279,7 +18279,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237792721"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18304,7 +18304,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:09:52.625Z",
-      "lastScanId": "scan-1768237792721",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29993,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18364,7 +18364,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237732717"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18389,7 +18389,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:08:52.625Z",
-      "lastScanId": "scan-1768237732717",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29996,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18449,7 +18449,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237672762"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18474,7 +18474,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:07:52.624Z",
-      "lastScanId": "scan-1768237672762",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29996,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18534,7 +18534,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237612722"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18559,7 +18559,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:06:52.625Z",
-      "lastScanId": "scan-1768237612722",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29994,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18619,7 +18619,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237552713"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18644,7 +18644,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:05:52.622Z",
-      "lastScanId": "scan-1768237552713",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18704,7 +18704,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237492720"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18729,7 +18729,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:04:52.622Z",
-      "lastScanId": "scan-1768237492720",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29989,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18789,7 +18789,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237432750"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18814,7 +18814,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:03:52.623Z",
-      "lastScanId": "scan-1768237432750",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29996,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18874,7 +18874,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237372764"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18899,7 +18899,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:02:52.622Z",
-      "lastScanId": "scan-1768237372764",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29997,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -18959,7 +18959,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237312723"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "621511f78443-50"
@@ -18984,7 +18984,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:01:52.619Z",
-      "lastScanId": "scan-1768237312723",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30002,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19082,7 +19082,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237223156"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19105,7 +19105,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T17:00:23.064Z",
-      "lastScanId": "scan-1768237223156",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29999,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19163,7 +19163,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237163136"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19186,7 +19186,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:59:23.064Z",
-      "lastScanId": "scan-1768237163136",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19244,7 +19244,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237103195"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19267,7 +19267,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:58:23.063Z",
-      "lastScanId": "scan-1768237103195",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29999,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19325,7 +19325,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768237043187"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19348,7 +19348,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:57:23.062Z",
-      "lastScanId": "scan-1768237043187",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30002,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19406,7 +19406,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236983143"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19429,7 +19429,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:56:23.063Z",
-      "lastScanId": "scan-1768236983143",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29997,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19487,7 +19487,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236923152"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19510,7 +19510,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:55:23.062Z",
-      "lastScanId": "scan-1768236923152",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19568,7 +19568,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236863165"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19591,7 +19591,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:54:23.061Z",
-      "lastScanId": "scan-1768236863165",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19649,7 +19649,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236803156"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19672,7 +19672,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:53:23.060Z",
-      "lastScanId": "scan-1768236803156",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30000,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19730,7 +19730,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236743180"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19753,7 +19753,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:52:23.060Z",
-      "lastScanId": "scan-1768236743180",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30000,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19811,7 +19811,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236683109"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19834,7 +19834,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:51:23.054Z",
-      "lastScanId": "scan-1768236683109",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30005,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -19892,7 +19892,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236623137"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "4cd21d01058d-50"
@@ -19915,7 +19915,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:50:23.062Z",
-      "lastScanId": "scan-1768236623137",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30015,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20048,7 +20048,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236499793"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20071,7 +20071,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:48:19.701Z",
-      "lastScanId": "scan-1768236499793",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20129,7 +20129,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236439825"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20152,7 +20152,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:47:19.700Z",
-      "lastScanId": "scan-1768236439825",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20210,7 +20210,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236379810"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20233,7 +20233,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:46:19.700Z",
-      "lastScanId": "scan-1768236379810",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29998,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20291,7 +20291,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236319800"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20314,7 +20314,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:45:19.699Z",
-      "lastScanId": "scan-1768236319800",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30009,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20409,7 +20409,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236259794"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20432,7 +20432,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:44:19.699Z",
-      "lastScanId": "scan-1768236259794",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30003,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20490,7 +20490,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236199789"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20513,7 +20513,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:43:19.700Z",
-      "lastScanId": "scan-1768236199789",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 29999,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20571,7 +20571,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236139844"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20594,7 +20594,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:42:19.698Z",
-      "lastScanId": "scan-1768236139844",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30014,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20652,7 +20652,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236079794"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
@@ -20675,7 +20675,7 @@
       "openPositionsCount": 0,
       "openPositionsPairs": [],
       "lastScanAt": "2026-01-12T16:41:19.700Z",
-      "lastScanId": "scan-1768236079794",
+      "lastScanId": "<id:redactado>",
       "timeSinceLastScanMs": 30001,
       "balanceUsd": 520,
       "isDailyLimitReached": false,
@@ -20733,7 +20733,7 @@
       "_meta": {
         "sourceCount": 5,
         "builtCount": 5,
-        "scanId": "scan-1768236019800"
+        "scanId": "<id:redactado>"
       },
       "env": "VPS/STG",
       "instanceId": "0a7d037ccc93-50"
