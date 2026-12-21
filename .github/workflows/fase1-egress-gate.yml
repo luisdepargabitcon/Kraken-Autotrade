@@ -8,6 +8,11 @@
 name: FASE1 OS-level egress gate (disposable)
 on:
   workflow_dispatch: {}
+  # disparo único por push (la rama no es default → dispatch API no la
+  # descubre); paths limitados al propio gate para no reejecutar en CI.
+  push:
+    branches: [integration/bot-integral-20261218]
+    paths: [.github/workflows/fase1-egress-gate.yml]
 
 permissions:
   contents: read
