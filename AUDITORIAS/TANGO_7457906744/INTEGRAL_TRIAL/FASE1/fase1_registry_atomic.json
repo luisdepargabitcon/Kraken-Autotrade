@@ -1,44 +1,52 @@
 {
-  "started": "2026-12-21T12:25:24.789Z",
+  "started": "2026-12-21T23:07:38.101Z",
   "pg_version": "16.11",
   "steps": [
     {
       "name": "apply_ok",
-      "t": "2026-12-21T12:25:31.952Z",
+      "t": "2026-12-21T23:07:48.635Z",
       "exit": 0,
       "stderr": ""
     },
     {
       "name": "inject_ddl_failure",
-      "t": "2026-12-21T12:25:32.090Z",
+      "t": "2026-12-21T23:07:48.779Z",
       "exit": 3,
-      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-00UVJN/mig_bad.sql:1: ERROR:  syntax error at or near \"THIS\"\r\nLINE 1: THIS IS NOT VALID SQL;\r\n        ^"
+      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-zTX6Bl/mig_bad.sql:1: ERROR:  syntax error at or near \"THIS\"\r\nLINE 1: THIS IS NOT VALID SQL;\r\n        ^"
     },
     {
       "name": "inject_registry_failure",
-      "t": "2026-12-21T12:25:32.231Z",
+      "t": "2026-12-21T23:07:48.922Z",
       "exit": 3,
-      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-00UVJN/apply_wrapper.sql:6: ERROR:  new row for relation \"schema_migrations\" violates check constraint \"schema_migrations_checksum_check\"\r\nDETAIL:  Failing row contains (mig_regfail, 2026-12-21 13:25:32.219961+01, ZZZ-invalid)."
+      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-zTX6Bl/apply_wrapper.sql:9: ERROR:  new row for relation \"schema_migrations\" violates check constraint \"schema_migrations_checksum_check\"\r\nDETAIL:  Failing row contains (mig_regfail, 2026-12-22 00:07:48.912743+01, ZZZ-invalid)."
     },
     {
       "name": "resume_after_failure",
-      "t": "2026-12-21T12:25:32.514Z",
+      "t": "2026-12-21T23:07:49.117Z",
       "probe_failed_exit": 3,
       "resume_exit": 0
     },
     {
+      "name": "idempotent_skip",
+      "t": "2026-12-21T23:07:49.300Z",
+      "first": 0,
+      "second": 0,
+      "skip_marker": true,
+      "rows": 1
+    },
+    {
       "name": "checksum_mismatch_abort",
-      "t": "2026-12-21T12:25:32.637Z",
-      "stored": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "file_sha": "11dd879abb6110da77003acb1b49956d72e8d4a08ad7aa68b67a72c8797e146f",
-      "decision": "abort"
+      "t": "2026-12-21T23:07:49.497Z",
+      "exit": 3,
+      "stderr": "psql:C:/Users/JSLUI/AppData/Local/Temp/fase1-atomic-zTX6Bl/apply_wrapper.sql:5: ERROR:  new row for relation \"schema_migrations\" violates check constraint \"schema_migrations_checksum_check\"\r\nDETAIL:  Failing row contains (mig_locked, 2026-12-22 00:07:49.491167+01, CHECKSUM_MISMATCH_58bc1c21f4e3951e8"
     },
     {
       "name": "serialization_check",
-      "t": "2026-12-21T12:25:32.736Z",
+      "t": "2026-12-21T23:07:49.682Z",
       "a": 0,
-      "b": 3,
-      "winners": 1,
+      "b": 0,
+      "applied": 1,
+      "skipped": 1,
       "rows": 1
     }
   ],

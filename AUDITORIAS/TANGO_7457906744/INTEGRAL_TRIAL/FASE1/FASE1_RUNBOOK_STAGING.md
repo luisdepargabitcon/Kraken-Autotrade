@@ -47,7 +47,10 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    `order_intents` por status (7 activos + 18836 failed),
    `fisco_operations` (593), `portfolio_reservations` activas,
    `strategy_capital_reservations`, `trade_fills`, `schema_migrations` (43).
-3. Reconciliación exchange leída el mismo día: saldos RevolutX anotados
+3. **Preflight FRESCO el día de la ventana** — ningún conteo/saldo/estado de
+   §Estado/§0.2 queda congelado como verdad; releer todo antes del corte.
+   Cualquier ciclo nuevo, orden inesperada o deriva no validada → NO-GO.
+4. Reconciliación exchange leída el mismo día: saldos RevolutX anotados
    (§Estado real). Estado de los 7 intents (§5.6): 6/7 con filled en venue
    por client_order_id; **18852 NO confirmado** (sin match inequívoco).
    En DB todos quedan como están hasta clasificación del propietario —
@@ -56,6 +59,11 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    de la ventana: lo exigido es la prueba de no-reemisión/no-adopción/
    no-reclasificación al arrancar (ensayada en el harness con el caso
    ficticio representativo).
+4.5. Lecturas venue (balances/órdenes) durante la ventana van por **canal
+   independiente** (operador/BFF read-only fuera de la bridge aislada) —
+   exactas, read-only y sin retirar la barrera. NO se exige que la app
+   candidata resuelva balances privados bajo deny total: estado degradado
+   esperado, no NO-GO (health/GETs/patrimonio sí se exigen).
 4. Ningún ciclo IDCA live activo/paused — hoy ninguno (`status<>'closed'` = 0).
    Si aparece alguno antes de la ventana → NO-GO.
 5. Backup verificado (§2): se toma DESPUÉS de la quiescencia (§1.2) y
@@ -150,11 +158,12 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
   checksum almacenado con el sha256 del archivo: **mismatch aborta**
   (verificado en el ensayo v2).
 - **Registro atómico DDL+id+sha256+lock en una transacción única** —
-  mecanismo ensayado en `fase1_registry_atomic` (PASS en PG16.11):
-  pre-check por id; wrapper-file con `BEGIN; pg_advisory_xact_lock;
-  \i :mig_file; INSERT schema_migrations; COMMIT;`. Cualquier fallo
-  (DDL o registro) hace rollback total — probado por inyección.
-  Comando exacto:
+  mecanismo ensayado en `fase1_registry_atomic` (PASS en PG16.11, JSON
+  actualizado: apply_ok, rollback DDL, rollback por fallo de registro,
+  reanudación, **skip idempotente in-lock**, **abort CHECKSUM_MISMATCH
+  in-lock**, serialización concurrente 1 apply + 1 skip, rows=1).
+  La decisión id/checksum ocurre **dentro del lock transaccional** — sin
+  precheck externo:
   `psql "$DB" -v mig_file=<archivo> -v mig_id=<id> -v mig_sha=<sha256> -f wrapper.sql`
   con wrapper.sql:
   ```sql
@@ -162,12 +171,27 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
   BEGIN;
   SET LOCAL lock_timeout = '15s';
   SELECT pg_advisory_xact_lock(7457906744);
+  -- abort in-lock si id existe con checksum DISTINTO (INSERT guardián
+  -- viola el CHECK de schema_migrations.checksum → rollback total):
+  INSERT INTO public.schema_migrations (id, checksum)
+    SELECT :'mig_id', 'CHECKSUM_MISMATCH_' || :'mig_sha'
+    WHERE EXISTS (SELECT 1 FROM public.schema_migrations
+                  WHERE id = :'mig_id' AND checksum <> :'mig_sha');
+  -- skip si id+mismo checksum ya registrados (leído dentro del lock):
+  SELECT NOT EXISTS (SELECT 1 FROM public.schema_migrations
+    WHERE id = :'mig_id' AND checksum = :'mig_sha') AS need_apply \gset
+  \if :need_apply
   \i :mig_file
   INSERT INTO public.schema_migrations (id, checksum) VALUES (:'mig_id', :'mig_sha');
+  \else
+  SELECT 'SKIP_ALREADY_APPLIED' AS status;
+  \endif
   COMMIT;
   ```
-  Pre-check por archivo: `SELECT checksum FROM schema_migrations WHERE id='<id>'`
-  → existe e igual → skip; existe y difiere → ABORT (mismatch fail-closed).
+  Semántica: mismo id+mismo sha → SKIP (exit 0, marca en stdout); mismo id
+  +sha distinto → ABORT (exit≠0, `CHECKSUM_MISMATCH` en stderr); id nuevo
+  → aplica DDL+registro atómicamente. Doble ejecución concurrente segura:
+  el lock serializa y el segundo SKIPea (probado).
   Cliente fijado: `psql/pg_dump/pg_restore` binarios **16.11** (EDB zip,
   `psql --version` → `psql (PostgreSQL) 16.11`), mismo tren que el servidor.
 
@@ -273,6 +297,10 @@ qué escribió el candidato en ellas.
 
 ## 8. GO/NO-GO
 
+- **Ámbito del GO**: es GO **técnico de arranque bajo aislamiento** —
+  queda terminantemente separado de (i) cualquier retirada de la barrera
+  egress y (ii) cualquier habilitación funcional/REAL, ambas prohibidas
+  por este documento y exigibles solo por autorización expresa posterior.
 - **GO**: backup verificado restaurado; conteos/saldos de corte idénticos;
   11/11 aplicadas con registry escrito; smoke verde (health 200, módulos
   401 sin sesión, BFF proxy OK); intents/HOLD/GRID `buy_filled` intactos;
@@ -282,26 +310,57 @@ qué escribió el candidato en ellas.
   migración (reanudar, no improvisar); BFF sin ruta a `/api/v2/*` si el
   alcance incluye APK; evidencia de emisión de órdenes en arranque.
 
-## 9. Gate pendiente — aislamiento egress a nivel OS/contenedor (NO ensayado localmente)
+## 9. Gate de aislamiento egress a nivel OS — EJECUTADO EN CI (PASS)
 
-El preload `fase1_netblock.cjs` es instrumentación **a nivel proceso**, NO una
-frontera OS — no se presenta como sustituto. El equipo local carece de
-Docker/WSL/admin → el gate OS-level queda **pendiente** hasta una ventana
-autorizada. Plan ejecutable (a aplicar en la ventana §1, antes del arranque
-del candidato, sin secretos):
+El preload `fase1_netblock.cjs` es instrumentación **a nivel proceso** y no se
+presenta como sustituto; la frontera real se ensayó a nivel OS en GitHub
+Actions (runner ubuntu-24.04 + Docker, entorno desechable sin secretos ni
+VPS). Workflow: `.github/workflows/fase1-egress-gate.yml` (disparo
+`workflow_dispatch`/push a esta rama). Ejecución verificada:
+**run [50923424171](https://github.com/luisdepargabitcon/Kraken-Autotrade/actions/runs/50923424171)
+— conclusion `success` — HEAD `48804973` — 2026-12-21T23:17–23:18Z**
+(logs completos adjuntos a la run; artefacto `fase1-egress-gate-evidence`).
 
-1. **Sonda aislada previa** (contenedor desechable en la bridge staging):
-   `docker run --rm --network <bridge> curlimages/curl -m 5 -s <destino>`
-   → sin regla: responde; tras DROP en DOCKER-USER: timeout. Ambos
-   resultados se registran como evidencia.
-2. **Permitido**: únicamente DB `krakenbot-staging-db:5432` intra-bridge
-   (IPv4) y loopback — verificar `pg_isready` y, si el stack expone IPv6 en
-   la bridge, probar `curl -g -m5 http://[::1]`/DB IPv6 equivalente.
-3. **Denegado**: todo egress externo IPv4+IPv6 desde la bridge
-   (`iptables`/`ip6tables` -I DOCKER-USER -i "$BR" -j DROP en ambas familias),
-   sin rutas alternativas (verificar que el contenedor no tenga `host` mode
-   ni otra interfaz: `docker inspect <app> --format '{{json .NetworkSettings.Networks}}'`).
-4. **Regla retirada solo tras GO explícito**; mientras, el candidato arranca
-   y opera con egress bloqueado — prueba real de no-llamada a venues.
+Secuencia ensayada y resultados:
 
-Gate status: **PENDIENTE** — sin este ensayo, P-6 no se solicita.
+1. **Topología**: bridge dedicada `fase1-br` (IPv4 `172.31.250.0/24` +
+   IPv6 `fd00:fase1::/64`), PG `postgres:16.11-alpine` desechable y
+   contenedor candidato `node:24-bookworm-slim` con el checkout del HEAD
+   candidato — ambos solo en esa bridge.
+2. **Control positivo pre-barrera** (obligatorio): desde el candidato,
+   `https://example.com` → 200, DNS externo resuelve, `https://1.1.1.1` →
+   200 — conectividad real demostrada antes del deny (la prueba negativa
+   posterior es significativa).
+3. **Barrera**: `iptables -I DOCKER-USER/-I INPUT -i br-<id> -m conntrack
+   --ctstate NEW -j DROP` e `ip6tables -I FORWARD/-I INPUT` idéntico.
+   Reglas verificadas listadas como evidencia.
+4. **Sondas negativas post-barrera** (todas deben fallar; cualquier
+   CONNECTED/200 = FAIL):
+   - `https://example.com` → ERR (timeout)
+   - `https://1.1.1.1` (IP directa, sin DNS) → ERR
+   - TCP `1.1.1.1:443` → TIMEOUT (DROP)
+   - TCP `[2606:4700:4700::1111]:443` → ENETUNREACH (v6 denegado)
+   - TCP `172.31.250.1:80` (gateway = host) → TIMEOUT — sin acceso al
+     host (también ECONNREFUSED se considera fuga).
+   - Resolución DNS externa sigue respondiendo vía resolver embebido de
+     Docker (`127.0.0.11`, proxy en el host): es resolución de nombres
+     únicamente, **no** camino de datos — los paquetes TCP resultantes
+     quedan droppeados (contadores). Se declara como matiz, no como
+     vía de egress.
+5. **Contrato DB**: PG16.11 accesible **solo** intra-bridge
+   (`db_contract: ok=1, server_version=16.11`); la barrera no rompe el
+   acceso legítimo.
+6. **Boot del candidato bajo barrera efectiva** (sin preload, modo
+   `FASE1_NO_NETBLOCK`/`os_level_gate`, PG externa): healthy en 4 s;
+   8 GET autenticados 200+schema; 5×401 sin sesión; proceso vivo tras
+   400 lecturas adicionales; `venue_attempt_count=0`,
+   `order_log_count=0`, intents/fixtures patrimoniales sin diffs;
+   `boot_exit=0`. SHA del árbol sellado en el reporte.
+7. **Contadores finales** (intentos bloqueados reales): DOCKER-USER
+   DROP 19 pkts/1140 B; INPUT DROP 4 pkts/240 B; v6 FORWARD DROP.
+
+Para replicar en la ventana staging se aplican los mismos pasos 3–7 sobre
+la bridge real (drop por interfaz, `conntrack NEW`, ambas familias, sonda
+gateway incluida). **La regla se retira solo tras GO explícito** — y el GO
+técnico de arranque no implica retirada de egress ni habilitación REAL
+(§8).

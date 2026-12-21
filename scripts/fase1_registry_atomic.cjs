@@ -20,13 +20,26 @@ const report = { started: new Date().toISOString(), pg_version: null, steps: [] 
 const step = (name, data) => { report.steps.push({ name, t: new Date().toISOString(), ...data }); console.log("== " + name); };
 const sha = p => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 
+// Wrapper REAL del runbook §3: decisión id/checksum DENTRO del lock
+// transaccional (contraauditoría — nunca precheck externo). skip si ya
+// registrado con el MISMO checksum; ABORT fail-closed si existe con otro.
 const WRAPPER = [
   "\\set ON_ERROR_STOP on",
   "BEGIN;",
   "SET LOCAL lock_timeout = '15s';",
   "SELECT pg_advisory_xact_lock(7457906744);",
+  // abort por checksum distinto — dentro del lock, antes de tocar DDL
+  // (psql no interpola :'var' dentro de DO $$ → INSERT guardián que viola
+  // el CHECK de checksum y revierte la transacción con marca visible):
+  "INSERT INTO public.schema_migrations (id, checksum) SELECT :'mig_id', 'CHECKSUM_MISMATCH_' || :'mig_sha' WHERE EXISTS (SELECT 1 FROM public.schema_migrations WHERE id = :'mig_id' AND checksum <> :'mig_sha');",
+  // decisión skip/apply leída dentro del lock:
+  "SELECT NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE id = :'mig_id' AND checksum = :'mig_sha') AS need_apply \\gset",
+  "\\if :need_apply",
   "\\i :mig_file",
   "INSERT INTO public.schema_migrations (id, checksum) VALUES (:'mig_id', :'mig_sha');",
+  "\\else",
+  "SELECT 'SKIP_ALREADY_APPLIED' AS status;",
+  "\\endif",
   "COMMIT;",
   "",
 ].join("\n");
@@ -93,31 +106,52 @@ async function main() {
     assert.equal(r5.status, 0, "resume apply must succeed");
     assert.ok(tables().includes("atomic_resumed"), "resumed DDL committed");
 
-    // 5) Fail-closed por checksum mismatch (pre-check idéntico al harness v2)
+    // 4b) Skip idempotente: mismo id+mismo checksum dentro del lock →
+    //     SKIP_ALREADY_APPLIED, exit 0, sin re-ejecutar DDL ni duplicar.
+    const migDup = path.join(tmp, "mig_dup.sql");
+    fs.writeFileSync(migDup, "CREATE TABLE atomic_dup (id int);");
+    const rd1 = applyViaWrapper(migDup, "mig_dup", sha(migDup));
+    const rd2 = applyViaWrapper(migDup, "mig_dup", sha(migDup));
+    const dupRows = parseInt(sql("SELECT count(*) FROM schema_migrations WHERE id='mig_dup'"), 10);
+    step("idempotent_skip", { first: rd1.status, second: rd2.status, skip_marker: rd2.stdout.includes("SKIP_ALREADY_APPLIED"), rows: dupRows });
+    assert.equal(rd1.status, 0); assert.equal(rd2.status, 0);
+    assert.ok(rd2.stdout.includes("SKIP_ALREADY_APPLIED"), "second identical apply must SKIP inside lock");
+    assert.equal(dupRows, 1, "exactly one registry row after duplicate apply");
+
+    // 5) Fail-closed por checksum mismatch DENTRO del lock del wrapper real
+    //    (no precheck externo): id registrado con checksum distinto → abort.
     sql("INSERT INTO schema_migrations (id, checksum) VALUES ('mig_locked','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')");
-    const existing = sql("SELECT checksum FROM schema_migrations WHERE id='mig_locked'");
-    const decision = existing === "" ? "apply" : (existing === sha(migOk) ? "skip" : "abort");
-    step("checksum_mismatch_abort", { stored: existing, file_sha: sha(migOk), decision });
-    assert.equal(decision, "abort", "mismatched registered checksum must abort (fail-closed)");
+    const migL = path.join(tmp, "mig_locked.sql"); fs.writeFileSync(migL, "CREATE TABLE atomic_locked (id int)");
+    const r6 = run(["-v", `mig_file=${fwd(migL)}`, "-v", "mig_id=mig_locked", "-v", `mig_sha=${sha(migL)}`, "-f", wpath]);
+    step("checksum_mismatch_abort", { exit: r6.status, stderr: r6.stderr.trim().slice(0, 300) });
+    assert.notEqual(r6.status, 0, "mismatched registered checksum must abort inside the lock (fail-closed)");
+    assert.ok(r6.stderr.includes("CHECKSUM_MISMATCH"), "abort must be the in-lock CHECKSUM_MISMATCH, not external");
+    assert.ok(!tables().includes("atomic_locked"), "DDL must not run on checksum abort");
 
     // 6) Concurrencia REALMENTE simultánea: dos psql lanzados en paralelo
-    //    sobre la MISMA migración — el advisory lock serializa; uno debe
-    //    ganar, el otro fallar fail-closed (DDL o PK duplicada), 1 fila.
+    //    sobre la MISMA migración — el advisory lock serializa; el primero
+    //    aplica, el segundo SKIPea idempotente. Una sola fila, DDL una vez.
     const migC = path.join(tmp, "mig_conc.sql"); fs.writeFileSync(migC, "CREATE TABLE atomic_conc (id int)");
     const s = sha(migC);
     const runAsync = () => new Promise((resolve) => {
       const { spawn } = require("child_process");
       const p = spawn(PSQL, [...baseArgs, "-v", `mig_file=${fwd(migC)}`, "-v", "mig_id=mig_conc", "-v", `mig_sha=${s}`, "-f", wpath],
         { env: { ...process.env, PGPASSWORD: "postgres" } });
-      p.on("close", code => resolve({ status: code }));
-      p.on("error", () => resolve({ status: -1 }));
+      let out = "";
+      p.stdout.on("data", d => out += d);
+      p.on("close", code => resolve({ status: code, out }));
+      p.on("error", () => resolve({ status: -1, out: "" }));
     });
     const [pa, pb] = await Promise.all([runAsync(), runAsync()]);
     const regCount = parseInt(sql("SELECT count(*) FROM schema_migrations WHERE id='mig_conc'"), 10);
-    const winners = [pa, pb].filter(r => r.status === 0).length;
-    step("serialization_check", { a: pa.status, b: pb.status, winners, rows: regCount });
-    assert.equal(winners, 1, "exactly one concurrent apply must win under advisory lock");
+    const applied = [pa, pb].filter(r => r.out.includes("INSERT 0 1")).length;
+    const skipped = [pa, pb].filter(r => r.out.includes("SKIP_ALREADY_APPLIED")).length;
+    step("serialization_check", { a: pa.status, b: pb.status, applied, skipped, rows: regCount });
+    assert.equal(pa.status, 0); assert.equal(pb.status, 0);
+    assert.equal(applied + skipped, 2, "one apply + one skip under advisory lock");
     assert.equal(regCount, 1, "exactly one registry row after concurrent apply");
+    const concTableCount = parseInt(sql("SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename='atomic_conc'"), 10);
+    assert.equal(concTableCount, 1, "DDL executed exactly once");
 
     report.result = "PASS";
   } catch (e) {
