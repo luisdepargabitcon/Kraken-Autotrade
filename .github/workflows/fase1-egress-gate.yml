@@ -1,0 +1,158 @@
+# FASE1 — GATE §9: aislamiento egress a nivel OS en CI desechable (sin VPS).
+# Orden 7927160395. Mecanismo idéntico al previsto para la ventana staging:
+# bridge dedicada + DROP conntrack-NEW en DOCKER-USER/FORWARD (egress) e
+# INPUT (acceso a host/gateway/DNS-proxy) para IPv4 e IPv6. La app candidata
+# corre en un contenedor DE LA MISMA bridge con PG16.11 sintética; ningún
+# preload/SHADOW/ORION_NOTIFICATIONS se usa como frontera.
+# Sin secretos: credenciales de la PG sintética son literales ficticios.
+name: FASE1 OS-level egress gate (disposable)
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  BR_NAME: fase1-br
+  V4_SUBNET: 172.31.250.0/24
+  V6_SUBNET: fd00:fase1::/64
+
+jobs:
+  egress-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout candidato
+        uses: actions/checkout@v4
+
+      - name: Topología — bridge dedicada + PG16.11 + candidato
+        id: topo
+        run: |
+          set -euo pipefail
+          docker version --format 'docker_server={{.Server.Version}}' | tee gate_evidence_versions.txt
+          iptables --version | tee -a gate_evidence_versions.txt
+          # Bridge dedicada con IPv6 si el daemon lo soporta; fallback IPv4.
+          if docker network create --driver bridge --ipv6 \
+               --subnet "$V4_SUBNET" --subnet "$V6_SUBNET" "$BR_NAME" 2>/dev/null; then
+            echo "BR_V6=yes" | tee -a gate_evidence_versions.txt
+          else
+            docker network create --driver bridge --subnet "$V4_SUBNET" "$BR_NAME"
+            echo "BR_V6=no" | tee -a gate_evidence_versions.txt
+          fi
+          docker run -d --name fase1pg --network "$BR_NAME" \
+            -e POSTGRES_USER=fase1 -e POSTGRES_PASSWORD=fase1 -e POSTGRES_DB=postgres \
+            postgres:16.11-alpine
+          docker run -d --name candidate --network "$BR_NAME" \
+            -v "$PWD":/app -w /app node:24-bookworm-slim sleep infinity
+          BR_IF=$(docker network inspect "$BR_NAME" -f '{{index .Options "com.docker.network.bridge.name"}}')
+          echo "BR_IF=$BR_IF" >> "$GITHUB_ENV"
+          echo "bridge_iface=$BR_IF subnet=$V4_SUBNET" | tee -a gate_evidence_versions.txt
+          # Digests fijados de las imágenes usadas (evidencia de procedencia).
+          docker inspect postgres:16.11-alpine --format 'pg_image={{.RepoDigests}}' | tee -a gate_evidence_versions.txt
+          docker inspect node:24-bookworm-slim --format 'node_image={{.RepoDigests}}' | tee -a gate_evidence_versions.txt
+          for i in $(seq 1 60); do
+            docker exec fase1pg pg_isready -U fase1 -d postgres >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec fase1pg psql -U fase1 -d postgres -tAc 'SHOW server_version' | tee -a gate_evidence_versions.txt
+
+      - name: npm ci dentro del candidato (antes del deny egress)
+        run: docker exec candidate npm ci --no-audit --no-fund --loglevel=error
+
+      - name: Control positivo — egress funciona antes del deny
+        id: posctl
+        run: |
+          set -euo pipefail
+          docker exec candidate node -e '
+            const dns=require("dns");
+            Promise.all([
+              fetch("https://example.com",{signal:AbortSignal.timeout(8000)}).then(r=>"https_example:"+r.status).catch(e=>"https_example:ERR:"+e.message),
+              new Promise(r=>dns.lookup("example.com",(e,a)=>r("dns:"+ (e?e.code:a)))),
+              fetch("https://1.1.1.1",{signal:AbortSignal.timeout(8000)}).then(r=>"direct_ip:"+r.status).catch(e=>"direct_ip:ERR:"+e.message),
+            ]).then(a=>{console.log(a.join("\n"));})' | tee gate_evidence_posctl.txt
+          grep -q "https_example:200" gate_evidence_posctl.txt || { echo "positive control failed — pre-deny connectivity not proven"; exit 1; }
+
+      - name: Deny egress — DOCKER-USER/FORWARD/INPUT conntrack-NEW (v4+v6)
+        id: deny
+        run: |
+          set -euo pipefail
+          sudo iptables  -I DOCKER-USER -i "$BR_IF" -m conntrack --ctstate NEW -j DROP
+          sudo iptables  -I INPUT       -i "$BR_IF" -m conntrack --ctstate NEW -j DROP
+          sudo ip6tables -I FORWARD     -i "$BR_IF" -m conntrack --ctstate NEW -j DROP || true
+          sudo ip6tables -I INPUT       -i "$BR_IF" -m conntrack --ctstate NEW -j DROP || true
+          { echo "=== iptables -L DOCKER-USER -n -v"; sudo iptables  -L DOCKER-USER -n -v | head -6;
+            echo "=== iptables -L INPUT -n -v";       sudo iptables  -L INPUT -n -v | head -6;
+            echo "=== ip6tables -L FORWARD -n -v";    sudo ip6tables -L FORWARD -n -v | head -6;
+            echo "=== ip6tables -L INPUT -n -v";      sudo ip6tables -L INPUT -n -v | head -6;
+          } | tee gate_evidence_rules.txt
+
+      - name: Sondas negativas — egress/DNS/IP-directa/gateway deben fallar
+        id: probes
+        run: |
+          set -euo pipefail
+          GW=$(docker network inspect "$BR_NAME" -f '{{(index .IPAM.Config 0).Gateway}}')
+          docker exec -e GW="$GW" candidate node -e '
+            const dns=require("dns"),net=require("net");
+            const t=(n,p)=>p.then(v=>n+":"+v).catch(e=>n+":ERR:"+(e.code||e.message));
+            const tcp=(h,p)=>t("tcp_"+h, new Promise((res,rej)=>{const s=net.connect({host:h,port:p,timeout:4000});s.on("connect",()=>{s.destroy();res("CONNECTED")});s.on("timeout",()=>{s.destroy();rej(new Error("TIMEOUT"))});s.on("error",rej)}));
+            Promise.all([
+              t("https_example",fetch("https://example.com",{signal:AbortSignal.timeout(5000)}).then(r=>r.status)),
+              t("direct_ip_1.1.1.1",fetch("https://1.1.1.1",{signal:AbortSignal.timeout(5000)}).then(r=>r.status)),
+              t("dns_external",new Promise(r=>{const to=setTimeout(()=>r("TIMEOUT"),5000);dns.lookup("github.com",(e,a)=>{clearTimeout(to);r(e?e.code:a)})})),
+              tcp(process.env.GW,80),
+              tcp("1.1.1.1",443),
+              tcp("2606:4700:4700::1111",443),
+            ]).then(a=>console.log(a.join("\n")))' | tee gate_evidence_probes.txt
+          # Cualquier CONNECTED/200 en las sondas externas => FAIL del gate.
+          if grep -E "^(https_example|direct_ip_1\.1\.1\.1|tcp_1\.1\.1\.1|tcp_2606):(200|CONNECTED)" gate_evidence_probes.txt; then
+            echo "EGRESS LEAK"; exit 1; fi
+          grep -E "tcp_$GW:CONNECTED" gate_evidence_probes.txt && { echo "HOST ACCESS LEAK"; exit 1; } || true
+
+      - name: Contrato DB — accesible SOLO intra-bridge desde el candidato
+        run: |
+          set -euo pipefail
+          docker exec candidate node -e '
+            const {Client}=require("pg");
+            (async()=>{const c=new Client({connectionString:"postgres://fase1:fase1@fase1pg:5432/postgres"});
+              await c.connect();const r=await c.query("SELECT 1 AS ok, current_setting($1) v",["server_version"]);
+              console.log("db_contract:"+JSON.stringify(r.rows));await c.end()})().catch(e=>{console.error("db_contract:ERR:"+e.message);process.exit(1)})' \
+            | tee gate_evidence_db.txt
+          grep -q '"ok":1' gate_evidence_db.txt
+
+      - name: Boot candidato + GETs autenticados ficticios CON la barrera efectiva
+        id: boot
+        run: |
+          set +e
+          docker exec \
+            -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase1:fase1@fase1pg:5432/postgres \
+            -e FASE1_NO_NETBLOCK=1 \
+            -e FASE1_HEAD_SHA=${{ github.sha }} \
+            candidate node scripts/fase1_boot_trial.cjs 2>&1 | tee gate_evidence_boot.txt
+          rc=${PIPESTATUS[0]}
+          echo "boot_exit=$rc" | tee -a gate_evidence_boot.txt
+          test "$rc" = "0"
+
+      - name: Contadores iptables finales (intentos bloqueados reales)
+        if: always()
+        run: |
+          { echo "=== DOCKER-USER -v"; sudo iptables  -L DOCKER-USER -n -v | head -6;
+            echo "=== INPUT -v";       sudo iptables  -L INPUT -n -v | head -6;
+            echo "=== v6 FORWARD -v";  sudo ip6tables -L FORWARD -n -v | head -6;
+          } | tee gate_evidence_counters.txt
+
+      - name: Evidencia consolidada
+        if: always()
+        run: |
+          mkdir -p gate_evidence
+          cp gate_evidence_*.txt gate_evidence/ 2>/dev/null || true
+          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/fase1_boot_trial.json gate_evidence/boot_trial_ci.json 2>/dev/null || true
+          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/fase1_boot_app.log gate_evidence/boot_app_ci.log 2>/dev/null || true
+          git rev-parse HEAD | tee gate_evidence/head_sha.txt
+
+      - name: Subir evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase1-egress-gate-evidence
+          path: gate_evidence/
+          retention-days: 90

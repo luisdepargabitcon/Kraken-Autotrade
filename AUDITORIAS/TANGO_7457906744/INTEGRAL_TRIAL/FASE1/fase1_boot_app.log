@@ -1,9 +1,9 @@
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797856217404000 (2026-12-21T12:30:17.404Z)
+[NonceManager] Initialized — padding=10000ms, initialNonce=1797894001813000 (2026-12-21T23:00:01.813Z)
 [startup] BUILD_COMMIT: unknown
-1:30:07 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
-1:30:07 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
-1:30:07 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
-1:30:07 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+11:59:51 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+11:59:51 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+11:59:51 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+11:59:51 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
 [IDCA] Routes registered under /api/institutional-dca/*
 [startup] Institutional DCA routes registered
 [startup] ORION routes registered (notifications read-only)
@@ -68,15 +68,15 @@
 [ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
 [ExchangeFactory] Trading: none, Data: kraken
 [startup] ExchangeFactory initialized. Active: none
-1:30:07 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
-1:30:07 PM [trading] [EXCHANGE] Trading: none, Data: kraken
+11:59:52 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
+11:59:52 PM [trading] [EXCHANGE] Trading: none, Data: kraken
 [telegram] Heartbeat iniciado (cada 12h)
 [telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
 [startup] TelegramService injected into ErrorAlertService
 [startup] RevolutX daily sync scheduled: 0 2 * * * (UTC)
 [FiscoRetryWorker] Initialized — tick every minute, reset exhausted at midnight
 [LogRetentionScheduler] Initialized. Checking if initial purge is needed...
-1:30:07 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+11:59:52 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
 [LogRetentionScheduler] Running scheduled purge (never run)
 [LogRetentionScheduler] server_logs purge complete: -0 rows (retention: 7d)
 [LogRetentionScheduler] bot_events purge complete: -0 rows (retention: 14d)
@@ -108,143 +108,48 @@
 [startup] Market Metrics scheduler initialized: 0 */4 * * *
 [metrics-tracker] MFE/MAE scheduler started (5min interval)
 [startup] TradeMetricsTracker scheduler initialized
-1:30:09 PM [express] serving on port 38600
+11:59:53 PM [express] serving on port 38540
 [AMA] Scheduler runner started (60s interval)
 [SpotAiDurable] Scheduler started: interval=600000ms gen=1
-1:30:09 PM [express] GET /api/health 200 in 125ms :: {"status":"ok","timestamp":"2026-12-21T12:30:09.530Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":4.0854236}
-1:30:09 PM [express] GET /api/health 200 in 104ms :: {"status":"ok","timestamp":"2026-12-21T12:30:09.644Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":4.1995829}
-1:30:09 PM [express] GET /api/institutional-dca/cycles/active 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/institutional-dca/config/effective 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/institutional-dca/summary 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/spot/status 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/spot/positions 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/spot/intents 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/spot/real-readiness 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/grid-isolated/status 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/grid-isolated/cycles 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/grid-isolated/config 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/fisco/summary 401 in 0ms :: {"error":"auth_required"}
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/TransitionGroup.js:1:42:
-      1 │ ...Loose from "@babel/runtime/helpers/esm/objectWithoutPropertiesLo...
-        ╵               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/Transition.js:1:42:
-      1 │ ...Loose from "@babel/runtime/helpers/esm/objectWithoutPropertiesLo...
-        ╵               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/ReplaceTransition.js:1:42:
-      1 │ ...Loose from "@babel/runtime/helpers/esm/objectWithoutPropertiesLo...
-        ╵               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/extends"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/CSSTransition.js:1:21:
-      1 │ import _extends from "@babel/runtime/helpers/esm/extends";
-        ╵                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/extends" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/inheritsLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/SwitchTransition.js:1:27:
-      1 │ import _inheritsLoose from "@babel/runtime/helpers/esm/inheritsLoose";
-        ╵                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/inheritsLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-1:30:09 PM [express] GET /api/fisco/operations 401 in 0ms :: {"error":"auth_required"}
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/extends"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/TransitionGroup.js:2:21:
-      2 │ import _extends from "@babel/runtime/helpers/esm/extends";
-        ╵                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/extends" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/inheritsLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/ReplaceTransition.js:2:27:
-      2 │ import _inheritsLoose from "@babel/runtime/helpers/esm/inheritsLoose";
-        ╵                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/inheritsLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/CSSTransition.js:2:42:
-      2 │ ...Loose from "@babel/runtime/helpers/esm/objectWithoutPropertiesLo...
-        ╵               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/objectWithoutPropertiesLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/inheritsLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/Transition.js:2:27:
-      2 │ import _inheritsLoose from "@babel/runtime/helpers/esm/inheritsLoose";
-        ╵                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/inheritsLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-1:30:09 PM [express] GET /api/open-positions 401 in 1ms :: {"error":"auth_required"}
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/assertThisInitialized"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/TransitionGroup.js:3:35:
-      3 │ ...nitialized from "@babel/runtime/helpers/esm/assertThisInitialized";
-        ╵                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/assertThisInitialized" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/inheritsLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/CSSTransition.js:3:27:
-      3 │ import _inheritsLoose from "@babel/runtime/helpers/esm/inheritsLoose";
-        ╵                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/inheritsLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-1:30:09 PM [express] GET /api/balances/all 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
-X [ERROR] Could not resolve "@babel/runtime/helpers/esm/inheritsLoose"
-
-    ../nexa-integration-trial/node_modules/react-transition-group/esm/TransitionGroup.js:4:27:
-      4 │ import _inheritsLoose from "@babel/runtime/helpers/esm/inheritsLoose";
-        ╵                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  You can mark the path "@babel/runtime/helpers/esm/inheritsLoose" as external to exclude it from the bundle, which will remove this error and leave the unresolved path in the bundle.
-
-1:30:09 PM [express] GET /api/spot/status 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/grid-isolated/status 401 in 1ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/fisco/summary 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/open-positions 401 in 0ms :: {"error":"auth_required"}
-1:30:09 PM [express] GET /api/health 200 in 93ms :: {"status":"ok","timestamp":"2026-12-21T12:30:09.931Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":4.4868471}
+11:59:55 PM [express] GET /api/health 200 in 132ms :: {"status":"ok","timestamp":"2026-12-21T22:59:55.480Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0936326}
+11:59:55 PM [express] GET /api/health 200 in 93ms :: {"status":"ok","timestamp":"2026-12-21T22:59:55.583Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.1966163}
+11:59:55 PM [express] GET /api/institutional-dca/cycles/active 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/institutional-dca/config/effective 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/institutional-dca/summary 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/spot/status 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/spot/positions 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/spot/intents 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/spot/real-readiness 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/grid-isolated/status 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/grid-isolated/cycles 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/grid-isolated/config 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/fisco/summary 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/fisco/operations 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/open-positions 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/balances/all 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/spot/status 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/grid-isolated/status 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/fisco/summary 401 in 1ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/open-positions 401 in 0ms :: {"error":"auth_required"}
+11:59:55 PM [express] GET /api/health 200 in 98ms :: {"status":"ok","timestamp":"2026-12-21T22:59:55.725Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.3391792}
 [IDCA][CYCLE_DTO_ANCHOR] pair=ETH/USD cycleId=9001 price=null origin=none reason=no_db_vwap_anchor
-1:30:10 PM [express] GET /api/institutional-dca/cycles 200 in 822ms :: [{"id":9001,"pair":"ETH/USD","strategy":"institutional_dca_v1","mode":"live","status":"paused","capitalReservedUsd":"0.00","capitalUsedUsd":"1025.00","totalQuantity":"0.50000000","avgEntryPrice":"2050.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":3,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-21T12:30:05.022Z","closedAt":null,"updatedAt":"2026-12-21T13:30:05.021Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty","fee_evidence_unknown:3:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty","fee_evidence_unknown:3:empty"],"kind":"monetary"}}]
-1:30:10 PM [express] GET /api/institutional-dca/summary 200 in 37ms :: {"mode":"disabled","allocatedCapitalUsd":1000,"capitalUsedUsd":0,"capitalFreeUsd":1000,"realizedPnlUsd":0,"unrealizedPnlUsd":0,"activeCyclesCount":0,"accountingCertainty":"confirmed","uncertainCycleIds":[],"trailingActiveCount":0,"buysToday":0,"sellsToday":0,"smartModeEnabled":true,"simulationWallet":{"id":1,"initialBalanceUsd":"10000.00","availableBalanceUsd":"10000.00","usedBalanceUsd":"0.00","realizedPnlUsd":"0.00","unrealizedPnlUsd":"0.00","totalEquityUsd":"10000.00","totalCyclesSimulated":0,"totalOrdersSimulated":0,"lastResetAt":"2026-12-21T12:30:10.788Z","updatedAt":"2026-12-21T12:30:10.788Z"},"cycles":[],"schedulerMode":"disabled","liveCyclesCount":1,"liveCapitalUsedUsd":1025,"hasLiveCyclesWithSimulationScheduler":true}
+[IDCA][CYCLE_DTO_ANCHOR] pair=ETH/USD cycleId=9002 price=null origin=none reason=no_db_vwap_anchor
+11:59:55 PM [express] GET /api/institutional-dca/cycles 200 in 34ms :: [{"id":9002,"pair":"ETH/USD","strategy":"institutional_dca_v1","mode":"live","status":"closed","capitalReservedUsd":"0.00","capitalUsedUsd":"1220.00","totalQuantity":"0.40000000","avgEntryPrice":"3050.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-21T22:59:48.955Z","closedAt":null,"updatedAt":"2026-12-19T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending"],"structuralReasons":["execution_pending_evidence:4:pending"],"monetaryReasons":[],"kind":"structural"}},{"id":9001,"pair":"ETH/USD","strategy":"institutional_dca_v1","mode":"live","status":"paused","capitalReservedUsd":"0.00","capitalUsedUsd":"1025.00","totalQuantity":"0.50000000","avgEntryPrice":"2050.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":3,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-21T22:59:48.931Z","closedAt":null,"updatedAt":"2026-12-21T23:59:48.930Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty","fee_evidence_unknown:3:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty","fee_evidence_unknown:3:empty"],"kind":"monetary"}}]
+11:59:55 PM [express] GET /api/institutional-dca/summary 200 in 14ms :: {"mode":"disabled","allocatedCapitalUsd":1000,"capitalUsedUsd":0,"capitalFreeUsd":1000,"realizedPnlUsd":0,"unrealizedPnlUsd":0,"activeCyclesCount":0,"accountingCertainty":"confirmed","uncertainCycleIds":[],"trailingActiveCount":0,"buysToday":0,"sellsToday":0,"smartModeEnabled":true,"simulationWallet":{"id":1,"initialBalanceUsd":"10000.00","availableBalanceUsd":"10000.00","usedBalanceUsd":"0.00","realizedPnlUsd":"0.00","unrealizedPnlUsd":"0.00","totalEquityUsd":"10000.00","totalCyclesSimulated":0,"totalOrdersSimulated":0,"lastResetAt":"2026-12-21T22:59:55.772Z","updatedAt":"2026-12-21T22:59:55.772Z"},"cycles":[],"schedulerMode":"disabled","liveCyclesCount":1,"liveCapitalUsedUsd":1025,"hasLiveCyclesWithSimulationScheduler":true}
 [ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
-1:30:10 PM [express] GET /api/spot/status 200 in 5ms :: {"executionMode":"OFF","realActivationAllowed":true,"runtimeOwner":"SpotEngine","feeModel":{"exchange":"revolutx","takerFeePct":0.09,"makerFeePct":0,"quality":"ESTIMATED"},"entryStrategy":{"version":"V4_SOFT_QUALITY","enabled":true,"active":true,"minQualityScore":0.3,"weights":{"impulse":0.2,"retracement":0.2,"structure":0.2,"reclaim":0.2,"resumption":0.2}},"activeIntents":0,"trackedPositions":0,"policyVersion":"SPOT-1.0.0-20260812","lastScanTime":0,"lastScanResults":[]}
-1:30:10 PM [express] GET /api/spot/positions 200 in 6ms :: {"positions":[],"count":0,"executionMode":"OFF"}
-1:30:10 PM [express] GET /api/grid-isolated/status 200 in 2ms :: {"mode":"OFF","activeRangeVersionId":null,"activeRangeVersionNumber":null,"activeRangeCreatedAt":null,"activeRangeStatus":null,"openLevels":0,"plannedLevelsCount":0,"activeOrdersCount":0,"realOpenOrdersCount":0,"historicalLevelsCount":0,"openCycles":0,"activeOpenCyclesCount":0,"globalOpenCyclesCount":0,"orphanOpenCyclesCount":0,"historicalOpenCyclesCount":0,"executableOpenCyclesCount":0,"waitingSellCyclesCount":0,"trailingActiveCyclesCount":0,"reviewRequiredCyclesCount":0,"previousRangeOpenCyclesCount":0,"dailyOrderCount":0,"circuitBreakerOpen":false,"pumpDumpState":"normal","lastReconciliationAt":null,"lastReconciliationOk":null,"capitalReservedUsd":0,"capitalAvailableUsd":0,"totalNetPnlUsd":0,"totalCyclesCompleted":0,"isActive":false,"isRunning":false,"lastTickAt":null,"lastTickReason":null,"lastShadowValidationAt":null,"lastShadowValidationResult":null,"globalLevelsCount":0,"globalPlannedLevelsCount":0,"orphanPlannedLevelsCount":0,"configLoaded":true,"configSource":"memory","runtimeLoaded":true,"statusSource":"runtime","shadowExecutionPrice":null,"shadowExecutionPriceSource":null,"shadowExecutionPriceBid":null,"shadowExecutionPriceAsk":null,"bandSnapshotClose":null,"bandSnapshotTimeframe":"1h"}
+11:59:55 PM [express] GET /api/spot/status 200 in 7ms :: {"executionMode":"OFF","realActivationAllowed":true,"runtimeOwner":"SpotEngine","feeModel":{"exchange":"revolutx","takerFeePct":0.09,"makerFeePct":0,"quality":"ESTIMATED"},"entryStrategy":{"version":"V4_SOFT_QUALITY","enabled":true,"active":true,"minQualityScore":0.3,"weights":{"impulse":0.2,"retracement":0.2,"structure":0.2,"reclaim":0.2,"resumption":0.2}},"activeIntents":0,"trackedPositions":0,"policyVersion":"SPOT-1.0.0-20260812","lastScanTime":0,"lastScanResults":[]}
+11:59:55 PM [express] GET /api/spot/positions 200 in 8ms :: {"positions":[],"count":0,"executionMode":"OFF"}
+11:59:55 PM [express] GET /api/grid-isolated/status 200 in 5ms :: {"mode":"OFF","activeRangeVersionId":null,"activeRangeVersionNumber":null,"activeRangeCreatedAt":null,"activeRangeStatus":null,"openLevels":0,"plannedLevelsCount":0,"activeOrdersCount":0,"realOpenOrdersCount":0,"historicalLevelsCount":0,"openCycles":0,"activeOpenCyclesCount":0,"globalOpenCyclesCount":0,"orphanOpenCyclesCount":0,"historicalOpenCyclesCount":0,"executableOpenCyclesCount":0,"waitingSellCyclesCount":0,"trailingActiveCyclesCount":0,"reviewRequiredCyclesCount":0,"previousRangeOpenCyclesCount":0,"dailyOrderCount":0,"circuitBreakerOpen":false,"pumpDumpState":"normal","lastReconciliationAt":null,"lastReconciliationOk":null,"capitalReservedUsd":0,"capitalAvailableUsd":0,"totalNetPnlUsd":0,"totalCyclesCompleted":0,"isActive":false,"isRunning":false,"lastTickAt":null,"lastTickReason":null,"lastShadowValidationAt":null,"lastShadowValidationResult":null,"globalLevelsCount":0,"globalPlannedLevelsCount":0,"orphanPlannedLevelsCount":0,"configLoaded":true,"configSource":"memory","runtimeLoaded":true,"statusSource":"runtime","shadowExecutionPrice":null,"shadowExecutionPriceSource":null,"shadowExecutionPriceBid":null,"shadowExecutionPriceAsk":null,"bandSnapshotClose":null,"bandSnapshotTimeframe":"1h"}
 [MDS] getTicker(BTC/USD) error: exchange not ready
-1:30:11 PM [express] GET /api/grid-isolated/cycles 200 in 410ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
-1:30:11 PM [express] GET /api/fisco/summary 200 in 293ms :: {"usd_eur_rate":0.92,"years":[]}
-1:30:12 PM [express] GET /api/open-positions 200 in 595ms :: []
+11:59:55 PM [express] GET /api/grid-isolated/cycles 200 in 55ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
+11:59:55 PM [express] GET /api/fisco/summary 200 in 13ms :: {"usd_eur_rate":0.92,"years":[]}
+11:59:55 PM [express] GET /api/open-positions 200 in 20ms :: []
 [MDS] getTicker(BTC/USD) error: exchange not ready
-1:30:14 PM [express] GET /api/grid-isolated/cycles 200 in 457ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
+11:59:57 PM [express] GET /api/grid-isolated/cycles 200 in 11ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
 [MDS] getTicker(BTC/USD) error: exchange not ready
-1:30:14 PM [express] GET /api/grid-isolated/levels 200 in 428ms :: []
+11:59:57 PM [express] GET /api/grid-isolated/cycles 200 in 9ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
 [MDS] getTicker(BTC/USD) error: exchange not ready
-1:30:14 PM [express] GET /api/grid-isolated/cycles 200 in 455ms :: [{"id":"aaaaaaaa-0000-4000-8000-000000000001","rangeVersionId":"cccccccc-0000-4000-8000-000000000001","cycleNumber":1,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null},{"id":"aaaaaaaa-0000-4000-8000-000000000002","rangeVersionId":"cccccccc-0000-4000-8000-000000000002","cycleNumber":2,"pair":"BTC/USD","status":"buy_filled","buyLevelId":null,"sellLevelId":null,"targetSellLevelId":null,"targetRungLevelId":null,"buyPrice":"95000.00000000","sellPrice":null,"targetSellPrice":null,"targetSellQuantity":null,"exitPolicyVersion":null,"targetKind":null,"targetCalculationJson":null,"riskStateJson":null,"makerExitStateJson":null,"quantity":"0.00100000","grossPnlUsd":"0.00000000","feeTotalUsd":"0.00000000","taxReserveUsd":"0.00000000","netPnlUsd":"0.00000000","netPnlPct":"0.0000","buyClientOrderId":null,"sellClientOrderId":null,"buyFilledAt":"2026-12-01T00:00:00.000Z","sellFilledAt":null,"holdTimeMinutes":null,"requiresReview":false,"reviewReason":null,"reviewCode":null,"reviewDetectedAt":null,"reviewSource":null,"createdAt":"2026-12-01T00:00:00.000Z","completedAt":null}]
-1:30:16 PM [express] GET /api/health 200 in 85ms :: {"status":"ok","timestamp":"2026-12-21T12:30:16.126Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":10.6810212}
+11:59:57 PM [express] GET /api/grid-isolated/levels 200 in 44ms :: []
+11:59:59 PM [express] GET /api/health 200 in 91ms :: {"status":"ok","timestamp":"2026-12-21T22:59:59.054Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":9.667231}

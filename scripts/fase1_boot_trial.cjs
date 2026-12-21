@@ -10,9 +10,16 @@ const assert = require("assert/strict");
 const { spawn } = require("child_process");
 
 const PG16_MODULES = process.env.FASE1_PG16_MODULES || path.resolve(os.homedir(), "fase1-pg16", "node_modules");
-const EP = require(path.join(PG16_MODULES, "embedded-postgres", "dist", "index.js"));
-const { Client } = require(path.join(PG16_MODULES, "pg"));
-const EmbeddedPostgres = EP.default || EP;
+let EP = null;
+const loadEP = () => (EP ||= (() => { const m = require(path.join(PG16_MODULES, "embedded-postgres", "dist", "index.js")); return m.default || m; })());
+let _Client = null;
+const Client = new Proxy(function () {}, { construct: (t, a) => new (_Client ||= (() => { try { return require("pg").Client; } catch { return require(path.join(PG16_MODULES, "pg")).Client; } })())(...a) });
+const EmbeddedPostgres = new Proxy(function () {}, { construct: (t, a) => new (loadEP())(...a) });
+// FASE1_EXTERNAL_DATABASE_URL: usa PG externa (gate OS-level CI) en vez de
+// embedded; FASE1_NO_NETBLOCK=1: sin preload — la frontera es iptables/ip6tables
+// a nivel OS (gate §9). Ambos defaults preservan el comportamiento local.
+const EXTERNAL_DSN = process.env.FASE1_EXTERNAL_DATABASE_URL || null;
+const NO_NETBLOCK = process.env.FASE1_NO_NETBLOCK === "1";
 
 const SCHEMA = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/staging_schema_sanitized.sql");
 const REPORT = path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE1/fase1_boot_trial.json");
@@ -51,6 +58,12 @@ const dec = v => {
 const norm = v => (typeof v === "string" ? dec(v) : v);
 
 async function startPG(tag, port) {
+  if (EXTERNAL_DSN) {
+    const c = new Client({ connectionString: EXTERNAL_DSN });
+    c.on("error", () => {});
+    await c.connect();
+    return { pg: null, c, dir: null, port: new URL(EXTERNAL_DSN).port || 5432 };
+  }
   const dir = path.join(os.tmpdir(), `fase1boot-${tag}-${process.pid}`);
   const pg = new EmbeddedPostgres({ databaseDir: dir, port, user: "fase1", password: "fase1", persistent: false,
     initdbFlags: ["--encoding=UTF8", "--locale=C"], postgresFlags: ["-c", "timezone=UTC"] });
@@ -109,6 +122,20 @@ async function main() {
       await ins("grid_isolated_cycles", { id: gc, range_version_id: rv, pair: "BTC/USD", status: "buy_filled", cycle_number: n,
         quantity: 0.001, buy_price: 95000, buy_filled_at: new Date("2026-12-01"), created_at: new Date("2026-12-01") });
     }
+    // Caso ficticio representativo de la deuda real (orden 7927160395 §3):
+    // ciclo CERRADO con final_sell execution_status='pending' sin
+    // venue_order_id persistido + intent pending sin vínculo inequívoco.
+    // El harness exige que arranque+recovery+reconciliadores NO reemitan,
+    // adopten, reclasifiquen ni muten estas filas (patrimonial_diffs=0).
+    await ins("institutional_dca_cycles", { id: 9002, pair: "ETH/USD", status: "closed", mode: "live", strategy: "institutional_dca_v1",
+      anchor_price: 3000, avg_entry_price: 3050, total_quantity: 0.4, capital_used_usd: 1220, buy_count: 2,
+      exchange: "revolutx", created_at: new Date("2026-10-01"), updated_at: new Date("2026-12-19") });
+    await ins("institutional_dca_orders", { cycle_id: 9002, pair: "ETH/USD", mode: "live", order_type: "final_sell", side: "sell",
+      buy_index: 0, price: 3100, quantity: 0.35, gross_value_usd: 1085, fees_usd: 0.5, net_value_usd: 1084.5,
+      execution_status: "pending", created_at: new Date("2026-12-19") });
+    await ins("order_intents", { client_order_id: "fase1-synth-unconfirmed", pair: "TON/USD", side: "buy", status: "pending",
+      exchange: "revolutx", volume: 96.0, price: 5.2, reason: "synthetic_unconfirmed_no_venue_link",
+      created_at: new Date("2026-12-19"), updated_at: new Date("2026-12-19") });
     const intents = [["accepted","sell","SOL/USD"],["pending","buy","SOL/USD"],["pending","sell","TON/USD"],["pending","buy","BTC/USD"],["pending","sell","XRP/USD"],["pending","buy","ETH/USD"],["pending","sell","BTC/USD"]];
     for (const [i, it] of intents.entries())
       await ins("order_intents", { client_order_id: "fase1-synth-" + i, pair: it[2], side: it[1], status: it[0], exchange: "kraken",
@@ -156,13 +183,19 @@ async function main() {
     const NBFILE = path.join(os.tmpdir(), `fase1-netblock-${process.pid}.log`);
     try { fs.unlinkSync(NBFILE); } catch {}
     // Prueba negativa: el preload DEBE bloquear+contar un intento saliente.
-    const probe = require("child_process").spawnSync(process.execPath,
-      ["-e", `require("net").connect({host:"1.1.1.1",port:443}).on("error",e=>{console.log("v4:"+e.code)});require("net").connect({host:"2606:4700:4700::1111",port:443}).on("error",e=>{console.log("v6:"+e.code)});require("dns").lookup("example.com",e=>console.log("dns:"+e.code))`],
-      { env: { ...process.env, NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }, encoding: "utf8", timeout: 20000 });
-    const probeBlocked = (fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").length : 0);
-    step("netblock_negative_probe", { output: probe.stdout.trim(), blocked_count: probeBlocked });
-    assert.equal(probeBlocked, 3, "netblock must block+count the outbound probe (IPv4+IPv6+DNS)");
-    fs.unlinkSync(NBFILE); // contador limpio para la app
+    // En modo FASE1_NO_NETBLOCK (gate OS-level) la frontera la impone
+    // iptables/ip6tables fuera del proceso — las sondas viven en el workflow.
+    if (!NO_NETBLOCK) {
+      const probe = require("child_process").spawnSync(process.execPath,
+        ["-e", `require("net").connect({host:"1.1.1.1",port:443}).on("error",e=>{console.log("v4:"+e.code)});require("net").connect({host:"2606:4700:4700::1111",port:443}).on("error",e=>{console.log("v6:"+e.code)});require("dns").lookup("example.com",e=>console.log("dns:"+e.code))`],
+        { env: { ...process.env, NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }, encoding: "utf8", timeout: 20000 });
+      const probeBlocked = (fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").length : 0);
+      step("netblock_negative_probe", { output: probe.stdout.trim(), blocked_count: probeBlocked });
+      assert.equal(probeBlocked, 3, "netblock must block+count the outbound probe (IPv4+IPv6+DNS)");
+      fs.unlinkSync(NBFILE); // contador limpio para la app
+    } else {
+      step("netblock_negative_probe", { mode: "os_level_gate", note: "preload desactivado — frontera iptables/ip6tables verificada por sondas del workflow antes del arranque" });
+    }
     // Allowlist explícita: NO heredar process.env (cero secretos del host en la app).
     const env = {
       PATH: process.env.PATH,
@@ -170,16 +203,16 @@ async function main() {
       COMSPEC: process.env.ComSpec || process.env.COMSPEC,
       TEMP: process.env.TEMP, TMP: process.env.TMP,
       USERPROFILE: process.env.USERPROFILE, HOME: process.env.HOME || process.env.USERPROFILE,
-      DATABASE_URL: `postgres://fase1:fase1@127.0.0.1:${port}/postgres`,
+      DATABASE_URL: EXTERNAL_DSN || `postgres://fase1:fase1@127.0.0.1:${port}/postgres`,
       PORT: String(appPort), HOST: "127.0.0.1",
       NODE_ENV: "development",
       ORION_NOTIFICATIONS: "0",
       NXV2_GATEWAY_AUTHORITY_ORIGIN: "",
       SESSION_SECRET: "fase1-synthetic-session-secret",
       TELEGRAM_BOT_TOKEN: "", TELEGRAM_CHAT_ID: "",
-      // Aislamiento real deny-by-default (preload, no regex):
-      NODE_OPTIONS: `--require ${NETBLOCK}`,
-      FASE1_NETBLOCK_FILE: NBFILE,
+      // Aislamiento real deny-by-default (preload, no regex); en modo
+      // FASE1_NO_NETBLOCK la frontera efectiva es iptables a nivel OS.
+      ...(NO_NETBLOCK ? {} : { NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }),
     };
     app = spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"],
       { env, cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] });
@@ -301,6 +334,15 @@ async function main() {
     const cyc = post.institutional_dca_cycles.find(r => r.id === 9001);
     assert.equal(cyc && cyc.status, "paused", "paused live cycle must remain paused after boot");
     assert.equal(cyc.mode, "live", "cycle mode must remain live");
+    // caso ficticio representativo: ciclo cerrado sigue cerrado, final_sell
+    // pending NO reclasificado ni adoptado, intent sin vínculo sigue pending
+    const cyc2 = post.institutional_dca_cycles.find(r => r.id === 9002);
+    assert.equal(cyc2 && cyc2.status, "closed", "closed cycle must remain closed after boot");
+    const pOrd = post.institutional_dca_orders.find(r => r.cycle_id === 9002 && r.order_type === "final_sell");
+    assert.equal(pOrd && pOrd.execution_status, "pending", "pending final_sell must NOT be reclassified/adopted at boot");
+    assert.ok(!pOrd.venue_order_id, "pending final_sell must NOT gain a venue_order_id (no adoption)");
+    const pInt = post.order_intents.find(r => r.client_order_id === "fase1-synth-unconfirmed");
+    assert.equal(pInt && pInt.status, "pending", "unconfirmed intent must remain pending, never reconciled");
     assert.equal(diffs.length, 0, `patrimonial tables changed by boot: ${diffs}`);
     const postCounts = await allCounts();
     const techWrites = Object.keys(postCounts).filter(t => postCounts[t] !== preCounts[t] && !PATRIMONIAL.includes(t));
@@ -310,23 +352,27 @@ async function main() {
     const logText = Buffer.concat(appOut.map(b => Buffer.isBuffer(b) ? b : Buffer.from(b))).toString("utf8");
     const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submit.*order|order.*submitted|reemit|re-emit|adopt|Using clientOrderId/i.test(l) && !/shadow|dry|test|synthetic/i.test(l));
     const venueHits = (logText.match(/revx\.revolut\.com|api\.kraken\.com|pro\.kraken\.com|signedFetch|X-Revx/gi) || []).length;
-    const netblockHits = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(Boolean) : [];
+    const netblockHits = (!NO_NETBLOCK && fs.existsSync(NBFILE)) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(Boolean) : [];
     const intentCountPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
     step("order_safety", {
       order_log_lines: orderLines.slice(0, 10), order_log_count: orderLines.length,
       venue_attempt_count: venueHits, order_intents_rows: intentCountPost,
-      netblock_blocked_attempts: netblockHits.length, netblock_targets: netblockHits.slice(0, 10),
+      netblock_mode: NO_NETBLOCK ? "os_level_gate" : "preload",
+      netblock_blocked_attempts: NO_NETBLOCK ? "n/a (contadores iptables del gate)" : netblockHits.length,
+      netblock_targets: netblockHits.slice(0, 10),
       orion_notifications: "0 (off)",
     });
     assert.equal(orderLines.length, 0, "zero order-submission log lines required");
     assert.equal(venueHits, 0, "zero outbound venue attempts required (network-level evidence)");
-    assert.equal(netblockHits.length, 0, `netblock recorded outbound attempts: ${netblockHits}`);
+    if (!NO_NETBLOCK) assert.equal(netblockHits.length, 0, `netblock recorded outbound attempts: ${netblockHits}`);
     assert.equal(intentCountPost, pre.order_intents.length, "order_intents row count must be unchanged");
 
     // Sello del árbol: HEAD + sha256 de scripts y código operativo ensayado.
     const shaFile = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
-    let head = "unknown";
-    try { head = require("child_process").execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(); } catch {}
+    let head = process.env.FASE1_HEAD_SHA || "unknown";
+    if (head === "unknown") {
+      try { head = require("child_process").execSync("git rev-parse HEAD", { encoding: "utf8" }).trim(); } catch {}
+    }
     step("tree_seal", {
       head,
       scripts_sha256: {
@@ -344,8 +390,8 @@ async function main() {
   } finally {
     if (app) { try { app.kill("SIGTERM"); } catch {} await new Promise(r => setTimeout(r, 3000)); try { app.kill("SIGKILL"); } catch {} }
     try { await c.end(); } catch {}
-    try { await I1.pg.stop(); } catch {}
-    try { fs.rmSync(I1.dir, { recursive: true, force: true }); } catch {}
+    if (I1.pg) { try { await I1.pg.stop(); } catch {} }
+    if (I1.dir) { try { fs.rmSync(I1.dir, { recursive: true, force: true }); } catch {} }
     fs.writeFileSync(REPORT, JSON.stringify(report, null, 2));
     console.log("REPORT", REPORT);
     if (report.result === "FAIL") process.exit(1);

@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-21T12:29:52.928Z",
+  "started": "2026-12-21T22:59:35.978Z",
   "steps": [
     {
       "name": "migrated",
@@ -11,7 +11,7 @@
     },
     {
       "name": "snapshot_pre_boot",
-      "patrimonial_rows": 25
+      "patrimonial_rows": 28
     },
     {
       "name": "fictitious_identity",
@@ -28,7 +28,7 @@
     {
       "name": "boot",
       "healthy": true,
-      "elapsed_s": 4,
+      "elapsed_s": 6,
       "app_exit": null
     },
     {
@@ -36,7 +36,7 @@
         "path": "/api/health",
         "status": 200,
         "bytes": 139,
-        "sha16": "f6e63d620c04b25f"
+        "sha16": "258b84087784dfe6"
       },
       "1": {
         "path": "/api/institutional-dca/cycles/active",
@@ -200,7 +200,7 @@
         "institutional_dca_config:0->1",
         "institutional_dca_simulation_wallet:0->1",
         "schema_migrations:11->36",
-        "server_logs:0->140",
+        "server_logs:0->147",
         "telegram_global_config:0->1",
         "trading_engine_controls:0->1",
         "nexa_auth_devices:0->1",
@@ -212,16 +212,17 @@
       "order_log_lines": [],
       "order_log_count": 0,
       "venue_attempt_count": 0,
-      "order_intents_rows": 7,
+      "order_intents_rows": 8,
+      "netblock_mode": "preload",
       "netblock_blocked_attempts": 0,
       "netblock_targets": [],
       "orion_notifications": "0 (off)"
     },
     {
       "name": "tree_seal",
-      "head": "4951e832b2bf79dd95bb5ab8c8a1457f53b8065a",
+      "head": "b4baa4c4fdcac380f1ff9a60df848b05998b392c",
       "scripts_sha256": {
-        "fase1_boot_trial.cjs": "f28945fd79c5569d332fdea108d35b539bb26b53ea8c5ccfb629e336899e5e09",
+        "fase1_boot_trial.cjs": "7d31030add73a269e0323c22836ab9654b5bc04ae7518f88ef3cbecbbfac8510",
         "fase1_netblock.cjs": "6c3d5d8c743313336306ecfd78366eceff1d685476ac3215c1d58c84f4ce29a1",
         "RevolutXService.ts": "d60b83056666350db72344626cabf14f40a9df67f6be1b439657d29fe9054135",
         "MarketDataService.ts": "bc67558560d8eca8d1277d9abbbaca1701e0bc832dc370f738a88924d6a02ed7"

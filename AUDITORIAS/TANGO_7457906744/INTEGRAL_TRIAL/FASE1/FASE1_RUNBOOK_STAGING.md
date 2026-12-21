@@ -19,8 +19,11 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
   por objeto/checksum, no por numeración.
 - **Escritores**: 3 conexiones idle de la app + psql. Sin workers externos.
 - **Ciclo 67 `ETH/USD`**: transicionó `paused live → closed` el 19-dic 17:12.
-  Su `final_sell` (orden 878) quedó `pending` en DB **pero ejecutó en venue**
-  (oid `<redactado>` — vendió parte del HOLD ETH) — divergencia venue↔ledger conocida.
+  Su `final_sell` (orden 878) quedó `pending` en DB. En venue se observó una
+  venta ETH de volumen/ventana coincidente (oid `<redactado>`) — **coincidencia
+  NO inequívoca**: sin `venue_order_id` persistido no acredita identidad
+  (matriz P-4). Divergencia venue↔ledger conocida; clasificación pendiente
+  de expediente separado con prueba inequívoca + autorización expresa.
 - **HOLD real revolutx** (getBalance autenticado 20-dic): activos con
   saldo = USD, ETH, BTC, TON, ZKJ, MEW, LMWR, VET, FLR — cantidades exactas
   redactadas; tomar del inventario autenticado fresco el día de la ventana.
@@ -45,10 +48,14 @@ Nada de esto está autorizado aún a ejecutarse sobre el VPS.
    `fisco_operations` (593), `portfolio_reservations` activas,
    `strategy_capital_reservations`, `trade_fills`, `schema_migrations` (43).
 3. Reconciliación exchange leída el mismo día: saldos RevolutX anotados
-   (§Estado real). **Los 7 intents YA ESTÁN reconciliados** (ver §5.6):
-   todos ejecutados en venue; en DB deben quedar como están hasta que el
-   operador decida su clasificación — el candidato NO los ve (filtro
-   owner+policy+mode) → no hay riesgo de reemisión estructural.
+   (§Estado real). Estado de los 7 intents (§5.6): 6/7 con filled en venue
+   por client_order_id; **18852 NO confirmado** (sin match inequívoco).
+   En DB todos quedan como están hasta clasificación del propietario —
+   el candidato NO los ve (filtro owner+policy+mode NULL) → no hay riesgo
+   de reemisión estructural. La conciliación contable NO es precondición
+   de la ventana: lo exigido es la prueba de no-reemisión/no-adopción/
+   no-reclasificación al arrancar (ensayada en el harness con el caso
+   ficticio representativo).
 4. Ningún ciclo IDCA live activo/paused — hoy ninguno (`status<>'closed'` = 0).
    Si aparece alguno antes de la ventana → NO-GO.
 5. Backup verificado (§2): se toma DESPUÉS de la quiescencia (§1.2) y
@@ -200,7 +207,7 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
 5. ORIÓN/BFF: solo lecturas GET — `GET /api/v2/…` read-only que el BFF
    sirva; **ningún POST mutador** (incl. /pair/redeem) en la ventana — la
    sonda POST de incidente quedó documentada y no se repite. Ver §6.
-6. **Estado de los 7 intents (ya reconciliado, evidencia 20-dic)**:
+6. **Estado de los 7 intents (observación 20-dic; NO conciliados en DB)**:
 
 | intent | DB | venue | veredicto |
 |---|---|---|---|
@@ -213,8 +220,12 @@ registrando `(id, sha256)` en `schema_migrations` tras cada una:
 | 18915 (XRP sell) | pending | filled | stale — ejecutado |
    (ids de venue y client_order_ids redactados — evidencia privada)
 
-   + orden IDCA 878 `final_sell` (ciclo 67): DB `pending` ↔ venue **filled**
-   (oid `<redactado>`) @ 2026-12-19T17:12:12Z — vendió parte del HOLD ETH.
+   + orden IDCA 878 `final_sell` (ciclo 67): DB `pending` ↔ venta venue
+   observada de volumen/ventana coincidente (oid `<redactado>`) @
+   2026-12-19T17:12:12Z — **vínculo NO inequívoco** (sin venue_order_id
+   persistido): la observación no acredita identidad. Deuda contable real,
+   expediente separado (`FASE1_P4_MATRIZ_CONTABLE.md`): requiere prueba
+   inequívoca + autorización expresa; nunca UPDATE directo.
    **Nunca cancelar/adoptar/modificar estos registros** — la clasificación
    contable final es decisión del propietario tras la promoción.
 

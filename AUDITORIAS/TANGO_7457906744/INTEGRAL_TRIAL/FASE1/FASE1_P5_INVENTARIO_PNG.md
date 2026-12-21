@@ -1,0 +1,195 @@
+# Inventario P-5 — attached_assets PNG (inspección individual completa, 2026-12-21)
+
+Orden 7927160395 §4. Los 172 PNG fueron inspeccionados individualmente
+(láminas de contacto 16/lámina + resolución completa en borderline).
+Criterio: sensible = saldo/cartera/posiciones/órdenes reales, IP:puerto VPS
+o LAN operativa, sesiones SSH/root, chat_id/token/clave API, Telegram con
+datos, fotos personales. Benigno = explorador/escritorio NAS, pantallas
+vacías/de error sin datos, docs públicos.
+
+## Retirados del árbol (162 — sensibles, permiso P-5)
+
+- `Captura_de_pantalla_(121)_1765299399067.png`
+- `Captura_de_pantalla_(122)_1765308849151.png`
+- `Captura_de_pantalla_(124)_1765309304524.png`
+- `Captura_de_pantalla_(125)_1765309414376.png`
+- `Captura_de_pantalla_(126)_1765314851306.png`
+- `Captura_de_pantalla_(136)_1765421323001.png`
+- `Captura_de_pantalla_(137)_1765421064136.png`
+- `Captura_de_pantalla_(137)_1765421323000.png`
+- `Captura_de_pantalla_(138)_1765421064135.png`
+- `Captura_de_pantalla_(147)_1765648407306.png`
+- `Captura_de_pantalla_(194)_1766014531141.png`
+- `Captura_de_pantalla_(199)_1766048930769.png`
+- `Captura_de_pantalla_(206)_1766087877938.png`
+- `Captura_de_pantalla_(207)_1766087877937.png`
+- `Captura_de_pantalla_(220)_1766198508991.png`
+- `Captura_de_pantalla_(221)_1766199032283.png`
+- `Captura_de_pantalla_(222)_1766199032283.png`
+- `Captura_de_pantalla_(223)_1766235346027.png`
+- `Captura_de_pantalla_(224)_1766235855620.png`
+- `Captura_de_pantalla_(225)_1766235855619.png`
+- `Captura_de_pantalla_(226)_1766235855618.png`
+- `Captura_de_pantalla_(231)_1766259120731.png`
+- `Captura_de_pantalla_(232)_1766259120731.png`
+- `Captura_de_pantalla_(233)_1766259120730.png`
+- `Captura_de_pantalla_(234)_1766259120729.png`
+- `Captura_de_pantalla_(236)_1766264018859.png`
+- `Captura_de_pantalla_(239)_1766265736388.png`
+- `Captura_de_pantalla_(241)_1766266388073.png`
+- `Captura_de_pantalla_(241)_1766266874215.png`
+- `Captura_de_pantalla_(242)_1766266914187.png`
+- `Captura_de_pantalla_(243)_1766268047860.png`
+- `Captura_de_pantalla_(244)_1766268047859.png`
+- `Captura_de_pantalla_(245)_1766268709589.png`
+- `Captura_de_pantalla_(246)_1766268709588.png`
+- `Captura_de_pantalla_(247)_1766268709588.png`
+- `Captura_de_pantalla_(248)_1766269559074.png`
+- `Captura_de_pantalla_(249)_1766269559074.png`
+- `Captura_de_pantalla_(250)_1766269875794.png`
+- `Captura_de_pantalla_(252)_1766270964793.png`
+- `Captura_de_pantalla_(253)_1766271515539.png`
+- `Captura_de_pantalla_(267)_1766351682280.png`
+- `Captura_de_pantalla_(277)_1766521839299.png`
+- `Captura_de_pantalla_(278)_1766523192299.png`
+- `Captura_de_pantalla_(278)_1766528179874.png`
+- `Captura_de_pantalla_(279)_1766528199138.png`
+- `Captura_de_pantalla_(286)_1766620005009.png`
+- `Captura_de_pantalla_(287)_1766620125373.png`
+- `Captura_de_pantalla_(309)_1767137748579.png`
+- `Captura_de_pantalla_(310)_1767137748579.png`
+- `Captura_de_pantalla_(312)_1767171916799.png`
+- `Captura_de_pantalla_(313)_1767190196629.png`
+- `Captura_de_pantalla_(314)_1767191755960.png`
+- `Captura_de_pantalla_(317)_1767192171854.png`
+- `Captura_de_pantalla_(318)_1767192343424.png`
+- `Captura_de_pantalla_(320)_1767192470257.png`
+- `Captura_de_pantalla_(321)_1767192734082.png`
+- `Captura_de_pantalla_(322)_1767192734081.png`
+- `Captura_de_pantalla_(323)_1767192734080.png`
+- `Captura_de_pantalla_(324)_1767192965556.png`
+- `Captura_de_pantalla_(331)_1767203120216.png`
+- `Captura_de_pantalla_(333)_1767242135092.png`
+- `Captura_de_pantalla_(334)_1767267215600.png`
+- `Captura_de_pantalla_(335)_1767267231379.png`
+- `Captura_de_pantalla_(336)_1767267343549.png`
+- `Captura_de_pantalla_(349)_1767349327228.png`
+- `Captura_de_pantalla_(388)_1767463339153.png`
+- `Captura_de_pantalla_(500)_1767906018144.png`
+- `Captura_de_pantalla_(501)_1767907059478.png`
+- `Captura_de_pantalla_(502)_1767907059477.png`
+- `Captura_de_pantalla_(503)_1767907059477.png`
+- `Captura_de_pantalla_(504)_1767907059476.png`
+- `Captura_de_pantalla_(506)_1767991912777.png`
+- `Captura_de_pantalla_(509)_1768003356870.png`
+- `Captura_de_pantalla_(510)_1768003356870.png`
+- `Captura_de_pantalla_(511)_1768003356869.png`
+- `Captura_de_pantalla_(512)_1768003356869.png`
+- `Captura_de_pantalla_(513)_1768003447827.png`
+- `Captura_de_pantalla_(514)_1768004239296.png`
+- `Captura_de_pantalla_(515)_1768004239296.png`
+- `Captura_de_pantalla_(516)_1768004239295.png`
+- `Captura_de_pantalla_(517)_1768004239294.png`
+- `Captura_de_pantalla_(518)_1768004239294.png`
+- `Captura_de_pantalla_(519)_1768005155773.png`
+- `Captura_de_pantalla_(520)_1768005155773.png`
+- `Captura_de_pantalla_(521)_1768005155772.png`
+- `Captura_de_pantalla_(522)_1768007402377.png`
+- `Captura_de_pantalla_(525)_1768008845024.png`
+- `Captura_de_pantalla_(526)_1768008845023.png`
+- `Captura_de_pantalla_(527)_1768009091310.png`
+- `Captura_de_pantalla_(528)_1768009091309.png`
+- `Captura_de_pantalla_(529)_1768009532227.png`
+- `Captura_de_pantalla_(530)_1768009706913.png`
+- `Captura_de_pantalla_(531)_1768009851478.png`
+- `Captura_de_pantalla_(531)_1768009891419.png`
+- `Captura_de_pantalla_(532)_1768010054233.png`
+- `Captura_de_pantalla_(533)_1768010579991.png`
+- `Captura_de_pantalla_(534)_1768010886736.png`
+- `Captura_de_pantalla_(535)_1768010886735.png`
+- `Captura_de_pantalla_(536)_1768011271122.png`
+- `Captura_de_pantalla_(538)_1768011623378.png`
+- `Captura_de_pantalla_(540)_1768049925626.png`
+- `Captura_de_pantalla_(540)_1768049972735.png`
+- `Captura_de_pantalla_(541)_1768049925626.png`
+- `Captura_de_pantalla_(541)_1768049980364.png`
+- `Captura_de_pantalla_(542)_1768049925625.png`
+- `Captura_de_pantalla_(543)_1768050003677.png`
+- `Captura_de_pantalla_(544)_1768062194581.png`
+- `Captura_de_pantalla_(545)_1768062194581.png`
+- `Captura_de_pantalla_(546)_1768062194580.png`
+- `Captura_de_pantalla_(546)_1768062225696.png`
+- `Captura_de_pantalla_(547)_1768062617307.png`
+- `Captura_de_pantalla_(549)_1768063097374.png`
+- `Captura_de_pantalla_(550)_1768064216070.png`
+- `Captura_de_pantalla_(551)_1768064252326.png`
+- `Captura_de_pantalla_(551)_1768064710604.png`
+- `Captura_de_pantalla_(552)_1768064650548.png`
+- `Captura_de_pantalla_(570)_1768250530018.png`
+- `Captura_de_pantalla_(98)_1765230353540.png`
+- `Captura_de_pantalla_2025-12-20_034114_1766198508992.png`
+- `IMAGEN_1_MENSAJES_ACTUALES_1766351164269.png`
+- `IMAGEN_2_-_MENSAJES_BONITOS_(2)_1766351168443.png`
+- `Screenshot_20251212-185733_1765562478615.png`
+- `Screenshot_20251212-185733_1765562877243.png`
+- `Screenshot_20251212-185739_1765562478586.png`
+- `Screenshot_20251212-185739_1765562861522.png`
+- `Screenshot_20251212-185739_1765562868719.png`
+- `Screenshot_20251213-112227_1765624780863.png`
+- `Screenshot_20251213-112227_1765624810096.png`
+- `Screenshot_20251213-112227_1765624910924.png`
+- `Screenshot_20251213-214910_1765659040198.png`
+- `Screenshot_20251213-214945_1765659033098.png`
+- `Screenshot_20251215-150436_1765807536282.png`
+- `Screenshot_20251215-150453_1765807536269.png`
+- `Screenshot_20251220-120829_1766231161087.png`
+- `Screenshot_20251220-123137_1766231173972.png`
+- `Screenshot_20251220-123137_1766232245931.png`
+- `Screenshot_20251220-123156_1766231173960.png`
+- `Screenshot_20251220-123239_1766231173947.png`
+- `Screenshot_20251220-124320_1766231173935.png`
+- `Screenshot_20251220-152426_1766240802493.png`
+- `Screenshot_20251220-152450_1766240791796.png`
+- `Screenshot_20251222-003749_1766360305870.png`
+- `Screenshot_20251231-224922_1767217795536.png`
+- `Screenshot_20260101-124617_1767268068616.png`
+- `Screenshot_20260112-164704_1768232845235.png`
+- `Screenshot_20260112-173446_1768235712096.png`
+- `Screenshot_20260112-175146_1768236727409.png`
+- `Screenshot_20260114-054743_1768366074268.png`
+- `Screenshot_20260114-054937_1768366223380.png`
+- `Screenshot_20260114-055424_1768366479364.png`
+- `Screenshot_20260114-055446_1768366494907.png`
+- `Screenshot_20260114-055844_1768366740174.png`
+- `Screenshot_20260114-060516_1768367127196.png`
+- `image_1766087757465.png`
+- `image_1766235842466.png`
+- `image_1766242574558.png`
+- `image_1766270582204.png`
+- `image_1767197402915.png`
+- `image_1767532189278.png`
+- `image_1768009847117.png`
+- `image_1768011489880.png`
+- `image_1768250533016.png`
+
+## Conservados (10 — benignos, decisión de destino del propietario)
+
+- `Captura_de_pantalla_(102)_1765233206235.png`
+- `Captura_de_pantalla_(108)_1765239055028.png`
+- `Captura_de_pantalla_(110)_1765241746783.png`
+- `Captura_de_pantalla_(127)_1765318043966.png`
+- `Captura_de_pantalla_(274)_1766520396281.png`
+- `Captura_de_pantalla_(275)_1766520396280.png`
+- `Captura_de_pantalla_(276)_1766520396280.png`
+- `Captura_de_pantalla_(332)_1767241352698.png`
+- `Screenshot_20260112-163800_1768232295939.png`
+- `image_1766520399762.png`
+
+## Residuales no-PNG observados
+
+- `fase1_premigration_backup.dump` (untracked, NO publicado — política dumps)
+- `orion-integral-qa-debug.apk` (untracked, fuera de commit)
+- `C:tmp*.json`, `C:tmporder*.txt` en raíz (artefactos de sesión, untracked)
+- Propuesta de destino para los 10 PNG benignos: mover a
+  `docs/auditoria/evidencia-benigna/` o retirar si no aportan — **requiere
+  decisión del propietario** (no bloquea).
