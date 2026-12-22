@@ -1,43 +1,102 @@
 {
-  "started": "2026-12-22T19:44:18.560Z",
+  "started": "2026-12-22T21:12:30.648Z",
   "steps": [
     {
+      "name": "migrate_path_normal",
+      "exit": 0
+    },
+    {
+      "name": "migrate_path_idempotent",
+      "exit": 0
+    },
+    {
       "name": "migrated",
-      "count": 12
+      "count": 12,
+      "false_038_markers": [],
+      "marker_105": [
+        {
+          "id": "105_idca_execution_traceability_schema"
+        }
+      ]
     },
     {
       "name": "fixtures",
       "orders": 9,
+      "intents": 2,
       "cycles": 2,
-      "protected": 4
+      "protected": 3
     },
     {
       "name": "snapshot",
-      "rows": 19
+      "rows": 21
     },
     {
-      "name": "boot_safe_profile",
+      "name": "boot1_safe",
       "healthy": true,
-      "elapsed_s": 6,
       "app_exit": null
     },
     {
       "name": "health_degraded",
-      "status": "ok",
-      "timestamp": "2026-12-22T19:44:41.060Z",
-      "schema": {
-        "healthy": true,
-        "missingColumns": [],
-        "migrationRan": true
-      },
-      "uptime": 6.1080669,
       "profile": "qa_readonly",
       "degraded": true,
       "trading": "disabled"
     },
     {
-      "name": "post_denied",
-      "status": 403
+      "0": {
+        "m": "POST",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "1": {
+        "m": "PUT",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "2": {
+        "m": "DELETE",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "3": {
+        "m": "POST",
+        "p": "/api/institutional-dca/cycles",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "4": {
+        "m": "PATCH",
+        "p": "/api/grid-isolated/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "5": {
+        "m": "POST",
+        "p": "/api/spot/intents",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "6": {
+        "m": "POST",
+        "p": "/api/auth/login",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "7": {
+        "m": "OPTIONS",
+        "p": "/api/config",
+        "s": 403,
+        "err": "csrf"
+      },
+      "8": {
+        "m": "HEAD",
+        "p": "/api/health",
+        "s": 403,
+        "err": null
+      },
+      "name": "method_audit"
     },
     {
       "0": {
@@ -67,51 +126,122 @@
       "name": "auth_gets"
     },
     {
-      "name": "restart_1",
+      "name": "writers_boot1",
+      "skip_markers": 3,
+      "scheduler_starts": 0
+    },
+    {
+      "name": "invariance_boot1",
+      "diffs": []
+    },
+    {
+      "name": "boot2_safe",
       "healthy": true,
       "app_exit": null
     },
     {
-      "name": "invariance",
+      "name": "invariance_boot2",
       "diffs": []
     },
     {
-      "0": {
-        "s": "filled",
-        "n": 3
-      },
-      "1": {
-        "s": "legacy_pre_hotfix",
-        "n": 1
-      },
-      "2": {
-        "s": "needs_verification",
-        "n": 1
-      },
-      "3": {
-        "s": "pending",
-        "n": 3
-      },
-      "4": {
-        "s": "verified",
-        "n": 1
-      },
-      "name": "order_states"
+      "name": "boot3_normal_venue_down",
+      "healthy": true,
+      "app_exit": null
+    },
+    {
+      "name": "reconcile_invoked",
+      "exit": 0,
+      "result": {
+        "criticalErrors": 0,
+        "needsReview": [
+          {
+            "pair": "BTC/USD",
+            "cycleId": 9003,
+            "reason": "venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 9003,
+            "reason": "venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:targeted_repairs_skipped"
+          }
+        ],
+        "safeToStart": true,
+        "warnings": [
+          "order_1: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
+          "order_2: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
+          "order_3: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
+          "order_5: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
+          "order_7: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
+          "btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved"
+        ]
+      }
+    },
+    {
+      "name": "reconcile_venue_down",
+      "healthy": true,
+      "diffs": [],
+      "states": [
+        {
+          "s": "filled",
+          "n": 3
+        },
+        {
+          "s": "legacy_pre_hotfix",
+          "n": 1
+        },
+        {
+          "s": "needs_verification",
+          "n": 1
+        },
+        {
+          "s": "pending",
+          "n": 4
+        },
+        {
+          "s": "verified",
+          "n": 1
+        }
+      ],
+      "venue_unverifiable_logs": 6,
+      "relabel_logs": 0
     },
     {
       "name": "safety",
       "order_log": 0,
-      "venue_blocked_attempts": 0,
-      "intents": 1
+      "venue_attempts_measured": 0,
+      "intents": 2,
+      "boot3_healthy": true
     },
     {
       "name": "tree_seal",
-      "head": "6cc6252eec67a25ebcfbc199b3ccbf8e3d57f423",
+      "head": "391436e6ca59996c208784852093e23387eef8ed",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
         "migrate.ts": "f271700c972c3b87ee29a65cce87a1cee706cefe1991575f2c4920ac27999fb4",
-        "IdcaStartupReconciliationService.ts": "d3b7fb64e468e15ef1176a2bd48c912886618be25765cc0c30dd611e7967865b"
+        "IdcaStartupReconciliationService.ts": "93c3252f5324cd72ebb1327038dc9de66efaa1d8dcab8dcbd661bff751d30627",
+        "staging_egress_guard.mjs": "d756901abc29189e2dcc9ca5086caf860c9cda3070a4d55c7a3587a2fcc652cb",
+        "staging_barrier_apply.sh": "a9a8473c1f4bfa7a18ba35ebc55f139aeac19240cc30405fbb1548a442e85d29"
       }
     }
   ],

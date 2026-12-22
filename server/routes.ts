@@ -107,8 +107,16 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Perfil seguro QA/STAGING: punto de entrada antes de auth y writers —
   // deniega métodos funcionales no-GET bajo /api (orden 7951148759).
-  const { safeProfileMethodGuard } = await import('./config/safeProfile');
+  const { safeProfileMethodGuard, isSafeProfile } = await import('./config/safeProfile');
   app.use(safeProfileMethodGuard());
+  // Perfil seguro QA/STAGING (NEXA_SAFE_PROFILE): ningún escritor de arranque
+  // corre en este perfil — ni schedulers, ni reconciliación, ni rebuilds, ni
+  // limpiezas, ni migraciones/ensure de esquema en boot (ordenes 7951148759
+  // + subsanación 7967202843).
+  const safeProfile = isSafeProfile();
+  if (safeProfile) {
+    console.log('[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers/migraciones de arranque DESACTIVADOS (perfil solo-lectura)');
+  }
   const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
   const gatewayAuthority = configuredGatewayAuthority();
   if (gatewayAuthority) app.use(gatewayAuthority.proxy());
@@ -258,7 +266,7 @@ export async function registerRoutes(
   }
 
   // Proactive schema migration — ensure new columns exist before IDCA queries
-  try {
+  if (!safeProfile) try {
     const migrationResult = await storage.runSchemaMigration();
     if (migrationResult.columnsAdded.length > 0) {
       console.log(`[startup] Auto-migration: added ${migrationResult.columnsAdded.join(', ')}`);
@@ -269,7 +277,7 @@ export async function registerRoutes(
 
   // AutoMigrationRunner — execute SQL migrations from db/migrations
   let gridMigrationsSucceeded = false;
-  try {
+  if (!safeProfile) try {
     if (!fs.existsSync(migrationsDir)) {
       console.log('[startup] AutoMigrationRunner skipped: migrations directory not found');
     } else {
@@ -287,7 +295,7 @@ export async function registerRoutes(
   // FISCO V2 Schema Ensure — inline SQL, no file dependency
   // This runs AFTER AutoMigrationRunner as a belt-and-suspenders approach.
   // Even if the .sql file isn't in the container, this inline SQL will create the tables.
-  try {
+  if (!safeProfile) try {
     await ensureFiscoV2Schema();
   } catch (e: any) {
     console.error('[startup] FISCO V2 schema ensure error (non-fatal):', e?.message || e);
@@ -350,7 +358,7 @@ export async function registerRoutes(
     console.log("[startup] TelegramService injected into ErrorAlertService");
 
     // RevolutX daily sync scheduler (default: 02:00 UTC)
-    try {
+    if (!safeProfile) try {
       const revolutxCron = process.env.REVOLUTX_DAILY_SYNC_CRON || '0 2 * * *';
       const revolutxTz = process.env.REVOLUTX_DAILY_SYNC_TZ || 'UTC';
 
@@ -411,20 +419,11 @@ export async function registerRoutes(
     }
     
     // Inicializar FiscoKrakenRetryWorker (tick cada minuto)
-    try {
+    if (!safeProfile) try {
       const { fiscoKrakenRetryWorker } = await import('./services/FiscoKrakenRetryWorker');
       fiscoKrakenRetryWorker.initialize();
     } catch (e: any) {
       console.error('[startup] Failed to initialize FiscoKrakenRetryWorker:', e?.message || e);
-    }
-
-    // Perfil seguro QA/STAGING (NEXA_SAFE_PROFILE): ningún escritor de
-    // arranque corre en este perfil — ni schedulers, ni reconciliación,
-    // ni rebuilds, ni limpiezas (orden 7951148759).
-    const { isSafeProfile } = await import('./config/safeProfile');
-    const safeProfile = isSafeProfile();
-    if (safeProfile) {
-      console.log('[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers de arranque DESACTIVADOS (perfil solo-lectura)');
     }
 
     // Inicializar LogRetentionScheduler (purga automática diaria de server_logs y bot_events)
@@ -1840,7 +1839,7 @@ export async function registerRoutes(
   // ============================================================
   // Ensure FISCO control schema (tables/columns) exists before routes
   const { fiscoControlSchemaEnsureService } = await import('./services/fisco/FiscoControlSchemaEnsureService');
-  await fiscoControlSchemaEnsureService.ensure().catch((e: any) => {
+  if (!safeProfile) await fiscoControlSchemaEnsureService.ensure().catch((e: any) => {
     console.warn("[startup] FiscoControlSchemaEnsure failed:", e.message);
   });
   const { registerFiscoRoutes, registerFiscoRebuildRoutes } = await import('./routes/fisco.routes');
@@ -1923,7 +1922,7 @@ export async function registerRoutes(
   }
 
   // Grid SHADOW startup (only starts if mode=SHADOW and isActive=true)
-  try {
+  if (!safeProfile) try {
     const { initializeGridShadowAtStartup } = await import('./services/gridIsolated/gridCycleStartupService');
     if (!gridMigrationsSucceeded) {
       console.error('[startup] Grid SHADOW startup skipped: migrations did not complete successfully');
@@ -1950,7 +1949,7 @@ export async function registerRoutes(
   // ============================================
   // FISCO SCHEDULER INITIALIZATION
   // ============================================
-  try {
+  if (!safeProfile) try {
     const { fiscoScheduler } = await import('./services/FiscoScheduler');
     fiscoScheduler.initialize();
     console.log('[startup] FISCO Scheduler initialized successfully');

@@ -10,6 +10,10 @@ const dns = require("dns");
 const fs = require("fs");
 
 const COUNT_FILE = process.env.FASE1_NETBLOCK_FILE;
+// Instrumentación verificable: el fichero se crea al cargar el preload —
+// su existencia acredita que la medición está activa (ausencia de intentos
+// = fichero vacío de marcas, no "no medido").
+try { if (COUNT_FILE) fs.appendFileSync(COUNT_FILE, `${Date.now()} armed netblock-preload\n`); } catch { }
 const allow = h => !h || h === "localhost" || h === "127.0.0.1" || h === "::1" ||
   h === "0.0.0.0" || h === "::" || String(h).endsWith(".localhost");
 

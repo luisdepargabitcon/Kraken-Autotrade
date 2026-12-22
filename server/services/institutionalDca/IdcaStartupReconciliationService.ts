@@ -20,10 +20,20 @@ const TAG = "[IDCA_RECONCILE]";
 
 // Razones derivadas de indisponibilidad del venue: nunca justifican
 // reetiquetar contabilidad — solo señal de bloqueo para revisión.
+// Incluye errores del adaptador/factory (VENUE_UNAVAILABLE, timeouts,
+// errores de red): todo lo que impida VERIFICAR en el venue.
 const VENUE_UNVERIFIABLE_REASONS = new Set([
   "exchange_not_initialized",
   "could_not_query_exchange_status",
 ]);
+const isVenueUnverifiable = (reason: string | undefined): boolean =>
+  !!reason && (VENUE_UNVERIFIABLE_REASONS.has(reason)
+    || reason.startsWith("error_checking")
+    || reason.includes("VENUE_UNAVAILABLE")
+    || reason.includes("EAI_AGAIN")
+    || reason.includes("ETIMEDOUT")
+    || reason.includes("ECONNREFUSED")
+    || reason.includes("ENOTFOUND"));
 
 export interface ReconciliationResult {
   cyclesChecked: number;
@@ -387,7 +397,22 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
       }
     }
 
-    // 3. Reparación específica BTC #24 — idempotente
+    // 3. Reparaciones dirigidas BTC #24 — SOLO con venue verificable.
+    // Fail-closed (orden 7951148759 + 7967202843): si el exchange no está
+    // inicializado/no responde, NINGUNA reparación automática corre — ni
+    // void+rebuild ni importación de fills — se conserva el estado y el ciclo
+    // queda señalado para revisión.
+    let venueVerifiableForRepairs = false;
+    try {
+      const exchangeForRepairs = ExchangeFactory.getTradingExchange();
+      venueVerifiableForRepairs = !!exchangeForRepairs?.isInitialized?.();
+    } catch { venueVerifiableForRepairs = false; }
+    if (!venueVerifiableForRepairs) {
+      console.log(`${TAG} [BTC#24] VENUE_UNVERIFIABLE — reparaciones dirigidas omitidas (sin void, sin fills, sin rebuild)`);
+      result.warnings.push("btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved");
+      result.cyclesNeedingReview.push({ pair: "BTC/USD", cycleId: 24, reason: "venue_unverifiable:targeted_repairs_skipped" });
+    } else {
+    // Reparación específica BTC #24 — idempotente
     // Compra adicional fantasma del 18/05/26 05:14 — sin saldo real en Revolut X
     // Condiciones de auto-aplicación:
     //   - ciclo #24 existe y es BTC/USD LIVE
@@ -434,6 +459,7 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
       console.error(`${TAG} [BTC#24_FILLS] Error importing fills: ${fillsError.message}`);
       result.warnings.push(`btc24_fills: ${fillsError.message}`);
     }
+    } // venueVerifiableForRepairs
 
     // 4. Re-verificar qué ciclos siguen realmente bloqueados tras reparaciones específicas
     // (p.ej. BTC #24 puede haber sido restaurado a "active" por voidPhantomBuyAndRecalculateCycle)
@@ -575,7 +601,7 @@ async function reconcileCycle(
       // verificarse (caída/sin conectividad/no inicializado), NO se
       // reetiqueta filled/needs_verification ni se recomputa capital —
       // se conserva el estado previo y se señala el bloqueo para revisión.
-      if (VENUE_UNVERIFIABLE_REASONS.has(phantomCheck.reason)) {
+      if (isVenueUnverifiable(phantomCheck.reason)) {
         console.log(`${TAG} Order ${order.id}: VENUE_UNVERIFIABLE (${phantomCheck.reason}) — estado previo conservado, sin reetiquetar`);
         result.warnings.push(`order_${order.id}: venue_unverifiable(${phantomCheck.reason}) — prior status preserved`);
         result.cyclesNeedingReview.push({ pair, cycleId, reason: `venue_unverifiable:${phantomCheck.reason}` });
