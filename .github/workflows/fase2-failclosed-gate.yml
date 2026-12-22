@@ -52,7 +52,11 @@ jobs:
           docker run -d --name fase2pg --network "$BR_NAME" \
             -e POSTGRES_USER=fase2 -e POSTGRES_PASSWORD=fase2 -e POSTGRES_DB=postgres \
             postgres:16.11-alpine
-          docker run -d --name candidate --network "$BR_NAME" \
+          # --dns 8.8.8.8: las queries DNS salen DEL CONTENEDOR por la bridge
+          # (sin esto, el resolver embebido 127.0.0.11 proxifica vía dockerd en
+          # namespace del host y la barrera de bridge no lo alcanza — hallazgo
+          # real del gate: dns_external resolvía pese a la barrera).
+          docker run -d --name candidate --network "$BR_NAME" --dns 8.8.8.8 \
             -v "$PWD":/app -w /app node:24-bookworm-slim sleep infinity
           BR_IF=$(docker network inspect "$BR_NAME" -f '{{index .Options "com.docker.network.bridge.name"}}')
           if [ -z "$BR_IF" ]; then
@@ -137,6 +141,7 @@ jobs:
           docker exec \
             -e NEXA_SAFE_PROFILE=qa_readonly \
             -e NEXA_BARRIER_MARK="ci-${{ github.sha }}" \
+            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
             -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
             -e FASE1_NO_NETBLOCK=0 \
             -e FASE1_HEAD_SHA=${{ github.sha }} \
