@@ -30,7 +30,7 @@ permissions:
 env:
   BR_NAME: fase2-br
   V4_SUBNET: 172.31.251.0/24
-  V6_SUBNET: fd00:fase2::/64
+  V6_SUBNET: fd00:fae2::/64
 
 jobs:
   failclosed-gate:
