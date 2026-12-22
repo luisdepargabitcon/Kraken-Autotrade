@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-22T21:29:47.394Z",
+  "started": "2026-12-22T21:57:47.964Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -91,10 +91,27 @@
         "err": "csrf"
       },
       "8": {
+        "m": "OPTIONS",
+        "p": "/api/institutional-dca/cycles",
+        "s": 403,
+        "err": "csrf"
+      },
+      "9": {
         "m": "HEAD",
         "p": "/api/health",
         "s": 403,
         "err": null
+      },
+      "10": {
+        "m": "HEAD",
+        "p": "/api/institutional-dca/cycles",
+        "s": 200,
+        "err": null
+      },
+      "11": {
+        "m": "GET",
+        "p": "/api/health",
+        "s": 200
       },
       "name": "method_audit"
     },
@@ -152,7 +169,7 @@
       "name": "reconcile_invoked",
       "exit": 0,
       "result": {
-        "criticalErrors": 0,
+        "criticalErrors": 1,
         "needsReview": [
           {
             "pair": "BTC/USD",
@@ -185,7 +202,7 @@
             "reason": "venue_unverifiable:targeted_repairs_skipped"
           }
         ],
-        "safeToStart": true,
+        "safeToStart": false,
         "warnings": [
           "order_1: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
           "order_2: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved",
@@ -222,8 +239,82 @@
           "n": 1
         }
       ],
-      "venue_unverifiable_logs": 6,
+      "venue_unverifiable_logs": 7,
       "relabel_logs": 0
+    },
+    {
+      "name": "reconcile_init_but_unverifiable",
+      "exit": 0,
+      "result": {
+        "criticalErrors": 1,
+        "needsReview": [
+          {
+            "pair": "BTC/USD",
+            "cycleId": 9003,
+            "reason": "venue_unverifiable:legacy_review_deferred"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 9003,
+            "reason": "venue_unverifiable:legacy_review_deferred"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:legacy_review_deferred"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:legacy_review_deferred"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:legacy_review_deferred"
+          },
+          {
+            "pair": "BTC/USD",
+            "cycleId": 24,
+            "reason": "venue_unverifiable:targeted_repairs_skipped"
+          }
+        ],
+        "safeToStart": false,
+        "warnings": [
+          "order_1: venue_unverifiable(legacy_review_deferred) — prior status preserved",
+          "order_2: venue_unverifiable(legacy_review_deferred) — prior status preserved",
+          "order_3: venue_unverifiable(legacy_review_deferred) — prior status preserved",
+          "order_5: venue_unverifiable(legacy_review_deferred) — prior status preserved",
+          "order_7: venue_unverifiable(legacy_review_deferred) — prior status preserved",
+          "btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved"
+        ]
+      }
+    },
+    {
+      "name": "reconcile_init_unverifiable_invariance",
+      "diffs": [],
+      "states": [
+        {
+          "s": "filled",
+          "n": 3
+        },
+        {
+          "s": "legacy_pre_hotfix",
+          "n": 1
+        },
+        {
+          "s": "needs_verification",
+          "n": 1
+        },
+        {
+          "s": "pending",
+          "n": 4
+        },
+        {
+          "s": "verified",
+          "n": 1
+        }
+      ]
     },
     {
       "name": "safety",
@@ -234,14 +325,14 @@
     },
     {
       "name": "tree_seal",
-      "head": "7bae6d935f0af5e9a1a04ea84736a3e2d55e407a",
+      "head": "91dbf719ee97e727ded468821598bc4fe059a9a9",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
         "migrate.ts": "f271700c972c3b87ee29a65cce87a1cee706cefe1991575f2c4920ac27999fb4",
-        "IdcaStartupReconciliationService.ts": "93c3252f5324cd72ebb1327038dc9de66efaa1d8dcab8dcbd661bff751d30627",
-        "staging_egress_guard.mjs": "a6397c0be2353cd3dbc630d360bbbaffacc2c7bcc0be813931a8c08a564f0f2f",
-        "staging_barrier_apply.sh": "a9a8473c1f4bfa7a18ba35ebc55f139aeac19240cc30405fbb1548a442e85d29"
+        "IdcaStartupReconciliationService.ts": "1249d9b29d4f43ffd7b4d6c6821151822ed8407986237944316ea695d93ada1e",
+        "staging_egress_guard.mjs": "056a206fbbb290296ae8ff5cacc4bdc08efcf7592b29037212171affd5a4daab",
+        "staging_barrier_apply.sh": "f0f3ea5d3d4feb656127ce54e825b2facda01deea3942819376a759b6d178836"
       }
     }
   ],

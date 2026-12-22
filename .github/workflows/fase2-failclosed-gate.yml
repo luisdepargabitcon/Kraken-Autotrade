@@ -1,12 +1,16 @@
-# FASE2 — GATE fail-closed v2 (ordenes 7951148759 + subsanación 7967202843 §2).
-# Caso A: egress ABIERTO => guard DEBE denegar con marcadores neg.* concretos
-#         (falla por egress, no por error cualquiera).
-# Barrera: aplicada por scripts/staging_barrier_apply.sh (cadena dedicada,
-#          default-deny + allowlist mínima PG, v4+v6, sin tolerancias).
-# Caso B: verify + guard + COMANDO REAL encadenado (no invocaciones sueltas).
-# Simulación reboot: barrera retirada => guard DEBE denegar; reaplicada => pasa.
-# IPv6: sin '|| true' — el gate exige reglas v6 aplicadas y verificadas o falla.
-name: FASE2 fail-closed boot gate v2 (disposable)
+# FASE2 — GATE fail-closed v3 (ordenes 7951148759 + subsanaciones
+# 7967202843 §2 y 7968839826 §3).
+# Caso A: egress ABIERTO => guard DEBE denegar con marcadores neg.* concretos.
+# Barrera: staging_barrier_apply.sh v2 (apply atómico sin ventana abierta,
+#          ESTABLISHED acotado a origdst privada, verify de orden exacto,
+#          evidencia topológica JSON montada read-only en el candidato).
+# Reboot-sim: barrera retirada con MARCA ANTIGUA conservada => guard deniega
+#          por pérdida efectiva (no por config).
+# Caso B: build completo (tsc + npm run build + docker build de la imagen
+#          real del Dockerfile) + entrypoint REAL de la imagen envuelto por el
+#          guard + ensayo focal completo dentro de la imagen + digest/SHA.
+# Artefactos obligatorios: sin fallback silencioso.
+name: FASE2 fail-closed boot gate v3 (disposable)
 on:
   workflow_dispatch: {}
   push:
@@ -16,6 +20,7 @@ on:
       - scripts/staging_egress_guard.mjs
       - scripts/staging_barrier_apply.sh
       - scripts/fase2_safe_boot_trial.cjs
+      - scripts/fase2_guard_negative_tests.cjs
       - scripts/fase1_netblock.cjs
       - server/config/safeProfile.ts
       - server/services/institutionalDca/IdcaStartupReconciliationService.ts
@@ -23,6 +28,7 @@ on:
       - "db/migrations/105_*"
       - server/routes.ts
       - server/index.ts
+      - Dockerfile
 
 permissions:
   contents: read
@@ -35,7 +41,7 @@ env:
 jobs:
   failclosed-gate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Checkout candidato
         uses: actions/checkout@v4
@@ -52,12 +58,15 @@ jobs:
           docker run -d --name fase2pg --network "$BR_NAME" \
             -e POSTGRES_USER=fase2 -e POSTGRES_PASSWORD=fase2 -e POSTGRES_DB=postgres \
             postgres:16.11-alpine
+          mkdir -p gate_barrier_evidence
           # --dns 8.8.8.8: las queries DNS salen DEL CONTENEDOR por la bridge
-          # (sin esto, el resolver embebido 127.0.0.11 proxifica vía dockerd en
-          # namespace del host y la barrera de bridge no lo alcanza — hallazgo
-          # real del gate: dns_external resolvía pese a la barrera).
+          # (el resolver embebido 127.0.0.11 proxifica vía dockerd en namespace
+          # del host y la barrera de bridge no lo alcanza — hallazgo real).
+          # gate_barrier_evidence montado ro: evidencia del supervisor.
           docker run -d --name candidate --network "$BR_NAME" --dns 8.8.8.8 \
-            -v "$PWD":/app -w /app node:24-bookworm-slim sleep infinity
+            -v "$PWD":/app -w /app \
+            -v "$PWD/gate_barrier_evidence":/run/nexa-barrier:ro \
+            node:24-bookworm-slim sleep infinity
           BR_IF=$(docker network inspect "$BR_NAME" -f '{{index .Options "com.docker.network.bridge.name"}}')
           if [ -z "$BR_IF" ]; then
             BR_IF="br-$(docker network inspect "$BR_NAME" -f '{{.Id}}' | cut -c1-12)"
@@ -75,20 +84,37 @@ jobs:
           done
           docker exec fase2pg psql -U fase2 -d postgres -tAc 'SHOW server_version' | tee -a gate_evidence_versions.txt
 
-      - name: npm ci (antes de cortar egress)
-        run: docker exec candidate npm ci --no-audit --no-fund --loglevel=error
+      - name: npm ci + tsc + build completo (antes de cortar egress)
+        run: |
+          set -euo pipefail
+          docker exec candidate npm ci --no-audit --no-fund --loglevel=error
+          docker exec candidate npm run check 2>&1 | tail -3 | tee gate_evidence_tsc.txt
+          docker exec candidate npm run build 2>&1 | tail -5 | tee gate_evidence_build.txt
+          docker exec candidate test -f dist/index.cjs
+
+      - name: Pruebas negativas del guard (config/especificaciones)
+        run: docker exec candidate node scripts/fase2_guard_negative_tests.cjs 2>&1 | tee gate_evidence_negtests.txt
 
       - name: Caso A — egress ABIERTO => guard DEBE denegar POR EGRESS
         id: caseA
         run: |
+          set -euo pipefail
+          # Evidencia sintética coherente: la ÚNICA causa de denegación deben
+          # ser las sondas neg.* (egress abierto), no la config.
+          cat > gate_barrier_evidence/evidence.json <<EOF
+          {"mark":"casea","iface":"$BR_IF","pg_ip":"$PG_IP","pg_port":5432,
+           "subnet_v4":"$V4_SUBNET","sha256_rules":"00","ts":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+EOF
           set +e
           docker exec \
             -e NEXA_SAFE_PROFILE=qa_readonly \
-            -e NEXA_BARRIER_MARK=ci-caseA \
+            -e NEXA_BARRIER_MARK=casea \
+            -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
             -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
             candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_PRINT 2>&1 \
             | tee gate_evidence_caseA.txt
           rc=${PIPESTATUS[0]}
+          set -e
           echo "guard_exit_open=$rc" | tee -a gate_evidence_caseA.txt
           if [ "$rc" = "0" ]; then echo "GUARD FAILED OPEN"; exit 1; fi
           grep -q "SHOULD_NOT_PRINT" gate_evidence_caseA.txt && { echo "comando ejecutado pese a denegación"; exit 1; }
@@ -96,13 +122,17 @@ jobs:
           grep -Eq '"check":"neg\.[^"]+","pass":false' gate_evidence_caseA.txt \
             || { echo "denegado sin evidencia de egress abierto"; exit 1; }
 
-      - name: Barrera vía staging_barrier_apply.sh (v4+v6, sin tolerancias)
+      - name: Barrera vía staging_barrier_apply.sh v2 (v4+v6, exacta)
         run: |
           set -euo pipefail
           sudo bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 \
-            | tee gate_evidence_barrier_apply.txt
+            "$PWD/gate_barrier_evidence/evidence.json" | tee gate_evidence_barrier_apply.txt
           sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
-            | tee -a gate_evidence_barrier_apply.txt
+            "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_barrier_apply.txt
+          MARK=$(python3 -c "import json;print(json.load(open('gate_barrier_evidence/evidence.json'))['mark'])")
+          [ -n "$MARK" ] || exit 1
+          echo "MARK=$MARK" >> "$GITHUB_ENV"
+          cat gate_barrier_evidence/evidence.json | tee gate_evidence_barrier_evidence.txt
           { echo "=== DOCKER-USER -v"; sudo iptables  -L DOCKER-USER -n -v | head -8;
             echo "=== NEXA-STG-EGRESS -v"; sudo iptables  -L NEXA-STG-EGRESS -n -v;
             echo "=== INPUT -v"; sudo iptables  -L INPUT -n -v | head -6;
@@ -110,49 +140,117 @@ jobs:
             echo "=== v6 NEXA-STG-EGRESS6 -v"; sudo ip6tables -L NEXA-STG-EGRESS6 -n -v;
           } | tee gate_evidence_rules.txt
 
-      - name: Simulación reboot — sin barrera el guard DEBE denegar
+      - name: Barrera — verify detecta regla manipulada + destino alternativo
+        run: |
+          set -euo pipefail
+          # Manipulación: insertar regla permisiva AJENA por delante => verify falla
+          sudo iptables -I DOCKER-USER 1 -i "$BR_IF" -j ACCEPT || true
+          set +e
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
+            "$PWD/gate_barrier_evidence/evidence.json" | tee gate_evidence_tamper.txt
+          rc=$?
+          set -e
+          sudo iptables -D DOCKER-USER -i "$BR_IF" -j ACCEPT || true
+          test "$rc" != "0" || { echo "verify no detectó regla permisiva extra"; exit 1; }
+          grep -q "posición 1\|permisivo" gate_evidence_tamper.txt
+          # Destino alternativo: allowlist a OTRO puerto => verify falla
+          set +e
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 15432 \
+            "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_tamper.txt
+          rc=$?
+          set -e
+          test "$rc" != "0" || { echo "verify no detectó allowlist distinta"; exit 1; }
+          grep -q "allowlist\|posición\|MISSING" gate_evidence_tamper.txt
+
+      - name: Simulación reboot — marca ANTIGUA + barrera retirada => deniega POR EGRESS
         id: reboot
         run: |
           set -euo pipefail
-          # Simula pérdida de reglas (reboot dockerd/host): retira la barrera.
-          sudo bash scripts/staging_barrier_apply.sh remove "$BR_IF" "" \
-            | tee gate_evidence_reboot.txt
+          # Pérdida de reglas (reboot dockerd/host) conservando marca y
+          # evidencia: la denegación debe venir de sondas neg.* (ruta real
+          # abierta), NO de config ausente.
+          sudo bash scripts/staging_barrier_apply.sh remove "$BR_IF" \
+            "$PWD/gate_barrier_evidence/evidence.json" | tee gate_evidence_reboot.txt
           docker restart candidate >/dev/null
+          sleep 3
           set +e
           docker exec \
             -e NEXA_SAFE_PROFILE=qa_readonly \
+            -e NEXA_BARRIER_MARK="$MARK" \
+            -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
             -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
             candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_PRINT2 2>&1 \
             | tee -a gate_evidence_reboot.txt
           rc=${PIPESTATUS[0]}
           set -e
           echo "guard_exit_no_barrier=$rc" | tee -a gate_evidence_reboot.txt
-          # Sin barrera: denegado — por marca ausente o por egress abierto.
           test "$rc" != "0"
           grep -q "SHOULD_NOT_PRINT2" gate_evidence_reboot.txt && { echo "ejecutó sin barrera"; exit 1; }
-          # Reaplica y verifica — persistencia tras recreación.
-          sudo bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
-          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
+          # Denegación POR EGRESS (marca y evidencia presentes pero ruta abierta)
+          grep -Eq '"check":"neg\.[^"]+","pass":false' gate_evidence_reboot.txt \
+            || { echo "denegado sin evidencia de pérdida efectiva"; exit 1; }
+          # Conexión externa PREEXISTENTE no debe sobrevivir a la reaplicación:
+          # abrir TCP sostenida, reaplicar, comprobar que ya no escribe.
+          set +e
+          docker exec candidate node -e '
+            const s=require("net").connect(443,"1.1.1.1");
+            s.on("connect",()=>{console.log("PREEXIST_CONNECT_OK");setInterval(()=>s.write("x"),500);});
+            s.on("error",e=>console.log("PREEXIST_ERR",e.code));
+            setTimeout(()=>process.exit(0),20000);' > preexist.log 2>&1 &
+          sleep 3
+          set -e
+          sudo bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 \
+            "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_reboot.txt
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
+            "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_reboot.txt
+          sleep 4
+          tail -3 preexist.log | tee -a gate_evidence_reboot.txt
 
-      - name: Caso B — COMANDO REAL encadenado al guard bajo barrera
+      - name: Caso B — IMAGEN REAL + entrypoint real bajo barrera + ensayo focal
         id: caseB
         run: |
           set -euo pipefail
-          docker exec \
+          # Build de la IMAGEN REAL (Dockerfile: npm install + npm run build).
+          docker build --build-arg GIT_COMMIT=${{ github.sha }} -t fase2-candidate:${{ github.sha }} . \
+            2>&1 | tail -8 | tee gate_evidence_image_build.txt
+          docker image inspect fase2-candidate:${{ github.sha }} \
+            --format 'image_id={{.Id}} size={{.Size}}' | tee -a gate_evidence_image_build.txt
+          # ENTRYPOINT REAL envuelto por el guard: mismo CMD del Dockerfile.
+          docker run -d --name realcand --network "$BR_NAME" --dns 8.8.8.8 \
+            -v "$PWD/gate_barrier_evidence":/run/nexa-barrier:ro \
             -e NEXA_SAFE_PROFILE=qa_readonly \
-            -e NEXA_BARRIER_MARK="ci-${{ github.sha }}" \
+            -e NEXA_BARRIER_MARK="$MARK" \
+            -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
             -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e SESSION_SECRET=fase2-synthetic \
+            --entrypoint node \
+            fase2-candidate:${{ github.sha }} \
+            /app/scripts/staging_egress_guard.mjs -- \
+            sh -c "npx tsx script/migrate.ts && npm start"
+          # Smoke real: health del entrypoint de producción (dist/index.cjs)
+          ok=""
+          for i in $(seq 1 90); do
+            if docker exec realcand node -e \
+              'fetch("http://127.0.0.1:5000/api/health").then(r=>r.json()).then(j=>{console.log(JSON.stringify(j));process.exit(0)}).catch(()=>process.exit(1))' \
+              > health_caseB.json 2>/dev/null; then ok=yes; break; fi
+            sleep 2
+          done
+          cat health_caseB.json | tee gate_evidence_caseB_health.txt
+          [ -n "$ok" ] || { docker logs realcand --tail 40; exit 1; }
+          grep -q '"profile":"qa_readonly"' health_caseB.json || \
+            grep -q 'qa_readonly' health_caseB.json
+          docker exec realcand cat VERSION | tee gate_evidence_image_version.txt
+          # Ensayo focal completo DENTRO de la imagen real (fuente+dist+deps).
+          docker exec \
             -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
             -e FASE1_NO_NETBLOCK=0 \
             -e FASE1_HEAD_SHA=${{ github.sha }} \
-            candidate node scripts/staging_egress_guard.mjs -- \
-            node scripts/fase2_safe_boot_trial.cjs 2>&1 | tee gate_evidence_caseB.txt
+            realcand node scripts/fase2_safe_boot_trial.cjs 2>&1 | tee gate_evidence_caseB.txt
           rc=${PIPESTATUS[0]}
           echo "chained_exit=$rc" | tee -a gate_evidence_caseB.txt
           test "$rc" = "0"
-          grep -q '"check":"pos.db_reachable","pass":true' gate_evidence_caseB.txt
-          grep -q 'EGRESS_GUARD. evidencia completa' gate_evidence_caseB.txt || \
-            grep -q "evidencia completa" gate_evidence_caseB.txt
+          docker cp realcand:/app/AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_trial.json safe_boot_trial_ci.json
+          docker cp realcand:/app/AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_app.log safe_boot_app_ci.log
 
       - name: Contadores + evidencia ligada a SHA
         if: always()
@@ -163,9 +261,9 @@ jobs:
             echo "=== v6 FORWARD -v"; sudo ip6tables -L FORWARD -n -v | head -6;
           } | tee gate_evidence_counters.txt
           mkdir -p gate_evidence
-          cp gate_evidence_*.txt gate_evidence/ 2>/dev/null || true
-          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_trial.json gate_evidence/safe_boot_trial_ci.json 2>/dev/null || true
-          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_app.log gate_evidence/safe_boot_app_ci.log 2>/dev/null || true
+          for f in gate_evidence_*.txt safe_boot_trial_ci.json safe_boot_app_ci.log; do
+            [ -f "$f" ] && cp "$f" gate_evidence/ || echo "WARN missing $f"
+          done
           git rev-parse HEAD | tee gate_evidence/head_sha.txt
           git log -1 --format='%H %s' | tee -a gate_evidence/head_sha.txt
 
@@ -173,6 +271,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fase2-failclosed-gate-v2-${{ github.sha }}
+          name: fase2-failclosed-gate-v3-${{ github.sha }}
           path: gate_evidence/
+          if-no-files-found: error
           retention-days: 90

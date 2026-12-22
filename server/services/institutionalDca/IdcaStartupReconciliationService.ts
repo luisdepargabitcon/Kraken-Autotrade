@@ -385,10 +385,36 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
       return result;
     }
 
+    // Sonda de venue VERIFICABLE — calculada UNA vez y aplicada a todo el
+    // arranque (reconciliación + reparaciones). Fail-closed (orden 7951148759
+    // + subsanaciones 7967202843 + 7968839826 §4): isInitialized() NO equivale
+    // a verificable — un exchange inicializado puede no responder (egress
+    // bloqueado, timeout, error). Se exige una consulta real ligera
+    // (getBalance con timeout) que RESUELVA.
+    let venueVerifiableForRepairs = false;
+    try {
+      const exchangeForRepairs: any = ExchangeFactory.getTradingExchange();
+      if (exchangeForRepairs?.isInitialized?.()) {
+        const probe = exchangeForRepairs.getBalance?.();
+        if (probe && typeof probe.then === "function") {
+          venueVerifiableForRepairs = await Promise.race<boolean>([
+            probe.then(() => true).catch(() => false),
+            new Promise<boolean>(r => setTimeout(() => r(false), 8000)),
+          ]);
+        }
+      }
+    } catch { venueVerifiableForRepairs = false; }
+    if (!venueVerifiableForRepairs) {
+      console.log(`${TAG} VENUE_UNVERIFIABLE — reconciliación en modo conserva-estado (sin reetiquetar ni reparar)`);
+      // Bloqueo LIVE (7968839826 §4): con ciclos activos y venue no
+      // verificable, la automatización NO es segura — safeToStart=false.
+      result.criticalErrors.push("venue_unverifiable: active live cycles blocked until venue is verifiable");
+    }
+
     // 2. Para cada ciclo, verificar órdenes recientes
     for (const cycle of activeCycles) {
       try {
-        await reconcileCycle(cycle, result, blockedCyclesUnique);
+        await reconcileCycle(cycle, result, blockedCyclesUnique, venueVerifiableForRepairs);
       } catch (cycleError: any) {
         console.error(`${TAG} Error reconciling cycle ${cycle.id}: ${cycleError.message}`);
         // Errores técnicos durante reconciliación son críticos
@@ -397,16 +423,7 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
       }
     }
 
-    // 3. Reparaciones dirigidas BTC #24 — SOLO con venue verificable.
-    // Fail-closed (orden 7951148759 + 7967202843): si el exchange no está
-    // inicializado/no responde, NINGUNA reparación automática corre — ni
-    // void+rebuild ni importación de fills — se conserva el estado y el ciclo
-    // queda señalado para revisión.
-    let venueVerifiableForRepairs = false;
-    try {
-      const exchangeForRepairs = ExchangeFactory.getTradingExchange();
-      venueVerifiableForRepairs = !!exchangeForRepairs?.isInitialized?.();
-    } catch { venueVerifiableForRepairs = false; }
+    // 3. Reparaciones dirigidas BTC #24 — SOLO con venue VERIFICABLE.
     if (!venueVerifiableForRepairs) {
       console.log(`${TAG} [BTC#24] VENUE_UNVERIFIABLE — reparaciones dirigidas omitidas (sin void, sin fills, sin rebuild)`);
       result.warnings.push("btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved");
@@ -525,7 +542,8 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
 async function reconcileCycle(
   cycle: any,
   result: ReconciliationResult,
-  blockedCyclesUnique: Set<string>
+  blockedCyclesUnique: Set<string>,
+  venueVerifiable: boolean = true
 ): Promise<void> {
   const pair = cycle.pair;
   const cycleId = cycle.id;
@@ -578,8 +596,15 @@ async function reconcileCycle(
         await blockCycleForManualReview(cycle, e.message);
       }
     } else if (phantomCheck.reason === "legacy_order_no_exchange_order_id_needs_manual_review") {
-      // Caso Legacy: Orden sin exchangeOrderId del sistema anterior
-      // NO auto-anular, marcar para revisión manual
+      // Caso Legacy: Orden sin exchangeOrderId del sistema anterior.
+      // Fail-closed (7968839826 §4): marcar/bloquear es ESCRITURA contable —
+      // con venue no verificable no se puede confirmar nada: se conserva el
+      // estado y se señala revisión. Solo con venue verificable se reetiqueta.
+      if (!venueVerifiable) {
+        console.log(`${TAG} Order ${order.id}: LEGACY + VENUE_UNVERIFIABLE — estado previo conservado, sin reetiquetar`);
+        result.warnings.push(`order_${order.id}: venue_unverifiable(legacy_review_deferred) — prior status preserved`);
+        result.cyclesNeedingReview.push({ pair, cycleId, reason: "venue_unverifiable:legacy_review_deferred" });
+      } else {
       console.log(`${TAG} Order ${order.id}: LEGACY — marking needs_verification (no auto-void)`);
       await markOrderLegacyUnverified(order);
       // Solo bloquear ciclo si hay múltiples órdenes legacy sin verificar
@@ -595,6 +620,7 @@ async function reconcileCycle(
           });
           await blockCycleForManualReview(cycle, `legacy_orders_need_verification: cycle_${cycle.id}`);
         }
+      }
       }
     } else if (phantomCheck.confidence === "low") {
       // Fail-closed sin mutación (orden 7951148759): si el venue no pudo

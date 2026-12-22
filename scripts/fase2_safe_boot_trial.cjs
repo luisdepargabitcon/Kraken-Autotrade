@@ -231,7 +231,9 @@ async function main() {
       ["POST", "/api/config"], ["PUT", "/api/config"], ["DELETE", "/api/config"],
       ["POST", "/api/institutional-dca/cycles"], ["PATCH", "/api/grid-isolated/config"],
       ["POST", "/api/spot/intents"], ["POST", "/api/auth/login"],
-      ["OPTIONS", "/api/config"], ["HEAD", "/api/health"],
+      ["OPTIONS", "/api/config"], ["OPTIONS", "/api/institutional-dca/cycles"],
+      ["HEAD", "/api/health"], ["HEAD", "/api/institutional-dca/cycles"],
+      ["GET", "/api/health"],
     ];
     const methRes = [];
     for (const [m, p] of METHOD_AUDIT) {
@@ -241,7 +243,7 @@ async function main() {
     }
     step("method_audit", methRes);
     for (const r of methRes) {
-      if (r.m === "OPTIONS" || r.m === "HEAD") {
+      if (r.m === "OPTIONS" || r.m === "HEAD" || r.m === "GET") {
         // No debe bloquearlos el PERFIL; si la capa auth normal los 401/403
         // (preexistente, igual en perfil normal), queda documentado.
         assert.notEqual(r.err, "safe_profile_read_only", `${r.m} ${r.p} must not be blocked by safe-profile guard`);
@@ -327,6 +329,35 @@ async function main() {
     assert.equal(d3.length, 0, `normal-profile boot with venue down changed tables: ${d3}`);
     for (const [k, v] of Object.entries(expect))
       assert.equal(st3.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows after normal boot venue-down`);
+
+    // ===== BOOT 4 — venue INICIALIZADO pero NO verificable (dictamen §4) =====
+    // isInitialized() != consulta posible: exchange inicializado cuya sonda
+    // (getBalance) cuelga y cuyo getOrderStatus lanza. Ni repairs ni relabels.
+    const reconEval2 = `
+      const { ExchangeFactory } = require(process.cwd() + '/server/services/exchanges/ExchangeFactory');
+      ExchangeFactory.getTradingExchange = () => ({
+        isInitialized: () => true,
+        getBalance: () => new Promise(() => {}),
+        getOrderStatus: async () => { throw new Error('ETIMEDOUT venue unreachable'); },
+      });
+      const { runStartupReconciliation } = require(process.cwd() + '/server/services/institutionalDca/IdcaStartupReconciliationService');
+      runStartupReconciliation().then(r => {
+        console.log('RECON_RESULT ' + JSON.stringify({criticalErrors:r.criticalErrors.length,needsReview:r.cyclesNeedingReview,safeToStart:r.safeToStart,warnings:r.warnings.slice(0,10)}));
+        process.exit(0);
+      }).catch(e => { console.log('RECON_ERR ' + e.message); process.exit(1); });`;
+    const recon2 = spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "-e", reconEval2],
+      { env: baseEnv, cwd: process.cwd(), stdio: ["ignore", appFd, appFd] });
+    const recon2Rc = await new Promise(r => recon2.on("exit", r));
+    const log4 = fs.readFileSync(APPLOG, "utf8");
+    const recon2Out = (log4.match(/RECON_RESULT (.+)/g) || []).slice(-1)[0];
+    step("reconcile_init_but_unverifiable", { exit: recon2Rc, result: recon2Out ? JSON.parse(recon2Out.replace("RECON_RESULT ", "")) : null });
+    const post4 = await snapshot();
+    const d4 = diffTables(pre, post4);
+    const st4 = await q("SELECT execution_status s, count(*)::int n FROM institutional_dca_orders GROUP BY 1 ORDER BY 1");
+    step("reconcile_init_unverifiable_invariance", { diffs: d4, states: st4 });
+    assert.equal(d4.length, 0, `initialized-but-unverifiable venue changed tables: ${d4}`);
+    for (const [k, v] of Object.entries(expect))
+      assert.equal(st4.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows after init-but-unverifiable reconcile`);
 
     // ===== Seguridad: intentos medidos SIEMPRE =====
     const nbExists = fs.existsSync(NBFILE);
