@@ -101,10 +101,9 @@ jobs:
           set -euo pipefail
           # Evidencia sintética coherente: la ÚNICA causa de denegación deben
           # ser las sondas neg.* (egress abierto), no la config.
-          cat > gate_barrier_evidence/evidence.json <<EOF
-          {"mark":"casea","iface":"$BR_IF","pg_ip":"$PG_IP","pg_port":5432,
-           "subnet_v4":"$V4_SUBNET","sha256_rules":"00","ts":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
-EOF
+          printf '{"mark":"casea","iface":"%s","pg_ip":"%s","pg_port":5432,"subnet_v4":"%s","sha256_rules":"00","ts":"%s"}\n' \
+            "$BR_IF" "$PG_IP" "$V4_SUBNET" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > gate_barrier_evidence/evidence.json
           set +e
           docker exec \
             -e NEXA_SAFE_PROFILE=qa_readonly \
