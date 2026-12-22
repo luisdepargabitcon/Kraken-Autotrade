@@ -70,7 +70,8 @@ async function main() {
   let app = null, appFd = null;
   const appPort = 38700 + (process.pid % 150);
   fs.mkdirSync(path.dirname(APPLOG), { recursive: true });
-  appFd = fs.openSync(APPLOG, "a");
+  // "w" — el fichero puede existir commiteado; cada ejecución mide SOLO lo suyo.
+  appFd = fs.openSync(APPLOG, "w");
   const NETBLOCK = path.resolve("scripts/fase1_netblock.cjs");
   const NBFILE = path.join(os.tmpdir(), `fase2-netblock-${process.pid}.log`);
   try { fs.unlinkSync(NBFILE); } catch {}
@@ -264,7 +265,11 @@ async function main() {
     // las líneas de arranque de schedulers.
     let log1 = fs.readFileSync(APPLOG, "utf8");
     const writerSkipLines = (log1.match(/NEXA_SAFE_PROFILE activo/g) || []).length;
+    // Solo líneas de ciclo de vida (startup/schedulers), nunca request-logs
+    // [express] (sus cuerpos JSON contienen "schedulerMode"/"startedAt") ni
+    // líneas [migrate] de esquema ("scheduler columns exist").
     const schedulerStarts = log1.split("\n").filter(l =>
+      !/\[express\]|\[migrate\]/i.test(l) &&
       /scheduler|startScheduler/i.test(l) && /start|inici|runn|listen/i.test(l) &&
       !/DESACTIVAD|omitid|SAFE_PROFILE|skip/i.test(l)).length;
     step("writers_boot1", { skip_markers: writerSkipLines, scheduler_starts: schedulerStarts });

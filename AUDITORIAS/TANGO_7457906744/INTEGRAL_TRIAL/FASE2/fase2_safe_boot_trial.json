@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-22T21:25:19.679Z",
+  "started": "2026-12-22T21:29:47.394Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -234,7 +234,7 @@
     },
     {
       "name": "tree_seal",
-      "head": "57d8976c00c294345be46ecf70bc88aab09a616c",
+      "head": "7bae6d935f0af5e9a1a04ea84736a3e2d55e407a",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
