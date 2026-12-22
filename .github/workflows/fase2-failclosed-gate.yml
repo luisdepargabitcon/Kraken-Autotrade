@@ -21,6 +21,7 @@ on:
       - scripts/staging_barrier_apply.sh
       - scripts/fase2_safe_boot_trial.cjs
       - scripts/fase2_guard_negative_tests.cjs
+      - scripts/fase2_seed_db.cjs
       - scripts/fase1_netblock.cjs
       - server/config/safeProfile.ts
       - server/services/institutionalDca/IdcaStartupReconciliationService.ts
@@ -219,6 +220,11 @@ jobs:
             2>&1 | tail -8 | tee gate_evidence_image_build.txt
           docker image inspect fase2-candidate:${{ github.sha }} \
             --format 'image_id={{.Id}} size={{.Size}}' | tee -a gate_evidence_image_build.txt
+          # Sembrar esquema+pendientes (la DB staging real ya lo tendría; en
+          # perfil seguro migrate.ts se omite por diseño).
+          docker exec \
+            -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            candidate node scripts/fase2_seed_db.cjs | tail -4 | tee gate_evidence_seed.txt
           # ENTRYPOINT REAL envuelto por el guard: mismo CMD del Dockerfile.
           docker run -d --name realcand --network "$BR_NAME" --dns 8.8.8.8 \
             -v "$PWD/gate_barrier_evidence":/run/nexa-barrier:ro \
