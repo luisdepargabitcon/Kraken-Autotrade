@@ -65,7 +65,7 @@ async function main() {
     c = new Client({ host: "127.0.0.1", port, user: "fase2", password: "fase2", database: "postgres" });
     c.on("error", () => {}); await c.connect();
   }
-  const q = async s => (await c.query(s)).rows;
+  const q = async (s, p) => (await c.query(s, p)).rows;
   const DBURL = EXT || `postgres://fase2:fase2@127.0.0.1:${port}/postgres`;
   let app = null, appFd = null;
   const appPort = 38700 + (process.pid % 150);
@@ -107,7 +107,11 @@ async function main() {
   try {
     // ===== Esquema: migración EXPLÍCITA por migrate.ts (ruta real) =====
     await c.query("SET client_min_messages=warning");
-    await c.query(fs.readFileSync(SCHEMA, "utf8"));
+    // Si el entorno ya sembró el esquema (gate CI Caso B lo hace para el
+    // entrypoint real), no re-aplicar el dump (no es idempotente: CREATE
+    // FUNCTION sin OR REPLACE).
+    const seeded = (await q("SELECT to_regclass('public.institutional_dca_orders') AS t"))[0].t;
+    if (!seeded) await c.query(fs.readFileSync(SCHEMA, "utf8"));
     await c.query("SET search_path TO public, pg_catalog");
     assert.match((await q("SHOW server_version"))[0].server_version, /^16\.11/, "PG16.11 required");
 
@@ -122,6 +126,8 @@ async function main() {
     // el registro lo hace el wrapper in-lock explícito. Aplicamos ficheros
     // pendientes con su marca (ruta del wrapper).
     for (const f of PENDING) {
+      const done = await q("SELECT 1 FROM schema_migrations WHERE id=$1", [mid(f)]);
+      if (done.length) { step("migration_skipped", { id: mid(f) }); continue; }
       await c.query("BEGIN");
       try {
         await c.query(fs.readFileSync(f, "utf8"));
