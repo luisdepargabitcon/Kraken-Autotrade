@@ -95,9 +95,9 @@ jobs:
       - name: Barrera vía staging_barrier_apply.sh (v4+v6, sin tolerancias)
         run: |
           set -euo pipefail
-          bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 \
+          sudo bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 \
             | tee gate_evidence_barrier_apply.txt
-          bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
             | tee -a gate_evidence_barrier_apply.txt
           { echo "=== DOCKER-USER -v"; sudo iptables  -L DOCKER-USER -n -v | head -8;
             echo "=== NEXA-STG-EGRESS -v"; sudo iptables  -L NEXA-STG-EGRESS -n -v;
@@ -111,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           # Simula pérdida de reglas (reboot dockerd/host): retira la barrera.
-          bash scripts/staging_barrier_apply.sh remove "$BR_IF" "" \
+          sudo bash scripts/staging_barrier_apply.sh remove "$BR_IF" "" \
             | tee gate_evidence_reboot.txt
           docker restart candidate >/dev/null
           set +e
@@ -127,8 +127,8 @@ jobs:
           test "$rc" != "0"
           grep -q "SHOULD_NOT_PRINT2" gate_evidence_reboot.txt && { echo "ejecutó sin barrera"; exit 1; }
           # Reaplica y verifica — persistencia tras recreación.
-          bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
-          bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
+          sudo bash scripts/staging_barrier_apply.sh apply "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 | tee -a gate_evidence_reboot.txt
 
       - name: Caso B — COMANDO REAL encadenado al guard bajo barrera
         id: caseB
