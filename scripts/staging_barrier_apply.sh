@@ -1,6 +1,8 @@
 #!/bin/bash
-# staging_barrier_apply.sh — barrera egress default-deny v2
-# (ordenes 7951148759 + subsanaciones 7967202843 §1 y 7968839826 §2)
+# staging_barrier_apply.sh — barrera egress default-deny v3
+# (ordenes 7951148759 + subsanaciones 7967202843 §1, 7968839826 §2 y cierre
+# definitivo 2026-12: pérdida en ejecución + precedencia efectiva + IP
+# efectiva PG↔allowlist)
 #
 # Aplica, en el HOST, una barrera por interfaz bridge: default-deny con
 # allowlist mínima (solo TCP al PG interno). Sin salida a host/gateway/proxy/
@@ -22,21 +24,44 @@
 #    subnet_v4, sha256_rules, ts} que consume staging_egress_guard.mjs
 #    (montado read-only en el candidato). Marca = derivada del contenido,
 #    no string arbitrario.
-#  - WATCH: bucle de supervisión — re-verifica cada N s; si la barrera se
-#    pierde en ejecución (reboot dockerd, flush manual) reaplica+reescribe
-#    evidencia; si no puede, exit 1 (el guard negará el próximo arranque).
+#  - PRECEDENCIA EFECTIVA: verify exige que nuestro salto sea la PRIMERA
+#    regla de DOCKER-USER e INPUT (v4+v6) y que en FORWARD la primera regla
+#    salte a DOCKER-USER/nuestra cadena — cualquier regla genérica anterior
+#    podría eludir la barrera aunque nuestro salto exista.
+#  - CONEXIONES PREEXISTENTES: verify audita conntrack (/proc/net/nf_conntrack
+#    o `conntrack -L`; override NEXA_BARRIER_CONNTRACK_SNAPSHOT) y falla si
+#    hay entradas con origen en la subnet hacia destinos no autorizados.
+#  - IP EFECTIVA PG: con NEXA_BARRIER_PG_CONTAINER el apply/verify resuelve
+#    la IP real del contenedor (docker inspect) y exige coincidencia EXACTA
+#    con la allowlist — un pg_ip de argumento divergente falla.
+#  - WATCH+FENCE: bucle de supervisión — re-verifica cada N s; si la barrera
+#    se pierde en ejecución (reboot dockerd, flush manual):
+#      a) FENCE: docker update --restart=no + docker stop de los contenedores
+#         en NEXA_BARRIER_CANDIDATE (lista separada por espacios) — el
+#         candidato se detiene y NO puede rearrancar por política;
+#      b) CUARENTENA: evidence.json se retira — cualquier rearranque con la
+#         marca antigua es denegado por el guard (evidencia ausente);
+#      c) RECUPERACIÓN: reaplica+verifica y publica evidencia con marca NUEVA
+#         (derivada del contenido) — el rearranque exige pasar la marca
+#         nueva al candidato; la marca antigua queda inválida.
+#    Si la reaplicación falla 3 veces => exit 1 (queda cercado y sin
+#    evidencia: fail-closed).
 #
 # Persistencia recomendada (elección del propietario, no auto-instalada):
 #   systemd oneshot + timer o unidad simple ExecStart=... watch, con
 #   After=docker.service. Las reglas iptables son de runtime: cualquier
-#   recreación de la bridge o flush las elimina — el watch las repone y el
-#   guard de entrypoint niega el arranque mientras falten.
+#   recreación de la bridge o flush las elimina — el watch las repone, fence
+#   al candidato y el guard de entrypoint niega el arranque mientras falten.
 #
 # Uso:
 #   staging_barrier_apply.sh apply  <bridge_iface> <pg_ip> [pg_port] [evidence_json]
 #   staging_barrier_apply.sh verify <bridge_iface> <pg_ip> [pg_port] [evidence_json]
 #   staging_barrier_apply.sh remove <bridge_iface> [evidence_json]
 #   staging_barrier_apply.sh watch  <bridge_iface> <pg_ip> [pg_port] [interval_s] [evidence_json]
+#
+# Env: NEXA_BARRIER_CANDIDATE (contenedores a cercar en watch),
+#      NEXA_BARRIER_PG_CONTAINER (contenedor PG para IP efectiva exacta),
+#      NEXA_BARRIER_CONNTRACK_SNAPSHOT (fichero para auditar preexistentes).
 #
 # Requisito: root/CAP_NET_ADMIN en el host. Con salida != 0 SIEMPRE que la
 # barrera no quede verificada (fail-closed).
@@ -164,10 +189,108 @@ check_topology() {
   return $rc
 }
 
+first_rule()  { iptables  -S "$1" 2>/dev/null | grep -m1 "^-A $1 "; }
+first_rule6() { ip6tables -S "$1" 2>/dev/null | grep -m1 "^-A $1 "; }
+
+check_precedence() { # nuestro salto debe ser el PRIMERO — reglas genéricas
+  # anteriores (aunque no mencionen la iface) evalúan el paquete antes y
+  # pueden eludir la barrera.
+  local rc=0 fr
+  fr="$(first_rule DOCKER-USER)"
+  [ "$fr" = "-A DOCKER-USER -i $IFACE -j $CHAIN" ] \
+    || { echo "precedencia DOCKER-USER rota: primer -A es '$fr'"; rc=1; }
+  fr="$(first_rule INPUT)"
+  [ "$fr" = "-A INPUT -i $IFACE -j $CHAIN" ] \
+    || { echo "precedencia INPUT rota: primer -A es '$fr'"; rc=1; }
+  # FORWARD v4: la primera regla debe entrar en DOCKER-USER (cadena docker
+  # garantizada primera en el path de forwarding) o en la nuestra; cualquier
+  # otra regla previa (RETURN/ACCEPT/salto ajeno) puede eludir la barrera.
+  fr="$(first_rule FORWARD)"
+  case "$fr" in
+    "-A FORWARD -j DOCKER-USER"|"-A FORWARD -i $IFACE -j $CHAIN") : ;;
+    *) echo "precedencia FORWARD rota: primer -A es '$fr'"; rc=1 ;;
+  esac
+  fr="$(first_rule6 FORWARD)"
+  [ "$fr" = "-A FORWARD -i $IFACE -j $CHAIN6" ] \
+    || { echo "precedencia v6 FORWARD rota: primer -A es '$fr'"; rc=1; }
+  fr="$(first_rule6 INPUT)"
+  [ "$fr" = "-A INPUT -i $IFACE -j $CHAIN6" ] \
+    || { echo "precedencia v6 INPUT rota: primer -A es '$fr'"; rc=1; }
+  return $rc
+}
+
+ip_in_subnet() { # coincidencia por prefijo; soporta /8 /16 /24 (rc=2 si otro)
+  local ip="$1" cidr="$2" base pre
+  base="${cidr%/*}"; pre="${cidr#*/}"
+  case "$pre" in
+    8)  [ "${ip#${base%%.*}.}" != "$ip" ] ;;
+    16) [ "${ip#${base%.*.*}.}" != "$ip" ] ;;
+    24) [ "${ip#${base%.*}.}" != "$ip" ] ;;
+    *) return 2 ;;
+  esac
+}
+
+check_conntrack() { # preexistentes NO autorizadas: src en subnet => dst público
+  local sub data rc=0 bad=0 line src dst
+  sub="$(subnet_of)"; [ -n "$sub" ] || { echo "WARN subnet desconocida — conntrack no auditable"; return 0; }
+  if [ -n "${NEXA_BARRIER_CONNTRACK_SNAPSHOT:-}" ]; then
+    data="$(cat "$NEXA_BARRIER_CONNTRACK_SNAPSHOT" 2>/dev/null)" \
+      || { echo "snapshot conntrack ilegible"; return 1; }
+  elif [ -r /proc/net/nf_conntrack ]; then
+    data="$(cat /proc/net/nf_conntrack)"
+  elif command -v conntrack >/dev/null 2>&1; then
+    data="$(conntrack -L 2>/dev/null)" || data=""
+  else
+    # Sin conntrack no hay ESTABLISHED que pueda sobrevivir — nada que auditar.
+    echo "WARN sin fuente conntrack (/proc ni binario) — no verificable"; return 0
+  fi
+  # Solo [ASSURED] = conexión confirmada en ambos sentidos (preexistente real
+  # capaz de cursar tráfico). Entradas UNREPLIED/no-ASSURED (paquetes
+  # DROPeados que el kernel sigue contabilizando) no pueden cursar nada.
+  while IFS= read -r line; do
+    printf '%s' "$line" | grep -q "\[ASSURED\]" || continue
+    src="$(printf '%s' "$line" | grep -o 'src=[0-9.]*' | head -1 | cut -d= -f2)"
+    [ -n "$src" ] || continue
+    ip_in_subnet "$src" "$sub" || continue
+    dst="$(printf '%s' "$line" | grep -o 'dst=[0-9.]*' | head -1 | cut -d= -f2)"
+    case "$dst" in
+      10.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*|192.168.*|127.*|169.254.*|"$PG_IP") : ;;
+      ""|"$src") : ;;
+      *) echo "conexión preexistente NO autorizada: $src -> $dst"; bad=$((bad+1)) ;;
+    esac
+  done <<< "$data"
+  [ "$bad" -gt 0 ] && { echo "CONNTRACK_UNAUTHORIZED=$bad"; rc=1; }
+  return $rc
+}
+
+check_pg_ip_exact() { # IP EFECTIVA del contenedor PG debe igualar la allowlist
+  local ips rc
+  [ -n "${NEXA_BARRIER_PG_CONTAINER:-}" ] || return 0  # modo por argumento
+  command -v docker >/dev/null 2>&1 \
+    || { echo "docker ausente — IP efectiva PG no verificable"; return 1; }
+  ips="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' \
+        "$NEXA_BARRIER_PG_CONTAINER" 2>/dev/null)" \
+    || { echo "docker inspect $NEXA_BARRIER_PG_CONTAINER falló"; return 1; }
+  printf '%s\n' "$ips" | grep -qx "$PG_IP" \
+    || { echo "IP efectiva PG (${ips//$'\n'/,}) != allowlist $PG_IP"; return 1; }
+  return 0
+}
+
+fence_candidates() { # detiene candidatos y bloquea su rearranque (política+marca)
+  local c
+  for c in ${NEXA_BARRIER_CANDIDATE:-}; do
+    docker update --restart=no "$c" >/dev/null 2>&1 || true
+    docker stop -t 3 "$c" >/dev/null 2>&1 || docker kill "$c" >/dev/null 2>&1 || true
+    echo "BARRIER_WATCH fenced=$c restart=disabled"
+  done
+}
+
 case "$MODE" in
 apply)
   [ -n "$PG_IP" ] || die "pg_ip requerido para allowlist"
   ip link show "$IFACE" >/dev/null 2>&1 || die "interfaz $IFACE no existe"
+  # La allowlist debe ser la IP EFECTIVA de PG — falla antes de tocar reglas.
+  check_pg_ip_exact || die "apply abortado: $PG_IP no es la IP efectiva de PG"
   build_chain_tmp
   swap_hooks          # nunca hay instante sin cadena aplicada a IFACE
   finalize_chains
@@ -176,13 +299,13 @@ apply)
   SUB="$(subnet_of)"
   [ -n "$SUB" ] && command -v conntrack >/dev/null 2>&1 && \
     conntrack -D -s "$SUB" >/dev/null 2>&1 || true
-  check_rules; check_topology
+  check_rules; check_topology; check_precedence; check_conntrack
   MARK="$(write_evidence)"
   echo "BARRIER_APPLIED iface=$IFACE allowlist=${PG_IP}:${PG_PORT} mark=$MARK evidence=$EVIDENCE"
   ;;
 verify)
   [ -n "$PG_IP" ] || die "pg_ip requerido"
-  check_rules; check_topology
+  check_rules; check_topology; check_precedence; check_conntrack; check_pg_ip_exact
   echo "BARRIER_VERIFIED iface=$IFACE allowlist=${PG_IP}:${PG_PORT}"
   ;;
 remove)
@@ -197,20 +320,33 @@ remove)
   ;;
 watch)
   [ -n "$PG_IP" ] || die "pg_ip requerido"
-  INT="${5:-15}"
-  echo "BARRIER_WATCH iface=$IFACE every=${INT}s"
+  INT="${5:-5}"
+  [ -z "${NEXA_BARRIER_CANDIDATE:-}" ] || command -v docker >/dev/null 2>&1 \
+    || die "NEXA_BARRIER_CANDIDATE definido pero docker ausente — fencing no garantizable"
+  echo "BARRIER_WATCH iface=$IFACE every=${INT}s fence='${NEXA_BARRIER_CANDIDATE:-none}'"
   FAILS=0
   while true; do
-    if check_rules >/dev/null 2>&1 && check_topology >/dev/null 2>&1; then
+    if check_rules >/dev/null 2>&1 && check_topology >/dev/null 2>&1 && \
+       check_precedence >/dev/null 2>&1; then
       FAILS=0
     else
-      echo "BARRIER_WATCH perdida — reaplicando"
+      # PÉRDIDA EN EJECUCIÓN: primero cercar (detiene el candidato y
+      # deshabilita su rearranque) y poner la evidencia en cuarentena
+      # (la marca antigua deja de ser válida => guard deniega rearranque).
+      echo "BARRIER_WATCH perdida — cercando candidatos"
+      fence_candidates
+      mv -f "$EVIDENCE" "$EVIDENCE.lost" 2>/dev/null || true
       build_chain_tmp; swap_hooks; finalize_chains
-      if check_rules >/dev/null 2>&1 && check_topology >/dev/null 2>&1; then
-        MARK="$(write_evidence)"; echo "BARRIER_WATCH reaplicada mark=$MARK"; FAILS=0
+      SUB="$(subnet_of)"
+      [ -n "$SUB" ] && command -v conntrack >/dev/null 2>&1 && \
+        conntrack -D -s "$SUB" >/dev/null 2>&1 || true
+      if check_rules >/dev/null 2>&1 && check_topology >/dev/null 2>&1 && \
+         check_precedence >/dev/null 2>&1 && check_conntrack >/dev/null 2>&1; then
+        MARK="$(write_evidence)"
+        echo "BARRIER_WATCH reaplicada mark=$MARK — rearranque requiere marca nueva"; FAILS=0
       else
-        FAILS=$((FAILS+1)); echo "BARRIER_WATCH reaplicación fallida ($FAILS)"
-        [ "$FAILS" -ge 3 ] && die "watch: barrera irrecuperable"
+        FAILS=$((FAILS+1)); echo "BARRIER_WATCH reaplicación fallida ($FAILS) — cercado, sin evidencia válida"
+        [ "$FAILS" -ge 3 ] && die "watch: barrera irrecuperable (candidatos cercados)"
       fi
     fi
     sleep "$INT"

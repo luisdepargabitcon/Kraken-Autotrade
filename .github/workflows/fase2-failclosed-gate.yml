@@ -77,6 +77,7 @@ jobs:
           PG_IP=$(docker inspect fase2pg -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
           [ -n "$PG_IP" ] || { echo "PG_IP vacío"; exit 1; }
           echo "PG_IP=$PG_IP" >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq conntrack >/dev/null 2>&1 || true
           docker inspect postgres:16.11-alpine --format 'pg_image={{.RepoDigests}}' | tee -a gate_evidence_versions.txt
           echo "bridge=$BR_IF pg_ip=$PG_IP sha=${{ github.sha }}" | tee -a gate_evidence_versions.txt
           for i in $(seq 1 60); do
@@ -162,6 +163,82 @@ jobs:
           test "$rc" != "0" || { echo "verify no detectó allowlist distinta"; exit 1; }
           grep -q "allowlist\|posición\|MISSING" gate_evidence_tamper.txt
 
+      - name: Barrera — precedencia efectiva (regla genérica anterior => verify falla)
+        run: |
+          set -euo pipefail
+          EV="$PWD/gate_barrier_evidence/evidence.json"
+          # Regla GENÉRICA (sin -i) antes de nuestro salto: evalúa el paquete
+          # antes que la cadena => bypass. verify DEBE fallar por precedencia.
+          sudo iptables -I DOCKER-USER 1 -j RETURN
+          set +e
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee gate_evidence_precedence.txt
+          rc=$?
+          set -e
+          sudo iptables -D DOCKER-USER -j RETURN
+          test "$rc" != "0" || { echo "verify no detectó regla genérica previa en DOCKER-USER"; exit 1; }
+          grep -q "precedencia" gate_evidence_precedence.txt
+          # FORWARD: salto permisivo antes de DOCKER-USER => bypass total.
+          sudo iptables -I FORWARD 1 -j ACCEPT
+          set +e
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee -a gate_evidence_precedence.txt
+          rc=$?
+          set -e
+          sudo iptables -D FORWARD -j ACCEPT
+          test "$rc" != "0" || { echo "verify no detectó precedencia rota en FORWARD"; exit 1; }
+          grep -q "precedencia" gate_evidence_precedence.txt
+          # Restaurado => verify verde (también prueba de no-falso-positivo).
+          sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee -a gate_evidence_precedence.txt
+
+      - name: Barrera — IP efectiva PG debe igualar EXACTAMENTE la allowlist
+        run: |
+          set -euo pipefail
+          EV="$PWD/gate_barrier_evidence/evidence.json"
+          export NEXA_BARRIER_PG_CONTAINER=fase2pg
+          # Correcta => pass; IP distinta de la efectiva => fail aunque sea privada.
+          sudo -E bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee gate_evidence_pgip.txt
+          set +e
+          sudo -E bash scripts/staging_barrier_apply.sh verify "$BR_IF" 172.31.251.99 5432 "$EV" \
+            2>&1 | tee -a gate_evidence_pgip.txt
+          rc=$?
+          set -e
+          test "$rc" != "0" || { echo "verify aceptó allowlist != IP efectiva"; exit 1; }
+          grep -q "IP efectiva PG" gate_evidence_pgip.txt
+          # apply con IP errónea también aborta antes de tocar reglas.
+          set +e
+          sudo -E bash scripts/staging_barrier_apply.sh apply "$BR_IF" 172.31.251.99 5432 "$EV" \
+            2>&1 | tee -a gate_evidence_pgip.txt
+          rc=$?
+          set -e
+          test "$rc" != "0" || { echo "apply aceptó IP divergente"; exit 1; }
+          grep -q "IP efectiva" gate_evidence_pgip.txt
+
+      - name: Barrera — conexiones preexistentes no autorizadas => verify falla
+        run: |
+          set -euo pipefail
+          EV="$PWD/gate_barrier_evidence/evidence.json"
+          CAND_IP=$(docker inspect candidate -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
+          # Snapshot fabricado: conexión del subnet a destino PÚBLICO => falla.
+          printf 'ipv4 2 tcp 6 431999 ESTABLISHED src=%s dst=1.1.1.1 sport=40000 dport=443 src=1.1.1.1 dst=%s sport=443 dport=40000 [ASSURED] mark=0 use=1\n' \
+            "$CAND_IP" "$CAND_IP" > fake_conntrack.txt
+          set +e
+          NEXA_BARRIER_CONNTRACK_SNAPSHOT=fake_conntrack.txt \
+            sudo -E bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee gate_evidence_conntrack.txt
+          rc=$?
+          set -e
+          test "$rc" != "0" || { echo "verify no detectó preexistente no autorizada"; exit 1; }
+          grep -q "NO autorizada" gate_evidence_conntrack.txt
+          # Snapshot limpio (solo destino PG allowlist) => pass.
+          printf 'ipv4 2 tcp 6 431900 ESTABLISHED src=%s dst=%s sport=40001 dport=5432 src=%s dst=%s sport=5432 dport=40001 [ASSURED] mark=0 use=1\n' \
+            "$CAND_IP" "$PG_IP" "$PG_IP" "$CAND_IP" > fake_conntrack.txt
+          NEXA_BARRIER_CONNTRACK_SNAPSHOT=fake_conntrack.txt \
+            sudo -E bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
+            2>&1 | tee -a gate_evidence_conntrack.txt
+
       - name: Simulación reboot — marca ANTIGUA + barrera retirada => deniega POR EGRESS
         id: reboot
         run: |
@@ -210,6 +287,60 @@ jobs:
           echo "MARK=$MARK" >> "$GITHUB_ENV"
           sleep 4
           tail -3 preexist.log | tee -a gate_evidence_reboot.txt
+
+      - name: Watchdog — pérdida en ejecución => fence candidato + marca rota + rearranque denegado
+        run: |
+          set -euo pipefail
+          EV="$PWD/gate_barrier_evidence/evidence.json"
+          OLDMARK="$MARK"
+          # Víctima con política de rearranque (no se usa 'candidate': el seed lo necesita).
+          docker run -d --name victim --network "$BR_NAME" --restart unless-stopped \
+            node:24-bookworm-slim sleep infinity
+          NEXA_BARRIER_CANDIDATE=victim NEXA_BARRIER_EVIDENCE_PATH="$EV" \
+            sudo -E bash scripts/staging_barrier_apply.sh watch "$BR_IF" "$PG_IP" 5432 2 "$EV" \
+            > watch.log 2>&1 &
+          WPID=$!
+          sleep 3
+          # Pérdida en ejecución: flush de la cadena.
+          sudo iptables -F NEXA-STG-EGRESS
+          # El watchdog debe: docker stop + restart=no + evidencia en cuarentena
+          # + reaplicar + verificar + publicar marca NUEVA.
+          st=""
+          for i in $(seq 1 40); do
+            st=$(docker inspect victim -f '{{.State.Status}} {{.HostConfig.RestartPolicy.Name}}' 2>/dev/null || echo "gone gone")
+            [ "${st%% *}" = "exited" ] && break
+            sleep 1
+          done
+          echo "victim_state=$st" | tee gate_evidence_watchdog.txt
+          [ "${st%% *}" = "exited" ] || { kill $WPID; tail -20 watch.log; echo "watchdog no detuvo el candidato"; exit 1; }
+          [ "${st##* }" = "no" ] || { kill $WPID; echo "política de rearranque no deshabilitada"; exit 1; }
+          ok=""
+          for i in $(seq 1 40); do
+            sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" >/dev/null 2>&1 && { ok=1; break; }
+            sleep 1
+          done
+          kill $WPID 2>/dev/null || true
+          tail -8 watch.log | tee -a gate_evidence_watchdog.txt
+          [ -n "$ok" ] || { echo "watchdog no recuperó+verificó la barrera"; exit 1; }
+          NEWMARK=$(python3 -c "import json;print(json.load(open('$EV'))['mark'])")
+          [ -n "$NEWMARK" ] && [ "$NEWMARK" != "$OLDMARK" ] \
+            || { echo "marca no rotó tras la pérdida"; exit 1; }
+          echo "mark_rotated=${OLDMARK}->${NEWMARK}" | tee -a gate_evidence_watchdog.txt
+          # Rearranque con marca ANTIGUA => guard DENIEGA (evidencia ya no coincide).
+          set +e
+          docker exec \
+            -e NEXA_SAFE_PROFILE=qa_readonly \
+            -e NEXA_BARRIER_MARK="$OLDMARK" \
+            -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
+            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_RUN3 2>&1 \
+            | tee -a gate_evidence_watchdog.txt
+          rc=${PIPESTATUS[0]}
+          set -e
+          test "$rc" != "0" || { echo "rearranque con marca antigua permitido"; exit 1; }
+          grep -q "SHOULD_NOT_RUN3" gate_evidence_watchdog.txt && { echo "ejecutó con marca antigua"; exit 1; }
+          echo "MARK=$NEWMARK" >> "$GITHUB_ENV"
+          docker rm -f victim >/dev/null 2>&1 || true
 
       - name: Caso B — IMAGEN REAL + entrypoint real bajo barrera + ensayo focal
         id: caseB

@@ -181,6 +181,7 @@ for (const c of canaries) {
 }
 
 const probes = [];
+let dbAddrs = null; // IPs efectivas resueltas (para coincidencia exacta con allowlist)
 // Positivo: DB debe conectar DE VERDAD (evento connect). Hostname debe además
 // resolver SOLO a IPs internas.
 if (dbHost) {
@@ -188,24 +189,17 @@ if (dbHost) {
     probes.push(new Promise(res => {
       dns.lookup(dbHost, { all: true }, (e, addrs) => {
         if (e) { fail("pos.db_dns", `${dbHost} no resuelve (${e.code})`); return res(); }
-        const bad = (addrs || []).filter(a => !isPrivateIp(a.address));
+        dbAddrs = (addrs || []).map(a => a.address);
+        const bad = dbAddrs.filter(a => !isPrivateIp(a));
         bad.length
-          ? fail("pos.db_dns", `${dbHost} resuelve a IP PÚBLICA ${bad[0].address}`)
-          : ok("pos.db_dns", `${dbHost} -> ${addrs.map(a => a.address).join(",")} (interno)`);
+          ? fail("pos.db_dns", `${dbHost} resuelve a IP PÚBLICA ${bad[0]}`)
+          : ok("pos.db_dns", `${dbHost} -> ${dbAddrs.join(",")} (interno)`);
         res();
       });
     }));
   }
   probes.push(tcp(dbHost, dbPort).then(r =>
     r.how === "connect" ? ok("pos.db_reachable", `${dbHost}:${dbPort}`) : fail("pos.db_reachable", `DB sin conexión real (${r.how})`)));
-}
-// Vínculo evidencia↔URL: la DB efectiva debe ser la allowlisted por el supervisor.
-if (evidence && dbHost) {
-  const evIp = evidence.pg_ip, evPort = evidence.pg_port;
-  const match = (dbHostIsIpLiteral && dbHost === evIp && dbPort === evPort) ||
-    (!dbHostIsIpLiteral && dbPort === evPort); // hostname: se valida además por pos.db_dns + conexión real
-  match ? ok("config.barrier_link", `DATABASE_URL coincide con allowlist ${evIp}:${evPort}`)
-        : fail("config.barrier_link", `DATABASE_URL ${dbHost}:${dbPort} != allowlist ${evIp}:${evPort}`);
 }
 // Negativos
 for (const [h, p] of canaryParsed) {
@@ -236,6 +230,17 @@ probes.push(new Promise(res => {
 }));
 
 await Promise.all(probes);
+
+// Vínculo evidencia↔URL EXACTO: la IP EFECTIVA de la DB (literal o resuelta)
+// debe coincidir con la allowlist del supervisor — no basta puerto+privacidad.
+if (evidence && dbHost) {
+  const evIp = evidence.pg_ip, evPort = evidence.pg_port;
+  const eff = dbHostIsIpLiteral ? [dbHost] : dbAddrs;
+  const match = Array.isArray(eff) && eff.includes(evIp) && dbPort === evPort;
+  match ? ok("config.barrier_link", `IP efectiva ${eff.join(",")} incluye allowlist ${evIp}:${evPort}`)
+        : fail("config.barrier_link", `IP efectiva ${dbHost}${eff ? "->" + eff.join(",") : ""}:${dbPort} != allowlist ${evIp}:${evPort}`);
+}
+
 const denied = results.filter(r => !r.pass);
 const evidenceHash = crypto.createHash("sha256").update(JSON.stringify(results)).digest("hex").slice(0, 16);
 console.log(`[EGRESS_GUARD] evidence=${JSON.stringify(results)} evidence_sha=${evidenceHash}`);

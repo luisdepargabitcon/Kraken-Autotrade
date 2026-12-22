@@ -65,6 +65,20 @@ run("db_protocolo_malo", { DATABASE_URL: "http://u:p@127.0.0.1:1/db" }, ["config
 run("db_ausente", { DATABASE_URL: "" }, ["config.database_url"]);
 run("db_puerto_malo", { DATABASE_URL: "postgres://u:p@127.0.0.1:99999/db" }, ["config.database_url"]);
 
+// barrier_link — coincidencia EXACTA entre IP efectiva de la DB y allowlist.
+// Hostname cuya resolución NO incluye la IP allowlisted => link falla.
+writeEv({ pg_ip: "127.0.0.2" });
+run("link_ip_resuelta_distinta", { DATABASE_URL: "postgres://u:p@localhost:1/db" },
+  ['"check":"config.barrier_link","pass":false']);
+// Hostname que SÍ resuelve a la IP allowlisted => link pasa (aunque el
+// guard deniegue por pos.db_reachable — puerto 1 sin servicio).
+writeEv({ pg_ip: "127.0.0.1" });
+run("link_ip_resuelta_exacta", { DATABASE_URL: "postgres://u:p@localhost:1/db" },
+  ['"check":"config.barrier_link","pass":true', '"check":"pos.db_dns","pass":true']);
+// Literal IP distinta de la allowlist => link falla.
+writeEv({ pg_ip: "10.9.9.9" });
+run("link_literal_distinta", {}, ['"check":"config.barrier_link","pass":false']);
+
 // Timeout inválido.
 run("timeout_malo", { NEXA_EGRESS_GUARD_TIMEOUT_MS: "abc" }, ["FAIL-CLOSED"]);
 
