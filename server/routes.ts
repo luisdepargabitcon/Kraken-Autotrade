@@ -105,6 +105,10 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Perfil seguro QA/STAGING: punto de entrada antes de auth y writers —
+  // deniega métodos funcionales no-GET bajo /api (orden 7951148759).
+  const { safeProfileMethodGuard } = await import('./config/safeProfile');
+  app.use(safeProfileMethodGuard());
   const { configuredGatewayAuthority } = await import('./services/authV2/authV2GatewayAuthority');
   const gatewayAuthority = configuredGatewayAuthority();
   if (gatewayAuthority) app.use(gatewayAuthority.proxy());
@@ -139,11 +143,13 @@ export async function registerRoutes(
           message: "Schema migration required. Missing columns: " + schemaStatus.missingColumns.join(", "),
         });
       }
+      const { isSafeProfile } = await import('./config/safeProfile');
       res.json({
         status: "ok",
         timestamp: new Date().toISOString(),
         schema: schemaStatus,
         uptime: process.uptime(),
+        ...(isSafeProfile() ? { profile: "qa_readonly", degraded: true, trading: "disabled" } : {}),
       });
     } catch (error) {
       // Return 503 on errors so monitors can detect failures
@@ -412,8 +418,17 @@ export async function registerRoutes(
       console.error('[startup] Failed to initialize FiscoKrakenRetryWorker:', e?.message || e);
     }
 
+    // Perfil seguro QA/STAGING (NEXA_SAFE_PROFILE): ningún escritor de
+    // arranque corre en este perfil — ni schedulers, ni reconciliación,
+    // ni rebuilds, ni limpiezas (orden 7951148759).
+    const { isSafeProfile } = await import('./config/safeProfile');
+    const safeProfile = isSafeProfile();
+    if (safeProfile) {
+      console.log('[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers de arranque DESACTIVADOS (perfil solo-lectura)');
+    }
+
     // Inicializar LogRetentionScheduler (purga automática diaria de server_logs y bot_events)
-    try {
+    if (!safeProfile) try {
       const { logRetentionScheduler } = await import('./services/LogRetentionScheduler');
       logRetentionScheduler.initialize();
     } catch (e: any) {
@@ -434,7 +449,7 @@ export async function registerRoutes(
     }
 
     // Log ownership and start SPOT engine
-    try {
+    if (!safeProfile) try {
       const { startSpotEngine, SPOT_RUNTIME_OWNER } = await import('./services/spot/spotEngine');
       const { loadExecutionMode } = await import('./services/spot/spotExecutionModeStore');
       const spotMode = await loadExecutionMode();
@@ -451,7 +466,7 @@ export async function registerRoutes(
     // It manages existing legacy positions but can NEVER open new entries.
     // There is NO path where startSpotEngine failure → legacy full entry engine.
     const botConfig = await storage.getBotConfig();
-    if (botConfig?.isActive && krakenService.isInitialized()) {
+    if (!safeProfile && botConfig?.isActive && krakenService.isInitialized()) {
       if (spotRuntimeOwner) {
         console.log("[startup] Starting legacy TradingEngine in SUPERVISOR-ONLY mode (SPOT_CANONICAL is runtime owner)...");
         tradingEngine.start();
@@ -462,7 +477,8 @@ export async function registerRoutes(
     }
 
     // IDCA Scheduler auto-start (routes already registered above)
-    try {
+    // En perfil seguro NO arranca: sin reconciliación ni scheduler LIVE.
+    if (!safeProfile) try {
       const { IdcaRepository, IdcaEngine } = await import('./services/institutionalDca');
       const idcaControls = await IdcaRepository.getTradingEngineControls();
       const idcaConfig = await IdcaRepository.getIdcaConfig();
@@ -1959,6 +1975,10 @@ export async function registerRoutes(
   // Refresca métricas cada 4 horas por defecto
   // ============================================
   try {
+    const { isSafeProfile } = await import('./config/safeProfile');
+    if (isSafeProfile()) {
+      console.log('[startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)');
+    } else {
     const { marketMetricsService } = await import('./services/marketMetrics');
     const metricsCron = process.env.MARKET_METRICS_CRON || '0 */4 * * *';
     cron.schedule(metricsCron, async () => {
@@ -1982,6 +2002,7 @@ export async function registerRoutes(
         console.warn('[startup] Market Metrics primer refresh (non-critical):', e?.message ?? e);
       }
     }, 30_000);
+    }
   } catch (e: any) {
     console.error('[startup] Failed to initialize Market Metrics scheduler:', e?.message ?? e);
   }
@@ -1990,6 +2011,10 @@ export async function registerRoutes(
   // TRADE METRICS TRACKER (Phase 5 — MFE/MAE scheduler, 5min)
   // ============================================================
   try {
+    const { isSafeProfile } = await import('./config/safeProfile');
+    if (isSafeProfile()) {
+      console.log('[startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)');
+    } else {
     const { tradeMetricsTracker } = await import('./services/TradeMetricsTracker');
     const { storage: st } = await import('./storage');
     tradeMetricsTracker.startScheduler(async () => {
@@ -2009,6 +2034,7 @@ export async function registerRoutes(
       }
     });
     console.log('[startup] TradeMetricsTracker scheduler initialized');
+    }
   } catch (e: any) {
     console.warn(`[startup] TradeMetricsTracker init failed (non-critical): ${e?.message}`);
   }
@@ -2016,6 +2042,8 @@ export async function registerRoutes(
   // === AUTO-REBUILD P&L ON STARTUP (background, non-blocking) ===
   setTimeout(async () => {
     try {
+      const { isSafeProfile } = await import('./config/safeProfile');
+      if (isSafeProfile()) return; // perfil seguro: sin rebuild P&L de arranque
       console.log("[startup] Auto-rebuilding P&L for sells without P&L...");
       const result = await storage.rebuildPnlForAllSells();
       console.log(`[startup] P&L rebuild done: updated=${result.updated}, skipped=${result.skipped}, errors=${result.errors}`);
@@ -2027,6 +2055,8 @@ export async function registerRoutes(
   // === IDCA HISTORICAL DUPLICATE CLEANUP ON STARTUP (background, non-blocking) ===
   setTimeout(async () => {
     try {
+      const { isSafeProfile } = await import('./config/safeProfile');
+      if (isSafeProfile()) return; // perfil seguro: sin limpieza histórica
       await runIdcaHistoricalDuplicateCleanupOnce();
     } catch (e: any) {
       console.warn(`[startup] IDCA historical duplicate cleanup failed (non-critical): ${e.message}`);

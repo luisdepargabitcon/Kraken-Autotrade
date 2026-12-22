@@ -1,0 +1,112 @@
+# FASE2 — GATE fail-closed (orden 7951148759 §F): prueba fuera de VPS que el
+# candidato NO arranca con egress abierto y SÍ arranca (perfil seguro) bajo
+# barrera. Casos: (A) egress abierto => staging_egress_guard exit!=0, app nunca
+# arranca; (B) DROP conntrack-NEW en la bridge => guard exit 0 y boot seguro
+# completo (fase2_safe_boot_trial.cjs) contra PG16.11 sintética intra-bridge.
+name: FASE2 fail-closed boot gate (disposable)
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [integration/bot-integral-20261218]
+    paths: [.github/workflows/fase2-failclosed-gate.yml]
+
+permissions:
+  contents: read
+
+env:
+  BR_NAME: fase2-br
+  V4_SUBNET: 172.31.251.0/24
+  V6_SUBNET: fd00:fase2::/64
+
+jobs:
+  failclosed-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout candidato
+        uses: actions/checkout@v4
+
+      - name: Topología — bridge + PG16.11 + candidato
+        id: topo
+        run: |
+          set -euo pipefail
+          docker version --format 'docker_server={{.Server.Version}}' | tee gate_evidence_versions.txt
+          if docker network create --driver bridge --ipv6 \
+               --subnet "$V4_SUBNET" --subnet "$V6_SUBNET" "$BR_NAME" 2>/dev/null; then
+            echo "BR_V6=yes" | tee -a gate_evidence_versions.txt
+          else
+            docker network create --driver bridge --subnet "$V4_SUBNET" "$BR_NAME"
+            echo "BR_V6=no" | tee -a gate_evidence_versions.txt
+          fi
+          docker run -d --name fase2pg --network "$BR_NAME" \
+            -e POSTGRES_USER=fase2 -e POSTGRES_PASSWORD=fase2 -e POSTGRES_DB=postgres \
+            postgres:16.11-alpine
+          docker run -d --name candidate --network "$BR_NAME" \
+            -v "$PWD":/app -w /app node:24-bookworm-slim sleep infinity
+          BR_IF=$(docker network inspect "$BR_NAME" -f '{{index .Options "com.docker.network.bridge.name"}}')
+          if [ -z "$BR_IF" ]; then
+            BR_IF="br-$(docker network inspect "$BR_NAME" -f '{{.Id}}' | cut -c1-12)"
+          fi
+          ip link show "$BR_IF" >/dev/null || { echo "bridge iface $BR_IF missing"; exit 1; }
+          echo "BR_IF=$BR_IF" >> "$GITHUB_ENV"
+          docker inspect postgres:16.11-alpine --format 'pg_image={{.RepoDigests}}' | tee -a gate_evidence_versions.txt
+          for i in $(seq 1 60); do
+            docker exec fase2pg pg_isready -U fase2 -d postgres >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec fase2pg psql -U fase2 -d postgres -tAc 'SHOW server_version' | tee -a gate_evidence_versions.txt
+
+      - name: npm ci (antes de cortar egress)
+        run: docker exec candidate npm ci --no-audit --no-fund --loglevel=error
+
+      - name: Caso A — egress ABIERTO => el guard DEBE denegar el arranque
+        id: caseA
+        run: |
+          set +e
+          docker exec candidate node scripts/staging_egress_guard.mjs 2>&1 | tee gate_evidence_caseA.txt
+          rc=${PIPESTATUS[0]}
+          echo "guard_exit_open=$rc" | tee -a gate_evidence_caseA.txt
+          if [ "$rc" = "0" ]; then echo "GUARD FAILED OPEN — boot would proceed with open egress"; exit 1; fi
+
+      - name: Barrera — DROP conntrack-NEW (v4+v6)
+        run: |
+          set -euo pipefail
+          sudo iptables  -I DOCKER-USER -i "$BR_IF" -m conntrack --ctstate NEW -j DROP
+          sudo iptables  -I INPUT       -i "$BR_IF" -m conntrack --ctstate NEW -j DROP
+          sudo ip6tables -I FORWARD     -i "$BR_IF" -m conntrack --ctstate NEW -j DROP || true
+          sudo ip6tables -I INPUT       -i "$BR_IF" -m conntrack --ctstate NEW -j DROP || true
+          sudo iptables -L DOCKER-USER -n -v | head -6 | tee gate_evidence_rules.txt
+
+      - name: Caso B — egress CERRADO => guard permite + boot seguro completo
+        id: caseB
+        run: |
+          set -euo pipefail
+          docker exec candidate node scripts/staging_egress_guard.mjs 2>&1 | tee gate_evidence_caseB_guard.txt
+          docker exec \
+            -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e FASE1_NO_NETBLOCK=1 \
+            -e FASE1_HEAD_SHA=${{ github.sha }} \
+            candidate node scripts/fase2_safe_boot_trial.cjs 2>&1 | tee gate_evidence_caseB_boot.txt
+          rc=${PIPESTATUS[0]}
+          echo "boot_exit=$rc" | tee -a gate_evidence_caseB_boot.txt
+          test "$rc" = "0"
+
+      - name: Contadores + evidencia
+        if: always()
+        run: |
+          { echo "=== DOCKER-USER -v"; sudo iptables -L DOCKER-USER -n -v | head -6;
+            echo "=== INPUT -v"; sudo iptables -L INPUT -n -v | head -6;
+          } | tee gate_evidence_counters.txt
+          mkdir -p gate_evidence
+          cp gate_evidence_*.txt gate_evidence/ 2>/dev/null || true
+          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_trial.json gate_evidence/safe_boot_trial_ci.json 2>/dev/null || true
+          cp AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_safe_boot_app.log gate_evidence/safe_boot_app_ci.log 2>/dev/null || true
+          git rev-parse HEAD | tee gate_evidence/head_sha.txt
+
+      - name: Subir evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fase2-failclosed-gate-evidence
+          path: gate_evidence/
+          retention-days: 90

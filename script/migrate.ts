@@ -49,7 +49,18 @@ async function tryExecuteFile(db: any, filePath: string, label: string): Promise
 
 async function runMigration() {
   console.log("[migrate] Starting non-interactive database migration...");
-  
+
+  // Perfil seguro QA/STAGING (NEXA_SAFE_PROFILE): el arranque no ejecuta
+  // migraciones — ningún DML de bootstrap corre en perfil de solo lectura.
+  // El DDL se aplica por operación explícita (wrapper in-lock), separado del
+  // bootstrap HTTP.
+  const safeProfile = new Set(["1", "true", "yes", "qa_readonly", "readonly", "staging_qa"])
+    .has((process.env.NEXA_SAFE_PROFILE ?? "").trim().toLowerCase());
+  if (safeProfile) {
+    console.log("[migrate] NEXA_SAFE_PROFILE active — boot migrations SKIPPED (DDL via explicit operation only)");
+    return;
+  }
+
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     console.error("[migrate] ERROR: DATABASE_URL not set");
@@ -1196,13 +1207,18 @@ END $$;
     await tryExecuteFile(db, marketCandlesPath, "market_candles_cache");
 
     // ============================================================
-    // HOTFIX CRÍTICO: IDCA EXECUTION TRACEABILITY (038)
+    // HOTFIX CRÍTICO: IDCA EXECUTION TRACEABILITY (038 -> 105 schema-only)
     // Adds execution_status, exchange_order_id tracking, and reconciliation
     // fields to prevent phantom buys and enable safe auto-reconciliation.
+    // Orden 7951148759: la histórica 038 mezclaba DDL con un backfill por
+    // ventana móvil (pending -> legacy_pre_hotfix, NOW()-1d). El bootstrap
+    // ejecuta ahora únicamente la garantía de esquema idempotente (105);
+    // el backfill histórico NO forma parte del arranque bajo ninguna
+    // condición — sería una operación explícita autorizada con rango fijo.
     // ============================================================
-    console.log("[migrate] Ensuring IDCA execution traceability columns exist (HOTFIX 038)...");
-    const idcaExecutionTraceabilityPath = path.resolve(process.cwd(), "db", "migrations", "038_idca_execution_traceability.sql");
-    await tryExecuteFile(db, idcaExecutionTraceabilityPath, "idca_execution_traceability");
+    console.log("[migrate] Ensuring IDCA execution traceability columns exist (schema-only 105)...");
+    const idcaExecutionTraceabilityPath = path.resolve(process.cwd(), "db", "migrations", "105_idca_execution_traceability_schema.sql");
+    await tryExecuteFile(db, idcaExecutionTraceabilityPath, "idca_execution_traceability_schema");
 
     // ============================================================
     // IDCA DYNAMIC DISTANCE CONFIG (039)

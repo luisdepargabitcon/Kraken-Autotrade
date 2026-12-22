@@ -18,6 +18,13 @@ import { institutionalDcaCycles, institutionalDcaOrders, institutionalDcaEvents,
 
 const TAG = "[IDCA_RECONCILE]";
 
+// Razones derivadas de indisponibilidad del venue: nunca justifican
+// reetiquetar contabilidad — solo señal de bloqueo para revisión.
+const VENUE_UNVERIFIABLE_REASONS = new Set([
+  "exchange_not_initialized",
+  "could_not_query_exchange_status",
+]);
+
 export interface ReconciliationResult {
   cyclesChecked: number;
   ordersChecked: number;
@@ -440,6 +447,10 @@ export async function runStartupReconciliation(): Promise<ReconciliationResult> 
           .limit(1);
         if (freshCycle && freshCycle.status === "needs_reconciliation") {
           stillBlocked.push(entry);
+        } else if (freshCycle && entry.reason.startsWith("venue_unverifiable:")) {
+          // Señal de bloqueo por venue no verificable: se conserva aunque el
+          // ciclo no esté en needs_reconciliation (automatización saltada).
+          stillBlocked.push(entry);
         } else if (freshCycle) {
           console.log(`${TAG} [REVIEW_CLEARED] ${entry.pair} #${entry.cycleId} status=${freshCycle.status} — removed from needsReview (restored)`);
         }
@@ -560,9 +571,19 @@ async function reconcileCycle(
         }
       }
     } else if (phantomCheck.confidence === "low") {
-      // Caso B: Evidencia insuficiente — no auto-actuar
-      console.log(`${TAG} Order ${order.id}: LOW CONFIDENCE — marking needs_verification`);
-      await markOrderNeedsVerification(order, phantomCheck.reason);
+      // Fail-closed sin mutación (orden 7951148759): si el venue no pudo
+      // verificarse (caída/sin conectividad/no inicializado), NO se
+      // reetiqueta filled/needs_verification ni se recomputa capital —
+      // se conserva el estado previo y se señala el bloqueo para revisión.
+      if (VENUE_UNVERIFIABLE_REASONS.has(phantomCheck.reason)) {
+        console.log(`${TAG} Order ${order.id}: VENUE_UNVERIFIABLE (${phantomCheck.reason}) — estado previo conservado, sin reetiquetar`);
+        result.warnings.push(`order_${order.id}: venue_unverifiable(${phantomCheck.reason}) — prior status preserved`);
+        result.cyclesNeedingReview.push({ pair, cycleId, reason: `venue_unverifiable:${phantomCheck.reason}` });
+      } else {
+        // Caso B: Evidencia insuficiente — no auto-actuar
+        console.log(`${TAG} Order ${order.id}: LOW CONFIDENCE — marking needs_verification`);
+        await markOrderNeedsVerification(order, phantomCheck.reason);
+      }
     } else {
       // Caso C: Parece válido — marcar como verificado
       console.log(`${TAG} Order ${order.id}: OK — marking verified`);

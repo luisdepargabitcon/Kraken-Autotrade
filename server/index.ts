@@ -60,7 +60,12 @@ app.use((req, res, next) => {
 (async () => {
   await registerRoutes(httpServer, app);
 
+  // Perfil seguro QA/STAGING (NEXA_SAFE_PROFILE): sin writers de fondo
+  const { isSafeProfile } = await import("./config/safeProfile");
+  const safeProfile = isSafeProfile();
+
   // Cleanup de velas antiguas (retención) - máximo 1 vez cada 24h por throttle interno
+  if (!safeProfile) {
   MarketDataService.cleanupOldCandles().catch((err) => {
     console.warn("[startup] Candle retention cleanup failed (non-blocking):", err);
   });
@@ -78,6 +83,9 @@ app.use((req, res, next) => {
         console.warn("[MARKET_CANDLES][RETENTION] Scheduled cleanup failed (non-blocking):", err);
       });
   }, 24 * 60 * 60 * 1000); // 24 horas
+  } else {
+    console.log("[startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos");
+  }
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -112,11 +120,15 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      if (safeProfile) {
+        console.log("[startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS");
+      } else {
       // Start AMA scheduler after server is listening
       startAmaScheduler();
       // R6: Start durable reconciliation scheduler (async, non-blocking, observational).
       // Safe NOOP if migration 090 is not applied. Does NOT affect trading.
       startDurableReconciliationScheduler();
+      }
     },
   );
 
