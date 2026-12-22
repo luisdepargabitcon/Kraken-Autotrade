@@ -14,8 +14,12 @@ const COUNT_FILE = process.env.FASE1_NETBLOCK_FILE;
 // su existencia acredita que la medición está activa (ausencia de intentos
 // = fichero vacío de marcas, no "no medido").
 try { if (COUNT_FILE) fs.appendFileSync(COUNT_FILE, `${Date.now()} armed netblock-preload\n`); } catch { }
+// Allowlist adicional explícita (mínima): FASE1_NETBLOCK_ALLOW="host1,host2".
+// Necesaria p.ej. cuando la DB del ensayo no es loopback (CI con PG externo).
+const EXTRA_ALLOW = new Set((process.env.FASE1_NETBLOCK_ALLOW || "")
+  .split(",").map(s => s.trim()).filter(Boolean));
 const allow = h => !h || h === "localhost" || h === "127.0.0.1" || h === "::1" ||
-  h === "0.0.0.0" || h === "::" || String(h).endsWith(".localhost");
+  h === "0.0.0.0" || h === "::" || String(h).endsWith(".localhost") || EXTRA_ALLOW.has(h);
 
 function blocked(kind, target) {
   try { if (COUNT_FILE) fs.appendFileSync(COUNT_FILE, `${Date.now()} ${kind} ${target}\n`); } catch { }

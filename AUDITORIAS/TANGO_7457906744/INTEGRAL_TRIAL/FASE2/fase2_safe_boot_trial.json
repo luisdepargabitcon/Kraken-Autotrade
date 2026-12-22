@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-22T21:12:30.648Z",
+  "started": "2026-12-22T21:25:19.679Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -234,13 +234,13 @@
     },
     {
       "name": "tree_seal",
-      "head": "391436e6ca59996c208784852093e23387eef8ed",
+      "head": "57d8976c00c294345be46ecf70bc88aab09a616c",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
         "migrate.ts": "f271700c972c3b87ee29a65cce87a1cee706cefe1991575f2c4920ac27999fb4",
         "IdcaStartupReconciliationService.ts": "93c3252f5324cd72ebb1327038dc9de66efaa1d8dcab8dcbd661bff751d30627",
-        "staging_egress_guard.mjs": "d756901abc29189e2dcc9ca5086caf860c9cda3070a4d55c7a3587a2fcc652cb",
+        "staging_egress_guard.mjs": "a6397c0be2353cd3dbc630d360bbbaffacc2c7bcc0be813931a8c08a564f0f2f",
         "staging_barrier_apply.sh": "a9a8473c1f4bfa7a18ba35ebc55f139aeac19240cc30405fbb1548a442e85d29"
       }
     }

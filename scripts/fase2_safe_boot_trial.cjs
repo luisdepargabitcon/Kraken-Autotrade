@@ -81,7 +81,9 @@ async function main() {
     ORION_NOTIFICATIONS: "0", SESSION_SECRET: "fase2-synthetic",
     TELEGRAM_BOT_TOKEN: "", TELEGRAM_CHAT_ID: "",
     // netblock SIEMPRE activo (instrumentación, no frontera): cuenta intentos.
+    // Con DB externa (CI) el host de la DB es el único destino permitido.
     NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE,
+    FASE1_NETBLOCK_ALLOW: EXT ? new URL(EXT).hostname : "",
   };
   const spawnApp = extra => spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"],
     { env: { ...baseEnv, ...extra }, cwd: process.cwd(), stdio: ["ignore", appFd, appFd], detached: process.platform !== "win32" });
