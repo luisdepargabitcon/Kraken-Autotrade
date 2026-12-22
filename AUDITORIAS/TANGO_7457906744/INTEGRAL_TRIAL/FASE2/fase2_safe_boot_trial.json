@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-22T19:21:39.481Z",
+  "started": "2026-12-22T19:44:18.560Z",
   "steps": [
     {
       "name": "migrated",
@@ -24,13 +24,13 @@
     {
       "name": "health_degraded",
       "status": "ok",
-      "timestamp": "2026-12-22T19:21:59.734Z",
+      "timestamp": "2026-12-22T19:44:41.060Z",
       "schema": {
         "healthy": true,
         "missingColumns": [],
         "migrationRan": true
       },
-      "uptime": 6.1142895,
+      "uptime": 6.1080669,
       "profile": "qa_readonly",
       "degraded": true,
       "trading": "disabled"
@@ -106,7 +106,7 @@
     },
     {
       "name": "tree_seal",
-      "head": "019ee52baed198312b38ff0abbed68e76de66a4b",
+      "head": "6cc6252eec67a25ebcfbc199b3ccbf8e3d57f423",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",

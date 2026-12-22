@@ -192,3 +192,457 @@
 8:22:08 PM [express] serving on port 38724
 [startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
 8:22:10 PM [express] GET /api/health 200 in 94ms :: {"status":"ok","timestamp":"2026-12-22T19:22:10.023Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0152979,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+[NonceManager] Initialized — padding=10000ms, initialNonce=1797968687523000 (2026-12-22T19:44:47.523Z)
+[startup] BUILD_COMMIT: unknown
+8:44:37 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+8:44:37 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+8:44:37 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+8:44:37 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+[IDCA] Routes registered under /api/institutional-dca/*
+[startup] Institutional DCA routes registered
+[startup] ORION routes registered (notifications read-only)
+[startup] IDCA Hybrid routes registered
+[schema] Migration completed. Columns added: bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] Auto-migration: added bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] AutoMigrationRunner using migrations dir: C:\Users\JSLUI\nexa-bot-integral\db\migrations
+[auto-migrate] PENDING  049_telegram_alert_dedupe
+[auto-migrate] APPLIED  049_telegram_alert_dedupe
+[auto-migrate] PENDING  052_smart_exit_state
+[auto-migrate] APPLIED  052_smart_exit_state
+[auto-migrate] PENDING  053_add_telegram_alert_config_to_bot_config
+[auto-migrate] APPLIED  053_add_telegram_alert_config_to_bot_config
+[auto-migrate] PENDING  056_ai_shadow_decisions
+[auto-migrate] APPLIED  056_ai_shadow_decisions
+[auto-migrate] PENDING  057_idca_hybrid_intelligent_layers
+[auto-migrate] APPLIED  057_idca_hybrid_intelligent_layers
+[auto-migrate] PENDING  058_ai_effective_decision_context
+[auto-migrate] APPLIED  058_ai_effective_decision_context
+[auto-migrate] PENDING  059_fisco_v2_import_config
+[auto-migrate] APPLIED  059_fisco_v2_import_config
+[auto-migrate] PENDING  060_idca_hybrid_grid_traceability
+[auto-migrate] APPLIED  060_idca_hybrid_grid_traceability
+[auto-migrate] PENDING  061_audit_tables
+[auto-migrate] APPLIED  061_audit_tables
+[auto-migrate] PENDING  062_capital_efficiency_gate
+[auto-migrate] APPLIED  062_capital_efficiency_gate
+[auto-migrate] PENDING  063_grid_isolated
+[auto-migrate] APPLIED  063_grid_isolated
+[auto-migrate] PENDING  064_grid_wallet_execution
+[auto-migrate] APPLIED  064_grid_wallet_execution
+[auto-migrate] PENDING  065_telegram_global_config
+[auto-migrate] APPLIED  065_telegram_global_config
+[auto-migrate] PENDING  066_telegram_bot_tokens
+[auto-migrate] APPLIED  066_telegram_bot_tokens
+[auto-migrate] PENDING  067_telegram_alert_rules
+[auto-migrate] APPLIED  067_telegram_alert_rules
+[auto-migrate] PENDING  068_disable_legacy_alert_rules
+[auto-migrate] APPLIED  068_disable_legacy_alert_rules
+[auto-migrate] PENDING  069_grid_compact_range_control
+[auto-migrate] APPLIED  069_grid_compact_range_control
+[auto-migrate] PENDING  070_grid_adaptive_smart_range
+[auto-migrate] APPLIED  070_grid_adaptive_smart_range
+[auto-migrate] PENDING  071_grid_cycle_target_sell
+[auto-migrate] APPLIED  071_grid_cycle_target_sell
+[auto-migrate] PENDING  072_grid_maker_only_defaults
+[auto-migrate] APPLIED  072_grid_maker_only_defaults
+[auto-migrate] PENDING  086_spot_canonical_fields
+[auto-migrate] APPLIED  086_spot_canonical_fields
+[auto-migrate] PENDING  087_spot_order_intents_provenance
+[auto-migrate] APPLIED  087_spot_order_intents_provenance
+[auto-migrate] PENDING  088_spot_forward_twin
+[auto-migrate] APPLIED  088_spot_forward_twin
+[auto-migrate] PENDING  093_grid_v31_adaptive_trailing
+[auto-migrate] APPLIED  093_grid_v31_adaptive_trailing
+[auto-migrate] PENDING  094_grid_protective_taker_fallback
+[auto-migrate] APPLIED  094_grid_protective_taker_fallback
+[auto-migrate] All tracked migrations up to date.
+[startup] AutoMigrationRunner completed
+[FISCO_V2_SCHEMA] ensuring import/config tables
+[FISCO_V2_SCHEMA] ensured import/config tables
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+[ExchangeFactory] Trading: none, Data: kraken
+[startup] ExchangeFactory initialized. Active: none
+8:44:38 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
+8:44:38 PM [trading] [EXCHANGE] Trading: none, Data: kraken
+[telegram] Heartbeat iniciado (cada 12h)
+[telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
+[startup] TelegramService injected into ErrorAlertService
+[startup] RevolutX daily sync scheduled: 0 2 * * * (UTC)
+[FiscoRetryWorker] Initialized — tick every minute, reset exhausted at midnight
+[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers de arranque DESACTIVADOS (perfil solo-lectura)
+8:44:38 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+[startup] Grid Isolated routes registered
+[startup] AMA routes registered
+[startup] Portfolio Global routes registered
+[FISCO] Tables ensured with correct schema
+[startup] Grid SHADOW startup result: {
+  started: false,
+  mode: 'OFF',
+  isActive: false,
+  isRunning: false,
+  reason: 'Mode is OFF; SHADOW required for auto-start'
+}
+[BackupService] Initialized with scriptsDir=/app/scripts, backupDir=/app/backups
+[FISCO Scheduler] Initializing auto-sync job...
+[FISCO Scheduler] Auto-sync job scheduled for 00:00 Europe/Madrid
+[FISCO Scheduler] Retry job scheduled every 5 minutes
+[FISCO Scheduler] Annual report job scheduled for 10:00 on January 1st Europe/Madrid
+[startup] FISCO Scheduler initialized successfully
+[startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos
+8:44:39 PM [express] serving on port 38704
+[startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
+8:44:40 PM [express] GET /api/health 200 in 96ms :: {"status":"ok","timestamp":"2026-12-22T19:44:40.980Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0287004,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+8:44:41 PM [express] GET /api/health 200 in 73ms :: {"status":"ok","timestamp":"2026-12-22T19:44:41.060Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.1080669,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+8:44:41 PM [express] PUT /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+8:44:41 PM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
+8:44:41 PM [express] GET /api/spot/status 401 in 0ms :: {"error":"auth_required"}
+8:44:41 PM [express] GET /api/grid-isolated/status 401 in 1ms :: {"error":"auth_required"}
+[IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=9003 price=null origin=none reason=no_db_vwap_anchor
+[IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=24 price=null origin=none reason=no_db_vwap_anchor
+8:44:41 PM [express] GET /api/institutional-dca/cycles 200 in 33ms :: [{"id":9003,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"active","capitalReservedUsd":"0.00","capitalUsedUsd":"1800.00","totalQuantity":"0.02000000","avgEntryPrice":"90000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-20T01:00:00.000Z","closedAt":null,"updatedAt":"2026-12-21T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"kind":"monetary"}},{"id":24,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"needs_reconciliation","capitalReservedUsd":"0.00","capitalUsedUsd":"1376.00","totalQuantity":"0.01800000","avgEntryPrice":"70000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":4,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-05-01T02:00:00.000Z","closedAt":null,"updatedAt":"2026-12-18T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation","fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"structuralReasons":["execution_pending_evidence:4:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation"],"monetaryReasons":["fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"kind":"mixed"}}]
+[IDCA_FEES] Auto-injected default executionFeesJson: exchange=revolut_x maker=0% taker=0.09% source=default
+8:44:41 PM [express] GET /api/institutional-dca/summary 200 in 25ms :: {"mode":"disabled","allocatedCapitalUsd":1000,"capitalUsedUsd":0,"capitalFreeUsd":1000,"realizedPnlUsd":0,"unrealizedPnlUsd":0,"activeCyclesCount":0,"accountingCertainty":"confirmed","uncertainCycleIds":[],"trailingActiveCount":0,"buysToday":0,"sellsToday":0,"smartModeEnabled":true,"simulationWallet":{"id":1,"initialBalanceUsd":"10000.00","availableBalanceUsd":"10000.00","usedBalanceUsd":"0.00","realizedPnlUsd":"0.00","unrealizedPnlUsd":"0.00","totalEquityUsd":"10000.00","totalCyclesSimulated":0,"totalOrdersSimulated":0,"lastResetAt":"2026-12-22T19:44:41.149Z","updatedAt":"2026-12-22T19:44:41.149Z"},"cycles":[],"schedulerMode":"disabled","liveCyclesCount":2,"liveCapitalUsedUsd":3176,"hasLiveCyclesWithSimulationScheduler":true}
+[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
+8:44:41 PM [express] GET /api/spot/status 200 in 8ms :: {"executionMode":"OFF","realActivationAllowed":true,"runtimeOwner":"SpotEngine","feeModel":{"exchange":"revolutx","takerFeePct":0.09,"makerFeePct":0,"quality":"ESTIMATED"},"entryStrategy":{"version":"V4_SOFT_QUALITY","enabled":true,"active":true,"minQualityScore":0.3,"weights":{"impulse":0.2,"retracement":0.2,"structure":0.2,"reclaim":0.2,"resumption":0.2}},"activeIntents":0,"trackedPositions":0,"policyVersion":"SPOT-1.0.0-20260812","lastScanTime":0,"lastScanResults":[]}
+8:44:41 PM [express] GET /api/grid-isolated/status 200 in 6ms :: {"mode":"OFF","activeRangeVersionId":null,"activeRangeVersionNumber":null,"activeRangeCreatedAt":null,"activeRangeStatus":null,"openLevels":0,"plannedLevelsCount":0,"activeOrdersCount":0,"realOpenOrdersCount":0,"historicalLevelsCount":0,"openCycles":0,"activeOpenCyclesCount":0,"globalOpenCyclesCount":0,"orphanOpenCyclesCount":0,"historicalOpenCyclesCount":0,"executableOpenCyclesCount":0,"waitingSellCyclesCount":0,"trailingActiveCyclesCount":0,"reviewRequiredCyclesCount":0,"previousRangeOpenCyclesCount":0,"dailyOrderCount":0,"circuitBreakerOpen":false,"pumpDumpState":"normal","lastReconciliationAt":null,"lastReconciliationOk":null,"capitalReservedUsd":0,"capitalAvailableUsd":0,"totalNetPnlUsd":0,"totalCyclesCompleted":0,"isActive":false,"isRunning":false,"lastTickAt":null,"lastTickReason":null,"lastShadowValidationAt":null,"lastShadowValidationResult":null,"globalLevelsCount":0,"globalPlannedLevelsCount":0,"orphanPlannedLevelsCount":0,"configLoaded":true,"configSource":"memory","runtimeLoaded":true,"statusSource":"runtime","shadowExecutionPrice":null,"shadowExecutionPriceSource":null,"shadowExecutionPriceBid":null,"shadowExecutionPriceAsk":null,"bandSnapshotClose":null,"bandSnapshotTimeframe":"1h"}
+8:44:41 PM [express] GET /api/fisco/summary 200 in 6ms :: {"usd_eur_rate":0.92,"years":[]}
+8:44:41 PM [express] GET /api/open-positions 200 in 6ms :: []
+[NonceManager] Initialized — padding=10000ms, initialNonce=1797968697880000 (2026-12-22T19:44:57.880Z)
+[startup] BUILD_COMMIT: unknown
+8:44:47 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+8:44:47 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+8:44:47 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+8:44:47 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+[IDCA] Routes registered under /api/institutional-dca/*
+[startup] Institutional DCA routes registered
+[startup] ORION routes registered (notifications read-only)
+[startup] IDCA Hybrid routes registered
+[schema] Migration completed. Columns added: bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] Auto-migration: added bot_config.sg_max_open_lots_per_pair, bot_config.sg_pair_overrides, bot_config.dry_run_mode, bot_config.sg_min_entry_usd, bot_config.sg_allow_under_min, bot_config.sg_be_at_pct, bot_config.sg_trail_start_pct, bot_config.sg_trail_distance_pct, bot_config.sg_trail_step_pct, bot_config.sg_tp_fixed_enabled, bot_config.sg_tp_fixed_pct, bot_config.sg_scale_out_enabled, bot_config.sg_scale_out_pct, bot_config.sg_min_part_usd, bot_config.sg_scale_out_threshold, bot_config.sg_fee_cushion_pct, bot_config.sg_fee_cushion_auto, bot_config.regime_detection_enabled, bot_config.error_alert_chat_id, bot_config.signal_rejection_alerts_enabled, bot_config.signal_rejection_alert_chat_id, bot_config.log_retention_enabled, bot_config.log_retention_days, bot_config.events_retention_enabled, bot_config.events_retention_days, bot_config.last_log_purge_at, bot_config.last_log_purge_count, bot_config.last_events_purge_at, bot_config.last_events_purge_count, bot_config.smart_exit_config, institutional_dca_cycles.cycle_type, institutional_dca_cycles.parent_cycle_id, institutional_dca_cycles.plus_cycles_completed, institutional_dca_cycles.is_imported, institutional_dca_cycles.imported_at, institutional_dca_cycles.source_type, institutional_dca_cycles.managed_by, institutional_dca_cycles.solo_salida, institutional_dca_cycles.import_notes, institutional_dca_cycles.import_snapshot_json, institutional_dca_cycles.is_manual_cycle, institutional_dca_cycles.exchange_source, institutional_dca_cycles.estimated_fee_pct, institutional_dca_cycles.estimated_fee_usd, institutional_dca_cycles.fees_override_manual, institutional_dca_cycles.import_warning_acknowledged, institutional_dca_cycles.protection_armed_at, institutional_dca_cycles.protection_stop_price, institutional_dca_cycles.base_price, institutional_dca_cycles.base_price_type, institutional_dca_cycles.base_price_window_minutes, institutional_dca_cycles.base_price_timestamp, institutional_dca_cycles.base_price_meta_json, institutional_dca_cycles.entry_dip_pct, institutional_dca_cycles.last_manual_edit_at, institutional_dca_cycles.last_manual_edit_reason, institutional_dca_cycles.edit_history_json, institutional_dca_cycles.skipped_safety_levels, institutional_dca_cycles.skipped_levels_detail, institutional_dca_cycles.tp_breakdown_json, institutional_dca_config.recovery_config_json, institutional_dca_asset_configs.protection_activation_pct, institutional_dca_asset_configs.trailing_activation_pct, institutional_dca_asset_configs.trailing_margin_pct, institutional_dca_asset_configs.rebound_min_pct, institutional_dca_asset_configs.vwap_enabled, institutional_dca_asset_configs.vwap_dynamic_safety_enabled, institutional_dca_asset_configs.ladder_atrp_config_json, institutional_dca_asset_configs.ladder_atrp_enabled, institutional_dca_asset_configs.trailing_buy_level_1_config_json, institutional_dca_config.entry_ui_json, institutional_dca_config.telegram_ui_json, institutional_dca_config.execution_fees_json, open_positions.lot_id, open_positions.sg_break_even_activated, open_positions.sg_trailing_activated, open_positions.sg_current_stop_price, open_positions.sg_scale_out_done, open_positions.config_snapshot_json, grid_isolated_configs.grid_allocation_mode, grid_isolated_configs.grid_capital_deployment_mode, grid_isolated_configs.grid_progressive_intensity, grid_isolated_configs.grid_max_level_pct, grid_isolated_configs.grid_min_level_usd, alert_throttle (table), market_metrics_snapshots (table), market_metrics_evaluations (table), bot_config.market_metrics_config, idca_vwap_anchors (table), idca_trailing_buy_telegram_state (table)
+[startup] AutoMigrationRunner using migrations dir: C:\Users\JSLUI\nexa-bot-integral\db\migrations
+[auto-migrate] SKIPPED  049_telegram_alert_dedupe
+[auto-migrate] SKIPPED  052_smart_exit_state
+[auto-migrate] SKIPPED  053_add_telegram_alert_config_to_bot_config
+[auto-migrate] SKIPPED  056_ai_shadow_decisions
+[auto-migrate] SKIPPED  057_idca_hybrid_intelligent_layers
+[auto-migrate] SKIPPED  058_ai_effective_decision_context
+[auto-migrate] SKIPPED  059_fisco_v2_import_config
+[auto-migrate] SKIPPED  060_idca_hybrid_grid_traceability
+[auto-migrate] SKIPPED  061_audit_tables
+[auto-migrate] SKIPPED  062_capital_efficiency_gate
+[auto-migrate] SKIPPED  063_grid_isolated
+[auto-migrate] SKIPPED  064_grid_wallet_execution
+[auto-migrate] SKIPPED  065_telegram_global_config
+[auto-migrate] SKIPPED  066_telegram_bot_tokens
+[auto-migrate] SKIPPED  067_telegram_alert_rules
+[auto-migrate] SKIPPED  068_disable_legacy_alert_rules
+[auto-migrate] SKIPPED  069_grid_compact_range_control
+[auto-migrate] SKIPPED  070_grid_adaptive_smart_range
+[auto-migrate] SKIPPED  071_grid_cycle_target_sell
+[auto-migrate] SKIPPED  072_grid_maker_only_defaults
+[auto-migrate] SKIPPED  086_spot_canonical_fields
+[auto-migrate] SKIPPED  087_spot_order_intents_provenance
+[auto-migrate] SKIPPED  088_spot_forward_twin
+[auto-migrate] SKIPPED  093_grid_v31_adaptive_trailing
+[auto-migrate] SKIPPED  094_grid_protective_taker_fallback
+[auto-migrate] All tracked migrations up to date.
+[startup] AutoMigrationRunner completed
+[FISCO_V2_SCHEMA] ensuring import/config tables
+[FISCO_V2_SCHEMA] ensured import/config tables
+[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
+[ExchangeFactory] Trading: none, Data: kraken
+[startup] ExchangeFactory initialized. Active: none
+8:44:48 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
+8:44:48 PM [trading] [EXCHANGE] Trading: none, Data: kraken
+[telegram] Heartbeat iniciado (cada 12h)
+[telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
+[startup] TelegramService injected into ErrorAlertService
+[startup] RevolutX daily sync scheduled: 0 2 * * * (UTC)
+[FiscoRetryWorker] Initialized — tick every minute, reset exhausted at midnight
+[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers de arranque DESACTIVADOS (perfil solo-lectura)
+8:44:48 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+[startup] Grid Isolated routes registered
+[startup] AMA routes registered
+[startup] Portfolio Global routes registered
+[FISCO] Tables ensured with correct schema
+[startup] Grid SHADOW startup result: {
+  started: false,
+  mode: 'OFF',
+  isActive: false,
+  isRunning: false,
+  reason: 'Mode is OFF; SHADOW required for auto-start'
+}
+[BackupService] Initialized with scriptsDir=/app/scripts, backupDir=/app/backups
+[FISCO Scheduler] Initializing auto-sync job...
+[FISCO Scheduler] Auto-sync job scheduled for 00:00 Europe/Madrid
+[FISCO Scheduler] Retry job scheduled every 5 minutes
+[FISCO Scheduler] Annual report job scheduled for 10:00 on January 1st Europe/Madrid
+[startup] FISCO Scheduler initialized successfully
+[startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos
+8:44:50 PM [express] serving on port 38704
+[startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
+8:44:51 PM [express] GET /api/health 200 in 98ms :: {"status":"ok","timestamp":"2026-12-22T19:44:51.311Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":5.9479612,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+node:events:486
+      throw er; // Unhandled 'error' event
+      ^
+
+<ref *1> Error: read ECONNRESET
+    at TCP.onStreamRead (node:internal/stream_base_commons:216:20)
+Emitted 'error' event on BoundPool instance at:
+    at Client.idleListener (C:\Users\JSLUI\nexa-integration-trial\node_modules\pg-pool\index.js:62:10)
+    at Client.emit (node:events:508:28)
+    at Client._handleErrorEvent (C:\Users\JSLUI\nexa-integration-trial\node_modules\pg\lib\client.js:422:10)
+    at Connection.emit (node:events:508:28)
+    at Socket.reportStreamError (C:\Users\JSLUI\nexa-integration-trial\node_modules\pg\lib\connection.js:59:12)
+    at Socket.emit (node:events:508:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  errno: -4077,
+  code: 'ECONNRESET',
+  syscall: 'read',
+  client: Client {
+    _events: [Object: null prototype] { error: [Function (anonymous)] },
+    _eventsCount: 1,
+    _maxListeners: undefined,
+    connectionParameters: ConnectionParameters {
+      user: 'fase2',
+      database: 'postgres',
+      port: 38604,
+      host: '127.0.0.1',
+      binary: false,
+      options: undefined,
+      ssl: false,
+      sslnegotiation: undefined,
+      client_encoding: '',
+      replication: undefined,
+      isDomainSocket: false,
+      application_name: undefined,
+      fallback_application_name: undefined,
+      statement_timeout: false,
+      lock_timeout: false,
+      idle_in_transaction_session_timeout: false,
+      query_timeout: false,
+      connect_timeout: 0
+    },
+    user: 'fase2',
+    database: 'postgres',
+    port: 38604,
+    host: '127.0.0.1',
+    replication: undefined,
+    _Promise: [Function: Promise],
+    _types: TypeOverrides {
+      _types: {
+        getTypeParser: [Function: getTypeParser],
+        setTypeParser: [Function: setTypeParser],
+        arrayParser: { create: [Function: create] },
+        builtins: {
+          BOOL: 16,
+          BYTEA: 17,
+          CHAR: 18,
+          INT8: 20,
+          INT2: 21,
+          INT4: 23,
+          REGPROC: 24,
+          TEXT: 25,
+          OID: 26,
+          TID: 27,
+          XID: 28,
+          CID: 29,
+          JSON: 114,
+          XML: 142,
+          PG_NODE_TREE: 194,
+          SMGR: 210,
+          PATH: 602,
+          POLYGON: 604,
+          CIDR: 650,
+          FLOAT4: 700,
+          FLOAT8: 701,
+          ABSTIME: 702,
+          RELTIME: 703,
+          TINTERVAL: 704,
+          CIRCLE: 718,
+          MACADDR8: 774,
+          MONEY: 790,
+          MACADDR: 829,
+          INET: 869,
+          ACLITEM: 1033,
+          BPCHAR: 1042,
+          VARCHAR: 1043,
+          DATE: 1082,
+          TIME: 1083,
+          TIMESTAMP: 1114,
+          TIMESTAMPTZ: 1184,
+          INTERVAL: 1186,
+          TIMETZ: 1266,
+          BIT: 1560,
+          VARBIT: 1562,
+          NUMERIC: 1700,
+          REFCURSOR: 1790,
+          REGPROCEDURE: 2202,
+          REGOPER: 2203,
+          REGOPERATOR: 2204,
+          REGCLASS: 2205,
+          REGTYPE: 2206,
+          UUID: 2950,
+          TXID_SNAPSHOT: 2970,
+          PG_LSN: 3220,
+          PG_NDISTINCT: 3361,
+          PG_DEPENDENCIES: 3402,
+          TSVECTOR: 3614,
+          TSQUERY: 3615,
+          GTSVECTOR: 3642,
+          REGCONFIG: 3734,
+          REGDICTIONARY: 3769,
+          JSONB: 3802,
+          REGNAMESPACE: 4089,
+          REGROLE: 4096
+        }
+      },
+      text: {},
+      binary: {}
+    },
+    _ending: true,
+    _ended: false,
+    _connecting: false,
+    _connected: true,
+    _connectionError: false,
+    _queryable: false,
+    _activeQuery: null,
+    _txStatus: 'I',
+    enableChannelBinding: false,
+    scramMaxIterations: 100000,
+    connection: Connection {
+      _events: [Object: null prototype] {
+        newListener: [Function (anonymous)],
+        connect: [Function (anonymous)],
+        sslconnect: [Function (anonymous)],
+        authenticationCleartextPassword: [Function: bound _handleAuthCleartextPassword],
+        authenticationMD5Password: [Function: bound _handleAuthMD5Password],
+        authenticationSASL: [Function: bound _handleAuthSASL],
+        authenticationSASLContinue: [Function: bound _handleAuthSASLContinue] AsyncFunction,
+        authenticationSASLFinal: [Function: bound _handleAuthSASLFinal],
+        backendKeyData: [Function: bound _handleBackendKeyData],
+        error: [Function: bound _handleErrorEvent],
+        errorMessage: [Function: bound _handleErrorMessage],
+        readyForQuery: [Function: bound _handleReadyForQuery],
+        notice: [Function: bound _handleNotice],
+        rowDescription: [Function: bound _handleRowDescription],
+        dataRow: [Function: bound _handleDataRow],
+        portalSuspended: [Function: bound _handlePortalSuspended],
+        emptyQuery: [Function: bound _handleEmptyQuery],
+        commandComplete: [Function: bound _handleCommandComplete],
+        parseComplete: [Function: bound _handleParseComplete],
+        copyInResponse: [Function: bound _handleCopyInResponse],
+        copyData: [Function: bound _handleCopyData],
+        notification: [Function: bound _handleNotification],
+        end: [
+          [Function: bound onceWrapper] {
+            listener: [Function (anonymous)]
+          },
+          [Function: bound onceWrapper] {
+            listener: [Function (anonymous)]
+          }
+        ]
+      },
+      _eventsCount: 23,
+      _maxListeners: undefined,
+      stream: Socket {
+        connecting: false,
+        _hadError: false,
+        _parent: null,
+        _host: null,
+        _closeAfterHandlingError: false,
+        _events: {
+          close: [Function (anonymous)],
+          error: [Function: reportStreamError],
+          prefinish: undefined,
+          finish: undefined,
+          drain: undefined,
+          data: [Function (anonymous)],
+          end: [ [Function: onReadableStreamEnd], [Function (anonymous)] ],
+          readable: undefined,
+          connect: undefined
+        },
+        _readableState: ReadableState {
+          highWaterMark: 16384,
+          buffer: [],
+          bufferIndex: 0,
+          length: 0,
+          pipes: [],
+          awaitDrainWriters: null,
+          Symbol(kState): 194521526,
+          Symbol(kErroredValue): [Circular *1]
+        },
+        _writableState: WritableState {
+          highWaterMark: 16384,
+          length: 0,
+          corked: 0,
+          onwrite: [Function: bound onwrite],
+          writelen: 0,
+          bufferedIndex: 0,
+          pendingcb: 0,
+          Symbol(kState): 17564086,
+          Symbol(kBufferedValue): null,
+          Symbol(kWriteCbValue): null,
+          Symbol(kErroredValue): [Circular *1]
+        },
+        allowHalfOpen: false,
+        _maxListeners: undefined,
+        _eventsCount: 4,
+        _sockname: null,
+        _pendingData: null,
+        _pendingEncoding: '',
+        server: null,
+        _server: null,
+        Symbol(async_id_symbol): 30,
+        Symbol(kHandle): null,
+        Symbol(lastWriteQueueSize): 0,
+        Symbol(timeout): null,
+        Symbol(kBuffer): null,
+        Symbol(kBufferCb): null,
+        Symbol(kBufferGen): null,
+        Symbol(shapeMode): true,
+        Symbol(kCapture): false,
+        Symbol(kSetNoDelay): true,
+        Symbol(kSetKeepAlive): false,
+        Symbol(kSetKeepAliveInitialDelay): 0,
+        Symbol(kBytesRead): 25028,
+        Symbol(kBytesWritten): 23528
+      },
+      _keepAlive: false,
+      _keepAliveInitialDelayMillis: 0,
+      parsedStatements: {},
+      submittedNamedStatements: {},
+      ssl: false,
+      sslNegotiation: 'postgres',
+      _ending: false,
+      _emitMessage: false,
+      _connecting: true,
+      Symbol(shapeMode): false,
+      Symbol(kCapture): false
+    },
+    _queryQueue: [],
+    _sentQueryQueue: [],
+    pipeline: false,
+    binary: false,
+    processID: 47560,
+    secretKey: 2001584399,
+    ssl: false,
+    sslNegotiation: 'postgres',
+    _connectionTimeoutMillis: 0,
+    _connectionCallback: null,
+    release: [Function (anonymous)],
+    readyForQuery: true,
+    hasExecuted: true,
+    _poolUseCount: 127,
+    Symbol(shapeMode): false,
+    Symbol(kCapture): false
+  }
+}
+
+Node.js v24.12.0

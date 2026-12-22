@@ -64,7 +64,7 @@ async function main() {
     c.on("error", () => {}); await c.connect();
   }
   const q = async s => (await c.query(s)).rows;
-  let app = null;
+  let app = null, appLog = null;
   try {
     await c.query("SET client_min_messages=warning");
     await c.query(fs.readFileSync(SCHEMA, "utf8"));
@@ -137,7 +137,7 @@ async function main() {
 
     // ===== Arranque en perfil seguro =====
     const appPort = 38700 + (process.pid % 150);
-    const appLog = fs.createWriteStream(APPLOG);
+    fs.mkdirSync(path.dirname(APPLOG), { recursive: true });
     const NETBLOCK = path.resolve("scripts/fase1_netblock.cjs");
     const NBFILE = path.join(os.tmpdir(), `fase2-netblock-${process.pid}.log`);
     try { fs.unlinkSync(NBFILE); } catch {}
@@ -151,11 +151,16 @@ async function main() {
       TELEGRAM_BOT_TOKEN: "", TELEGRAM_CHAT_ID: "",
       ...(NO_NETBLOCK ? {} : { NODE_OPTIONS: `--require ${NETBLOCK}`, FASE1_NETBLOCK_FILE: NBFILE }),
     };
-    app = spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"],
-      { env, cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] });
-    const appOut = [];
-    app.stdout.on("data", d => { appOut.push(d); appLog.write(d); });
-    app.stderr.on("data", d => { appOut.push(d); appLog.write(d); });
+    // stdio directo a fichero: los nietos del proceso app no retienen el pipe
+    // del docker exec (fase1 colgaba el paso por stdio heredado).
+    const appFd = fs.openSync(APPLOG, "a");
+    const spawnApp = () => spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"],
+      { env, cwd: process.cwd(), stdio: ["ignore", appFd, appFd], detached: process.platform !== "win32" });
+    const killApp = a => { try {
+      if (process.platform !== "win32" && a.pid) process.kill(-a.pid, "SIGKILL");
+      else a.kill("SIGKILL");
+    } catch { try { a.kill("SIGKILL"); } catch {} } };
+    app = spawnApp();
     let appExit = null; app.on("exit", c2 => { appExit = c2; });
 
     const base = `http://127.0.0.1:${appPort}`;
@@ -193,10 +198,8 @@ async function main() {
     for (const r of authRes) assert.equal(r.s, 200, `auth GET ${r.p} must be 200, got ${r.s}`);
 
     // ===== RESTART 1: matar y rearrancar (boot 2) =====
-    app.kill("SIGTERM"); await new Promise(r => setTimeout(r, 4000));
-    app = spawn(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "server/index.ts"], { env, cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"] });
-    app.stdout.on("data", d => { appOut.push(d); appLog.write(d); });
-    app.stderr.on("data", d => { appOut.push(d); appLog.write(d); });
+    killApp(app); await new Promise(r => setTimeout(r, 4000));
+    app = spawnApp();
     appExit = null; app.on("exit", c2 => { appExit = c2; });
     let h2 = false; const t1 = Date.now();
     while (Date.now() - t1 < 120000) {
@@ -224,7 +227,7 @@ async function main() {
     for (const [k, v] of Object.entries(expect))
       assert.equal(stNow.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows`);
     // Sin emisiones ni intents nuevos
-    const logText = Buffer.concat(appOut.map(b => Buffer.isBuffer(b) ? b : Buffer.from(b))).toString("utf8");
+    const logText = fs.existsSync(APPLOG) ? fs.readFileSync(APPLOG, "utf8") : "";
     const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submitted|reemit|adopt/i.test(l) && !/shadow|dry|synthetic/i.test(l));
     const nbHits = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(Boolean).length : 0;
     const intentsPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
@@ -243,13 +246,14 @@ async function main() {
     report.result = "PASS";
   } catch (e) { report.failures.push({ error: String(e && e.message || e).slice(0, 600) }); report.result = "FAIL"; console.error("FAIL", e.message); }
   finally {
-    if (app) { try { app.kill("SIGKILL"); } catch {} }
+    if (app) { try { killApp(app); } catch {} }
     try { await c.end(); } catch {}
     if (pg) { try { await pg.stop(); } catch {} try { fs.rmSync(pgDir, { recursive: true, force: true }); } catch {} }
+    try { if (appLog) appLog.end(); } catch {}
     fs.mkdirSync(path.dirname(REPORT), { recursive: true });
     fs.writeFileSync(REPORT, JSON.stringify(report, null, 2));
     console.log("REPORT", REPORT);
-    if (report.result === "FAIL") process.exit(1);
+    process.exit(report.result === "FAIL" ? 1 : 0);
   }
 }
 main().catch(e => { console.error(e); process.exit(1); });
