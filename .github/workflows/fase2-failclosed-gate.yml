@@ -202,6 +202,11 @@ jobs:
             "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_reboot.txt
           sudo bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 \
             "$PWD/gate_barrier_evidence/evidence.json" | tee -a gate_evidence_reboot.txt
+          # La reaplicación REGENERA la evidencia (mark derivada por contenido):
+          # releer la marca vigente para el Caso B.
+          MARK=$(python3 -c "import json;print(json.load(open('gate_barrier_evidence/evidence.json'))['mark'])")
+          [ -n "$MARK" ] || exit 1
+          echo "MARK=$MARK" >> "$GITHUB_ENV"
           sleep 4
           tail -3 preexist.log | tee -a gate_evidence_reboot.txt
 
