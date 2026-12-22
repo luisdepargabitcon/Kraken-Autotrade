@@ -111,7 +111,7 @@ jobs:
             -e NEXA_SAFE_PROFILE=qa_readonly \
             -e NEXA_BARRIER_MARK=casea \
             -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
-            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e DATABASE_URL=postgres://fase2:fase2@${PG_IP}:5432/postgres \
             candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_PRINT 2>&1 \
             | tee gate_evidence_caseA.txt
           rc=${PIPESTATUS[0]}
@@ -255,7 +255,7 @@ jobs:
             -e NEXA_SAFE_PROFILE=qa_readonly \
             -e NEXA_BARRIER_MARK="$MARK" \
             -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
-            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e DATABASE_URL=postgres://fase2:fase2@${PG_IP}:5432/postgres \
             candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_PRINT2 2>&1 \
             | tee -a gate_evidence_reboot.txt
           rc=${PIPESTATUS[0]}
@@ -332,7 +332,7 @@ jobs:
             -e NEXA_SAFE_PROFILE=qa_readonly \
             -e NEXA_BARRIER_MARK="$OLDMARK" \
             -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
-            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e DATABASE_URL=postgres://fase2:fase2@${PG_IP}:5432/postgres \
             candidate node scripts/staging_egress_guard.mjs -- echo SHOULD_NOT_RUN3 2>&1 \
             | tee -a gate_evidence_watchdog.txt
           rc=${PIPESTATUS[0]}
@@ -362,7 +362,7 @@ jobs:
             -e NEXA_SAFE_PROFILE=qa_readonly \
             -e NEXA_BARRIER_MARK="$MARK" \
             -e NEXA_BARRIER_EVIDENCE=/run/nexa-barrier/evidence.json \
-            -e DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            -e DATABASE_URL=postgres://fase2:fase2@${PG_IP}:5432/postgres \
             -e SESSION_SECRET=fase2-synthetic \
             --entrypoint node \
             fase2-candidate:${{ github.sha }} \

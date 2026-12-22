@@ -70,11 +70,24 @@ run("db_puerto_malo", { DATABASE_URL: "postgres://u:p@127.0.0.1:99999/db" }, ["c
 writeEv({ pg_ip: "127.0.0.2" });
 run("link_ip_resuelta_distinta", { DATABASE_URL: "postgres://u:p@localhost:1/db" },
   ['"check":"config.barrier_link","pass":false']);
-// Hostname que SÍ resuelve a la IP allowlisted => link pasa (aunque el
-// guard deniegue por pos.db_reachable — puerto 1 sin servicio).
-writeEv({ pg_ip: "127.0.0.1" });
-run("link_ip_resuelta_exacta", { DATABASE_URL: "postgres://u:p@localhost:1/db" },
-  ['"check":"config.barrier_link","pass":true', '"check":"pos.db_dns","pass":true']);
+// Hostname cuya resolución incluye la autorizada pero con IPs ADICIONALES
+// (multi-resolución) => link DEBE fallar: destino efectivo no único.
+// (Si el resolver devolviera solo 127.0.0.1, el link pasaría — se aceptan
+// ambos según las IPs realmente resueltas.)
+{
+  writeEv({ pg_ip: "127.0.0.1" });
+  const env = { ...GOOD_ENV, DATABASE_URL: "postgres://u:p@localhost:1/db" };
+  const r = spawnSync(process.execPath, [GUARD, "--", "echo", "SHOULD_NOT_RUN"], { env, encoding: "utf8", timeout: 60000 });
+  const out = (r.stdout || "") + (r.stderr || "");
+  const m = out.match(/"check":"pos\.db_dns","pass":true,"why":"[^"]*-> ([^"]+) \(interno\)"/);
+  const addrs = m ? m[1].split(",") : [];
+  const multi = addrs.length > 1;
+  const expectLink = multi ? '"config.barrier_link","pass":false' : '"config.barrier_link","pass":true';
+  const found = out.includes(expectLink);
+  const pass = found && r.status !== 0 && !out.includes("SHOULD_NOT_RUN");
+  console.log(`${pass ? "PASS" : "FAIL"} link_multi_resolucion addrs=[${addrs}] expect=${expectLink}`);
+  assert.ok(pass, `link_multi_resolucion: expected ${expectLink}, denied=${r.status !== 0}`);
+}
 // Literal IP distinta de la allowlist => link falla.
 writeEv({ pg_ip: "10.9.9.9" });
 run("link_literal_distinta", {}, ['"check":"config.barrier_link","pass":false']);

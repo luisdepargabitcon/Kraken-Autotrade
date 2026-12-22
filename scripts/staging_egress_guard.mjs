@@ -231,14 +231,17 @@ probes.push(new Promise(res => {
 
 await Promise.all(probes);
 
-// Vínculo evidencia↔URL EXACTO: la IP EFECTIVA de la DB (literal o resuelta)
-// debe coincidir con la allowlist del supervisor — no basta puerto+privacidad.
+// Vínculo evidencia↔URL EXACTO: TODA IP EFECTIVA de la DB (literal o
+// resuelta por DNS) debe ser LA ÚNICA autorizada (evidence.pg_ip) — no basta
+// inclusión: un hostname que resuelva a otra IP además de la autorizada
+// abriría un segundo destino. Destino efectivo único o DENEGADO.
 if (evidence && dbHost) {
   const evIp = evidence.pg_ip, evPort = evidence.pg_port;
   const eff = dbHostIsIpLiteral ? [dbHost] : dbAddrs;
-  const match = Array.isArray(eff) && eff.includes(evIp) && dbPort === evPort;
-  match ? ok("config.barrier_link", `IP efectiva ${eff.join(",")} incluye allowlist ${evIp}:${evPort}`)
-        : fail("config.barrier_link", `IP efectiva ${dbHost}${eff ? "->" + eff.join(",") : ""}:${dbPort} != allowlist ${evIp}:${evPort}`);
+  const match = Array.isArray(eff) && eff.length > 0 &&
+    eff.every(a => a === evIp) && dbPort === evPort;
+  match ? ok("config.barrier_link", `destino efectivo único ${eff.join(",")} == allowlist ${evIp}:${evPort}`)
+        : fail("config.barrier_link", `IP efectiva ${dbHost}${eff ? "->" + eff.join(",") : ""}:${dbPort} != única autorizada ${evIp}:${evPort}`);
 }
 
 const denied = results.filter(r => !r.pass);

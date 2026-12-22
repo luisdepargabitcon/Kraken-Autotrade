@@ -263,16 +263,20 @@ check_conntrack() { # preexistentes NO autorizadas: src en subnet => dst públic
   return $rc
 }
 
-check_pg_ip_exact() { # IP EFECTIVA del contenedor PG debe igualar la allowlist
-  local ips rc
+check_pg_ip_exact() { # IP EFECTIVA del contenedor PG debe igualar la allowlist:
+  # TODAS las IPv4 del contenedor han de ser la única autorizada (no inclusión).
+  # (IPv6 no se audita: la cadena v6 es DROP total — ningún destino v6 alcanzable.)
+  local ips rc n
   [ -n "${NEXA_BARRIER_PG_CONTAINER:-}" ] || return 0  # modo por argumento
   command -v docker >/dev/null 2>&1 \
     || { echo "docker ausente — IP efectiva PG no verificable"; return 1; }
   ips="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{"\n"}}{{end}}' \
-        "$NEXA_BARRIER_PG_CONTAINER" 2>/dev/null)" \
+        "$NEXA_BARRIER_PG_CONTAINER" 2>/dev/null | sed '/^$/d')" \
     || { echo "docker inspect $NEXA_BARRIER_PG_CONTAINER falló"; return 1; }
-  printf '%s\n' "$ips" | grep -qx "$PG_IP" \
-    || { echo "IP efectiva PG (${ips//$'\n'/,}) != allowlist $PG_IP"; return 1; }
+  n="$(printf '%s\n' "$ips" | grep -c .)"
+  [ "$n" -gt 0 ] || { echo "IP efectiva PG: contenedor sin IPv4 — no verificable"; return 1; }
+  printf '%s\n' "$ips" | grep -vxq "$PG_IP" \
+    && { echo "IP efectiva PG (${ips//$'\n'/,}) != única autorizada $PG_IP"; return 1; }
   return 0
 }
 
