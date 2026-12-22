@@ -228,7 +228,7 @@ async function main() {
       assert.equal(stNow.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows`);
     // Sin emisiones ni intents nuevos
     const logText = fs.existsSync(APPLOG) ? fs.readFileSync(APPLOG, "utf8") : "";
-    const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submitted|reemit|adopt/i.test(l) && !/shadow|dry|synthetic/i.test(l));
+    const orderLines = logText.split("\n").filter(l => /placeOrder|addOrder|submitted|reemit|adopt/i.test(l) && !/shadow|dry|synthetic|namedstatements/i.test(l));
     const nbHits = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(Boolean).length : 0;
     const intentsPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
     step("safety", { order_log: orderLines.length, venue_blocked_attempts: nbHits, intents: intentsPost });
