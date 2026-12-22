@@ -276,6 +276,16 @@ check_pg_ip_exact() { # IP EFECTIVA del contenedor PG debe igualar la allowlist
   return 0
 }
 
+check_all() { # ejecuta TODOS los checks (sin abortar en el primero) y agrega
+  local rc=0
+  check_rules || rc=1
+  check_topology || rc=1
+  check_precedence || rc=1
+  check_conntrack || rc=1
+  check_pg_ip_exact || rc=1
+  return $rc
+}
+
 fence_candidates() { # detiene candidatos y bloquea su rearranque (política+marca)
   local c
   for c in ${NEXA_BARRIER_CANDIDATE:-}; do
@@ -299,13 +309,13 @@ apply)
   SUB="$(subnet_of)"
   [ -n "$SUB" ] && command -v conntrack >/dev/null 2>&1 && \
     conntrack -D -s "$SUB" >/dev/null 2>&1 || true
-  check_rules; check_topology; check_precedence; check_conntrack
+  check_all || die "barrera aplicada pero NO verificada (ver mensajes)"
   MARK="$(write_evidence)"
   echo "BARRIER_APPLIED iface=$IFACE allowlist=${PG_IP}:${PG_PORT} mark=$MARK evidence=$EVIDENCE"
   ;;
 verify)
   [ -n "$PG_IP" ] || die "pg_ip requerido"
-  check_rules; check_topology; check_precedence; check_conntrack; check_pg_ip_exact
+  check_all || die "barrera NO verificada (ver mensajes)"
   echo "BARRIER_VERIFIED iface=$IFACE allowlist=${PG_IP}:${PG_PORT}"
   ;;
 remove)
@@ -340,8 +350,7 @@ watch)
       SUB="$(subnet_of)"
       [ -n "$SUB" ] && command -v conntrack >/dev/null 2>&1 && \
         conntrack -D -s "$SUB" >/dev/null 2>&1 || true
-      if check_rules >/dev/null 2>&1 && check_topology >/dev/null 2>&1 && \
-         check_precedence >/dev/null 2>&1 && check_conntrack >/dev/null 2>&1; then
+      if check_all >/dev/null 2>&1; then
         MARK="$(write_evidence)"
         echo "BARRIER_WATCH reaplicada mark=$MARK — rearranque requiere marca nueva"; FAILS=0
       else
