@@ -29,9 +29,41 @@ import { resolveIdcaRequiredDistance } from "../services/institutionalDca/IdcaDi
 import { resolveIdcaDynamicRebound, getDefaultDynamicReboundConfig } from "../services/institutionalDca/IdcaDynamicReboundResolver";
 import { TrailingBuyManager } from "../services/institutionalDca/TrailingBuyManager";
 import { evaluateMarketMetricsAdvisory } from "../services/marketMetrics/marketMetricsAdvisory";
+import { isSafeProfile } from "../config/safeProfile";
+import { ExchangeFactory } from "../services/exchanges/ExchangeFactory";
 import type { IdcaEntryMode, IdcaReboundState, IdcaReboundSource, IdcaTbPath } from "../services/institutionalDca/IdcaTypes";
 
 const PREFIX = "/api/institutional-dca";
+
+/**
+ * qa_readonly: contexto de mercado degradado explícito — la fuente de venue
+ * está aislada por diseño del perfil (ExchangeFactory no se inicializa) y el
+ * precio vivo no puede obtenerse. 503 sanitizado, sin stack ni conexión
+ * externa; jamás se crea exchange ni se intenta socket. reason:
+ *   - source_isolated    → la fuente está aislada/no inicializada (esperado)
+ *   - source_unavailable → inicializada pero el precio vivo falló
+ */
+function marketContextIsolated503(res: any, reason: "source_isolated" | "source_unavailable") {
+  return res.status(503).json({
+    error: "market_data_isolated",
+    degraded: true,
+    profile: "qa_readonly",
+    reason,
+  });
+}
+
+/**
+ * true si la fuente de datos de mercado está aislada por el perfil seguro
+ * (exchange de datos no inicializado). Solo lectura de estado en memoria —
+ * nunca inicializa ni conecta nada.
+ */
+function marketDataSourceIsolated(): boolean {
+  try {
+    return !ExchangeFactory.getDataExchange().isInitialized();
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Enrich a list of cycles with VWAP anchor data from DB.
@@ -1527,6 +1559,10 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
   // ─── Market Context Preview (para UI nueva) ───────────────────────
   app.get(`${PREFIX}/market-context/preview/:pair`, async (req, res) => {
     try {
+      // qa_readonly: sin precio vivo posible → 503 degradado, sin tocar venue.
+      if (isSafeProfile() && marketDataSourceIsolated()) {
+        return marketContextIsolated503(res, "source_isolated");
+      }
       const { idcaMarketContextService } = await import('../services/institutionalDca/IdcaMarketContextService');
       const pair = decodeURIComponent(req.params.pair);
       const preview = await idcaMarketContextService.getPreviewContext(pair);
@@ -1540,12 +1576,17 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
         referenceContext: preview.referenceContext ?? null,
       });
     } catch (e: any) {
+      if (isSafeProfile()) return marketContextIsolated503(res, "source_unavailable");
       res.status(500).json({ error: e.message });
     }
   });
 
   app.get(`${PREFIX}/market-context/preview`, async (_req, res) => {
     try {
+      // qa_readonly: sin precio vivo posible → 503 degradado, sin tocar venue.
+      if (isSafeProfile() && marketDataSourceIsolated()) {
+        return marketContextIsolated503(res, "source_isolated");
+      }
       const { idcaMarketContextService } = await import('../services/institutionalDca/IdcaMarketContextService');
       const results = await idcaMarketContextService.getMultipleContexts([...INSTITUTIONAL_DCA_ALLOWED_PAIRS]);
       const previews = results.map((r: any) => ({
@@ -1581,6 +1622,7 @@ export function registerInstitutionalDcaRoutes(app: Express): void {
       }));
       res.json(previews);
     } catch (e: any) {
+      if (isSafeProfile()) return marketContextIsolated503(res, "source_unavailable");
       res.status(500).json({ error: e.message });
     }
   });

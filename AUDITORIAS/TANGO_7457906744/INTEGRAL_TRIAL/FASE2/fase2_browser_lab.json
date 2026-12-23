@@ -96,5 +96,6 @@
   ],
   "base": "http://127.0.0.1:38926",
   "session_localstorage_key": "nexa.authv2.session",
-  "session_json": "{\"token\":\"96e4a5d270f1c8c95a8519f0225cf59ef92d0da41e23ef8faf6a4124a3ef4d22\",\"expiresAt\":1798037424695,\"roles\":[\"read\",\"admin\"],\"csrf\":\"e9f236608f8f03d086fad07b5a5bfd78\"}"
+  "session_json": "[REDACTED]",
+  "session_json_note": "token+csrf retirados (orden 7995319023 §5e); la sesión pertenecía a la BD embebida desechable fase2lab-* (destruida al terminar el ensayo, postgres.exe terminado y datadir borrado) — token inutilizable"
 }

@@ -374,6 +374,7 @@ async function main() {
     // cada intento queda registrado por el preload). Las líneas "armed" son la
     // prueba de que la medición estaba activa.
     const nbLines = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(l => l && !l.includes("armed netblock-preload")) : null;
+    report.venue_attempts = { safe_boots: nbLines === null ? null : nbLines.length };
     step("netblock_safe_boots", { attempts: nbLines });
     assert.ok(nbLines !== null, "netblock instrumentation file missing — attempts NOT measured");
     assert.equal(nbLines.length, 0, `external attempts during safe boots: ${nbLines}`);
@@ -408,21 +409,85 @@ async function main() {
     await c.query("ALTER TABLE fisco_sync_history_bak RENAME TO fisco_sync_history");
     step("fisco_restored", {});
 
-    // ===== BOOT 2c — config VACÍA (defaults efímeros) + FISCO permission_denied =====
+    // ===== BOOT 2c — orden 7995319023: fila EXISTENTE con fees NULL (cero
+    // UPDATE), config VACÍA (defaults efímeros), GRID efímera/con fila,
+    // market-context aislado 503, FISCO denied + TRANSITORIO → 200 =====
     // Orden 7992700121 §A.1/A.2: las rutas GET/bootstrap NO presembradas deben
     // leer puro: tablas vacías → defaults efímeros marcados, jamás INSERT/
     // UPDATE/secuencias. FISCO con SELECT revocado → 503 fisco_unavailable
     // reason=permission_denied (distinto de schema_missing, nunca 200 falso).
-    const cfgSeqsPre = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN ('bot_config_id_seq','trading_engine_controls_id_seq','institutional_dca_config_id_seq') ORDER BY 1`);
+    const CFG_SEQS = "'bot_config_id_seq','trading_engine_controls_id_seq','institutional_dca_config_id_seq','grid_isolated_configs_id_seq'";
+    const cfgSeqsPre = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN (${CFG_SEQS}) ORDER BY 1`);
+    // Backups ANTES del UPDATE de fees: la restauración final debe devolver la
+    // fila con fees POBLADOS (invariancia exacta contra el snapshot `pre`).
     await c.query("CREATE TEMP TABLE bak_botcfg AS SELECT * FROM bot_config; CREATE TEMP TABLE bak_tec AS SELECT * FROM trading_engine_controls; CREATE TEMP TABLE bak_idc AS SELECT * FROM institutional_dca_config");
-    await c.query("REVOKE SELECT ON fisco_alert_config, fisco_sync_history FROM fase2ro");
     await c.query("UPDATE institutional_dca_config SET execution_fees_json = NULL");
-    await c.query("DELETE FROM bot_config; DELETE FROM trading_engine_controls; DELETE FROM institutional_dca_config");
+    // (a) Fila EXISTENTE con execution_fees_json NULL — aserción explícita
+    // previa al boot: i>=1 y i_null>=1. Snapshot xmin/updated_at para probar
+    // cero UPDATE real tras los GETs.
+    const feesPre = (await q(`SELECT count(*)::int i, count(*) FILTER (WHERE execution_fees_json IS NULL)::int i_null,
+      max(xmin::text) xmax, max(updated_at)::text uat FROM institutional_dca_config`))[0];
+    step("idca_null_fees_precondition", feesPre);
+    assert.ok(feesPre.i >= 1 && feesPre.i_null >= 1, `institutional_dca_config must have an existing row with NULL fees before boot2c: ${JSON.stringify(feesPre)}`);
+    await c.query("REVOKE SELECT ON fisco_alert_config, fisco_sync_history FROM fase2ro");
+    await c.query("DELETE FROM grid_isolated_configs"); // tabla grid VACÍA → config efímera esperada
     killApp(app); await sleep(4000); appExit = null;
     app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly", DATABASE_URL: RO_URL }); app.on("exit", c2 => { appExit = c2; });
     const h2c = await waitHealth(120000);
     step("boot2c_empty_config", { healthy: h2c });
     assert.equal(h2c, true, "safe boot with empty config tables must reach health");
+
+    // (a) Fila existente con fees NULL: GETs que llaman getIdcaConfig → 200 y
+    // executionFeesJson inyectado SOLO en memoria (cero UPDATE en la fila).
+    const idcaCfgRes = await fetch(`${base}/api/institutional-dca/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const idcaCfgBody = await idcaCfgRes.clone().json().catch(() => ({}));
+    const idcaSumRes = await fetch(`${base}/api/institutional-dca/summary`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    step("idca_null_fees_gets", { config: idcaCfgRes.status, summary: idcaSumRes.status, feesInjected: idcaCfgBody.executionFeesJson ?? null });
+    assert.equal(idcaCfgRes.status, 200, `GET /config with NULL-fees row must be 200, got ${idcaCfgRes.status}`);
+    assert.equal(idcaSumRes.status, 200, `GET /summary with NULL-fees row must be 200, got ${idcaSumRes.status}`);
+    assert.ok(idcaCfgBody.executionFeesJson && typeof idcaCfgBody.executionFeesJson === "object",
+      `executionFeesJson default must be injected in-memory, got ${JSON.stringify(idcaCfgBody.executionFeesJson)}`);
+    const feesPost = (await q(`SELECT count(*)::int i, count(*) FILTER (WHERE execution_fees_json IS NULL)::int i_null,
+      max(xmin::text) xmax, max(updated_at)::text uat FROM institutional_dca_config`))[0];
+    step("idca_null_fees_invariance", { pre: feesPre, post: feesPost });
+    assert.deepEqual(feesPost, feesPre, `existing-row NULL-fees GETs must not UPDATE the row (xmin/updated_at/count/fees): ${JSON.stringify({ feesPre, feesPost })}`);
+
+    // (c) GRID config: tabla vacía → 200 efímera marcada, cero INSERT.
+    const gridEmpty = await fetch(`${base}/api/grid-isolated/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const gridEmptyBody = await gridEmpty.clone().json().catch(() => ({}));
+    step("grid_config_empty", { status: gridEmpty.status, eph: gridEmptyBody._ephemeral === true, id: gridEmptyBody.id, mode: gridEmptyBody.mode });
+    assert.equal(gridEmpty.status, 200, `GET grid config with empty table must be 200 ephemeral, got ${gridEmpty.status}`);
+    assert.equal(gridEmptyBody._ephemeral, true, `grid config must be marked _ephemeral, got ${JSON.stringify(gridEmptyBody).slice(0, 300)}`);
+    assert.equal(gridEmptyBody.id, "", "ephemeral grid config must have id=\"\"");
+    assert.equal((await q("SELECT count(*)::int n FROM grid_isolated_configs"))[0].n, 0, "empty grid config GET must not INSERT");
+    // GRID config: fila presente → 200 normal sin _ephemeral. Inserción por
+    // superusuario con id explícito (no avanza la secuencia — escritura del
+    // fixture, no de la app). xmin registrado para probar cero UPDATE/rewrite.
+    await c.query(`INSERT INTO grid_isolated_configs (id, pair, mode) VALUES (42, 'QA-SYN/USD', 'OFF')`);
+    const gridXmin = (await q("SELECT xmin::text x FROM grid_isolated_configs WHERE id=42"))[0].x;
+    const gridRow = await fetch(`${base}/api/grid-isolated/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const gridRowBody = await gridRow.clone().json().catch(() => ({}));
+    step("grid_config_row", { status: gridRow.status, id: gridRowBody.id, eph: gridRowBody._ephemeral === true, pair: gridRowBody.pair });
+    assert.equal(gridRow.status, 200, `GET grid config with row must be 200, got ${gridRow.status}`);
+    assert.equal(gridRowBody.id, "42", `grid config must read the stored row, got id=${gridRowBody.id}`);
+    assert.notEqual(gridRowBody._ephemeral, true, "stored grid config must NOT be marked _ephemeral");
+
+    // (1b) Market-context preview: fuente de venue aislada → 503 degradado
+    // sanitizado (source_isolated), jamás 500 ni conexión externa.
+    const mcRes = await fetch(`${base}/api/institutional-dca/market-context/preview`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const mcBody = await mcRes.clone().json().catch(() => ({}));
+    const mcResPair = await fetch(`${base}/api/institutional-dca/market-context/preview/BTC%2FUSD`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const mcBodyPair = await mcResPair.clone().json().catch(() => ({}));
+    step("market_context_isolated", { list: { s: mcRes.status, b: mcBody }, pair: { s: mcResPair.status, b: mcBodyPair } });
+    for (const [r, b] of [[mcRes, mcBody], [mcResPair, mcBodyPair]]) {
+      assert.equal(r.status, 503, `market-context must be 503 degraded in safe profile, got ${r.status}`);
+      assert.equal(b.error, "market_data_isolated", `expected market_data_isolated, got ${JSON.stringify(b)}`);
+      assert.equal(b.degraded, true); assert.equal(b.profile, "qa_readonly");
+      assert.equal(b.reason, "source_isolated", `expected source_isolated, got ${b.reason}`);
+    }
+
+    // Config VACÍA (borrado real): defaults efímeros marcados, jamás INSERT.
+    await c.query("DELETE FROM bot_config; DELETE FROM trading_engine_controls; DELETE FROM institutional_dca_config");
     const cfgGets = [];
     for (const p of ["/api/config", "/api/institutional-dca/summary"]) {
       const r = await fetch(base + p, { headers: auth, signal: AbortSignal.timeout(15000) });
@@ -437,12 +502,45 @@ async function main() {
     step("fisco_denied", { status: fiscoDen.status, body: fiscoDenBody });
     assert.equal(fiscoDen.status, 503, `fisco GET with SELECT revoked must be 503, got ${fiscoDen.status}`);
     assert.equal(fiscoDenBody.reason, "permission_denied", `expected reason=permission_denied, got ${JSON.stringify(fiscoDenBody)}`);
-    // Cero escrituras residuales: tablas siguen vacías, fees sigue NULL, secuencias intactas.
-    const cfgCounts = await q(`SELECT (SELECT count(*)::int FROM bot_config) b, (SELECT count(*)::int FROM trading_engine_controls) t, (SELECT count(*)::int FROM institutional_dca_config) i, (SELECT count(*)::int FROM institutional_dca_config WHERE execution_fees_json IS NULL) i_null`);
-    const cfgSeqsPost = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN ('bot_config_id_seq','trading_engine_controls_id_seq','institutional_dca_config_id_seq') ORDER BY 1`);
-    step("config_no_residual_writes", { counts: cfgCounts[0], seqs_unchanged: JSON.stringify(cfgSeqsPre) === JSON.stringify(cfgSeqsPost) });
-    assert.deepEqual(cfgCounts[0], { b: 0, t: 0, i: 0, i_null: 0 }, `safe profile must not reinsert config rows: ${JSON.stringify(cfgCounts[0])}`);
-    assert.equal(JSON.stringify(cfgSeqsPre), JSON.stringify(cfgSeqsPost), "config sequences must not advance");
+
+    // (b) FISCO fallo TRANSITORIO real: con SELECT concedido, se bloquea la
+    // tabla fisco_alert_config (ACCESS EXCLUSIVE por superusuario) y se
+    // termina el backend bloqueado de la app → SQLSTATE 57P01 → la ruta debe
+    // responder 503 reason="transient" sanitizado (≠ schema_missing,
+    // ≠ permission_denied); al recuperarse responde 200.
+    await c.query("GRANT SELECT ON fisco_alert_config, fisco_sync_history TO fase2ro");
+    const fiscoOk = await fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    step("fisco_regranted", { status: fiscoOk.status });
+    assert.equal(fiscoOk.status, 200, `fisco GET after re-grant must be 200, got ${fiscoOk.status}`);
+    await c.query("BEGIN");
+    await c.query("LOCK TABLE fisco_alert_config IN ACCESS EXCLUSIVE MODE");
+    const fiscoTrProm = fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(30000) });
+    let blockedPid = null;
+    for (let i = 0; i < 100 && !blockedPid; i++) {
+      const r = await q(`SELECT pid FROM pg_locks WHERE relation='fisco_alert_config'::regclass AND NOT granted AND pid<>pg_backend_pid()`);
+      if (r.length) blockedPid = r[0].pid; else await sleep(100);
+    }
+    assert.ok(blockedPid, "app backend blocked on fisco_alert_config lock not found (transient scenario not provoked)");
+    await q("SELECT pg_terminate_backend($1)", [blockedPid]); // → 57P01 real en la app
+    const fiscoTr = await fiscoTrProm;
+    const fiscoTrBody = await fiscoTr.clone().json().catch(() => ({}));
+    await c.query("ROLLBACK"); // libera el lock
+    step("fisco_transient", { status: fiscoTr.status, body: fiscoTrBody });
+    assert.equal(fiscoTr.status, 503, `fisco GET under terminated backend must be 503, got ${fiscoTr.status}`);
+    assert.equal(fiscoTrBody.reason, "transient", `expected reason=transient, got ${JSON.stringify(fiscoTrBody)}`);
+    const fiscoRec = await fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    step("fisco_recovered", { status: fiscoRec.status });
+    assert.equal(fiscoRec.status, 200, `fisco GET after transient recovery must be 200, got ${fiscoRec.status}`);
+
+    // Cero escrituras residuales: tablas de config siguen vacías, grid solo la
+    // fila fixture (id=42, mismo xmin — la app no la reescribió), secuencias intactas.
+    const cfgCounts = await q(`SELECT (SELECT count(*)::int FROM bot_config) b, (SELECT count(*)::int FROM trading_engine_controls) t, (SELECT count(*)::int FROM institutional_dca_config) i, (SELECT count(*)::int FROM grid_isolated_configs) g`);
+    const gridXminPost = (await q("SELECT xmin::text x FROM grid_isolated_configs WHERE id=42"))[0]?.x ?? null;
+    const cfgSeqsPost = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN (${CFG_SEQS}) ORDER BY 1`);
+    step("config_no_residual_writes", { counts: cfgCounts[0], grid_xmin_unchanged: gridXminPost === gridXmin, seqs_unchanged: JSON.stringify(cfgSeqsPre) === JSON.stringify(cfgSeqsPost) });
+    assert.deepEqual(cfgCounts[0], { b: 0, t: 0, i: 0, g: 1 }, `safe profile must not write config rows: ${JSON.stringify(cfgCounts[0])}`);
+    assert.equal(gridXminPost, gridXmin, `grid config row must not be rewritten by the app (xmin ${gridXmin} → ${gridXminPost})`);
+    assert.equal(JSON.stringify(cfgSeqsPre), JSON.stringify(cfgSeqsPost), "config sequences must not advance (incl. grid_isolated_configs_id_seq)");
     killApp(app); await sleep(4000); appExit = null;
     // Restaurar fixtures EXACTOS para los boots siguientes (filas originales,
     // mismos ids — la invariancia tras restaurar debe ser total).
@@ -450,6 +548,7 @@ async function main() {
     await c.query("INSERT INTO bot_config SELECT * FROM bak_botcfg");
     await c.query("INSERT INTO trading_engine_controls SELECT * FROM bak_tec");
     await c.query("INSERT INTO institutional_dca_config SELECT * FROM bak_idc");
+    await c.query("DELETE FROM grid_isolated_configs"); // la fila 42 era fixture del ensayo
     step("config_restored", {});
     const postRestore = await snapshot();
     const dRestore = diffTables(pre, postRestore);
@@ -545,7 +644,11 @@ async function main() {
     const logAll = fs.readFileSync(APPLOG, "utf8");
     const orderLines = logAll.split("\n").filter(l => /placeOrder|addOrder|submitted|reemit|adopt/i.test(l) && !/shadow|dry|synthetic|namedstatements/i.test(l));
     const intentsPost = (await q("SELECT count(*)::int n FROM order_intents"))[0].n;
-    step("safety", { order_log: orderLines.length, venue_attempts_measured: nbHits, intents: intentsPost, boot3_healthy: h3 });
+    // Dos contadores separados: los intentos de los boots SAFE deben ser 0
+    // (medidos arriba); los del perfil NORMAL (boot3+) son los esperados del
+    // venue inalcanzable — documentados, nunca imputados al perfil seguro.
+    report.venue_attempts = { ...(report.venue_attempts || {}), normal_boots: nbHits === null ? null : nbHits - (report.venue_attempts?.safe_boots ?? 0), total_measured: nbHits };
+    step("safety", { order_log: orderLines.length, venue_attempts_measured: nbHits, venue_attempts: report.venue_attempts, intents: intentsPost, boot3_healthy: h3 });
     assert.equal(orderLines.length, 0, "zero order log lines");
     assert.ok(nbHits !== null, "netblock instrumentation file missing — attempts NOT measured (cannot infer zero)");
     assert.equal(intentsPost, 2, "order_intents must stay 2");

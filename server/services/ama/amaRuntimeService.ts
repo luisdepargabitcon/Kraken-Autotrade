@@ -55,6 +55,7 @@ import {
 import { isRealLimitedAuthorized } from "./amaRealAuthorizationRepository";
 import type { AssetSymbol } from "./amaSeedTypes";
 import { getRealMarketView } from "./amaMarketRuntimeService";
+import { isSafeProfile } from "../../config/safeProfile";
 import {
   insertMandateDraft,
   getMandateById,
@@ -113,12 +114,16 @@ export async function initializeRuntime(): Promise<void> {
     cache.activePolicyId = state.activePolicyId;
     cache.mandateId = state.activeMandateId;
 
-    await incrementRestartCount();
-    await insertAuditEvent("RUNTIME_RESTART", "INFO", {
-      mode: cache.mode,
-      state: cache.state,
-      killSwitch: cache.killSwitchActive,
-    });
+    // Perfil solo-lectura: la inicialización desde un GET jamás escribe
+    // (restart counter + audit event) — rol RO lo denegaría (orden 7995319023).
+    if (!isSafeProfile()) {
+      await incrementRestartCount();
+      await insertAuditEvent("RUNTIME_RESTART", "INFO", {
+        mode: cache.mode,
+        state: cache.state,
+        killSwitch: cache.killSwitchActive,
+      });
+    }
   }
 
   cache.initialized = true;

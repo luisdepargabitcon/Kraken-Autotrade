@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EventsWebSocketProvider } from "@/context/EventsWebSocketContext";
 import { AuthGate } from "@/components/AuthGate";
+import { QaReadOnlyBanner } from "@/components/QaReadOnlyBanner";
 import { MobileTabBar } from "@/components/mobile/MobileTabBar";
 import NexaHome from "@/pages/NexaHome";
 import Dashboard from "@/pages/Dashboard";
@@ -79,6 +80,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        {/* Banner STAGING/solo-lectura persistente: fuera de AuthGate para que
+            también sea visible en la pantalla de vinculación. */}
+        <QaReadOnlyBanner />
         <AuthGate>
           <EventsWebSocketProvider>
             <Toaster />

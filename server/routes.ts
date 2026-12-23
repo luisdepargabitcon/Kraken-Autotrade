@@ -157,6 +157,12 @@ export async function registerRoutes(
         timestamp: new Date().toISOString(),
         schema: schemaStatus,
         uptime: process.uptime(),
+        // Etiqueta de entorno y build públicos (ruta ya pública por policy) —
+        // la UI los usa para el banner de perfil sin necesitar /api/environment
+        // (admin). build = packageVersion-COMMIT (VERSION file del build Docker,
+        // o git HEAD en dev) — sanitizado, sin secretos ni stack.
+        env: environment.envTag,
+        build: environment.version,
         ...(isSafeProfile() ? { profile: "qa_readonly", degraded: true, trading: "disabled" } : {}),
       });
     } catch (error) {

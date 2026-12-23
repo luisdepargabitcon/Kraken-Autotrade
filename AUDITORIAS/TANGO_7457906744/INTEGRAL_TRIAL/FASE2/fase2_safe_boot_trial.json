@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-23T13:25:29.214Z",
+  "started": "2026-12-23T15:30:41.697Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -34,7 +34,7 @@
     },
     {
       "name": "ro_role",
-      "url_masked": "postgres://fase2ro:***@127.0.0.1:38648/postgres"
+      "url_masked": "postgres://fase2ro:***@127.0.0.1:38706/postgres"
     },
     {
       "name": "boot1_safe",
@@ -249,8 +249,79 @@
       "name": "fisco_restored"
     },
     {
+      "name": "idca_null_fees_precondition",
+      "i": 1,
+      "i_null": 1,
+      "xmax": "1026",
+      "uat": "2026-12-23 15:30:57.285241"
+    },
+    {
       "name": "boot2c_empty_config",
       "healthy": true
+    },
+    {
+      "name": "idca_null_fees_gets",
+      "config": 200,
+      "summary": 200,
+      "feesInjected": {
+        "exchange": "revolut_x",
+        "makerFeePct": 0,
+        "takerFeePct": 0.09,
+        "defaultFeeMode": "taker",
+        "includeEntryFeeInCostBasis": true,
+        "includeExitFeeInNetPnlEstimate": true,
+        "useRealFeesWhenAvailable": true
+      }
+    },
+    {
+      "name": "idca_null_fees_invariance",
+      "pre": {
+        "i": 1,
+        "i_null": 1,
+        "xmax": "1026",
+        "uat": "2026-12-23 15:30:57.285241"
+      },
+      "post": {
+        "i": 1,
+        "i_null": 1,
+        "xmax": "1026",
+        "uat": "2026-12-23 15:30:57.285241"
+      }
+    },
+    {
+      "name": "grid_config_empty",
+      "status": 200,
+      "eph": true,
+      "id": "",
+      "mode": "OFF"
+    },
+    {
+      "name": "grid_config_row",
+      "status": 200,
+      "id": "42",
+      "eph": false,
+      "pair": "QA-SYN/USD"
+    },
+    {
+      "name": "market_context_isolated",
+      "list": {
+        "s": 503,
+        "b": {
+          "error": "market_data_isolated",
+          "degraded": true,
+          "profile": "qa_readonly",
+          "reason": "source_isolated"
+        }
+      },
+      "pair": {
+        "s": 503,
+        "b": {
+          "error": "market_data_isolated",
+          "degraded": true,
+          "profile": "qa_readonly",
+          "reason": "source_isolated"
+        }
+      }
     },
     {
       "0": {
@@ -278,13 +349,34 @@
       }
     },
     {
+      "name": "fisco_regranted",
+      "status": 200
+    },
+    {
+      "name": "fisco_transient",
+      "status": 503,
+      "body": {
+        "error": "fisco_unavailable",
+        "degraded": true,
+        "profile": "qa_readonly",
+        "reason": "transient",
+        "missing": [],
+        "detail": "select:57P01"
+      }
+    },
+    {
+      "name": "fisco_recovered",
+      "status": 200
+    },
+    {
       "name": "config_no_residual_writes",
       "counts": {
         "b": 0,
         "t": 0,
         "i": 0,
-        "i_null": 0
+        "g": 1
       },
+      "grid_xmin_unchanged": true,
       "seqs_unchanged": true
     },
     {
@@ -462,12 +554,17 @@
       "name": "safety",
       "order_log": 0,
       "venue_attempts_measured": 4,
+      "venue_attempts": {
+        "safe_boots": 0,
+        "normal_boots": 4,
+        "total_measured": 4
+      },
       "intents": 2,
       "boot3_healthy": true
     },
     {
       "name": "tree_seal",
-      "head": "35826a4e7bb0771518cb1fca4036bc2535f717ce",
+      "head": "f21e755e42529e7c71979b92ac48fdeb46734489",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
@@ -479,5 +576,10 @@
     }
   ],
   "failures": [],
+  "venue_attempts": {
+    "safe_boots": 0,
+    "normal_boots": 4,
+    "total_measured": 4
+  },
   "result": "PASS"
 }

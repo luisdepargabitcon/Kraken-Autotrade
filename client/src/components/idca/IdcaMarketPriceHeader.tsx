@@ -320,7 +320,14 @@ export function IdcaMarketPriceHeader({ className }: IdcaMarketPriceHeaderProps)
       {!isLoading && !isError && pairs.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {pairs.map(p => (
-            <PairDiagnosticCard key={p.pair} data={p} />
+            p.error ? (
+              <div key={p.pair} className="rounded-lg border border-border/50 bg-card/60 p-3 text-xs font-mono text-muted-foreground">
+                <span className="font-bold text-foreground">{p.pair}</span>
+                {" — sin diagnóstico: "}{p.error}
+              </div>
+            ) : (
+              <PairDiagnosticCard key={p.pair} data={p} />
+            )
           ))}
         </div>
       )}

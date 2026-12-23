@@ -10,6 +10,15 @@
  */
 
 import { pool } from "../../db";
+import { isSafeProfile } from "../../config/safeProfile";
+
+// Las tablas singleton (id=1) las siembra la migración 084 en el bootstrap
+// normal. Bajo perfil seguro no hay escritores de arranque y la copia
+// sintética puede carecer de fila: los getState devuelven un estado por
+// defecto en memoria (jamás INSERT/UPDATE desde un GET).
+function missingSingletonRow(table: string): never {
+  throw new Error(`${table}: singleton row id=1 missing`);
+}
 
 // ─── 1. AMA Real State Machine ──────────────────────────────────────
 
@@ -43,6 +52,15 @@ class AmaRealStateService {
   async getState(): Promise<AmaRealState> {
     const res = await pool.query(`SELECT * FROM ama_real_state WHERE id = 1`);
     const r = res.rows[0];
+    if (!r) {
+      if (!isSafeProfile()) missingSingletonRow("ama_real_state");
+      return {
+        operationalState: "NOT_READY", previousState: null, transitionReason: null,
+        transitionedAt: null, transitionedBy: null, requiresManualResume: false,
+        autoBlockReason: null, killSwitchActive: false, killSwitchReason: null,
+        killSwitchAt: null, updatedAt: new Date().toISOString(),
+      };
+    }
     return {
       operationalState: r.operational_state,
       previousState: r.previous_state,
@@ -163,6 +181,14 @@ class AmaSchedulerStateService {
   async getState(): Promise<AmaSchedulerState> {
     const res = await pool.query(`SELECT * FROM ama_scheduler_state WHERE id = 1`);
     const r = res.rows[0];
+    if (!r) {
+      if (!isSafeProfile()) missingSingletonRow("ama_scheduler_state");
+      return {
+        currentMode: "OFF", lastTickAt: null, lastCycleId: null, tickCount: 0,
+        errorCount: 0, lastError: null, advisoryLockHeld: false,
+        updatedAt: new Date().toISOString(),
+      };
+    }
     return {
       currentMode: r.current_mode,
       lastTickAt: r.last_tick_at,
@@ -246,6 +272,14 @@ class AmaHwmBootstrapService {
   async getState(): Promise<AmaHwmBootstrapState> {
     const res = await pool.query(`SELECT * FROM ama_hwm_bootstrap WHERE id = 1`);
     const r = res.rows[0];
+    if (!r) {
+      if (!isSafeProfile()) missingSingletonRow("ama_hwm_bootstrap");
+      return {
+        pair: "BTC/USD", hwm: null, hwmTimestamp: null, bootstrapStatus: "PENDING",
+        dataCoveragePct: 0, candlesProcessed: 0, candlesTotal: 0,
+        errorMessage: null, updatedAt: new Date().toISOString(),
+      };
+    }
     return {
       pair: r.pair,
       hwm: r.hwm !== null ? parseFloat(r.hwm) : null,

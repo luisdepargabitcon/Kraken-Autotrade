@@ -152,6 +152,7 @@ import {
   DEFAULT_PROTECTIVE_MAKER_MAX_ATTEMPTS,
   DEFAULT_PROTECTIVE_MAKER_MAX_WAIT_SECONDS,
 } from "./gridIsolatedTypes";
+import { isSafeProfile } from "../../config/safeProfile";
 
 const MIN_MAKER_REST_MS = 1;
 
@@ -602,6 +603,12 @@ export class GridIsolatedEngine {
 
     // No config row found — create a safe default config in DB.
     this.config = { ...DEFAULT_GRID_CONFIG, id: "", createdAt: new Date(), updatedAt: new Date() } as GridIsolatedConfig;
+    if (isSafeProfile()) {
+      // qa_readonly: tabla vacía NO se siembra (INSERT denegado al rol RO y
+      // prohibido por el perfil). Config efímera en memoria, id="" — la ruta
+      // la marca _ephemeral; nada se persiste ni se tocan secuencias.
+      return this.config;
+    }
     await this.saveConfig();
     return this.config;
   }

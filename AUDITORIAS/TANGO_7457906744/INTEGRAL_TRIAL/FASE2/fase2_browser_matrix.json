@@ -1,0 +1,653 @@
+{
+  "started": "2026-12-23T15:28:22.803Z",
+  "checks": [
+    {
+      "name": "version",
+      "version": "f21e755e-dirty",
+      "sha": "f21e755e",
+      "dirty": true
+    },
+    {
+      "name": "db",
+      "migrations": 12,
+      "fixtures": "QA-SYN"
+    },
+    {
+      "name": "session_seed",
+      "roles": [
+        "read"
+      ],
+      "expiresAt": "2026-12-23T16:58:37.404Z",
+      "sessionFile": "C:\\Users\\JSLUI\\AppData\\Local\\Temp\\fase2mx-18884-session.json"
+    },
+    {
+      "name": "app_boot",
+      "healthy": true,
+      "profile": "qa_readonly",
+      "build": "1.0.0-f21e755e-dirty",
+      "env": "NAS/PROD"
+    },
+    {
+      "0": {
+        "p": "/api/institutional-dca/cycles",
+        "s": 401
+      },
+      "1": {
+        "p": "/api/environment",
+        "s": 401
+      },
+      "2": {
+        "p": "/api/grid-isolated/config",
+        "s": 401
+      },
+      "name": "unauth_api"
+    },
+    {
+      "name": "proxy",
+      "status": true,
+      "valid": true
+    },
+    {
+      "name": "unauth_ui",
+      "hasPairingUI": true
+    },
+    {
+      "name": "home_session",
+      "banner": true,
+      "gateAbsent": true
+    },
+    {
+      "name": "menu_links",
+      "found": [
+        "/",
+        "/dca",
+        "/spot",
+        "/grid-isolated",
+        "/ama",
+        "/fiscal",
+        "/settings",
+        "/trading",
+        "/monitor",
+        "/wallet",
+        "/notifications",
+        "/integrations",
+        "/backups",
+        "/dashboard-legacy"
+      ]
+    },
+    {
+      "name": "nav",
+      "route": "/",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/dca",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/spot",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/grid-isolated",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/ama",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/fiscal",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/settings",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/trading",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/monitor",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/wallet",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/notifications",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/integrations",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/backups",
+      "clicked": true,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "nav",
+      "route": "/dashboard-legacy",
+      "clicked": false,
+      "is404": false,
+      "banner": true
+    },
+    {
+      "name": "menu_summary",
+      "missingExpected": [
+        "/ai",
+        "/telegram",
+        "/guide"
+      ],
+      "routes404": []
+    },
+    {
+      "name": "mutations",
+      "all403": true,
+      "n": 5
+    },
+    {
+      "name": "admin_sweep",
+      "checked": 43,
+      "violations": 0
+    },
+    {
+      "name": "short_session_loaded",
+      "authed": false
+    },
+    {
+      "name": "expired_session",
+      "api_401": true,
+      "proxyStoppedSeeding": true,
+      "gateAfter": true,
+      "storedSession": null,
+      "p2ApiLog": [
+        "403 POST /api/v2/session/challenge",
+        "200 GET /api/health",
+        "403 POST /api/v2/session/challenge",
+        "200 GET /api/health"
+      ],
+      "pageSnippet": "STAGING · SOLO LECTURA\n· datos sintéticos\n· las acciones de escritura están bloqueadas\nNAS/PROD\ndirty\nVincular este dispositivo\n\nIntroduce el código de vinculación emitido por el propietario del bot. No se solicita ningún código bootstrap en el navegador.\n\nCódigo de vinculación\nVincular dispositivo"
+    },
+    {
+      "name": "revoke",
+      "before": 200,
+      "revoked": 1,
+      "after": 401
+    },
+    {
+      "name": "netblock_venue_attempts",
+      "venue_attempts": 0
+    },
+    {
+      "name": "api_inventory",
+      "endpoints": 40,
+      "nonOk": 8
+    },
+    {
+      "name": "client_errors",
+      "pageerrors": 19
+    }
+  ],
+  "apiInventory": {
+    "/api/ama/market-view": {
+      "200": 1
+    },
+    "/api/ama/portfolio": {
+      "200": 1
+    },
+    "/api/ama/readiness": {
+      "200": 1
+    },
+    "/api/ama/status": {
+      "200": 1
+    },
+    "/api/backups": {
+      "403": 1
+    },
+    "/api/balances/all": {
+      "200": 1
+    },
+    "/api/config": {
+      "403": 4
+    },
+    "/api/config/api": {
+      "403": 3
+    },
+    "/api/dashboard": {
+      "200": 1,
+      "304": 11
+    },
+    "/api/environment": {
+      "403": 6
+    },
+    "/api/fisco/meta": {
+      "200": 1,
+      "304": 2
+    },
+    "/api/grid-isolated/config": {
+      "200": 1
+    },
+    "/api/grid-isolated/monitor/audit": {
+      "200": 1
+    },
+    "/api/grid-isolated/status": {
+      "200": 1
+    },
+    "/api/health": {
+      "200": 8
+    },
+    "/api/institutional-dca/asset-configs": {
+      "200": 1
+    },
+    "/api/institutional-dca/config": {
+      "200": 1
+    },
+    "/api/institutional-dca/controls": {
+      "200": 1
+    },
+    "/api/institutional-dca/entry-diagnostics": {
+      "200": 1
+    },
+    "/api/institutional-dca/health": {
+      "200": 1
+    },
+    "/api/institutional-dca/market-context/preview": {
+      "503": 1
+    },
+    "/api/institutional-dca/market-data-health": {
+      "200": 1
+    },
+    "/api/institutional-dca/performance": {
+      "200": 3,
+      "304": 1
+    },
+    "/api/institutional-dca/summary": {
+      "200": 3
+    },
+    "/api/open-positions": {
+      "200": 1,
+      "304": 4
+    },
+    "/api/performance": {
+      "200": 1
+    },
+    "/api/portfolio-summary": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/prices/portfolio": {
+      "200": 1
+    },
+    "/api/spot/activity": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/audit": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/context": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/history": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/intents": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/pairs": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/positions": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/status": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/spot/summary": {
+      "200": 1,
+      "304": 1
+    },
+    "/api/telegram/chats": {
+      "403": 1
+    },
+    "/api/telegram/global-config": {
+      "403": 1
+    },
+    "/api/v2/session/challenge": {
+      "403": 1
+    }
+  },
+  "pages": [
+    {
+      "page": "unauth_gate",
+      "shot": "browser_matrix_00_gate.png"
+    },
+    {
+      "page": "home",
+      "shot": "browser_matrix_01_home.png",
+      "banner": true
+    },
+    {
+      "route": "/",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_root.png"
+    },
+    {
+      "route": "/dca",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_dca.png"
+    },
+    {
+      "route": "/spot",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_spot.png"
+    },
+    {
+      "route": "/grid-isolated",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_grid-isolated.png"
+    },
+    {
+      "route": "/ama",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_ama.png"
+    },
+    {
+      "route": "/fiscal",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": "Node is either not clickable or not an Element",
+      "shot": "browser_matrix_nav_fiscal.png"
+    },
+    {
+      "route": "/settings",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": "Node is either not clickable or not an Element",
+      "shot": "browser_matrix_nav_settings.png"
+    },
+    {
+      "route": "/trading",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_trading.png"
+    },
+    {
+      "route": "/monitor",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_monitor.png"
+    },
+    {
+      "route": "/wallet",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_wallet.png"
+    },
+    {
+      "route": "/notifications",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_notifications.png"
+    },
+    {
+      "route": "/integrations",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_integrations.png"
+    },
+    {
+      "route": "/backups",
+      "clicked": true,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_backups.png"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "clicked": false,
+      "is404": false,
+      "banner": true,
+      "navErr": null,
+      "shot": "browser_matrix_nav_dashboard-legacy.png"
+    },
+    {
+      "page": "expired_gate",
+      "shot": "browser_matrix_90_expired.png"
+    }
+  ],
+  "mutations": [
+    {
+      "m": "POST",
+      "p": "/api/config",
+      "s": 403
+    },
+    {
+      "m": "PUT",
+      "p": "/api/institutional-dca/config",
+      "s": 403
+    },
+    {
+      "m": "DELETE",
+      "p": "/api/spot/intents/1",
+      "s": 403
+    },
+    {
+      "m": "POST",
+      "p": "/api/backups/create",
+      "s": 403
+    },
+    {
+      "m": "POST",
+      "p": "/api/v2/auth/pair/redeem",
+      "s": 403
+    }
+  ],
+  "limitations": [],
+  "nonOkEndpoints": [
+    [
+      "/api/backups",
+      {
+        "403": 1
+      }
+    ],
+    [
+      "/api/config",
+      {
+        "403": 4
+      }
+    ],
+    [
+      "/api/config/api",
+      {
+        "403": 3
+      }
+    ],
+    [
+      "/api/environment",
+      {
+        "403": 6
+      }
+    ],
+    [
+      "/api/institutional-dca/market-context/preview",
+      {
+        "503": 1
+      }
+    ],
+    [
+      "/api/telegram/chats",
+      {
+        "403": 1
+      }
+    ],
+    [
+      "/api/telegram/global-config",
+      {
+        "403": 1
+      }
+    ],
+    [
+      "/api/v2/session/challenge",
+      {
+        "403": 1
+      }
+    ]
+  ],
+  "clientErrors": [
+    {
+      "route": "boot",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "boot",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "boot",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "boot",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/dca",
+      "console": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "route": "/spot",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/trading",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/notifications",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/notifications",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/notifications",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/notifications",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/integrations",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/backups",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/backups",
+      "console": "Error loading backups: JSHandle@error"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "/dashboard-legacy",
+      "console": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    }
+  ],
+  "result": "PASS"
+}

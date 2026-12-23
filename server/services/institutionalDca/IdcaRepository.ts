@@ -1592,6 +1592,12 @@ export async function getBacktests(limit = 20): Promise<InstitutionalDcaBacktest
 export async function getSimulationWallet(): Promise<InstitutionalDcaSimulationWalletRow> {
   const rows = await db.select().from(institutionalDcaSimulationWallet).limit(1);
   if (rows.length === 0) {
+    if (isSafeProfile()) {
+      // Perfil solo-lectura: fila efímera desde los defaults del esquema —
+      // jamás INSERT bajo el rol RO (orden 7995319023 §1, mismo patrón que
+      // getIdcaConfig/getTradingEngineControls).
+      return (await ephemeralDefaults(institutionalDcaSimulationWallet)) as unknown as InstitutionalDcaSimulationWalletRow;
+    }
     const [created] = await db
       .insert(institutionalDcaSimulationWallet)
       .values({})

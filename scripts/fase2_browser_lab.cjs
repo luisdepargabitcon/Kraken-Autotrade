@@ -1,9 +1,12 @@
 // Laboratorio de navegador STAGING (orden 7992700121 §B — sin VPS).
 // Levanta PG16.11 desechable + esquema + fixtures sintéticos DISTINGUIBLES +
-// sesión QA pre-sembrada (rol read, creada offline — NO login por POST, que
+// sesión QA pre-sembrada (rol ["read"], creada offline — NO login por POST, que
 // safeProfileMethodGuard deniega por contrato) + app real en qa_readonly con
 // rol RO no-propietario. Queda vivo y vuelca evidencia JSON.
-// Uso: node scripts/fase2_browser_lab.cjs  →  imprime URL + token + snippet.
+// Uso: node scripts/fase2_browser_lab.cjs  →  imprime URL + ruta del
+// session-file (en %TEMP%, modo 600 — el token NUNCA va a stdout/evidencia).
+// Para navegar: node scripts/qa_stg_access.cjs --upstream <URL> --session-file <fichero>
+// y abrir http://127.0.0.1:3020 en Chrome normal (§5e orden 7995319023).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -86,16 +89,15 @@ async function main() {
     price: 50000, quantity: 0.002, gross_value_usd: 100, net_value_usd: 100, execution_status: "filled", executed_at: new Date("2026-12-20") });
   await ins("portfolio_holdings", { asset: "QA-SYN", exchange: "qa_synth", quantity: 0.002, cost_basis_usd: 100, current_value_usd: 100 });
   await ins("fisco_operations", { exchange: "qa_synth", external_id: "qa-syn-fisco-1", op_type: "buy", asset: "QA-SYN", amount: 0.002, price_eur: 50000, total_eur: 100, executed_at: new Date("2026-12-20") });
-  // Sesión QA: device ficticio + sesión rol "read" (mecanismo aislado y probado —
-  // igual que en la ventana: se crea OFFLINE en la copia, no vía POST).
-  const QA_TOKEN = crypto.randomBytes(32).toString("hex");
-  const QA_CSRF = crypto.randomBytes(16).toString("hex");
-  const EXP_MS = Date.now() + 90 * 60 * 1000; // ventana 90 min
-  await c.query(`INSERT INTO nexa_auth_devices (device_id, public_key_spki_b64, roles, paired_at, label, platform) VALUES ($1,$2,$3::jsonb,now(),'qa-web-readonly','browser') ON CONFLICT DO NOTHING`,
-    ["qa-web-readonly-device", Buffer.from(crypto.randomBytes(32)).toString("base64"), JSON.stringify(["read","admin"])]);
-  await c.query(`INSERT INTO nexa_auth_sessions (token_hash, device_id, roles, csrf_hash, created_at, expires_at) VALUES ($1,$2,$3::jsonb,$4,now(),$5)`,
-    [shaHex(QA_TOKEN), "qa-web-readonly-device", JSON.stringify(["read","admin"]), shaHex(QA_CSRF), new Date(EXP_MS)]);
-  ck("session_seed", { device: "qa-web-readonly-device", roles: ["read","admin"], expiresAt: EXP_MS });
+  // Sesión QA: roles MÍNIMOS ["read"] (§5b — igual que en la ventana; las
+  // rutas admin quedan 403, incluido /api/environment → el banner usa el
+  // campo build de /api/health). Mecanismo offline, no vía POST.
+  const { seedQaSession, writeSessionFile } = require("./fase2_qa_session_seed.cjs");
+  const sess = await seedQaSession(c, { ttlMin: 90, roles: ["read"] });
+  const QA_TOKEN = sess.token; // solo en memoria — jamás a disco/stdout
+  const SESSION_FILE = path.join(os.tmpdir(), `fase2lab-${process.pid}-session.json`);
+  writeSessionFile(SESSION_FILE, sess);
+  ck("session_seed", { device: sess.deviceId, roles: sess.roles, expiresAt: sess.expiresAtMs, sessionFile: SESSION_FILE });
 
   // Rol RO no-propietario para la app
   await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='fase2ro') THEN CREATE ROLE fase2ro LOGIN PASSWORD 'fase2ro'; END IF; END $$`);
@@ -131,17 +133,19 @@ async function main() {
     ck("mutation", { m, p, s: r.status });
   }
 
-  const sessionJson = JSON.stringify({ token: QA_TOKEN, expiresAt: EXP_MS, roles: ["read","admin"], csrf: QA_CSRF });
   evidence.base = base;
   evidence.session_localstorage_key = "nexa.authv2.session";
-  evidence.session_json = sessionJson;
+  evidence.session_json = "[REDACTED]"; // §5e: token/csrf solo en SESSION_FILE (%TEMP%, modo 600)
+  evidence.session_file = SESSION_FILE;
   fs.mkdirSync(path.dirname(EVID), { recursive: true });
   fs.writeFileSync(EVID, JSON.stringify(evidence, null, 2));
   console.log("\n=== LAB READY ===");
   console.log("URL:", base);
-  console.log("SESSION_SNIPPET: sessionStorage.setItem('nexa.authv2.session', " + JSON.stringify(sessionJson) + "); location.reload()");
+  console.log("SESSION_FILE:", SESSION_FILE, "(modo 600 — fuera del repo)");
+  console.log("ACCESO WEB: node scripts/qa_stg_access.cjs --upstream", base, "--session-file", SESSION_FILE);
+  console.log("            luego abrir http://127.0.0.1:3020 en Chrome normal");
   console.log("EVIDENCE:", EVID);
-  console.log("TOKEN:", QA_TOKEN);
+  console.log("TOKEN: [REDACTED]");
   await new Promise(() => {}); // queda vivo
 }
 main().catch(e => { console.error(e); process.exit(1); });

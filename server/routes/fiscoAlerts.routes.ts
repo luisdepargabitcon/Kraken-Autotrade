@@ -23,7 +23,7 @@ import { isSafeProfile } from "../config/safeProfile";
 // Ensure FISCO tables exist with correct schema (self-healing)
 let fiscoTablesEnsured = false;
 let fiscoSchemaMissing: string[] | null = null;
-type FiscoIssueKind = "schema_missing" | "permission_denied" | "unavailable";
+type FiscoIssueKind = "schema_missing" | "permission_denied" | "transient" | "unavailable";
 interface FiscoDiagnosis {
   ok: boolean;
   missing: string[];
@@ -38,7 +38,15 @@ function classifyFiscoError(e: any): FiscoIssueKind {
   const code = String(e?.code || "");
   if (code === "42P01" || code === "42703") return "schema_missing"; // undefined_table/column
   if (code === "42501" || code.startsWith("28")) return "permission_denied"; // insufficient_privilege/auth
-  return "unavailable"; // 08xxx conexión, 57P0x, 53xxx, transitorios y otros
+  // Transitorios recuperables: clase 08 (connection_exception), 57P0x
+  // (operator_intervention: admin_shutdown/crash/cannot_connect/query_canceled
+  // incl. statement_timeout 57014), 40001 serialization, 40P01 deadlock, y
+  // timeouts/reset de transporte sin SQLSTATE.
+  if (code.startsWith("08") || code.startsWith("57") || code === "40001" || code === "40P01" ||
+      code === "55P03" || code === "53300" || code === "53400") return "transient";
+  const msg = String(e?.message || "");
+  if (/ETIMEDOUT|ECONNRESET|ECONNREFUSED|EPIPE|timeout|terminating connection/i.test(msg)) return "transient";
+  return "unavailable"; // otros (53xxx recursos restantes, XX000 interno, desconocidos)
 }
 
 // Diagnóstico de solo lectura del esquema FISCO (sin DDL jamás).

@@ -38,6 +38,8 @@ import { botLogger } from "../services/botLogger";
 import { db } from "../db";
 import { gridIsolatedConfigs, gridIsolatedEvents, gridRangeVersions } from "@shared/schema";
 import { desc, eq, and, sql } from "drizzle-orm";
+import { isSafeProfile } from "../config/safeProfile";
+import { EPHEMERAL_MARKER } from "../config/ephemeralDefaults";
 import { requireAdminForRealGridMode } from "../services/gridIsolated/gridModeAuthGuard";
 import type { GridMode, GridIsolatedConfig, GridBacktestConfig, ExecutionPolicy, GridMarketContext } from "../services/gridIsolated/gridIsolatedTypes";
 import { executionPolicyLabel, getEffectiveExecutionPolicy, getEffectiveTakerFallbackEnabled } from "../services/gridIsolated/gridIsolatedTypes";
@@ -819,6 +821,9 @@ export function registerGridIsolatedRoutes(app: Express): void {
       const feeSnapshot = resolveGridExecutionFees();
       res.json({
         ...config,
+        // qa_readonly con tabla vacía: config efímera en memoria (id=""),
+        // marcada para que la UI la distinga de una config persistida.
+        ...(isSafeProfile() && !config?.id ? { [EPHEMERAL_MARKER]: true } : {}),
         effectiveTakerFeePct: feeSnapshot.takerFeePct,
         effectiveTakerFeeSource: feeSnapshot.feeSource,
         effectiveTakerFeeQuality: feeSnapshot.feeQuality,
