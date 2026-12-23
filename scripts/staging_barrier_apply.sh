@@ -71,7 +71,7 @@ MODE="${1:-}"; IFACE="${2:-}"; PG_IP="${3:-}"; PG_PORT="${4:-5432}"
 EVIDENCE="${5:-${NEXA_BARRIER_EVIDENCE_PATH:-./nexa_barrier_evidence.json}}"
 [ "$MODE" = "remove" ] && { PG_IP=""; EVIDENCE="${3:-${NEXA_BARRIER_EVIDENCE_PATH:-./nexa_barrier_evidence.json}}"; }
 [ "$MODE" = "watch" ] && { EVIDENCE="${6:-${NEXA_BARRIER_EVIDENCE_PATH:-./nexa_barrier_evidence.json}}"; }
-CHAIN="NEXA-STG-EGRESS"
+CHAIN="${NEXA_BARRIER_CHAIN:-NEXA-STG-EGRESS}"
 CHAIN6="${CHAIN}6"
 TMP="${CHAIN}-NEW"
 
