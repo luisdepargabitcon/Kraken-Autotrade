@@ -1,14 +1,19 @@
 #!/bin/sh
 # Cutoff independiente de la ventana :3020 (orden 7995319023 §5c).
 # Duerme hasta T0+90min−margen y entonces, SIN retirar la barrera permanente
-# ni reglas ajenas ni borrar nada:
+# ni reglas ajenas ni borrar nada (NI toca el supervisor/watchdog):
 #   1) docker update --restart=no <candidato>
 #   2) docker stop <candidato> + verificación exited
 #   3) revoca la sesión QA (script fase2_qa_session_seed.cjs --revoke)
 #   4) escribe cutoff_evidence.json (hora, estado)
 #
-# Pensado para correr DENTRO de un contenedor supervisor detached con
-# docker.sock (ver runbook §armado) o en el host con docker CLI.
+# Corre DENTRO de su propio contenedor detached (nexa-3020-cutoff,
+# INDEPENDIENTE del supervisor de barrera): imagen candidata (trae docker.io
+# + node), docker.sock ro/rw, SIN NET_ADMIN ni --net host. Debe estar en la
+# red del candidato (--network nexa-3020-net) para alcanzar la copia PG en
+# la revocación. Los paths /run/nexa-qa/* son INTERNOS del contenedor —
+# el host monta ahí $HOME/nexa-3020-run/qa (deploy sin sudo: /run no es
+# escribible en el host).
 #
 # Uso:
 #   fase2_window_cutoff.sh --t0 <epoch> --candidate <name> \

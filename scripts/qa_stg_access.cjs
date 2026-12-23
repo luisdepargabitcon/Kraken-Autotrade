@@ -4,8 +4,9 @@
 // Modo VPS (por defecto):
 //   1) Abre túnel  ssh -N -L 127.0.0.1:13020:127.0.0.1:3020 -i <key> deploy@<host>
 //      (ExitOnForwardFailure + ServerAliveInterval; NO toca sshd/firewall).
-//   2) Lee por ssh el fichero de sesión QA /run/nexa-qa/session.json
-//      ({token,csrf,expiresAt,roles} — modo 600, creado en la ventana). El
+//   2) Lee por ssh el fichero de sesión QA $HOME/nexa-3020-run/qa/session.json
+//      ({token,csrf,expiresAt,roles} — modo 600, creado en la ventana; /run no
+//      es escribible por `deploy` sin sudo → estado en $HOME). El
 //      token vive SOLO en memoria del helper: nunca en argv, URL, logs ni disco.
 //   3) Sirve un proxy HTTP en 127.0.0.1:3020 → 127.0.0.1:13020 que reenvía
 //      TODO (incl. WebSocket upgrade). En respuestas text/html inyecta tras
@@ -35,7 +36,10 @@ const hasFlag = f => args.includes(f);
 
 const SSH_KEY = opt("--key", `${process.env.USERPROFILE || process.env.HOME}/.ssh/cascade_vps`);
 const SSH_HOST = opt("--host", "deploy@nexa-5-250-184-18.nip.io");
-const REMOTE_SESSION = opt("--remote-session", "/run/nexa-qa/session.json");
+// Ruta HOST-side del session.json. ssh concatena los argv en UN comando remoto
+// ejecutado por el shell remoto → "$HOME" se expande allí (deploy sin sudo:
+// /run no es escribible → estado bajo $HOME/nexa-3020-run, runbook §B.0).
+const REMOTE_SESSION = opt("--remote-session", "$HOME/nexa-3020-run/qa/session.json");
 const LOCAL_SESSION = opt("--session-file", "");
 const UPSTREAM_ARG = opt("--upstream", ""); // modo laboratorio: sin túnel
 const LISTEN_PORT = parseInt(opt("--listen", "3020"), 10);

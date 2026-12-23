@@ -6,9 +6,10 @@
 //
 //   Local (ensayo):    node scripts/fase2_synthetic_db_build.cjs --local
 //   VPS (en ventana):  node scripts/fase2_synthetic_db_build.cjs \
-//                        --db postgres://postgres:<pw>@127.0.0.1:5544/<copydb> \
+//                        --db postgres://postgres:$DBPW@10.203.77.2:5432/copydb \
+//                        --ro-password $RO_PW \
 //                        --session-out /run/nexa-qa/session.json \
-//                        --out evidencia/fase2_synthetic_db_baseline.json
+//                        --out /run/nexa-qa/fase2_synthetic_db_baseline.json
 //
 // Cero secretos reales: api_config queda sin credenciales; nexa_auth_* solo
 // contiene la sesión QA sembrada ANTES del baseline (incluida en él — el
@@ -75,6 +76,11 @@ async function main() {
   const outFile = opt("--out", path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_synthetic_db_baseline.json"));
   const sessionOut = opt("--session-out", path.join(os.tmpdir(), "nexa-qa-session.json"));
   const roName = opt("--ro-role", "nexa_qa_ro");
+  // Password del rol RO: se genera en runtime (openssl rand -hex 16) y se
+  // pasa por parámetro — nunca en el repo/logs (el print la enmascara).
+  const roPw = opt("--ro-password", `${roName}_qa`);
+  assert.match(roName, /^[A-Za-z_][A-Za-z0-9_]*$/, "--ro-role inválido");
+  assert.match(roPw, /^[A-Za-z0-9_]+$/, "--ro-password debe ser alfanumérica/_ (se interpola en SQL)");
   const ttlMin = parseFloat(opt("--ttl-min", "85"));
 
   const report = { started: new Date().toISOString(), steps: [] };
@@ -119,7 +125,8 @@ async function main() {
     step("schema_migrations", { applied_pending: applied });
 
     // 2) Rol RO no-propietario (el que usará el candidato).
-    await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${roName}') THEN CREATE ROLE ${roName} LOGIN PASSWORD '${roName}_qa'; END IF; END $$`);
+    await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${roName}') THEN CREATE ROLE ${roName} LOGIN; END IF; END $$`);
+    await c.query(`ALTER ROLE ${roName} WITH LOGIN PASSWORD '${roPw}'`);
     await c.query(`GRANT CONNECT ON DATABASE ${(await q("SELECT current_database() d"))[0].d} TO ${roName};
       GRANT USAGE ON SCHEMA public TO ${roName};
       GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${roName};
@@ -176,8 +183,8 @@ async function main() {
     report.result = "PASS";
     fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
     console.log("SYNTHETIC_DB_BUILD PASS — baseline:", outFile);
-    const roUrl = dbUrlEff.replace(/^(postgres(?:ql)?:\/\/)[^@]+@/, `$1${roName}:${roName}_qa@`);
-    console.log("RO_URL:", roUrl.replace(`${roName}_qa@`, "***@"));
+    const roUrl = dbUrlEff.replace(/^(postgres(?:ql)?:\/\/)[^@]+@/, `$1${roName}:${roPw}@`);
+    console.log("RO_URL:", roUrl.replace(`${roName}:${roPw}@`, `${roName}:***@`));
   } catch (e) {
     report.result = "FAIL"; report.error = String(e && e.message || e).slice(0, 500);
     try { fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, JSON.stringify(report, null, 2)); } catch {}
