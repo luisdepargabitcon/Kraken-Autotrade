@@ -44,6 +44,7 @@ const LOCAL_SESSION = opt("--session-file", "");
 const UPSTREAM_ARG = opt("--upstream", ""); // modo laboratorio: sin túnel
 const LISTEN_PORT = parseInt(opt("--listen", "3020"), 10);
 const TUNNEL_PORT = parseInt(opt("--tunnel-port", "13020"), 10);
+const REMOTE_TARGET = opt("--remote-target", "10.203.77.3:5000"); // IP fija del candidato en la red --internal (sin publicación en el host)
 const SSH_BIN = opt("--ssh", "ssh");
 
 const log = (...a) => console.log(`[qa-access ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -79,10 +80,10 @@ function sessionSummary() {
 let tunnel = null;
 function startTunnel() {
   // ssh -N -L 127.0.0.1:TUNNEL:127.0.0.1:3020 -i key deploy@host
-  // El puerto REMOTO 3020 es la publicación loopback del candidato.
+  // Destino = IP fija del candidato en la red interna (nada publicado en el host).
   tunnel = spawn(SSH_BIN, [
     "-N",
-    "-L", `127.0.0.1:${TUNNEL_PORT}:127.0.0.1:3020`,
+    "-L", `127.0.0.1:${TUNNEL_PORT}:${REMOTE_TARGET}`,
     "-i", SSH_KEY,
     "-o", "BatchMode=yes",
     "-o", "ExitOnForwardFailure=yes",
@@ -211,7 +212,7 @@ async function main() {
     startTunnel();
     await sleep(1500); // ExitOnForwardFailure hace fallar rápido si no puede ligar
     if (!tunnel) { log("ERROR: túnel SSH no arrancó"); process.exit(1); }
-    log(`túnel SSH up: 127.0.0.1:${TUNNEL_PORT} → ${SSH_HOST}:127.0.0.1:3020`);
+    log(`túnel SSH up: 127.0.0.1:${TUNNEL_PORT} → ${SSH_HOST}→${REMOTE_TARGET}`);
   } else {
     log(`modo laboratorio: upstream directo ${upstreamHost}:${upstreamPort} (sin SSH)`);
   }

@@ -263,7 +263,7 @@ docker run --rm --network nexa-3020-net \
 SESSION_SECRET_SYN=$(openssl rand -hex 32)
 docker run -d --name nexa-3020-candidate --network nexa-3020-net \
   --restart no --dns 127.0.0.11 \
-  -p 127.0.0.1:3020:5000 \
+  --ip 10.203.77.3 \
   -v "$RUN_DIR/barrier:/run/nexa-barrier:ro" \
   -e NEXA_SAFE_PROFILE=qa_readonly \
   -e VPS_DEPLOY=1 \
@@ -290,7 +290,7 @@ En el PC del usuario (esta máquina tiene la clave
 node scripts/qa_stg_access.cjs
 ```
 
-El helper abre `ssh -N -L 127.0.0.1:13020:127.0.0.1:3020` contra
+El helper abre `ssh -N -L 127.0.0.1:13020:10.203.77.3:5000` contra
 `deploy@nexa-5-250-184-18.nip.io`, lee por SSH
 `$HOME/nexa-3020-run/qa/session.json` (default `--remote-session`; el
 shell remoto expande `$HOME`) y levanta un proxy en `127.0.0.1:3020` que
@@ -303,7 +303,7 @@ túnel+proxy. `node scripts/qa_stg_access.cjs --status` muestra estado
 
 | # | Criterio | Comando/verificación | Umbral exacto |
 |---|----------|----------------------|---------------|
-| A1 | Puerto solo loopback | `ss -tlnp \| grep 3020` | `127.0.0.1:3020`, cero `0.0.0.0`/`::` |
+| A1 | Nada publicado en el host (red --internal no admite -p) | `docker port nexa-3020-candidate` vacío; `ss -tln` sin :3020 | sin listener :3020 en host; acceso solo por túnel SSH a 10.203.77.3:5000 |
 | A2 | IP pública muerta | `curl --connect-timeout 3 http://5.250.184.18:3020/` | timeout/conn refused |
 | A3 | Health safe | `curl :3020/api/health` | `profile:"qa_readonly" degraded:true trading:"disabled" build:*-$SHA` |
 | A4 | Badge entorno | `/api/health` → `env` | `VPS/STG` |
@@ -374,3 +374,8 @@ docker rm nexa-3020-candidate
 `[REDACTED]` — la sesión pertenecía a la BD embebida `fase2lab-*`
 destruida al terminar el ensayo), `fase2_browser_matrix.json`,
 `browser_matrix_*.png`, `fase2_synthetic_db_baseline.json`.
+
+
+> Corrección en ejecución (decisión del lead, antes del reloj efectivo): una red `--internal` no admite publicación de puertos, por lo que el candidato usa IP fija `10.203.77.3` y el túnel SSH existente apunta directamente a `10.203.77.3:5000` (`qa_stg_access.cjs --remote-target`). Sin listener alguno en el host.
+
+> Corrección (lead, antes de actuación VPS): una red `--internal` no admite publicación de puertos; el candidato usa IP fija `10.203.77.3` y el túnel SSH existente apunta a `10.203.77.3:5000` (`qa_stg_access.cjs --remote-target`). Sin listener en el host.
