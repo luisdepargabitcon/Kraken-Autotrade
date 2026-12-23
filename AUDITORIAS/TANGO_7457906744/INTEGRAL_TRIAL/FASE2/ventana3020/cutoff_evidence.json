@@ -1,0 +1,11 @@
+{
+  "cutoff_at": "2026-12-23T17:18:14Z",
+  "t0_epoch": 1798041179,
+  "deadline_epoch": 1798046279,
+  "candidate": "nexa-3020-candidate",
+  "candidate_state": "exited",
+  "qa_session_revoked": "done",
+  "dry_run": 0,
+  "notes": "",
+  "barrier": "untouched (permanent barrier and foreign rules preserved)"
+}

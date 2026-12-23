@@ -1,0 +1,1 @@
+BARRIER_WATCH iface=br-3e2bee11f458 every=5s fence='nexa-3020-candidate'

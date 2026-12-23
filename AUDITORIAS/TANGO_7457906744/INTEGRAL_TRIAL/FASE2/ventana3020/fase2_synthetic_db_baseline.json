@@ -1,0 +1,1160 @@
+{
+  "started": "2026-12-23T15:55:50.282Z",
+  "steps": [
+    {
+      "name": "schema_migrations",
+      "applied_pending": 12
+    },
+    {
+      "name": "ro_role",
+      "role": "nexa_qa_ro"
+    },
+    {
+      "name": "fixtures",
+      "seeded": "QA-SYN synthetic"
+    },
+    {
+      "name": "qa_session",
+      "deviceId": "qa-web-readonly-device",
+      "roles": [
+        "read"
+      ],
+      "expiresAt": "2026-12-23T17:20:51.377Z",
+      "sessionFile": "/run/nexa-qa/session.json"
+    },
+    {
+      "name": "baseline",
+      "tables": 158,
+      "session_rows": 1
+    }
+  ],
+  "baseline": {
+    "ai_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ai_shadow_decisions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "alert_throttle": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_audit_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_cooldown_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_cycles": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_hwm_bootstrap": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_hwm_records": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_lab_sessions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_lab_tranche_results": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_mode_change_log": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_pre_trade_gates": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_real_authorization": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_real_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_reconciliation_log": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_replay_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_replay_runs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_resolved_policies": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_restart_recovery": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_runtime_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_scheduler_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_shadow_orders": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_shadow_reports": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_shadow_scenarios": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_state_transitions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_tranche_fill_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_tranche_plans": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_tranches": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "ama_user_mandates": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "api_config": {
+      "count": 1,
+      "md5": "ffff44217b0bf43347e2bc31c6d25658ec1d31faa82d2719a83ae0241dd4acd6"
+    },
+    "applied_trades": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "audit_timeline_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "audit_trade_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "bot_config": {
+      "count": 1,
+      "md5": "a4f1d8499aea15e040581133243b3c66397bef14aba60da628a44095bbbcbeb5"
+    },
+    "bot_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "config_change": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "config_preset": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dry_run_trades": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dry_run_trades_archive": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dry_run_trades_backup_20260617_5a697dc8": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "dry_run_trades_backup_20260617_eb1ff742": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "exchange_balance_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "exchange_sync_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_alert_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_auto_sync_jobs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_backup_disposals": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_backup_lots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_backup_operations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_control_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_disposals": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_external_statement_items": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_import_batches": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_import_rows": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_lots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_opening_balances": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_operations": {
+      "count": 1,
+      "md5": "167180805c0d7c4ab669259a0d1558c7fe1e5f694ee62c1638367395e7acd943"
+    },
+    "fisco_rebuild_runs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_reconciliation_items": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_reconciliation_runs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_result_history": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_staging_disposals": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_staging_lots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_staging_operations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_staging_summary": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_summary": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_sync_history": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_sync_retry": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_transfer_links": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_v2_audit_log": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_v2_backups": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_v2_disposals": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_v2_fee_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "fisco_v2_lots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_isolated_backtests": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_isolated_configs": {
+      "count": 1,
+      "md5": "ee1d25c9172bd861356362e62a434ad7eebd528ef0dc15ebbe99fa717e188fa0"
+    },
+    "grid_isolated_cycles": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_isolated_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_isolated_levels": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_isolated_metrics_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "grid_range_versions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "hybrid_reentry_watches": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_cycle_exit_instructions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_cycle_observations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_grid_legs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_hybrid_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_hybrid_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_phantom_order_audit_034": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_price_context_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_price_context_static": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_trailing_buy_telegram_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "idca_vwap_anchors": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_accounting_adjustments": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_asset_configs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_backtests": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_config": {
+      "count": 1,
+      "md5": "2b543b9e03ebe876ab8da6b882e59a0fac8ad53ce39f2af1a577fee5495c1bdb"
+    },
+    "institutional_dca_cycles": {
+      "count": 1,
+      "md5": "f00b7e14ce312c47d8875e37f8f0e0e8c219e815110c94a470a8a90936825911"
+    },
+    "institutional_dca_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_ohlcv_cache": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "institutional_dca_orders": {
+      "count": 1,
+      "md5": "f9ed80f75782f89eca87a84601916c0bafa7fa25dc5257bbb033b8e981af9fd4"
+    },
+    "institutional_dca_simulation_wallet": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "legacy_fill_ledger": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "lot_matches": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "market_candles": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "market_data": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "market_metrics_evaluations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "market_metrics_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "master_backups": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "nexa_auth_challenges": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "nexa_auth_devices": {
+      "count": 1,
+      "md5": "b98b322be322de9709273d4000e12f01f7712a393b1f2ccb8a1f434effb10b1b"
+    },
+    "nexa_auth_pair_codes": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "nexa_auth_sessions": {
+      "count": 1,
+      "md5": "5cf41d8ba6f6e6d5f6dca5d982c4dc0f5d7be8baad0dea6025e9294fbcf998c5"
+    },
+    "nexa_idempotency_keys": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "notifications": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "open_positions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "order_intents": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "orion_domain_events": {
+      "count": 2,
+      "md5": "e9ded98172c6ea4001070b146bb3c86c4ce5ff06fc5db6996ca6287bf6367d7c"
+    },
+    "orion_notification_deliveries": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "orion_notification_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "orion_notifications": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "orion_push_preferences": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "orion_push_subscriptions": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_holdings": {
+      "count": 1,
+      "md5": "ba9f5ac5362293931a23f76d6969a751ac7ad4ff0440d04fed91348714734f9f"
+    },
+    "portfolio_inventory_attribution": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_ledger_entries": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_mode_budgets": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_order_locks": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_reconciliation_runs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_reservations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "portfolio_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "regime_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "schema_migrations": {
+      "count": 12,
+      "md5": "cc4cb8bc94fbe7ae9f038301c61699b9febb8f75cb8ffecb62b0c93ee850ff83"
+    },
+    "server_logs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "smart_exit_state": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "spot_ai_advisory_logs": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "spot_ai_forward_giveback_samples": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "spot_ai_forward_training_trades": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "spot_ai_model_registry": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "spot_forward_twin_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "strategy_capital_reservations": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "strategy_profiles": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_alert_dedupe": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_alert_events": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_alert_rules": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_bot_tokens": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_chats": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_command_log": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "telegram_global_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "time_stop_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trade_fills": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trade_metrics": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trade_snapshots": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trades": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trading_config": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "trading_engine_controls": {
+      "count": 1,
+      "md5": "7ed3e668bbe8d1a407f57e6e893007b44a2cda8a947748349c58b36b89d8afad"
+    },
+    "training_trades": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "training_trades_backup_before_dryrun_fix_20260619_040608": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "tuning_proposals": {
+      "count": 0,
+      "md5": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "__sequences": [
+      {
+        "s": "ai_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "ai_shadow_decisions_id_seq",
+        "v": null
+      },
+      {
+        "s": "alert_throttle_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_audit_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_cooldown_state_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_cycles_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_hwm_records_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_lab_sessions_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_lab_tranche_results_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_mode_change_log_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_pre_trade_gates_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_reconciliation_log_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_replay_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_replay_runs_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_resolved_policies_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_restart_recovery_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_shadow_orders_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_shadow_reports_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_shadow_scenarios_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_state_transitions_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_tranche_fill_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_tranche_plans_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_tranches_id_seq",
+        "v": null
+      },
+      {
+        "s": "ama_user_mandates_id_seq",
+        "v": null
+      },
+      {
+        "s": "api_config_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "applied_trades_id_seq",
+        "v": null
+      },
+      {
+        "s": "audit_timeline_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "audit_trade_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "bot_config_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "bot_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "config_change_id_seq",
+        "v": null
+      },
+      {
+        "s": "config_preset_id_seq",
+        "v": null
+      },
+      {
+        "s": "dry_run_trades_id_seq",
+        "v": null
+      },
+      {
+        "s": "exchange_balance_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_alert_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_auto_sync_jobs_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_backup_disposals_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_backup_lots_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_backup_operations_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_control_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_disposals_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_external_statement_items_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_import_batches_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_import_rows_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_lots_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_operations_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "fisco_reconciliation_items_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_result_history_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_staging_disposals_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_staging_lots_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_staging_operations_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_staging_summary_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_summary_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_sync_history_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_sync_retry_id_seq",
+        "v": null
+      },
+      {
+        "s": "fisco_transfer_links_id_seq",
+        "v": null
+      },
+      {
+        "s": "grid_isolated_backtests_id_seq",
+        "v": null
+      },
+      {
+        "s": "grid_isolated_configs_id_seq",
+        "v": null
+      },
+      {
+        "s": "grid_isolated_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "grid_isolated_metrics_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "hybrid_reentry_watches_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_cycle_exit_instructions_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_grid_legs_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_hybrid_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_hybrid_state_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_phantom_order_audit_034_audit_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_price_context_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "idca_price_context_static_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_accounting_adjustments_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_asset_configs_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_backtests_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_config_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "institutional_dca_cycles_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_ohlcv_cache_id_seq",
+        "v": null
+      },
+      {
+        "s": "institutional_dca_orders_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "institutional_dca_simulation_wallet_id_seq",
+        "v": null
+      },
+      {
+        "s": "legacy_fill_ledger_id_seq",
+        "v": null
+      },
+      {
+        "s": "lot_matches_id_seq",
+        "v": null
+      },
+      {
+        "s": "market_candles_id_seq",
+        "v": null
+      },
+      {
+        "s": "market_data_id_seq",
+        "v": null
+      },
+      {
+        "s": "market_metrics_evaluations_id_seq",
+        "v": null
+      },
+      {
+        "s": "market_metrics_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "master_backups_id_seq",
+        "v": null
+      },
+      {
+        "s": "nexa_idempotency_keys_id_seq",
+        "v": null
+      },
+      {
+        "s": "notifications_id_seq",
+        "v": null
+      },
+      {
+        "s": "open_positions_id_seq",
+        "v": null
+      },
+      {
+        "s": "order_intents_id_seq",
+        "v": null
+      },
+      {
+        "s": "orion_domain_events_id_seq",
+        "v": "2"
+      },
+      {
+        "s": "orion_notification_deliveries_id_seq",
+        "v": null
+      },
+      {
+        "s": "orion_notifications_id_seq",
+        "v": null
+      },
+      {
+        "s": "orion_push_subscriptions_id_seq",
+        "v": null
+      },
+      {
+        "s": "portfolio_holdings_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "portfolio_inventory_attribution_id_seq",
+        "v": null
+      },
+      {
+        "s": "portfolio_ledger_entries_id_seq",
+        "v": null
+      },
+      {
+        "s": "portfolio_mode_budgets_id_seq",
+        "v": null
+      },
+      {
+        "s": "portfolio_order_locks_id_seq",
+        "v": null
+      },
+      {
+        "s": "portfolio_reservations_id_seq",
+        "v": null
+      },
+      {
+        "s": "server_logs_id_seq",
+        "v": null
+      },
+      {
+        "s": "smart_exit_state_id_seq",
+        "v": null
+      },
+      {
+        "s": "spot_ai_advisory_logs_id_seq",
+        "v": null
+      },
+      {
+        "s": "spot_ai_forward_giveback_samples_id_seq",
+        "v": null
+      },
+      {
+        "s": "spot_ai_forward_training_trades_id_seq",
+        "v": null
+      },
+      {
+        "s": "spot_ai_model_registry_id_seq",
+        "v": null
+      },
+      {
+        "s": "spot_forward_twin_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "strategy_profiles_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_alert_dedupe_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_alert_events_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_alert_rules_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_bot_tokens_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_chats_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_command_log_id_seq",
+        "v": null
+      },
+      {
+        "s": "telegram_global_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "time_stop_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "trade_fills_id_seq",
+        "v": null
+      },
+      {
+        "s": "trade_metrics_id_seq",
+        "v": null
+      },
+      {
+        "s": "trade_snapshots_id_seq",
+        "v": null
+      },
+      {
+        "s": "trades_id_seq",
+        "v": null
+      },
+      {
+        "s": "trading_config_id_seq",
+        "v": null
+      },
+      {
+        "s": "trading_engine_controls_id_seq",
+        "v": "1"
+      },
+      {
+        "s": "training_trades_id_seq",
+        "v": null
+      },
+      {
+        "s": "tuning_proposals_id_seq",
+        "v": null
+      }
+    ]
+  },
+  "result": "PASS"
+}
