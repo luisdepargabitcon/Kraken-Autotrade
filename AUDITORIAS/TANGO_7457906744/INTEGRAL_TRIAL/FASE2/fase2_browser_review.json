@@ -1,0 +1,377 @@
+{
+  "started": "2026-12-23T13:20:50.248Z",
+  "base": "http://127.0.0.1:38926",
+  "pages": [
+    {
+      "page": "initial_no_auth",
+      "title": "",
+      "hasPairingUI": true,
+      "bodySnippet": "Vincular este dispositivo\n\nIntroduce el código de vinculación emitido por el propietario del bot. No se solicita ningún código bootstrap en el navegador.\n\nCódigo de vinculación\nVincular dispositivo"
+    },
+    {
+      "page": "dashboard",
+      "title": "",
+      "bodySnippet": "NEXA Crypto Suite\nHome\nDCA Inteligente\nSPOT\nGrid Isolated\nAMA\nFiscal Crypto\nNAS/PROD\nNEXA Crypto Suite\n\nPlataforma modular de gestión crypto\n\nWindsurf · commit 35826a4e\nDCA Inteligente\n\nIDCA · GESTIÓN AVANZADA POR CICLOS\n\nEstrategia DCA institucional con entradas inteligentes, trailing buy, safety orders y gestión automática de ciclos.\n\nCiclos acti",
+      "hasQaSynth": false
+    },
+    {
+      "page": "dashboard2",
+      "url": "/dashboard",
+      "snippet": "404 Page Not Found\n\nDid you forget to add the page to the router?",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "spot",
+      "url": "/spot",
+      "snippet": "NEXA Crypto Suite\nHome\nDCA Inteligente\nSPOT\nGrid Isolated\nAMA\nFiscal Crypto\nNAS/PROD\nMotor SPOT\nSPOT-1.0.0-20260812\n\nMotor canónico unificado · SHADOW / REAL · Solo LONG\n\nENTRY STRATEGY: V4 SOFT QUALITY\nSTATUS: ACTIVE\nMIN SCORE: 0.30\nWEIGHTS: 0.2/0.2/0.2/0.2/0.2\n\nPNL HISTÓRICO\n\n$0.00\n\nTASA DE ACIERTO\n\n0.0%\n\nTRADES\n\n0\n\nABIERTAS\n\n0\n\nFACTOR DE BENEFIC",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "dca",
+      "url": "/dca",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nDCA Inteligente\n\nIDCA · GESTIÓN AVANZADA POR CICLOS\n\nScheduler pausado\nInactivo\nDISABLED\nIDCA OFF\nDISABLED\nSIMULATION\nLIVE\nPausar Global\nEMERGENCY CLOSE\nOPERATIVA PAR\nBTC/USD\nActivo\nETH/USD\nActivo\nEstado de Entrada por Par\nÚltima act: 14:21:03\nB",
+      "hasQaSynth": true,
+      "hasError": false
+    },
+    {
+      "page": "grid",
+      "url": "/grid-isolated",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nGRID AISLADO BTC/USD\nDetenido\nSolo maker\n\nPAR\n\nBTC/USD\n\nSin fuente\n\nPRECIO\n\n—\n\nDesactualizado\n\nBID / ASK\n\n— / —\n\nMejor compra / venta\n\nCICLOS ABIERTOS\n\n0\n\nOperaciones en curso\n\nPNL REALIZADO\n\n+$0,00\n\nAcumulado simulado\n\nBENEFICIO ESTIMADO ABIERT",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "fisco",
+      "url": "/fiscal",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nFiscal Crypto\n\nFISCO V2 · FIFO · AEAT ESPAÑA\n\nEJERCICIO\n2026\n2025\n2024\nSincronizar\nHTML\n→ Telegram\nPanel\nControl fiscal\nImportaciones\nTransacciones\nDiagnóstico\nBalance\nTransferencias\nInformes Fiscales\nConfiguración\nRESULTADO FISCAL 2026\n+0,00 €\n",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "orion",
+      "url": "/orion",
+      "snippet": "404 Page Not Found\n\nDid you forget to add the page to the router?",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "wallet",
+      "url": "/wallet",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nMi Cartera\n\nDesglose de tus activos en Revolut X.\n\nActualizar\nTodas\nKraken\nTrading\nRevolut X\nCartera Global\nBalance Total\n$0.00\n\n0 activos en tu cartera\n\nDistribución\nDetalle de Activos\n\nConecta un exchange en Integraciones para ver tu cartera.",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "monitor",
+      "url": "/monitor",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nMonitor\nEventos\nTerminal\nDiagnóstico\nMarket Data\nAuditoría Trading\nAuditoría IDCA\nGrid Isolated\nAMA\nConectado\nMostrando 0 de 0\n|\nErrores 24h: 0\nAvisos 24h: 0\nTrades 24h: 0\n(UTC+1)\nTodos\nINFO\nWARN\nERROR\n24 horas\nTrades\nSistema\nErrores\nConexiones\n",
+      "hasQaSynth": false,
+      "hasError": true
+    },
+    {
+      "page": "telegram",
+      "url": "/telegram",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA\nTelegram\n\nCENTRO UNIFICADO DE ALERTAS, CANALES Y COMANDOS\n\nGeneral\nTokens\nCanales\nAlertas por modo\nComandos\nAuditoría\nKill Switch Global\nBloquea TODOS los envíos de Telegram\nConexión Bot\nToken y Chat ID principal\nDESCONECTADO\nBot Token (de @BotF",
+      "hasQaSynth": false,
+      "hasError": true
+    },
+    {
+      "page": "sistema",
+      "url": "/sistema",
+      "snippet": "404 Page Not Found\n\nDid you forget to add the page to the router?",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "backups",
+      "navError": "TimeoutError: Navigation timeout of 45000 ms exceeded"
+    },
+    {
+      "page": "backups",
+      "url": "/backups",
+      "snippet": "NEXA Crypto Suite\nHOME\nDCA\nSPOT\nGRID\nAMA\nMONITOR\nCARTERA\nIA/ML\nFISCAL\nTELEGRAM\nAPIS\nSISTEMA\nBACKUPS\nGUÍA",
+      "hasQaSynth": false,
+      "hasError": false
+    },
+    {
+      "page": "apis",
+      "url": "/apis",
+      "snippet": "{\"error\":\"NOT_FOUND\",\"path\":\"/apis\"}",
+      "hasQaSynth": false,
+      "hasError": true
+    },
+    {
+      "page": "reload",
+      "url": "/apis",
+      "ok": true
+    },
+    {
+      "page": "expired_session",
+      "snippet": "NEXA Crypto Suite\nHome\nDCA Inteligente\nSPOT\nGrid Isolated\nAMA\nFiscal Crypto\nNAS/PROD\nNEXA Crypto Suite\n\nPlataforma modular de gestión crypto\n\nWindsurf · commit 35826a4e\nDCA Inteligente\n\nIDCA · GESTIÓN",
+      "hasPairingUI": false
+    }
+  ],
+  "apiLog": [
+    {
+      "u": "/api/v2/session/challenge",
+      "s": 403
+    },
+    {
+      "u": "/api/environment",
+      "s": 200
+    },
+    {
+      "u": "/api/fisco/meta",
+      "s": 200
+    },
+    {
+      "u": "/api/open-positions",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/summary",
+      "s": 200
+    },
+    {
+      "u": "/api/dashboard",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/status",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/intents",
+      "s": 200
+    },
+    {
+      "u": "/api/environment",
+      "s": 304
+    },
+    {
+      "u": "/api/spot/audit",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/context",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/activity?limit=200",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/pairs",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/positions",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/history?limit=100",
+      "s": 200
+    },
+    {
+      "u": "/api/spot/summary",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/config",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/controls",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/asset-configs",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/health",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/market-context/preview",
+      "s": 500
+    },
+    {
+      "u": "/api/institutional-dca/market-data-health",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/performance?",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/summary",
+      "s": 304
+    },
+    {
+      "u": "/api/institutional-dca/performance?mode=disabled",
+      "s": 200
+    },
+    {
+      "u": "/api/institutional-dca/entry-diagnostics",
+      "s": 200
+    },
+    {
+      "u": "/api/grid-isolated/status",
+      "s": 200
+    },
+    {
+      "u": "/api/grid-isolated/config",
+      "s": 500
+    },
+    {
+      "u": "/api/grid-isolated/monitor/audit",
+      "s": 200
+    },
+    {
+      "u": "/api/fisco/pending-changes?year=2026",
+      "s": 200
+    },
+    {
+      "u": "/api/fisco/inventory-snapshot?year=2026",
+      "s": 200
+    },
+    {
+      "u": "/api/fisco/finalization-status?year=2026",
+      "s": 200
+    },
+    {
+      "u": "/api/fisco/annual-report?year=2026",
+      "s": 200
+    },
+    {
+      "u": "/api/balances/all",
+      "s": 200
+    },
+    {
+      "u": "/api/dashboard",
+      "s": 304
+    },
+    {
+      "u": "/api/dashboard",
+      "s": 304
+    },
+    {
+      "u": "/api/prices/portfolio",
+      "s": 200
+    },
+    {
+      "u": "/api/telegram/global-config",
+      "s": 200
+    },
+    {
+      "u": "/api/config",
+      "s": 200
+    },
+    {
+      "u": "/api/config/api",
+      "s": 200
+    },
+    {
+      "u": "/api/telegram/chats",
+      "s": 200
+    },
+    {
+      "u": "/api/config",
+      "s": 403
+    },
+    {
+      "u": "/api/institutional-dca/config",
+      "s": 403
+    },
+    {
+      "u": "/api/grid-isolated/config",
+      "s": 403
+    },
+    {
+      "u": "/api/spot/intents/1",
+      "s": 403
+    },
+    {
+      "u": "/api/v2/auth/pair/redeem",
+      "s": 403
+    },
+    {
+      "u": "/api/fisco/sync/manual",
+      "s": 403
+    },
+    {
+      "u": "/api/environment",
+      "s": 304
+    },
+    {
+      "u": "/api/dashboard",
+      "s": 304
+    },
+    {
+      "u": "/api/fisco/meta",
+      "s": 304
+    },
+    {
+      "u": "/api/open-positions",
+      "s": 304
+    },
+    {
+      "u": "/api/institutional-dca/summary",
+      "s": 304
+    }
+  ],
+  "consoleErrs": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "mutations": [
+    {
+      "m": "POST",
+      "p": "/api/config",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    },
+    {
+      "m": "PUT",
+      "p": "/api/institutional-dca/config",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    },
+    {
+      "m": "PATCH",
+      "p": "/api/grid-isolated/config",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    },
+    {
+      "m": "DELETE",
+      "p": "/api/spot/intents/1",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    },
+    {
+      "m": "POST",
+      "p": "/api/v2/auth/pair/redeem",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    },
+    {
+      "m": "POST",
+      "p": "/api/fisco/sync/manual",
+      "s": 403,
+      "b": "{\"error\":\"safe_profile_read_only\",\"message\":\"Safe profile active: mutating methods are disabled in t"
+    }
+  ]
+}

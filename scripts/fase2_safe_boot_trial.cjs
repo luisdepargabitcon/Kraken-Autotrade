@@ -216,7 +216,8 @@ async function main() {
     // Cobertura: patrimoniales + sinks de observabilidad + auth/api_config.
     // En perfil seguro NINGUNA puede cambiar (ni siquiera por logging).
     const TECH_WATCH = ["server_logs", "bot_events", "api_config", "nexa_auth_devices",
-      "nexa_auth_sessions", "nexa_auth_challenges", "nexa_auth_pair_codes"];
+      "nexa_auth_sessions", "nexa_auth_challenges", "nexa_auth_pair_codes",
+      "bot_config", "trading_engine_controls", "institutional_dca_config"];
     const ALL_WATCHED = [...PATRIMONIAL, ...TECH_WATCH];
     const snapshot = async () => {
       const out = {};
@@ -398,6 +399,7 @@ async function main() {
     step("fisco_degraded", { status: fiscoDeg.status, body: fiscoDegBody });
     assert.equal(fiscoDeg.status, 503, `fisco GET with absent schema must be 503 degraded, got ${fiscoDeg.status}`);
     assert.equal(fiscoDegBody.error, "fisco_schema_unavailable", `expected fisco_schema_unavailable, got ${JSON.stringify(fiscoDegBody)}`);
+    assert.equal(fiscoDegBody.reason, "schema_missing", `expected reason=schema_missing, got ${JSON.stringify(fiscoDegBody)}`);
     // Ninguna reparación: las tablas siguen ausentes (bajo sus nombres renombrados).
     const fiscoStillMissing = (await q("SELECT count(*)::int n FROM information_schema.tables WHERE table_name IN ('fisco_alert_config','fisco_sync_history')"))[0].n;
     assert.equal(fiscoStillMissing, 0, `safe profile must NOT recreate fisco tables, found ${fiscoStillMissing}`);
@@ -405,6 +407,54 @@ async function main() {
     await c.query("ALTER TABLE fisco_alert_config_bak RENAME TO fisco_alert_config");
     await c.query("ALTER TABLE fisco_sync_history_bak RENAME TO fisco_sync_history");
     step("fisco_restored", {});
+
+    // ===== BOOT 2c — config VACÍA (defaults efímeros) + FISCO permission_denied =====
+    // Orden 7992700121 §A.1/A.2: las rutas GET/bootstrap NO presembradas deben
+    // leer puro: tablas vacías → defaults efímeros marcados, jamás INSERT/
+    // UPDATE/secuencias. FISCO con SELECT revocado → 503 fisco_unavailable
+    // reason=permission_denied (distinto de schema_missing, nunca 200 falso).
+    const cfgSeqsPre = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN ('bot_config_id_seq','trading_engine_controls_id_seq','institutional_dca_config_id_seq') ORDER BY 1`);
+    await c.query("CREATE TEMP TABLE bak_botcfg AS SELECT * FROM bot_config; CREATE TEMP TABLE bak_tec AS SELECT * FROM trading_engine_controls; CREATE TEMP TABLE bak_idc AS SELECT * FROM institutional_dca_config");
+    await c.query("REVOKE SELECT ON fisco_alert_config, fisco_sync_history FROM fase2ro");
+    await c.query("UPDATE institutional_dca_config SET execution_fees_json = NULL");
+    await c.query("DELETE FROM bot_config; DELETE FROM trading_engine_controls; DELETE FROM institutional_dca_config");
+    killApp(app); await sleep(4000); appExit = null;
+    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly", DATABASE_URL: RO_URL }); app.on("exit", c2 => { appExit = c2; });
+    const h2c = await waitHealth(120000);
+    step("boot2c_empty_config", { healthy: h2c });
+    assert.equal(h2c, true, "safe boot with empty config tables must reach health");
+    const cfgGets = [];
+    for (const p of ["/api/config", "/api/institutional-dca/summary"]) {
+      const r = await fetch(base + p, { headers: auth, signal: AbortSignal.timeout(15000) });
+      const body = await r.clone().json().catch(() => ({}));
+      cfgGets.push({ p, s: r.status, eph: body._ephemeral === true || JSON.stringify(body).includes("_ephemeral") });
+    }
+    step("config_empty_gets", cfgGets);
+    for (const g of cfgGets) assert.equal(g.s, 200, `GET ${g.p} with empty config table must be 200 ephemeral, got ${g.s}`);
+    // FISCO con permiso denegado: 503 fisco_unavailable reason=permission_denied.
+    const fiscoDen = await fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const fiscoDenBody = await fiscoDen.clone().json().catch(() => ({}));
+    step("fisco_denied", { status: fiscoDen.status, body: fiscoDenBody });
+    assert.equal(fiscoDen.status, 503, `fisco GET with SELECT revoked must be 503, got ${fiscoDen.status}`);
+    assert.equal(fiscoDenBody.reason, "permission_denied", `expected reason=permission_denied, got ${JSON.stringify(fiscoDenBody)}`);
+    // Cero escrituras residuales: tablas siguen vacías, fees sigue NULL, secuencias intactas.
+    const cfgCounts = await q(`SELECT (SELECT count(*)::int FROM bot_config) b, (SELECT count(*)::int FROM trading_engine_controls) t, (SELECT count(*)::int FROM institutional_dca_config) i, (SELECT count(*)::int FROM institutional_dca_config WHERE execution_fees_json IS NULL) i_null`);
+    const cfgSeqsPost = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' AND sequencename IN ('bot_config_id_seq','trading_engine_controls_id_seq','institutional_dca_config_id_seq') ORDER BY 1`);
+    step("config_no_residual_writes", { counts: cfgCounts[0], seqs_unchanged: JSON.stringify(cfgSeqsPre) === JSON.stringify(cfgSeqsPost) });
+    assert.deepEqual(cfgCounts[0], { b: 0, t: 0, i: 0, i_null: 0 }, `safe profile must not reinsert config rows: ${JSON.stringify(cfgCounts[0])}`);
+    assert.equal(JSON.stringify(cfgSeqsPre), JSON.stringify(cfgSeqsPost), "config sequences must not advance");
+    killApp(app); await sleep(4000); appExit = null;
+    // Restaurar fixtures EXACTOS para los boots siguientes (filas originales,
+    // mismos ids — la invariancia tras restaurar debe ser total).
+    await c.query("GRANT SELECT ON fisco_alert_config, fisco_sync_history TO fase2ro");
+    await c.query("INSERT INTO bot_config SELECT * FROM bak_botcfg");
+    await c.query("INSERT INTO trading_engine_controls SELECT * FROM bak_tec");
+    await c.query("INSERT INTO institutional_dca_config SELECT * FROM bak_idc");
+    step("config_restored", {});
+    const postRestore = await snapshot();
+    const dRestore = diffTables(pre, postRestore);
+    step("invariance_boot2c", { diffs: dRestore });
+    assert.equal(dRestore.length, 0, `tables changed during boot2c (config empty + fisco denied): ${dRestore}`);
 
     // ===== BOOT 3 — perfil NORMAL + reconciliación real con venue caído =====
     killApp(app); await sleep(4000); appExit = null;
@@ -467,6 +517,27 @@ async function main() {
     assert.equal(d4.length, 0, `initialized-but-unverifiable venue changed tables: ${d4}`);
     for (const [k, v] of Object.entries(expect))
       assert.equal(st4.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows after init-but-unverifiable reconcile`);
+
+    // ===== BOOT 5 — fallo Telegram contenido (orden 7992700121 §A.3) =====
+    // Dependencia sintética: token/chat ficticios + netblock (polling_error
+    // reales contenidos) + NEXA_QA_TELEGRAM_FAULT emite 'error' (FatalError —
+    // el evento sin handler que tumba el proceso en node-telegram-bot-api).
+    // Contrato: proceso VIVO, marcador de contención, servicio degradado.
+    killApp(app); await sleep(4000); appExit = null;
+    app = spawnApp({ NEXA_SAFE_PROFILE: "", DOCKER_ENV: "true", NEXA_QA_TELEGRAM_FAULT: "1" });
+    app.on("exit", c2 => { appExit = c2; });
+    const h5 = await waitHealth(120000);
+    await sleep(6000); // ventana para el 'error' sintético (emit a ~800ms)
+    const log5 = fs.readFileSync(APPLOG, "utf8");
+    const errContained = /bot 'error' event contenido/.test(log5);
+    const uncaught = /Uncaught|unhandled 'error'|throw err;.*EventEmitter/i.test(log5);
+    const healthAfterFault = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(10000) }).then(r => r.ok).catch(() => false);
+    step("telegram_fault_contained", { healthy: h5, err_contained: errContained, uncaught, app_exit: appExit, health_after_fault: healthAfterFault });
+    assert.equal(h5, true, "normal boot with telegram fault must reach health");
+    assert.ok(errContained, "synthetic telegram 'error' must be contained by guard");
+    assert.equal(uncaught, false, "no unhandled 'error' crash allowed");
+    assert.equal(appExit, null, `app must stay alive after telegram fault, exit=${appExit}`);
+    assert.equal(healthAfterFault, true, "health must keep serving after telegram fault");
 
     // ===== Seguridad: intentos medidos SIEMPRE =====
     const nbExists = fs.existsSync(NBFILE);

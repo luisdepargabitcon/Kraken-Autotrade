@@ -1,0 +1,100 @@
+{
+  "started": "2026-12-23T13:20:08.654Z",
+  "checks": [
+    {
+      "name": "pg",
+      "version": "16.11"
+    },
+    {
+      "name": "migrate",
+      "exit": 0
+    },
+    {
+      "name": "pending_migrations",
+      "applied": 12
+    },
+    {
+      "name": "session_seed",
+      "device": "qa-web-readonly-device",
+      "roles": [
+        "read",
+        "admin"
+      ],
+      "expiresAt": 1798037424695
+    },
+    {
+      "name": "boot",
+      "healthy": true,
+      "health": {
+        "status": "ok",
+        "timestamp": "2026-12-23T13:20:26.931Z",
+        "schema": {
+          "healthy": true,
+          "missingColumns": [],
+          "migrationRan": true
+        },
+        "uptime": 2.1895603,
+        "profile": "qa_readonly",
+        "degraded": true,
+        "trading": "disabled"
+      }
+    },
+    {
+      "name": "read",
+      "p": "/api/environment",
+      "s": 200
+    },
+    {
+      "name": "read",
+      "p": "/api/institutional-dca/cycles",
+      "s": 200
+    },
+    {
+      "name": "read",
+      "p": "/api/spot/status",
+      "s": 200
+    },
+    {
+      "name": "read",
+      "p": "/api/grid-isolated/status",
+      "s": 200
+    },
+    {
+      "name": "read",
+      "p": "/api/fisco/summary",
+      "s": 200
+    },
+    {
+      "name": "read",
+      "p": "/api/open-positions",
+      "s": 200
+    },
+    {
+      "name": "mutation",
+      "m": "POST",
+      "p": "/api/config",
+      "s": 403
+    },
+    {
+      "name": "mutation",
+      "m": "PUT",
+      "p": "/api/institutional-dca/config",
+      "s": 403
+    },
+    {
+      "name": "mutation",
+      "m": "DELETE",
+      "p": "/api/spot/intents/1",
+      "s": 403
+    },
+    {
+      "name": "mutation",
+      "m": "POST",
+      "p": "/api/v2/auth/pair/redeem",
+      "s": 403
+    }
+  ],
+  "base": "http://127.0.0.1:38926",
+  "session_localstorage_key": "nexa.authv2.session",
+  "session_json": "{\"token\":\"96e4a5d270f1c8c95a8519f0225cf59ef92d0da41e23ef8faf6a4124a3ef4d22\",\"expiresAt\":1798037424695,\"roles\":[\"read\",\"admin\"],\"csrf\":\"e9f236608f8f03d086fad07b5a5bfd78\"}"
+}

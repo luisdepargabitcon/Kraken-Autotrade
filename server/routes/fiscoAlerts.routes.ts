@@ -23,21 +23,58 @@ import { isSafeProfile } from "../config/safeProfile";
 // Ensure FISCO tables exist with correct schema (self-healing)
 let fiscoTablesEnsured = false;
 let fiscoSchemaMissing: string[] | null = null;
+type FiscoIssueKind = "schema_missing" | "permission_denied" | "unavailable";
+interface FiscoDiagnosis {
+  ok: boolean;
+  missing: string[];
+  kind: FiscoIssueKind | null;
+  detail: string | null;
+}
+let fiscoDiagnosis: FiscoDiagnosis | null = null;
+
+// Clasifica el error PG: esquema ausente/incompatible ≠ permiso denegado ≠
+// fallo transitorio. Razón sanitizada — nunca se expone SQL/credenciales.
+function classifyFiscoError(e: any): FiscoIssueKind {
+  const code = String(e?.code || "");
+  if (code === "42P01" || code === "42703") return "schema_missing"; // undefined_table/column
+  if (code === "42501" || code.startsWith("28")) return "permission_denied"; // insufficient_privilege/auth
+  return "unavailable"; // 08xxx conexión, 57P0x, 53xxx, transitorios y otros
+}
 
 // Diagnóstico de solo lectura del esquema FISCO (sin DDL jamás).
-async function diagnoseFiscoSchema(): Promise<string[]> {
+async function diagnoseFiscoSchema(): Promise<FiscoDiagnosis> {
   const missing: string[] = [];
-  try {
-    await db.execute(sql`SELECT sync_daily_enabled FROM fisco_alert_config LIMIT 0`);
-  } catch {
-    missing.push("fisco_alert_config.sync_daily_enabled");
-  }
-  try {
-    await db.execute(sql`SELECT triggered_by FROM fisco_sync_history LIMIT 0`);
-  } catch {
-    missing.push("fisco_sync_history.triggered_by");
-  }
-  return missing;
+  let kind: FiscoIssueKind | null = null;
+  let detail: string | null = null;
+  const probe = async (label: string, stmt: ReturnType<typeof sql>) => {
+    try {
+      await db.execute(stmt);
+    } catch (e: any) {
+      const k = classifyFiscoError(e);
+      if (k === "schema_missing") {
+        missing.push(label);
+      } else {
+        // Permiso denegado o fallo transitorio: no es "esquema ausente".
+        if (!kind || kind === "schema_missing") kind = k;
+        detail = `${label}:${e?.code || "error"}`;
+      }
+    }
+  };
+  await probe("fisco_alert_config.sync_daily_enabled", sql`SELECT sync_daily_enabled FROM fisco_alert_config LIMIT 0`);
+  await probe("fisco_sync_history.triggered_by", sql`SELECT triggered_by FROM fisco_sync_history LIMIT 0`);
+  if (missing.length > 0 && !kind) kind = "schema_missing";
+  return { ok: missing.length === 0 && !kind, missing, kind, detail };
+}
+
+function fiscoDegradedPayload(diag: FiscoDiagnosis) {
+  return {
+    error: diag.kind === "schema_missing" ? "fisco_schema_unavailable" : "fisco_unavailable",
+    degraded: true,
+    profile: "qa_readonly",
+    reason: diag.kind,
+    missing: diag.missing,
+    detail: diag.detail,
+  };
 }
 
 async function ensureFiscoTables() {
@@ -47,15 +84,18 @@ async function ensureFiscoTables() {
   // es incompatible, se reporta estado degradado explícito.
   if (isSafeProfile()) {
     try {
-      fiscoSchemaMissing = await diagnoseFiscoSchema();
-      if (fiscoSchemaMissing.length === 0) {
+      const diag = await diagnoseFiscoSchema();
+      fiscoDiagnosis = diag;
+      fiscoSchemaMissing = diag.missing;
+      if (diag.ok) {
         fiscoTablesEnsured = true;
         console.log("[FISCO] qa_readonly: esquema verificado por lectura (sin DDL)");
       } else {
-        console.warn(`[FISCO] qa_readonly: esquema incompleto (${fiscoSchemaMissing.join(", ")}) — degradado, sin reparación`);
+        console.warn(`[FISCO] qa_readonly: degradado kind=${diag.kind} missing=${diag.missing.join(",") || "-"} detail=${diag.detail || "-"}`);
       }
     } catch (e: any) {
-      fiscoSchemaMissing = ["diagnose_error:" + (e?.code || e?.message || "unknown")];
+      fiscoDiagnosis = { ok: false, missing: [], kind: "unavailable", detail: e?.code || e?.message || "diagnose_error" };
+      fiscoSchemaMissing = [];
       console.warn("[FISCO] qa_readonly: diagnóstico de esquema falló — degradado", e?.message);
     }
     return;
@@ -125,14 +165,9 @@ export function registerFiscoAlertsRoutes(app: Express, deps: RouterDeps): void 
   app.get("/api/fisco/alerts/config", async (req, res) => {
     try {
       await ensureFiscoTables();
-      // Perfil seguro: esquema incompleto → degradado explícito, jamás defaults fingidos.
-      if (isSafeProfile() && fiscoSchemaMissing && fiscoSchemaMissing.length > 0) {
-        return res.status(503).json({
-          error: "fisco_schema_unavailable",
-          degraded: true,
-          profile: "qa_readonly",
-          missing: fiscoSchemaMissing,
-        });
+      // Perfil seguro: diagnóstico degradado → 503 explícito, jamás defaults fingidos.
+      if (isSafeProfile() && fiscoDiagnosis && !fiscoDiagnosis.ok) {
+        return res.status(503).json(fiscoDegradedPayload(fiscoDiagnosis));
       }
       // Try to find any existing FISCO alert config
       let config: any = null;
@@ -143,10 +178,16 @@ export function registerFiscoAlertsRoutes(app: Express, deps: RouterDeps): void 
           .limit(1);
         config = configs[0] || null;
       } catch (e: any) {
+        if (isSafeProfile()) {
+          // Esquema verificado pero el SELECT falla: degradado explícito, no 200 falso.
+          const kind = classifyFiscoError(e);
+          console.warn(`[FISCO Alerts] qa_readonly: SELECT config falló kind=${kind} code=${e?.code || "?"}`);
+          return res.status(503).json(fiscoDegradedPayload({ ok: false, missing: [], kind, detail: `select:${e?.code || "error"}` }));
+        }
         console.warn('[FISCO Alerts] DB query error (table may not exist yet):', e?.message);
       }
 
-      // Return existing config or defaults
+      // Return existing config or defaults (defaults solo tras lectura OK, marcados no configurados)
       res.json(config || {
         chatId: "not_configured",
         syncDailyEnabled: true,
@@ -156,6 +197,7 @@ export function registerFiscoAlertsRoutes(app: Express, deps: RouterDeps): void 
         notifyAlways: false,
         summaryThreshold: 30,
         _noDefaultChat: true,
+        _notConfigured: true,
       });
     } catch (error: any) {
       console.error('[FISCO Alerts] Error getting config:', error);

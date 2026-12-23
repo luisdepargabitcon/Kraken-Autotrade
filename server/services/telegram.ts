@@ -686,20 +686,51 @@ export class TelegramService {
       guard.tryAcquireLock().then(canPoll => {
         if (canPoll) {
           this.bot = new TelegramBot(config.token, { polling: true });
+          this.attachBotErrorGuard();
           this.chatId = config.chatId;
           this.setupCommands();
         } else {
           // Modo send-only
           this.bot = new TelegramBot(config.token, { polling: false });
+          this.attachBotErrorGuard();
           this.chatId = config.chatId;
           this.setupCommands();
           console.log('[telegram] Bot iniciado en modo send-only (otra instancia está haciendo polling)');
         }
+      }).catch(err => {
+        // Fallo controlado: sin lock ni polling, nunca excepción no manejada.
+        console.error('[telegram] tryAcquireLock falló — modo send-only:', err?.message || err);
+        this.bot = new TelegramBot(config.token, { polling: false });
+        this.attachBotErrorGuard();
+        this.chatId = config.chatId;
+        this.setupCommands();
       });
     } else {
       this.bot = new TelegramBot(config.token, { polling: false });
+      this.attachBotErrorGuard();
       this.chatId = config.chatId;
       this.setupCommands();
+    }
+  }
+
+  /**
+   * Guarda del evento 'error' del bot (FatalError de polling — offset infinite
+   * loop en node-telegram-bot-api emite 'error', no 'polling_error'). Sin
+   * handler, EventEmitter lanza y tumba el proceso. Fallo controlado:
+   * detiene polling y marca el servicio degradado, sin crash ni reintentos.
+   */
+  private attachBotErrorGuard(): void {
+    if (!this.bot) return;
+    this.bot.on("error", (err: any) => {
+      console.error(`[telegram] bot 'error' event contenido (sin crash): ${err?.code || ""} ${err?.message || err}`);
+      try { (this.bot as any)?.stopPolling?.(); } catch {}
+      this.bot = null; // isInitialized() pasa a false → degradado explícito
+    });
+    // Hook QA determinista (orden 7992700121 §A.3): emite un 'error' sintético
+    // para ensayar el fallo controlado sin sockets ni secretos reales.
+    if (process.env.NEXA_QA_TELEGRAM_FAULT === "1") {
+      const bot = this.bot;
+      setTimeout(() => bot.emit("error", new Error("qa_synthetic_fatal")), 800).unref();
     }
   }
 

@@ -1,6 +1,7 @@
 // AuthV2Service — passwordless device authentication compatible with the NEXA v2 BFF contract.
 // ECDSA P-256/SHA-256 ieee-p1363 signatures over UTF-8 nonce bytes; server stores hashes only.
 import { randomBytes, createHash, verify as cryptoVerify, timingSafeEqual, createPublicKey } from "crypto";
+import { isSafeProfile } from "../../config/safeProfile";
 
 export const AUTHV2_PERMISSIONS = [
   "admin", "*", "read",
@@ -141,8 +142,12 @@ export class AuthV2Service {
     private now: () => number = () => Date.now(),
     private sessionTtlMs: number = authV2SessionTtlMs(),
   ) {
-    this.pruneTimer = setInterval(() => { this.store.pruneExpired(this.now()).catch(() => {}); }, 60_000);
-    this.pruneTimer.unref?.();
+    // qa_readonly: el purgado periódico es un DELETE — camino de escritura
+    // residual gateado en el perfil seguro (orden 7992700121).
+    if (!isSafeProfile()) {
+      this.pruneTimer = setInterval(() => { this.store.pruneExpired(this.now()).catch(() => {}); }, 60_000);
+      this.pruneTimer.unref?.();
+    }
   }
   audit(kind: string, actor: string, detail?: string, method?: string, path?: string, status?: number): void {
     this.auditLog.push({ ts: new Date(this.now()).toISOString(), kind, actor, detail, method, path, status });

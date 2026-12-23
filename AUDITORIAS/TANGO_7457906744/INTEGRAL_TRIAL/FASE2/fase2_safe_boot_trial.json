@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-23T08:55:30.631Z",
+  "started": "2026-12-23T13:25:29.214Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -30,11 +30,11 @@
     },
     {
       "name": "snapshot",
-      "rows": 147
+      "rows": 150
     },
     {
       "name": "ro_role",
-      "url_masked": "postgres://fase2ro:***@127.0.0.1:38672/postgres"
+      "url_masked": "postgres://fase2ro:***@127.0.0.1:38648/postgres"
     },
     {
       "name": "boot1_safe",
@@ -196,7 +196,8 @@
         "errorSyncEnabled": true,
         "notifyAlways": false,
         "summaryThreshold": 30,
-        "_noDefaultChat": true
+        "_noDefaultChat": true,
+        "_notConfigured": true
       }
     },
     {
@@ -236,19 +237,67 @@
         "error": "fisco_schema_unavailable",
         "degraded": true,
         "profile": "qa_readonly",
+        "reason": "schema_missing",
         "missing": [
           "fisco_alert_config.sync_daily_enabled",
           "fisco_sync_history.triggered_by"
-        ]
+        ],
+        "detail": null
       }
     },
     {
       "name": "fisco_restored"
     },
     {
+      "name": "boot2c_empty_config",
+      "healthy": true
+    },
+    {
+      "0": {
+        "p": "/api/config",
+        "s": 200,
+        "eph": true
+      },
+      "1": {
+        "p": "/api/institutional-dca/summary",
+        "s": 200,
+        "eph": false
+      },
+      "name": "config_empty_gets"
+    },
+    {
+      "name": "fisco_denied",
+      "status": 503,
+      "body": {
+        "error": "fisco_unavailable",
+        "degraded": true,
+        "profile": "qa_readonly",
+        "reason": "permission_denied",
+        "missing": [],
+        "detail": "fisco_sync_history.triggered_by:42501"
+      }
+    },
+    {
+      "name": "config_no_residual_writes",
+      "counts": {
+        "b": 0,
+        "t": 0,
+        "i": 0,
+        "i_null": 0
+      },
+      "seqs_unchanged": true
+    },
+    {
+      "name": "config_restored"
+    },
+    {
+      "name": "invariance_boot2c",
+      "diffs": []
+    },
+    {
       "name": "boot3_normal_venue_down",
-      "healthy": false,
-      "app_exit": 1
+      "healthy": true,
+      "app_exit": null
     },
     {
       "name": "reconcile_invoked",
@@ -300,7 +349,7 @@
     },
     {
       "name": "reconcile_venue_down",
-      "healthy": false,
+      "healthy": true,
       "diffs": [],
       "states": [
         {
@@ -402,15 +451,23 @@
       ]
     },
     {
+      "name": "telegram_fault_contained",
+      "healthy": true,
+      "err_contained": true,
+      "uncaught": false,
+      "app_exit": null,
+      "health_after_fault": true
+    },
+    {
       "name": "safety",
       "order_log": 0,
-      "venue_attempts_measured": 1,
+      "venue_attempts_measured": 4,
       "intents": 2,
-      "boot3_healthy": false
+      "boot3_healthy": true
     },
     {
       "name": "tree_seal",
-      "head": "e55437be1f876cf9c1bc453c3240ed87053d0d7a",
+      "head": "35826a4e7bb0771518cb1fca4036bc2535f717ce",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",

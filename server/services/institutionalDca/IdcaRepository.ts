@@ -10,6 +10,8 @@ import { verifyManualVenueEvidence, assertManualDeltaMatches, mergeManualReasons
 import { resolveCycleAccountingCertainty, loadCanonicalAdjustments, type AccountingCertainty } from "./IdcaCanonicalAccounting";
 import { assertWriterContract, assertAccountingInvariants, ACCOUNTING_WRITER_REGISTRY, type AccountingWriteOptions } from "./IdcaAccountingWriterContract";
 import { eq, desc, asc, and, sql, lt, ne, inArray } from "drizzle-orm";
+import { isSafeProfile } from "../../config/safeProfile";
+import { ephemeralDefaults } from "../../config/ephemeralDefaults";
 import {
   tradingEngineControls,
   institutionalDcaConfig,
@@ -53,6 +55,10 @@ import {
 export async function getTradingEngineControls(): Promise<TradingEngineControls> {
   const rows = await db.select().from(tradingEngineControls).limit(1);
   if (rows.length === 0) {
+    if (isSafeProfile()) {
+      console.warn('[IDCA] qa_readonly: trading_engine_controls vacío — defaults efímeros (sin INSERT/secuencias)');
+      return (await ephemeralDefaults(tradingEngineControls)) as unknown as TradingEngineControls;
+    }
     const [created] = await db.insert(tradingEngineControls).values({}).returning();
     return created;
   }
@@ -87,13 +93,23 @@ export async function getIdcaConfig(): Promise<InstitutionalDcaConfigRow> {
   const rows = await db.select().from(institutionalDcaConfig).limit(1);
   let row: InstitutionalDcaConfigRow;
   if (rows.length === 0) {
-    const [created] = await db.insert(institutionalDcaConfig).values({}).returning();
-    row = created;
+    if (isSafeProfile()) {
+      console.warn('[IDCA] qa_readonly: institutional_dca_config vacío — defaults efímeros (sin INSERT/secuencias)');
+      row = (await ephemeralDefaults(institutionalDcaConfig)) as unknown as InstitutionalDcaConfigRow;
+    } else {
+      const [created] = await db.insert(institutionalDcaConfig).values({}).returning();
+      row = created;
+    }
   } else {
     row = rows[0];
   }
   // Auto-inject executionFeesJson default if not set — ensures Revolut X 0.09% without manual UI action
   if (!row.executionFeesJson) {
+    if (isSafeProfile()) {
+      // qa_readonly: default efímero en memoria, jamás UPDATE/DDL/secuencias.
+      console.warn("[IDCA_FEES] qa_readonly: executionFeesJson default efímero (sin UPDATE)");
+      return { ...row, executionFeesJson: DEFAULT_EXECUTION_FEES } as InstitutionalDcaConfigRow;
+    }
     await db
       .update(institutionalDcaConfig)
       .set({ executionFeesJson: DEFAULT_EXECUTION_FEES, updatedAt: new Date() })

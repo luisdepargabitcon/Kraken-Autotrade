@@ -37,7 +37,11 @@ net.Socket.prototype.connect = function (...args) {
   else { port = args[0]; host = typeof args[1] === "string" ? args[1] : undefined; }
   if (pipePath || allow(host)) return origConnect.apply(this, args); // pipes IPC + loopback
   const err = blocked("connect", `${host}:${port}`);
-  process.nextTick(() => this.emit("error", err));
+  // destroy(err) — equivale a un rechazo a nivel socket: el cliente/request
+  // recibe 'error' por su ruta normal y lo maneja (emit('error') directo en
+  // nextTick llegaba ANTES de que el agente http adjuntara listeners →
+  // crash "unhandled 'error' event", defecto evidenciado en la ventana).
+  setImmediate(() => this.destroy(err));
   return this;
 };
 

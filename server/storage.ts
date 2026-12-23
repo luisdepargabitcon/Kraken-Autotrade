@@ -89,6 +89,8 @@ import {
 import { db } from "./db";
 import { eq, desc, and, gt, lt, sql, isNull, ne, or, inArray } from "drizzle-orm";
 import { errorAlertService, ErrorAlertService } from "./services/ErrorAlertService";
+import { isSafeProfile } from "./config/safeProfile";
+import { ephemeralDefaults } from "./config/ephemeralDefaults";
 
 type ExchangeSyncScope = 'ALL' | string;
 
@@ -522,11 +524,20 @@ export class DatabaseStorage implements IStorage {
     try {
       const configs = await db.select().from(botConfigTable).limit(1);
       if (configs.length === 0) {
+        if (isSafeProfile()) {
+          console.warn('[storage] qa_readonly: bot_config vacío — defaults efímeros (sin INSERT/secuencias)');
+          return (await ephemeralDefaults(botConfigTable)) as unknown as BotConfig;
+        }
         const [newConfig] = await db.insert(botConfigTable).values({}).returning();
         return newConfig;
       }
       return configs[0];
     } catch (error) {
+      if (isSafeProfile()) {
+        // qa_readonly: ni auto-migración (DDL) ni alerta persistida/externa.
+        console.warn('[storage] qa_readonly: getBotConfig falló en lectura:', (error as Error)?.message);
+        throw error;
+      }
       // If schema is outdated, try auto-migration ONCE then retry
       if (!this.schemaMigrationAttempted && error instanceof Error && error.message.includes('does not exist')) {
         console.log('[storage] Schema issue detected, attempting auto-migration...');
@@ -573,6 +584,10 @@ export class DatabaseStorage implements IStorage {
   async getApiConfig(): Promise<ApiConfig | undefined> {
     const configs = await db.select().from(apiConfigTable).limit(1);
     if (configs.length === 0) {
+      if (isSafeProfile()) {
+        console.warn('[storage] qa_readonly: api_config vacío — defaults efímeros (sin INSERT/secuencias)');
+        return (await ephemeralDefaults(apiConfigTable)) as unknown as ApiConfig;
+      }
       const [newConfig] = await db.insert(apiConfigTable).values({}).returning();
       return newConfig;
     }
