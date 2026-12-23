@@ -302,7 +302,12 @@ export async function registerRoutes(
   }
 
   // Load saved API credentials on startup
-  try {
+  // En perfil seguro NO se leen credenciales ni se inicializa exchange/telegram/engine:
+  // cero claves privadas recuperadas, cero clientes, cero DNS/HTTP/polling/heartbeat/report.
+  if (safeProfile) {
+    console.log('[startup] NEXA_SAFE_PROFILE activo — credenciales/ExchangeFactory/Kraken/Telegram/TradingEngine NO inicializados (perfil solo-lectura)');
+  }
+  if (!safeProfile) try {
     const apiConfig = await storage.getApiConfig();
     if (apiConfig) {
       // Initialize ExchangeFactory with all exchange credentials
@@ -318,7 +323,7 @@ export async function registerRoutes(
         dataExchange: ((apiConfig as any).dataExchange as "kraken" | "revolutx" | null) ?? undefined,
       });
       console.log(`[startup] ExchangeFactory initialized. Active: ${ExchangeFactory.getActiveExchangeType() ?? 'none'}`);
-      
+
       if (apiConfig.krakenApiKey && apiConfig.krakenApiSecret && apiConfig.krakenConnected) {
         krakenService.initialize({
           apiKey: apiConfig.krakenApiKey,
@@ -334,10 +339,10 @@ export async function registerRoutes(
         console.log("[startup] Telegram credentials loaded from database");
       }
     }
-    
+
     // Initialize trading engine
     tradingEngine = new TradingEngine(krakenService, telegramService);
-    
+
     // Set engine controller for Telegram commands
     telegramService.setEngineController({
       start: async () => { await tradingEngine?.start(); },
@@ -346,10 +351,10 @@ export async function registerRoutes(
       getBalance: async () => krakenService.isInitialized() ? await krakenService.getBalanceRaw() : {},
       getOpenPositions: () => tradingEngine?.getOpenPositions() ?? new Map(),
     });
-    
+
     // Start heartbeat for Telegram notifications
     telegramService.startHeartbeat();
-    
+
     // Start daily report scheduler (14:00 Europe/Madrid)
     telegramService.startDailyReport();
 

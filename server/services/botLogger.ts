@@ -4,6 +4,7 @@ import type { BotEvent, InsertBotEvent } from "@shared/schema";
 import { desc, gte, lte, lt, eq, and, sql } from "drizzle-orm";
 import { eventsWs } from "./eventsWebSocket";
 import { environment } from "./environment";
+import { isSafeProfile } from "../config/safeProfile";
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
@@ -248,7 +249,7 @@ class BotLogger {
     }
 
     let insertedId: number | undefined;
-    if (this.persistToDb) {
+    if (this.persistToDb && !isSafeProfile()) {
       try {
         const result = await db.insert(botEvents).values({
           level,

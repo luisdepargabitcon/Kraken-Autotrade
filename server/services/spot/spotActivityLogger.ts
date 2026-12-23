@@ -13,6 +13,7 @@
 
 import { randomUUID } from "crypto";
 import { botLogger } from "../botLogger";
+import { isSafeProfile } from "../../config/safeProfile";
 import { db } from "../../db";
 import { sql } from "drizzle-orm";
 import type {
@@ -116,7 +117,7 @@ export function logActivity(input: CreateEventInput): SpotActivityEvent {
     && !NO_DEDUP_SEVERITIES.includes(sanitized.severity)
     && !(sanitized.reasonCode && NO_DEDUP_REASON_CODES.includes(sanitized.reasonCode));
 
-  if (shouldDedup) {
+  if (shouldDedup && !isSafeProfile()) {
     // Dedup: check if last event is identical (same category, pair, title, reasonCode)
     const last = events[events.length - 1];
     if (

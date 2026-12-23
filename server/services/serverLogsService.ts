@@ -1,6 +1,7 @@
 import { db } from "../db";
 import { serverLogs } from "../../shared/schema";
 import { desc, gte, lte, lt, eq, and, like, sql, or } from "drizzle-orm";
+import { isSafeProfile } from "../config/safeProfile";
 
 const MAX_MEMORY_LOGS = 500;
 const BATCH_INSERT_SIZE = 50;
@@ -35,6 +36,9 @@ class ServerLogsService {
     if (this.memoryLogs.length > MAX_MEMORY_LOGS) {
       this.memoryLogs.shift();
     }
+
+    // Perfil seguro (qa_readonly): conservar stdout + memoria, nunca persistir en DB.
+    if (isSafeProfile()) return;
 
     // Add to pending batch
     this.pendingInserts.push(logEntry);
@@ -180,6 +184,7 @@ class ServerLogsService {
   }
 
   async purgeOldLogs(retentionDays: number = 7): Promise<number> {
+    if (isSafeProfile()) return 0;
     try {
       const cutoffDate = new Date();
       cutoffDate.setDate(cutoffDate.getDate() - retentionDays);

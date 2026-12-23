@@ -18,11 +18,48 @@ import { db } from "../db";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { randomUUID } from "crypto";
+import { isSafeProfile } from "../config/safeProfile";
 
 // Ensure FISCO tables exist with correct schema (self-healing)
 let fiscoTablesEnsured = false;
+let fiscoSchemaMissing: string[] | null = null;
+
+// Diagnóstico de solo lectura del esquema FISCO (sin DDL jamás).
+async function diagnoseFiscoSchema(): Promise<string[]> {
+  const missing: string[] = [];
+  try {
+    await db.execute(sql`SELECT sync_daily_enabled FROM fisco_alert_config LIMIT 0`);
+  } catch {
+    missing.push("fisco_alert_config.sync_daily_enabled");
+  }
+  try {
+    await db.execute(sql`SELECT triggered_by FROM fisco_sync_history LIMIT 0`);
+  } catch {
+    missing.push("fisco_sync_history.triggered_by");
+  }
+  return missing;
+}
+
 async function ensureFiscoTables() {
   if (fiscoTablesEnsured) return;
+  // Perfil seguro (qa_readonly): diagnóstico por lectura únicamente. Nunca DROP/CREATE
+  // ni reparación automática — ni en bootstrap ni en GET/HEAD. Si el esquema falta o
+  // es incompatible, se reporta estado degradado explícito.
+  if (isSafeProfile()) {
+    try {
+      fiscoSchemaMissing = await diagnoseFiscoSchema();
+      if (fiscoSchemaMissing.length === 0) {
+        fiscoTablesEnsured = true;
+        console.log("[FISCO] qa_readonly: esquema verificado por lectura (sin DDL)");
+      } else {
+        console.warn(`[FISCO] qa_readonly: esquema incompleto (${fiscoSchemaMissing.join(", ")}) — degradado, sin reparación`);
+      }
+    } catch (e: any) {
+      fiscoSchemaMissing = ["diagnose_error:" + (e?.code || e?.message || "unknown")];
+      console.warn("[FISCO] qa_readonly: diagnóstico de esquema falló — degradado", e?.message);
+    }
+    return;
+  }
   try {
     // Check if fisco_alert_config has correct columns — if not, recreate
     try {
@@ -88,6 +125,15 @@ export function registerFiscoAlertsRoutes(app: Express, deps: RouterDeps): void 
   app.get("/api/fisco/alerts/config", async (req, res) => {
     try {
       await ensureFiscoTables();
+      // Perfil seguro: esquema incompleto → degradado explícito, jamás defaults fingidos.
+      if (isSafeProfile() && fiscoSchemaMissing && fiscoSchemaMissing.length > 0) {
+        return res.status(503).json({
+          error: "fisco_schema_unavailable",
+          degraded: true,
+          profile: "qa_readonly",
+          missing: fiscoSchemaMissing,
+        });
+      }
       // Try to find any existing FISCO alert config
       let config: any = null;
       try {

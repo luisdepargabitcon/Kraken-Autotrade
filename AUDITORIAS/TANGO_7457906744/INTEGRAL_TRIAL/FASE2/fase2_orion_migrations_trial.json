@@ -1,0 +1,47 @@
+{
+  "started": "2026-12-23T08:58:46.735Z",
+  "chain": [
+    {
+      "file": "migrations/add_orion_notifications.sql",
+      "sha256": "9e9747e6dbd40c3c8a35aa77bb2b505589955bb5b138995f11d9e54ec99c25bf"
+    },
+    {
+      "file": "db/migrations/097_orion_notification_domain_outbox.sql",
+      "sha256": "8def332f93803ed484ff3b745c12966edbccdafe3361f861e766dca875946037"
+    },
+    {
+      "file": "db/migrations/104_orion_domain_events_claim.sql",
+      "sha256": "3ffe6f83fd07ad5990b0cb4a8bc0c46ed7c6cd550bb137ec82c23d65f98b3647"
+    }
+  ],
+  "steps": [
+    {
+      "name": "A_clean_apply",
+      "postconditions": 22,
+      "ok": true
+    },
+    {
+      "name": "B_idempotent_rerun",
+      "ok": true,
+      "marks": [
+        "097_orion_notification_domain_outbox",
+        "104_orion_domain_events_claim",
+        "add_orion_notifications"
+      ]
+    },
+    {
+      "name": "C_incompatible_abort",
+      "aborted": "C_incompatible: migration add_orion_notifications failed+rolled-back: column \"created_at\" does not exist"
+    },
+    {
+      "name": "D_missing_prereq",
+      "error": "relation \"orion_notifications\" does not exist"
+    },
+    {
+      "name": "D_rollback_clean",
+      "leftover": 0
+    }
+  ],
+  "failures": [],
+  "finished": "2026-12-23T08:58:56.745Z"
+}

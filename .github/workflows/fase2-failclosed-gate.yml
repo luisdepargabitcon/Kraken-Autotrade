@@ -21,12 +21,18 @@ on:
       - scripts/staging_barrier_apply.sh
       - scripts/fase2_safe_boot_trial.cjs
       - scripts/fase2_guard_negative_tests.cjs
+      - scripts/fase2_orion_migrations_trial.cjs
       - scripts/fase2_seed_db.cjs
       - scripts/fase1_netblock.cjs
       - server/config/safeProfile.ts
+      - server/services/serverLogsService.ts
+      - server/services/botLogger.ts
+      - server/services/spot/spotActivityLogger.ts
+      - server/routes/fiscoAlerts.routes.ts
       - server/services/institutionalDca/IdcaStartupReconciliationService.ts
       - script/migrate.ts
-      - "db/migrations/105_*"
+      - "db/migrations/*"
+      - "migrations/add_orion_notifications.sql"
       - server/routes.ts
       - server/index.ts
       - Dockerfile
@@ -96,6 +102,14 @@ jobs:
 
       - name: Pruebas negativas del guard (config/especificaciones)
         run: docker exec candidate node scripts/fase2_guard_negative_tests.cjs 2>&1 | tee gate_evidence_negtests.txt
+
+      - name: Cadena ORIÓN add_orion_notifications→097→104 (PG desechable, 4 escenarios)
+        run: |
+          docker exec \
+            -e FASE1_EXTERNAL_DATABASE_URL=postgres://fase2:fase2@fase2pg:5432/postgres \
+            candidate node scripts/fase2_orion_migrations_trial.cjs 2>&1 | tee gate_evidence_orion.txt
+          docker exec candidate test -f /app/AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_orion_migrations_trial.json
+          docker cp candidate:/app/AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_orion_migrations_trial.json orion_migrations_trial_ci.json
 
       - name: Caso A — egress ABIERTO => guard DEBE denegar POR EGRESS
         id: caseA
@@ -402,7 +416,7 @@ jobs:
             echo "=== v6 FORWARD -v"; sudo ip6tables -L FORWARD -n -v | head -6;
           } | tee gate_evidence_counters.txt
           mkdir -p gate_evidence
-          for f in gate_evidence_*.txt safe_boot_trial_ci.json safe_boot_app_ci.log; do
+          for f in gate_evidence_*.txt safe_boot_trial_ci.json safe_boot_app_ci.log orion_migrations_trial_ci.json; do
             [ -f "$f" ] && cp "$f" gate_evidence/ || echo "WARN missing $f"
           done
           git rev-parse HEAD | tee gate_evidence/head_sha.txt

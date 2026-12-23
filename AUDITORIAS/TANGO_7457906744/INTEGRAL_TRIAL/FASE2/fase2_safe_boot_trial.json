@@ -1,5 +1,5 @@
 {
-  "started": "2026-12-22T22:17:56.474Z",
+  "started": "2026-12-23T08:55:30.631Z",
   "steps": [
     {
       "name": "migrate_path_normal",
@@ -24,11 +24,17 @@
       "orders": 9,
       "intents": 2,
       "cycles": 2,
-      "protected": 3
+      "protected": 3,
+      "api_config_connected": true,
+      "config_rows_seeded": true
     },
     {
       "name": "snapshot",
-      "rows": 21
+      "rows": 147
+    },
+    {
+      "name": "ro_role",
+      "url_masked": "postgres://fase2ro:***@127.0.0.1:38672/postgres"
     },
     {
       "name": "boot1_safe",
@@ -144,8 +150,58 @@
     },
     {
       "name": "writers_boot1",
-      "skip_markers": 3,
+      "skip_markers": 4,
       "scheduler_starts": 0
+    },
+    {
+      "name": "credentials_gated",
+      "init_lines": [],
+      "skip_marker": true
+    },
+    {
+      "0": {
+        "m": "POST",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "1": {
+        "m": "PUT",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "2": {
+        "m": "PATCH",
+        "p": "/api/grid-isolated/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "3": {
+        "m": "DELETE",
+        "p": "/api/config",
+        "s": 403,
+        "err": "safe_profile_read_only"
+      },
+      "name": "unauth_mutations"
+    },
+    {
+      "name": "fisco_read_schema_ok",
+      "status": 200,
+      "body": {
+        "chatId": "not_configured",
+        "syncDailyEnabled": true,
+        "syncManualEnabled": true,
+        "reportGeneratedEnabled": true,
+        "errorSyncEnabled": true,
+        "notifyAlways": false,
+        "summaryThreshold": 30,
+        "_noDefaultChat": true
+      }
+    },
+    {
+      "name": "orion_read",
+      "status": 200
     },
     {
       "name": "invariance_boot1",
@@ -154,6 +210,7 @@
     {
       "name": "boot2_safe",
       "healthy": true,
+      "h2": true,
       "app_exit": null
     },
     {
@@ -161,9 +218,37 @@
       "diffs": []
     },
     {
+      "name": "netblock_safe_boots",
+      "attempts": []
+    },
+    {
+      "name": "ro_role_violations",
+      "count": 0
+    },
+    {
+      "name": "boot2b_fisco_missing",
+      "healthy": true
+    },
+    {
+      "name": "fisco_degraded",
+      "status": 503,
+      "body": {
+        "error": "fisco_schema_unavailable",
+        "degraded": true,
+        "profile": "qa_readonly",
+        "missing": [
+          "fisco_alert_config.sync_daily_enabled",
+          "fisco_sync_history.triggered_by"
+        ]
+      }
+    },
+    {
+      "name": "fisco_restored"
+    },
+    {
       "name": "boot3_normal_venue_down",
-      "healthy": true,
-      "app_exit": null
+      "healthy": false,
+      "app_exit": 1
     },
     {
       "name": "reconcile_invoked",
@@ -215,7 +300,7 @@
     },
     {
       "name": "reconcile_venue_down",
-      "healthy": true,
+      "healthy": false,
       "diffs": [],
       "states": [
         {
@@ -319,20 +404,20 @@
     {
       "name": "safety",
       "order_log": 0,
-      "venue_attempts_measured": 0,
+      "venue_attempts_measured": 1,
       "intents": 2,
-      "boot3_healthy": true
+      "boot3_healthy": false
     },
     {
       "name": "tree_seal",
-      "head": "cb3163da96956974a62e99b8f2bdf75216d20e3d",
+      "head": "e55437be1f876cf9c1bc453c3240ed87053d0d7a",
       "changed_sha": {
         "safeProfile.ts": "09e96f19edfefd112fc1f51847de4c5592611e8387f869470005d3144d17e32a",
         "105_sql": "87c34dd46c594e7312c6b4ede8f1de28bf8f0d13c8b50ae092d4e12bf61e7797",
         "migrate.ts": "f271700c972c3b87ee29a65cce87a1cee706cefe1991575f2c4920ac27999fb4",
         "IdcaStartupReconciliationService.ts": "1249d9b29d4f43ffd7b4d6c6821151822ed8407986237944316ea695d93ada1e",
-        "staging_egress_guard.mjs": "056a206fbbb290296ae8ff5cacc4bdc08efcf7592b29037212171affd5a4daab",
-        "staging_barrier_apply.sh": "f0f3ea5d3d4feb656127ce54e825b2facda01deea3942819376a759b6d178836"
+        "staging_egress_guard.mjs": "823484c8b2b65e6d643b1e0ee0dee20011553d53892215a8b96e1e58fd48b804",
+        "staging_barrier_apply.sh": "f7b0732c7e15e67e993eb5fe682e48a0f3a80890bf5a6f4d0bbc4cdb24bdd4de"
       }
     }
   ],

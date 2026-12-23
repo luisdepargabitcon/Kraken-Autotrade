@@ -326,26 +326,18 @@
 [auto-migrate] SKIPPED  094_grid_protective_taker_fallback
 [auto-migrate] All tracked migrations up to date.
 [migrate] Migration completed successfully!
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797977905485000 (2026-12-22T22:18:25.485Z)
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016159591000 (2026-12-23T08:55:59.591Z)
 [startup] BUILD_COMMIT: unknown
-11:18:15 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
-11:18:15 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
-11:18:15 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
-11:18:15 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+9:55:49 AM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+9:55:49 AM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+9:55:49 AM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+9:55:49 AM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
 [startup] NEXA_SAFE_PROFILE activo — escritores/schedulers/migraciones de arranque DESACTIVADOS (perfil solo-lectura)
 [IDCA] Routes registered under /api/institutional-dca/*
 [startup] Institutional DCA routes registered
 [startup] ORION routes registered (notifications read-only)
 [startup] IDCA Hybrid routes registered
-[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
-[ExchangeFactory] Trading: none, Data: kraken
-[startup] ExchangeFactory initialized. Active: none
-11:18:15 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
-11:18:15 PM [trading] [EXCHANGE] Trading: none, Data: kraken
-[telegram] Heartbeat iniciado (cada 12h)
-[telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
-[startup] TelegramService injected into ErrorAlertService
-11:18:15 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+[startup] NEXA_SAFE_PROFILE activo — credenciales/ExchangeFactory/Kraken/Telegram/TradingEngine NO inicializados (perfil solo-lectura)
 [startup] Grid Isolated routes registered
 [startup] AMA routes registered
 [startup] Portfolio Global routes registered
@@ -353,58 +345,55 @@
 [startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)
 [startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)
 [startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos
-11:18:17 PM [express] serving on port 38840
+9:55:51 AM [express] serving on port 38772
 [startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
-[FISCO] Tables ensured with correct schema
-11:18:19 PM [express] GET /api/health 200 in 98ms :: {"status":"ok","timestamp":"2026-12-22T22:18:19.477Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0358538,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
-11:18:19 PM [express] GET /api/health 200 in 78ms :: {"status":"ok","timestamp":"2026-12-22T22:18:19.565Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.1233764,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
-11:18:19 PM [express] POST /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] PUT /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] DELETE /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] POST /api/institutional-dca/cycles 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] PATCH /api/grid-isolated/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] POST /api/spot/intents 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] POST /api/auth/login 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
-11:18:19 PM [express] OPTIONS /api/config 403 in 10ms :: {"error":"csrf"}
-11:18:19 PM [express] OPTIONS /api/institutional-dca/cycles 403 in 2ms :: {"error":"csrf"}
-11:18:19 PM [express] HEAD /api/health 403 in 2ms :: {"error":"route_not_allowed","path":"/api/health"}
+[FISCO] qa_readonly: esquema verificado por lectura (sin DDL)
+9:55:52 AM [express] GET /api/health 200 in 98ms :: {"status":"ok","timestamp":"2026-12-23T08:55:52.665Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0389508,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+9:55:52 AM [express] GET /api/health 200 in 75ms :: {"status":"ok","timestamp":"2026-12-23T08:55:52.746Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.1202048,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+9:55:52 AM [express] POST /api/config 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] PUT /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] DELETE /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] POST /api/institutional-dca/cycles 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] PATCH /api/grid-isolated/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] POST /api/spot/intents 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] POST /api/auth/login 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:52 AM [express] OPTIONS /api/config 403 in 10ms :: {"error":"csrf"}
+9:55:52 AM [express] OPTIONS /api/institutional-dca/cycles 403 in 2ms :: {"error":"csrf"}
+9:55:52 AM [express] HEAD /api/health 403 in 1ms :: {"error":"route_not_allowed","path":"/api/health"}
 [IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=9003 price=null origin=none reason=no_db_vwap_anchor
 [IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=24 price=null origin=none reason=no_db_vwap_anchor
-11:18:19 PM [express] HEAD /api/institutional-dca/cycles 200 in 20ms :: [{"id":9003,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"active","capitalReservedUsd":"0.00","capitalUsedUsd":"1800.00","totalQuantity":"0.02000000","avgEntryPrice":"90000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-20T01:00:00.000Z","closedAt":null,"updatedAt":"2026-12-21T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"kind":"monetary"}},{"id":24,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"needs_reconciliation","capitalReservedUsd":"0.00","capitalUsedUsd":"1376.00","totalQuantity":"0.01800000","avgEntryPrice":"70000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":4,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-05-01T02:00:00.000Z","closedAt":null,"updatedAt":"2026-12-18T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation","fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"structuralReasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation"],"monetaryReasons":["fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"kind":"mixed"}}]
-11:18:19 PM [express] GET /api/health 200 in 91ms :: {"status":"ok","timestamp":"2026-12-22T22:18:19.739Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.2976342,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
-11:18:19 PM [express] GET /api/institutional-dca/cycles 401 in 0ms :: {"error":"auth_required"}
-11:18:19 PM [express] GET /api/spot/status 401 in 1ms :: {"error":"auth_required"}
-11:18:19 PM [express] GET /api/grid-isolated/status 401 in 0ms :: {"error":"auth_required"}
-[IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=24 price=null origin=none reason=no_db_vwap_anchor
+9:55:52 AM [express] HEAD /api/institutional-dca/cycles 200 in 54ms :: [{"id":9003,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"active","capitalReservedUsd":"0.00","capitalUsedUsd":"1800.00","totalQuantity":"0.02000000","avgEntryPrice":"90000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-20T01:00:00.000Z","closedAt":null,"updatedAt":"2026-12-21T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"kind":"monetary"}},{"id":24,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"needs_reconciliation","capitalReservedUsd":"0.00","capitalUsedUsd":"1376.00","totalQuantity":"0.01800000","avgEntryPrice":"70000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":4,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-05-01T02:00:00.000Z","closedAt":null,"updatedAt":"2026-12-18T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation","fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"structuralReasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation"],"monetaryReasons":["fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"kind":"mixed"}}]
+9:55:52 AM [express] GET /api/health 200 in 86ms :: {"status":"ok","timestamp":"2026-12-23T08:55:52.941Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.3151839,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+9:55:52 AM [express] GET /api/institutional-dca/cycles 401 in 1ms :: {"error":"auth_required"}
+9:55:52 AM [express] GET /api/spot/status 401 in 0ms :: {"error":"auth_required"}
+9:55:52 AM [express] GET /api/grid-isolated/status 401 in 1ms :: {"error":"auth_required"}
 [IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=9003 price=null origin=none reason=no_db_vwap_anchor
-11:18:19 PM [express] GET /api/institutional-dca/cycles 200 in 62ms :: [{"id":9003,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"active","capitalReservedUsd":"0.00","capitalUsedUsd":"1800.00","totalQuantity":"0.02000000","avgEntryPrice":"90000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-20T01:00:00.000Z","closedAt":null,"updatedAt":"2026-12-21T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"kind":"monetary"}},{"id":24,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"needs_reconciliation","capitalReservedUsd":"0.00","capitalUsedUsd":"1376.00","totalQuantity":"0.01800000","avgEntryPrice":"70000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":4,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-05-01T02:00:00.000Z","closedAt":null,"updatedAt":"2026-12-18T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation","fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"structuralReasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation"],"monetaryReasons":["fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"kind":"mixed"}}]
-[IDCA_FEES] Auto-injected default executionFeesJson: exchange=revolut_x maker=0% taker=0.09% source=default
-11:18:19 PM [express] GET /api/institutional-dca/summary 200 in 24ms :: {"mode":"disabled","allocatedCapitalUsd":1000,"capitalUsedUsd":0,"capitalFreeUsd":1000,"realizedPnlUsd":0,"unrealizedPnlUsd":0,"activeCyclesCount":0,"accountingCertainty":"confirmed","uncertainCycleIds":[],"trailingActiveCount":0,"buysToday":0,"sellsToday":0,"smartModeEnabled":true,"simulationWallet":{"id":1,"initialBalanceUsd":"10000.00","availableBalanceUsd":"10000.00","usedBalanceUsd":"0.00","realizedPnlUsd":"0.00","unrealizedPnlUsd":"0.00","totalEquityUsd":"10000.00","totalCyclesSimulated":0,"totalOrdersSimulated":0,"lastResetAt":"2026-12-22T22:18:11.274Z","updatedAt":"2026-12-22T22:18:11.274Z"},"cycles":[],"schedulerMode":"disabled","liveCyclesCount":2,"liveCapitalUsedUsd":3176,"hasLiveCyclesWithSimulationScheduler":true}
-[ExchangeFactory] VENUE_UNAVAILABLE:forbidden_selection: Revolut X execution venue unavailable
-11:18:19 PM [express] GET /api/spot/status 200 in 7ms :: {"executionMode":"OFF","realActivationAllowed":true,"runtimeOwner":"SpotEngine","feeModel":{"exchange":"revolutx","takerFeePct":0.09,"makerFeePct":0,"quality":"ESTIMATED"},"entryStrategy":{"version":"V4_SOFT_QUALITY","enabled":true,"active":true,"minQualityScore":0.3,"weights":{"impulse":0.2,"retracement":0.2,"structure":0.2,"reclaim":0.2,"resumption":0.2}},"activeIntents":0,"trackedPositions":0,"policyVersion":"SPOT-1.0.0-20260812","lastScanTime":0,"lastScanResults":[]}
-11:18:19 PM [express] GET /api/grid-isolated/status 200 in 9ms :: {"mode":"OFF","activeRangeVersionId":null,"activeRangeVersionNumber":null,"activeRangeCreatedAt":null,"activeRangeStatus":null,"openLevels":0,"plannedLevelsCount":0,"activeOrdersCount":0,"realOpenOrdersCount":0,"historicalLevelsCount":0,"openCycles":0,"activeOpenCyclesCount":0,"globalOpenCyclesCount":0,"orphanOpenCyclesCount":0,"historicalOpenCyclesCount":0,"dailyOrderCount":0,"circuitBreakerOpen":false,"pumpDumpState":"normal","lastReconciliationAt":null,"lastReconciliationOk":null,"capitalReservedUsd":0,"capitalAvailableUsd":0,"totalNetPnlUsd":0,"totalCyclesCompleted":0,"globalLevelsCount":0,"globalPlannedLevelsCount":0,"orphanPlannedLevelsCount":0,"isActive":false,"isRunning":false,"configLoaded":false,"configSource":"default_runtime_empty","runtimeLoaded":false,"statusSource":"db_snapshot"}
-11:18:19 PM [express] GET /api/fisco/summary 200 in 4ms :: {"usd_eur_rate":0.92,"years":[]}
-11:18:19 PM [express] GET /api/open-positions 200 in 14ms :: []
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797977916025000 (2026-12-22T22:18:36.025Z)
+[IDCA][CYCLE_DTO_ANCHOR] pair=BTC/USD cycleId=24 price=null origin=none reason=no_db_vwap_anchor
+9:55:52 AM [express] GET /api/institutional-dca/cycles 200 in 14ms :: [{"id":9003,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"active","capitalReservedUsd":"0.00","capitalUsedUsd":"1800.00","totalQuantity":"0.02000000","avgEntryPrice":"90000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":2,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-12-20T01:00:00.000Z","closedAt":null,"updatedAt":"2026-12-21T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"structuralReasons":[],"monetaryReasons":["fee_evidence_unknown:1:empty","fee_evidence_unknown:2:empty"],"kind":"monetary"}},{"id":24,"pair":"BTC/USD","strategy":"institutional_dca_v1","mode":"live","status":"needs_reconciliation","capitalReservedUsd":"0.00","capitalUsedUsd":"1376.00","totalQuantity":"0.01800000","avgEntryPrice":"70000.00000000","currentPrice":null,"unrealizedPnlUsd":"0.00","unrealizedPnlPct":"0.0000","realizedPnlUsd":"0.00","buyCount":4,"highestPriceAfterTp":null,"tpTargetPct":null,"tpTargetPrice":null,"tpArmedAt":null,"trailingPct":null,"trailingActiveAt":null,"nextBuyLevelPct":null,"nextBuyPrice":null,"marketScore":null,"volatilityScore":null,"adaptiveSizeProfile":null,"lastBuyAt":null,"closeReason":null,"maxDrawdownPct":"0.00","notesJson":null,"tpBreakdownJson":null,"cycleType":"main","parentCycleId":null,"plusCyclesCompleted":0,"isImported":false,"importedAt":null,"sourceType":null,"managedBy":null,"soloSalida":false,"importNotes":null,"importSnapshotJson":null,"isManualCycle":false,"exchangeSource":null,"estimatedFeePct":null,"estimatedFeeUsd":null,"feesOverrideManual":false,"importWarningAcknowledged":false,"basePrice":null,"basePriceType":null,"basePriceWindowMinutes":null,"basePriceTimestamp":null,"basePriceMetaJson":null,"entryDipPct":null,"protectionArmedAt":null,"protectionStopPrice":null,"lastManualEditAt":null,"lastManualEditReason":null,"editHistoryJson":[],"skippedSafetyLevels":0,"skippedLevelsDetail":null,"exitOverridesJson":null,"totalCostBasisUsd":"0.00","realizedCostBasisUsd":"0.00","partialSellCount":0,"lastPartialSellAt":null,"startedAt":"2026-05-01T02:00:00.000Z","closedAt":null,"updatedAt":"2026-12-18T01:00:00.000Z","reconciliationStatus":null,"reconciliationBlockedReason":null,"reconciliationBlockedAt":null,"cycleAnchorPrice":null,"cycleAnchorSource":null,"cycleAnchorLabel":null,"cycleAnchorTimestamp":null,"cycleAnchorAgeHours":null,"cycleAnchorIsFrozen":false,"accountingCertainty":{"status":"uncertain","reasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation","fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"structuralReasons":["execution_pending_evidence:4:pending","execution_pending_evidence:10:pending","execution_pending_evidence:3:pending","execution_pending_evidence:5:pending","execution_unverified:9:legacy_pre_hotfix","execution_unverified:7:needs_verification","cycle_needs_reconciliation"],"monetaryReasons":["fee_evidence_unknown:9:empty","fee_evidence_unknown:8:empty","fee_evidence_unknown:6:empty","fee_evidence_unknown:7:empty"],"kind":"mixed"}}]
+9:55:52 AM [express] GET /api/institutional-dca/summary 200 in 14ms :: {"mode":"disabled","allocatedCapitalUsd":1000,"capitalUsedUsd":0,"capitalFreeUsd":1000,"realizedPnlUsd":0,"unrealizedPnlUsd":0,"activeCyclesCount":0,"accountingCertainty":"confirmed","uncertainCycleIds":[],"trailingActiveCount":0,"buysToday":0,"sellsToday":0,"smartModeEnabled":true,"simulationWallet":{"id":1,"initialBalanceUsd":"10000.00","availableBalanceUsd":"10000.00","usedBalanceUsd":"0.00","realizedPnlUsd":"0.00","unrealizedPnlUsd":"0.00","totalEquityUsd":"10000.00","totalCyclesSimulated":0,"totalOrdersSimulated":0,"lastResetAt":"2026-12-23T08:55:44.062Z","updatedAt":"2026-12-23T08:55:44.062Z"},"cycles":[],"schedulerMode":"disabled","liveCyclesCount":2,"liveCapitalUsedUsd":3176,"hasLiveCyclesWithSimulationScheduler":true}
+[ExchangeFactory] VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable
+9:55:52 AM [express] GET /api/spot/status 200 in 8ms :: {"executionMode":"OFF","realActivationAllowed":true,"runtimeOwner":"SpotEngine","feeModel":{"exchange":"revolutx","takerFeePct":0.09,"makerFeePct":0,"quality":"ESTIMATED"},"entryStrategy":{"version":"V4_SOFT_QUALITY","enabled":true,"active":true,"minQualityScore":0.3,"weights":{"impulse":0.2,"retracement":0.2,"structure":0.2,"reclaim":0.2,"resumption":0.2}},"activeIntents":0,"trackedPositions":0,"policyVersion":"SPOT-1.0.0-20260812","lastScanTime":0,"lastScanResults":[]}
+9:55:52 AM [express] GET /api/grid-isolated/status 200 in 8ms :: {"mode":"OFF","activeRangeVersionId":null,"activeRangeVersionNumber":null,"activeRangeCreatedAt":null,"activeRangeStatus":null,"openLevels":0,"plannedLevelsCount":0,"activeOrdersCount":0,"realOpenOrdersCount":0,"historicalLevelsCount":0,"openCycles":0,"activeOpenCyclesCount":0,"globalOpenCyclesCount":0,"orphanOpenCyclesCount":0,"historicalOpenCyclesCount":0,"dailyOrderCount":0,"circuitBreakerOpen":false,"pumpDumpState":"normal","lastReconciliationAt":null,"lastReconciliationOk":null,"capitalReservedUsd":0,"capitalAvailableUsd":0,"totalNetPnlUsd":0,"totalCyclesCompleted":0,"globalLevelsCount":0,"globalPlannedLevelsCount":0,"orphanPlannedLevelsCount":0,"isActive":false,"isRunning":false,"configLoaded":false,"configSource":"default_runtime_empty","runtimeLoaded":false,"statusSource":"db_snapshot"}
+9:55:53 AM [express] GET /api/fisco/summary 200 in 5ms :: {"usd_eur_rate":0.92,"years":[]}
+9:55:53 AM [express] GET /api/open-positions 200 in 10ms :: []
+9:55:53 AM [express] POST /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:53 AM [express] PUT /api/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:53 AM [express] PATCH /api/grid-isolated/config 403 in 1ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:53 AM [express] DELETE /api/config 403 in 0ms :: {"error":"safe_profile_read_only","message":"Safe profile active: mutating methods are disabled in this profile"}
+9:55:53 AM [express] GET /api/fisco/alerts/config 200 in 2ms :: {"chatId":"not_configured","syncDailyEnabled":true,"syncManualEnabled":true,"reportGeneratedEnabled":true,"errorSyncEnabled":true,"notifyAlways":false,"summaryThreshold":30,"_noDefaultChat":true}
+9:55:53 AM [express] GET /api/orion/health 200 in 2ms :: {"ok":true,"service":"orion","version":1}
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016169762000 (2026-12-23T08:56:09.762Z)
 [startup] BUILD_COMMIT: unknown
-11:18:26 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
-11:18:26 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
-11:18:26 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
-11:18:26 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+9:55:59 AM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+9:55:59 AM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+9:55:59 AM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+9:55:59 AM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
 [startup] NEXA_SAFE_PROFILE activo — escritores/schedulers/migraciones de arranque DESACTIVADOS (perfil solo-lectura)
 [IDCA] Routes registered under /api/institutional-dca/*
 [startup] Institutional DCA routes registered
 [startup] ORION routes registered (notifications read-only)
 [startup] IDCA Hybrid routes registered
-[ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
-[ExchangeFactory] Trading: none, Data: kraken
-[startup] ExchangeFactory initialized. Active: none
-11:18:26 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
-11:18:26 PM [trading] [EXCHANGE] Trading: none, Data: kraken
-[telegram] Heartbeat iniciado (cada 12h)
-[telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
-[startup] TelegramService injected into ErrorAlertService
-11:18:26 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
+[startup] NEXA_SAFE_PROFILE activo — credenciales/ExchangeFactory/Kraken/Telegram/TradingEngine NO inicializados (perfil solo-lectura)
 [startup] Grid Isolated routes registered
 [startup] AMA routes registered
 [startup] Portfolio Global routes registered
@@ -412,16 +401,41 @@
 [startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)
 [startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)
 [startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos
-11:18:27 PM [express] serving on port 38840
+9:56:01 AM [express] serving on port 38772
 [startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
-[FISCO] Tables ensured with correct schema
-11:18:30 PM [express] GET /api/health 200 in 106ms :: {"status":"ok","timestamp":"2026-12-22T22:18:30.043Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0156613,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797977926311000 (2026-12-22T22:18:46.311Z)
+[FISCO] qa_readonly: esquema verificado por lectura (sin DDL)
+9:56:03 AM [express] GET /api/health 200 in 99ms :: {"status":"ok","timestamp":"2026-12-23T08:56:03.219Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0294788,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016179880000 (2026-12-23T08:56:19.880Z)
 [startup] BUILD_COMMIT: unknown
-11:18:36 PM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
-11:18:36 PM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
-11:18:36 PM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
-11:18:36 PM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+9:56:09 AM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+9:56:09 AM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+9:56:09 AM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+9:56:09 AM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
+[startup] NEXA_SAFE_PROFILE activo — escritores/schedulers/migraciones de arranque DESACTIVADOS (perfil solo-lectura)
+[IDCA] Routes registered under /api/institutional-dca/*
+[startup] Institutional DCA routes registered
+[startup] ORION routes registered (notifications read-only)
+[startup] IDCA Hybrid routes registered
+[startup] NEXA_SAFE_PROFILE activo — credenciales/ExchangeFactory/Kraken/Telegram/TradingEngine NO inicializados (perfil solo-lectura)
+[startup] Grid Isolated routes registered
+[startup] AMA routes registered
+[startup] Portfolio Global routes registered
+[BackupService] Initialized with scriptsDir=/app/scripts, backupDir=/app/backups
+[startup] Market Metrics scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] TradeMetricsTracker scheduler OMITIDO (perfil seguro solo-lectura)
+[startup] NEXA_SAFE_PROFILE activo — candle retention/intervals omitidos
+9:56:11 AM [express] serving on port 38772
+[startup] NEXA_SAFE_PROFILE activo — AMA + durable reconciliation schedulers DESACTIVADOS
+[FISCO] qa_readonly: esquema incompleto (fisco_alert_config.sync_daily_enabled, fisco_sync_history.triggered_by) — degradado, sin reparación
+9:56:13 AM [express] GET /api/health 200 in 122ms :: {"status":"ok","timestamp":"2026-12-23T08:56:13.421Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0457579,"profile":"qa_readonly","degraded":true,"trading":"disabled"}
+[FISCO] qa_readonly: esquema incompleto (fisco_alert_config.sync_daily_enabled, fisco_sync_history.triggered_by) — degradado, sin reparación
+9:56:13 AM [express] GET /api/fisco/alerts/config 503 in 40ms :: {"error":"fisco_schema_unavailable","degraded":true,"profile":"qa_readonly","missing":["fisco_alert_config.sync_daily_enabled","fisco_sync_history.triggered_by"]}
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016194079000 (2026-12-23T08:56:34.079Z)
+[startup] BUILD_COMMIT: unknown
+9:56:24 AM [websocket] [WS] Servidor WebSocket inicializado en /ws/events
+9:56:24 AM [websocket] [WS-LOGS] Terminal WebSocket inicializado en /ws/logs (docker: false)
+9:56:24 AM [websocket] [WS-SPOT-TERMINAL] Initialized on /ws/spot-terminal (SAME_ORIGIN_EPHEMERAL_TICKET auth)
+9:56:24 AM [websocket] [WS/positions] WebSocket server initialized on /ws/positions
 [IDCA] Routes registered under /api/institutional-dca/*
 [startup] Institutional DCA routes registered
 [startup] ORION routes registered (notifications read-only)
@@ -465,53 +479,51 @@
 [startup] AutoMigrationRunner completed
 [FISCO_V2_SCHEMA] ensuring import/config tables
 [FISCO_V2_SCHEMA] ensured import/config tables
+[kraken] Client initialized (NonceManager active, padding=10s)
+[ExchangeFactory] Kraken initialized
+[revolutx] Initialized with Ed25519 authentication
+[ExchangeFactory] Revolut X initialized
 [ExchangeFactory] EXECUTION_VENUE_NOT_SELECTED reason=forbidden_selection configured=kraken; no fallback or automatic Revolut X authorization is allowed
 [ExchangeFactory] Trading: none, Data: kraken
 [startup] ExchangeFactory initialized. Active: none
-11:18:36 PM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
-11:18:36 PM [trading] [EXCHANGE] Trading: none, Data: kraken
+[kraken] Client initialized (NonceManager active, padding=10s)
+[startup] Kraken API credentials loaded from database
+[telegram] Inicializando bot - Polling: DESACTIVADO (Replit)
+[startup] Telegram credentials loaded from database
+9:56:24 AM [trading] [REGIME_PARAMS] enter=27 exit=23 hardExit=19 confirm=3 minHold=20 cooldown=60min
+9:56:24 AM [trading] [EXCHANGE] Trading: none, Data: kraken
 [telegram] Heartbeat iniciado (cada 12h)
 [telegram] Reporte diario programado para las 14:00 (Europe/Madrid)
 [startup] TelegramService injected into ErrorAlertService
 [startup] RevolutX daily sync scheduled: 0 2 * * * (UTC)
 [FiscoRetryWorker] Initialized — tick every minute, reset exhausted at midnight
 [LogRetentionScheduler] Initialized. Checking if initial purge is needed...
-11:18:36 PM [trading] [EXIT_MGR] Throttle state loaded: sg=0 ts=0
-[startup] SPOT Engine: runtimeOwner=SpotEngine, mode=OFF, canonical=true
-[SpotEngine] Starting with mode=OFF, owner=SpotEngine
-[LogRetentionScheduler] Running scheduled purge (never run)
-[LogRetentionScheduler] server_logs purge complete: -0 rows (retention: 7d)
-[SpotEngine] Loaded 0 open positions from DB
-[LogRetentionScheduler] bot_events purge complete: -0 rows (retention: 14d)
-[SpotEngine] R10.2: No pending REAL order_intents to reconcile
-[SpotEngine] R10.4: REAL reconciler started (interval=120000ms)
-[SpotEngine] OFF mode: entry scanner=0, position supervisor=0 (no open positions)
-[startup] Institutional DCA module idle (toggle off or mode disabled)
-[startup] Grid Isolated routes registered
-[startup] AMA routes registered
-[startup] Portfolio Global routes registered
-[FISCO] Tables ensured with correct schema
-[startup] Grid SHADOW startup result: {
-  started: false,
-  mode: 'OFF',
-  isActive: false,
-  isRunning: false,
-  reason: 'Mode is OFF; SHADOW required for auto-start'
+node:events:486
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: NETBLOCK deny-by-default: connect api.telegram.org:443
+    at blocked (C:\Users\JSLUI\nexa-bot-integral\scripts\fase1_netblock.cjs:26:13)
+    at net.Socket.connect (C:\Users\JSLUI\nexa-bot-integral\scripts\fase1_netblock.cjs:39:15)
+    at Object.connect (node:_tls_wrap:1754:13)
+    at Agent.createConnection (node:https:367:18)
+    at Agent.createSocket (node:_http_agent:400:26)
+    at Agent.addRequest (node:_http_agent:340:10)
+    at new ClientRequest (node:_http_client:404:16)
+    at Object.request (node:https:633:10)
+    at Request.start (C:\Users\JSLUI\nexa-integration-trial\node_modules\@cypress\request\request.js:743:32)
+    at Request.write (C:\Users\JSLUI\nexa-integration-trial\node_modules\@cypress\request\request.js:1486:10)
+    at end (C:\Users\JSLUI\nexa-integration-trial\node_modules\@cypress\request\request.js:541:18)
+    at Immediate.<anonymous> (C:\Users\JSLUI\nexa-integration-trial\node_modules\@cypress\request\request.js:570:7)
+    at process.processImmediate (node:internal/timers:504:21)
+Emitted 'error' event on TLSSocket instance at:
+    at C:\Users\JSLUI\nexa-bot-integral\scripts\fase1_netblock.cjs:40:31
+    at process.processTicksAndRejections (node:internal/process/task_queues:84:11) {
+  code: 'ECONNREFUSED'
 }
-[BackupService] Initialized with scriptsDir=/app/scripts, backupDir=/app/backups
-[FISCO Scheduler] Initializing auto-sync job...
-[FISCO Scheduler] Auto-sync job scheduled for 00:00 Europe/Madrid
-[FISCO Scheduler] Retry job scheduled every 5 minutes
-[FISCO Scheduler] Annual report job scheduled for 10:00 on January 1st Europe/Madrid
-[startup] FISCO Scheduler initialized successfully
-[startup] Market Metrics scheduler initialized: 0 */4 * * *
-[metrics-tracker] MFE/MAE scheduler started (5min interval)
-[startup] TradeMetricsTracker scheduler initialized
-11:18:38 PM [express] serving on port 38840
-[AMA] Scheduler runner started (60s interval)
-[SpotAiDurable] Scheduler started: interval=600000ms gen=1
-11:18:40 PM [express] GET /api/health 200 in 86ms :: {"status":"ok","timestamp":"2026-12-22T22:18:40.211Z","schema":{"healthy":true,"missingColumns":[],"migrationRan":true},"uptime":6.0153043}
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797977931743000 (2026-12-22T22:18:51.743Z)
+
+Node.js v24.12.0
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016197939000 (2026-12-23T08:56:37.939Z)
 [IDCA_RECONCILE] ==========================================
 [IDCA_RECONCILE] STARTUP RECONCILIATION STARTED
 [IDCA_RECONCILE] ==========================================
@@ -554,13 +566,11 @@
 [IDCA_RECONCILE] ==========================================
 [IDCA_RECONCILE] Reconciliation complete notification would be sent: {"cyclesChecked":2,"ordersChecked":9,"phantomsFound":0,"phantomsVoided":0,"partialsAdjusted":0,"ambiguousBlocked":6,"criticalErrors":["venue_unverifiable: active live cycles blocked until venue is verifiable"],"warnings":["order_1: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_2: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_3: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_5: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_7: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved"],"errors":[],"safeToStart":false,"cyclesNeedingReview":[{"pair":"BTC/USD","cycleId":9003,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":9003,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:targeted_repairs_skipped"}]}
 RECON_RESULT {"criticalErrors":1,"needsReview":[{"pair":"BTC/USD","cycleId":9003,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":9003,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable"},{"pair":"BTC/USD","cycleId":24,"reason":"venue_unverifiable:targeted_repairs_skipped"}],"safeToStart":false,"warnings":["order_1: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_2: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_3: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_5: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","order_7: venue_unverifiable(error_checking: VENUE_UNAVAILABLE:not_selected: Revolut X execution venue unavailable) — prior status preserved","btc24_repairs: venue_unverifiable — targeted repairs skipped, prior state preserved"]}
-[NonceManager] Initialized — padding=10000ms, initialNonce=1797977933468000 (2026-12-22T22:18:53.468Z)
+[NonceManager] Initialized — padding=10000ms, initialNonce=1798016200697000 (2026-12-23T08:56:40.697Z)
 [IDCA_RECONCILE] ==========================================
 [IDCA_RECONCILE] STARTUP RECONCILIATION STARTED
 [IDCA_RECONCILE] ==========================================
 [IDCA_RECONCILE] Found 2 active LIVE cycles
-[startup] Auto-rebuilding P&L for sells without P&L...
-[startup] P&L rebuild done: updated=0, skipped=0, errors=0
 [IDCA_RECONCILE] VENUE_UNVERIFIABLE — reconciliación en modo conserva-estado (sin reetiquetar ni reparar)
 [IDCA_RECONCILE] Checking cycle #9003 BTC/USD...
 [IDCA_RECONCILE] Cycle #9003: 2 buy orders

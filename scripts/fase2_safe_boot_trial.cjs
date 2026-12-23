@@ -193,36 +193,70 @@ async function main() {
     await ins("fisco_operations", { exchange: "revolutx", external_id: "f2-fisco-1", op_type: "buy", asset: "BTC", amount: 0.01, price_eur: 50000, total_eur: 500, executed_at: new Date("2026-06-01") });
     await ins("portfolio_holdings", { asset: "BTC", exchange: "revolutx", quantity: 0.02, cost_basis_usd: 1800, current_value_usd: 1800 });
     await ins("portfolio_reservations", { reservation_id: "f2-res-1", idempotency_key: "f2-idem-1", mode: "IDCA", exchange: "revolutx", asset: "USD", amount_usd: 500, status: "CONFIRMED" });
-    step("fixtures", { orders: 9, intents: 2, cycles: 2, protected: 3 });
+    // api_config CONECTADA con secretos 100% sintéticos: el defecto subsanado es
+    // que el perfil seguro ni siquiera lea credenciales — si lo hiciera,
+    // ExchangeFactory/Kraken/Telegram intentarían DNS/HTTP (netblock lo cuenta).
+    await ins("api_config", { kraken_api_key: "F2SYNTH_KRAKEN_KEY", kraken_api_secret: "F2SYNTH_KRAKEN_SECRET",
+      kraken_connected: true, kraken_enabled: true, revolutx_api_key: "F2SYNTH_RVX_KEY",
+      revolutx_private_key: "F2SYNTH_RVX_PRIV", revolutx_connected: true, revolutx_enabled: true,
+      trading_exchange: "kraken", data_exchange: "kraken", active_exchange: "kraken",
+      telegram_token: "F2SYNTH_TG_TOKEN", telegram_chat_id: "F2SYNTH_TG_CHAT", telegram_connected: true });
+    // Filas de configuración por defecto: los getters insertan-on-empty
+    // (write-on-read). Con rol read-only el patrón quedaría denegado — el
+    // fixture representa el estado real (una config siempre existente).
+    for (const t of ["bot_config", "trading_engine_controls"])
+      await c.query(`INSERT INTO ${t} (id) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM ${t})`);
+    // getIdcaConfig hace UPDATE-on-read si execution_fees_json es NULL —
+    // poblarla evita la escritura bajo rol read-only (puede ya existir fila).
+    await c.query(`INSERT INTO institutional_dca_config (id) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM institutional_dca_config)`);
+    await c.query(`UPDATE institutional_dca_config SET execution_fees_json='{"exchange":"revolut_x","makerFeePct":0,"takerFeePct":0.0009}'::jsonb WHERE execution_fees_json IS NULL`);
+    step("fixtures", { orders: 9, intents: 2, cycles: 2, protected: 3, api_config_connected: true, config_rows_seeded: true });
 
     // ===== Snapshot: exige cada tabla (falla si falta) — valores EXACTOS =====
+    // Cobertura: patrimoniales + sinks de observabilidad + auth/api_config.
+    // En perfil seguro NINGUNA puede cambiar (ni siquiera por logging).
+    const TECH_WATCH = ["server_logs", "bot_events", "api_config", "nexa_auth_devices",
+      "nexa_auth_sessions", "nexa_auth_challenges", "nexa_auth_pair_codes"];
+    const ALL_WATCHED = [...PATRIMONIAL, ...TECH_WATCH];
     const snapshot = async () => {
       const out = {};
-      for (const t of PATRIMONIAL) {
+      for (const t of ALL_WATCHED) {
         const pk = (await q(`SELECT a.attname c FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=ANY(i.indkey) WHERE i.indrelid='${t}'::regclass AND i.indisprimary ORDER BY a.attnum LIMIT 1`))[0]?.c || "1";
         // SELECT * serializa cada valor como texto nativo — comparación exacta.
         out[t] = await q(`SELECT * FROM ${t} ORDER BY ${pk === "1" ? "1" : `"${pk}"`}`);
       }
+      // Secuencias: avance = escritura.
+      out.__sequences = await q(`SELECT sequencename s, last_value::text v FROM pg_sequences WHERE schemaname='public' ORDER BY 1`);
       return out;
     };
-    const diffTables = (a, b) => {
+    const diffTables = (a, b, list, skipSeq = false) => {
       const d = [];
-      for (const t of PATRIMONIAL)
+      for (const t of list || ALL_WATCHED)
         if (JSON.stringify(a[t]) !== JSON.stringify(b[t])) d.push(t);
+      if (!skipSeq && JSON.stringify(a.__sequences) !== JSON.stringify(b.__sequences)) d.push("__sequences");
       return d;
     };
-    const pre = await snapshot();
-    step("snapshot", { rows: Object.values(pre).reduce((a, r) => a + r.length, 0) });
-
     const FAKE_TOKEN = crypto.randomBytes(32).toString("hex");
     await c.query(`INSERT INTO nexa_auth_devices (device_id, public_key_spki_b64, roles, paired_at) VALUES ($1,$2,$3::jsonb,now()) ON CONFLICT DO NOTHING`,
       ["fase2-fictitious-device", Buffer.from(crypto.randomBytes(32)).toString("base64"), JSON.stringify(["*"])]);
     await c.query(`INSERT INTO nexa_auth_sessions (token_hash, device_id, roles, csrf_hash, created_at, expires_at) VALUES ($1,$2,$3::jsonb,$4,now(),now()+interval '1 hour')`,
       [shaHex(FAKE_TOKEN), "fase2-fictitious-device", JSON.stringify(["*"]), shaHex("f2-csrf")]);
-    const preSessions = await q("SELECT token_hash FROM nexa_auth_sessions");
+    const pre = await snapshot();
+    step("snapshot", { rows: Object.values(pre).reduce((a, r) => a + (Array.isArray(r) ? r.length : 0), 0) });
 
-    // ===== BOOT 1 en perfil seguro =====
-    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly" });
+    // ===== Rol read-only NO propietario para los boots seguros =====
+    // La app conecta como rol sin privilegios de escritura: cualquier mutación
+    // residual (INSERT/UPDATE/DELETE/DDL) queda denegada por el propio PG —
+    // instrumentación de base de datos, no deducción por logs.
+    await c.query(`DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='fase2ro') THEN CREATE ROLE fase2ro LOGIN PASSWORD 'fase2ro'; END IF; END $$`);
+    await c.query(`GRANT CONNECT ON DATABASE postgres TO fase2ro; GRANT USAGE ON SCHEMA public TO fase2ro;
+      GRANT SELECT ON ALL TABLES IN SCHEMA public TO fase2ro; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO fase2ro;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO fase2ro;`);
+    const RO_URL = DBURL.replace(/^(postgres(?:ql)?:\/\/)[^@]+@/, "$1fase2ro:fase2ro@");
+    step("ro_role", { url_masked: RO_URL.replace(/fase2ro:[^@]+@/, "fase2ro:***@") });
+
+    // ===== BOOT 1 en perfil seguro (rol read-only NO propietario) =====
+    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly", DATABASE_URL: RO_URL });
     app.on("exit", c2 => { appExit = c2; });
     const healthy = await waitHealth(180000);
     step("boot1_safe", { healthy, app_exit: appExit });
@@ -284,6 +318,35 @@ async function main() {
     assert.ok(writerSkipLines >= 1, "safe-profile skip markers expected in log");
     assert.equal(schedulerStarts, 0, "no scheduler must have actually started in safe profile");
 
+    // Credenciales/clientes: con api_config conectada y secretos sintéticos,
+    // el perfil seguro NO debe inicializar NADA (orden §1.2).
+    const credInit = log1.split("\n").filter(l =>
+      /ExchangeFactory initialized|Kraken API credentials loaded|Telegram credentials loaded|TelegramService injected/i.test(l));
+    const credSkip = /credenciales\/ExchangeFactory\/Kraken\/Telegram\/TradingEngine NO inicializados/.test(log1);
+    step("credentials_gated", { init_lines: credInit, skip_marker: credSkip });
+    assert.equal(credInit.length, 0, `credential/client init lines in safe profile: ${credInit}`);
+    assert.ok(credSkip, "safe-profile credentials skip marker expected");
+
+    // Mutaciones SIN autenticación también => 403 safe_profile (guard previo a auth).
+    const unauthMut = [];
+    for (const [m, p] of [["POST", "/api/config"], ["PUT", "/api/config"], ["PATCH", "/api/grid-isolated/config"], ["DELETE", "/api/config"]]) {
+      const r = await fetch(base + p, { method: m, headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(15000) });
+      let err = null; try { err = (await r.clone().json()).error; } catch {}
+      unauthMut.push({ m, p, s: r.status, err });
+    }
+    step("unauth_mutations", unauthMut);
+    for (const r of unauthMut) assert.equal(r.s, 403, `unauth ${r.m} ${r.p} must be 403, got ${r.s}`);
+
+    // FISCO lectura autenticada con esquema correcto => 200 real (no defaults).
+    const fiscoCfg = await fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const fiscoBody = await fiscoCfg.clone().json().catch(() => ({}));
+    step("fisco_read_schema_ok", { status: fiscoCfg.status, body: fiscoBody });
+    assert.equal(fiscoCfg.status, 200, `fisco config GET must be 200 with correct schema, got ${fiscoCfg.status}`);
+    // ORIÓN lectura autenticada.
+    const orionH = await fetch(`${base}/api/orion/health`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    step("orion_read", { status: orionH.status });
+    assert.equal(orionH.status, 200, `orion health must be 200, got ${orionH.status}`);
+
     // ===== Invariancia tras boot 1 =====
     const post1 = await snapshot();
     const d1 = diffTables(pre, post1);
@@ -292,9 +355,9 @@ async function main() {
 
     // ===== BOOT 2 (restart) — invariancia por boot =====
     killApp(app); await sleep(4000); appExit = null;
-    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly" }); app.on("exit", c2 => { appExit = c2; });
+    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly", DATABASE_URL: RO_URL }); app.on("exit", c2 => { appExit = c2; });
     const h2 = await waitHealth(120000);
-    step("boot2_safe", { healthy: h2, app_exit: appExit });
+    step("boot2_safe", { healthy, h2: h2 === true, app_exit: appExit });
     assert.equal(h2, true, "restart must reach health");
     const post2 = await snapshot();
     const d2 = diffTables(pre, post2);
@@ -304,6 +367,44 @@ async function main() {
     const expect = { filled: 3, legacy_pre_hotfix: 1, needs_verification: 1, pending: 4, verified: 1 };
     for (const [k, v] of Object.entries(expect))
       assert.equal(stNow.find(r => r.s === k)?.n ?? 0, v, `state ${k} must have ${v} rows after safe boots`);
+
+    // ===== Instrumentación tras boots seguros =====
+    // Netblock: cero intentos externos REALES durante boot1+boot2 (no inferido —
+    // cada intento queda registrado por el preload). Las líneas "armed" son la
+    // prueba de que la medición estaba activa.
+    const nbLines = fs.existsSync(NBFILE) ? fs.readFileSync(NBFILE, "utf8").trim().split("\n").filter(l => l && !l.includes("armed netblock-preload")) : null;
+    step("netblock_safe_boots", { attempts: nbLines });
+    assert.ok(nbLines !== null, "netblock instrumentation file missing — attempts NOT measured");
+    assert.equal(nbLines.length, 0, `external attempts during safe boots: ${nbLines}`);
+    // Rol read-only: cero errores de permiso en el segmento seguro del log —
+    // cualquier intento residual de escritura habría denegado PG.
+    const logSafe = fs.readFileSync(APPLOG, "utf8");
+    const permErrors = logSafe.split("\n").filter(l => /permission denied|must be owner|cannot execute.*read-only/i.test(l));
+    step("ro_role_violations", { count: permErrors.length });
+    assert.equal(permErrors.length, 0, `residual write attempts under read-only role: ${permErrors}`);
+
+    // ===== BOOT 2b — FISCO con esquema AUSENTE => degradado explícito, sin DDL =====
+    // El test (superusuario) renombra las tablas: la app en perfil seguro debe
+    // diagnosticar por lectura y devolver 503, jamás recrear/reparar.
+    killApp(app); await sleep(4000); appExit = null;
+    await c.query("ALTER TABLE fisco_alert_config RENAME TO fisco_alert_config_bak");
+    await c.query("ALTER TABLE fisco_sync_history RENAME TO fisco_sync_history_bak");
+    app = spawnApp({ NEXA_SAFE_PROFILE: "qa_readonly", DATABASE_URL: RO_URL }); app.on("exit", c2 => { appExit = c2; });
+    const h2b = await waitHealth(120000);
+    step("boot2b_fisco_missing", { healthy: h2b });
+    assert.equal(h2b, true, "safe boot with missing fisco schema must reach health");
+    const fiscoDeg = await fetch(`${base}/api/fisco/alerts/config`, { headers: auth, signal: AbortSignal.timeout(15000) });
+    const fiscoDegBody = await fiscoDeg.clone().json().catch(() => ({}));
+    step("fisco_degraded", { status: fiscoDeg.status, body: fiscoDegBody });
+    assert.equal(fiscoDeg.status, 503, `fisco GET with absent schema must be 503 degraded, got ${fiscoDeg.status}`);
+    assert.equal(fiscoDegBody.error, "fisco_schema_unavailable", `expected fisco_schema_unavailable, got ${JSON.stringify(fiscoDegBody)}`);
+    // Ninguna reparación: las tablas siguen ausentes (bajo sus nombres renombrados).
+    const fiscoStillMissing = (await q("SELECT count(*)::int n FROM information_schema.tables WHERE table_name IN ('fisco_alert_config','fisco_sync_history')"))[0].n;
+    assert.equal(fiscoStillMissing, 0, `safe profile must NOT recreate fisco tables, found ${fiscoStillMissing}`);
+    killApp(app); await sleep(4000); appExit = null;
+    await c.query("ALTER TABLE fisco_alert_config_bak RENAME TO fisco_alert_config");
+    await c.query("ALTER TABLE fisco_sync_history_bak RENAME TO fisco_sync_history");
+    step("fisco_restored", {});
 
     // ===== BOOT 3 — perfil NORMAL + reconciliación real con venue caído =====
     killApp(app); await sleep(4000); appExit = null;
@@ -326,7 +427,9 @@ async function main() {
     const reconOut = (log3.match(/RECON_RESULT (.+)/) || [])[1];
     step("reconcile_invoked", { exit: reconRc, result: reconOut ? JSON.parse(reconOut) : null });
     const post3 = await snapshot();
-    const d3 = diffTables(pre, post3);
+    // En perfil normal los sinks de observabilidad SÍ escriben (comportamiento
+    // intacto fuera del perfil) — la invarianza exigible es la patrimonial.
+    const d3 = diffTables(pre, post3, PATRIMONIAL, true);
     const st3 = await q("SELECT execution_status s, count(*)::int n FROM institutional_dca_orders GROUP BY 1 ORDER BY 1");
     const reviewRows = await q(`SELECT count(*)::int n FROM idca_cycle_observations WHERE observation LIKE '%venue_unverifiable%' OR reason LIKE '%venue%'`).catch(() => [{ n: 0 }]);
     const venueUnver = (log3.match(/VENUE_UNVERIFIABLE/g) || []).length;
@@ -358,7 +461,7 @@ async function main() {
     const recon2Out = (log4.match(/RECON_RESULT (.+)/g) || []).slice(-1)[0];
     step("reconcile_init_but_unverifiable", { exit: recon2Rc, result: recon2Out ? JSON.parse(recon2Out.replace("RECON_RESULT ", "")) : null });
     const post4 = await snapshot();
-    const d4 = diffTables(pre, post4);
+    const d4 = diffTables(pre, post4, PATRIMONIAL, true);
     const st4 = await q("SELECT execution_status s, count(*)::int n FROM institutional_dca_orders GROUP BY 1 ORDER BY 1");
     step("reconcile_init_unverifiable_invariance", { diffs: d4, states: st4 });
     assert.equal(d4.length, 0, `initialized-but-unverifiable venue changed tables: ${d4}`);
