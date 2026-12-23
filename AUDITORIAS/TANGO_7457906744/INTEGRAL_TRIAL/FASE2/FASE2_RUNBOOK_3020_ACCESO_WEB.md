@@ -379,3 +379,16 @@ destruida al terminar el ensayo), `fase2_browser_matrix.json`,
 > Corrección en ejecución (decisión del lead, antes del reloj efectivo): una red `--internal` no admite publicación de puertos, por lo que el candidato usa IP fija `10.203.77.3` y el túnel SSH existente apunta directamente a `10.203.77.3:5000` (`qa_stg_access.cjs --remote-target`). Sin listener alguno en el host.
 
 > Corrección (lead, antes de actuación VPS): una red `--internal` no admite publicación de puertos; el candidato usa IP fija `10.203.77.3` y el túnel SSH existente apunta a `10.203.77.3:5000` (`qa_stg_access.cjs --remote-target`). Sin listener en el host.
+
+## D. Correcciones descubiertas en la ejecución real (ventana 15:52:59Z)
+
+| # | Hallazgo | Corrección aplicada |
+|---|----------|--------------------|
+| D1 | Red `--internal` no admite `-p` | Candidato con IP fija; túnel SSH a `IP:5000` (`qa_stg_access.cjs --remote-target`) |
+| D2 | Subred 10.203.77.0/24 ocupada por `nexa-win-net` | Usar `10.203.78.0/24` (PG .2, candidato .3, cutoff `--ip` .4: asignar IP fija a TODOS para evitar colisión con IP automática) |
+| D3 | Cadena `NEXA-STG-EGRESS` ya usada por la barrera viva de otro candidato | `NEXA_BARRIER_CHAIN=NEXA-3020-EGRESS` (parametrizado; default intacto) |
+| D4 | Dos watchdogs en bridges distintos se peleaban por «primer -A» | `first_rule` ignora saltos de barreras PARES `-i <otra iface> -j NEXA-*EGRESS`; el resto de reglas previas siguen contando |
+| D5 | `docker.io` (cliente API 1.41) rechazado por el daemon (mín. 1.44) | `-e DOCKER_API_VERSION=1.44` en supervisor, watchdog y cutoff |
+| D6 | `git archive` en Windows pierde el bit de ejecución | Invocar `bash scripts/staging_barrier_apply.sh …` |
+| D7 | Guard `neg.gateway` exige gateway por defecto (inexistente en `--internal`) | `-e NEXA_GUARD_GATEWAY_IP=<gateway del bridge>` (sonda real de INPUT a 10.203.78.1:80 → timeout) |
+| D8 | Ficheros creados por contenedores quedan root | `chown` vía contenedor para que `deploy` lea `session.json` |

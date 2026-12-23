@@ -189,8 +189,17 @@ check_topology() {
   return $rc
 }
 
-first_rule()  { iptables  -S "$1" 2>/dev/null | grep -m1 "^-A $1 "; }
-first_rule6() { ip6tables -S "$1" 2>/dev/null | grep -m1 "^-A $1 "; }
+# Primer -A relevante: se IGNORAN saltos de barreras PARES (-i <otra iface> -j NEXA-*EGRESS[6]):
+# solo afectan a tráfico de OTRA bridge y no pueden eludir la nuestra. Cualquier
+# otra regla previa (RETURN/ACCEPT/salto ajeno) sigue contando como primera.
+_first_rule_impl() { # $1=iptables|ip6tables $2=cadena
+  "$1" -S "$2" 2>/dev/null | grep "^-A $2 " | awk -v own="-A $2 -i $IFACE " '{
+    if (index($0, own)==1) { print; exit }
+    if ($0 ~ /^-A [^ ]+ -i [^ ]+ -j NEXA-[A-Za-z0-9-]*EGRESS6?$/) next
+    print; exit }'
+}
+first_rule()  { _first_rule_impl iptables "$1"; }
+first_rule6() { _first_rule_impl ip6tables "$1"; }
 
 check_precedence() { # nuestro salto debe ser el PRIMERO — reglas genéricas
   # anteriores (aunque no mencionen la iface) evalúan el paquete antes y

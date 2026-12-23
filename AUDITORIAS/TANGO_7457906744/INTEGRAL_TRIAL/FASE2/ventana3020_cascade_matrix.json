@@ -1,0 +1,118 @@
+{
+ "at": "2026-12-23T16:02:45.446Z",
+ "routes": [
+  {
+   "route": "/",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/dca",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/spot",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/grid-isolated",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/ama",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/fiscal",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/wallet",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/monitor",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/backups",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/settings",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/notifications",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/integrations",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  },
+  {
+   "route": "/trading",
+   "banner": true,
+   "gate": false,
+   "crash": false,
+   "n404": false
+  }
+ ],
+ "reload2x": {
+  "gate": false,
+  "banner": true
+ },
+ "non_ok_endpoints": {
+  "403 /api/environment": 6,
+  "503 /api/institutional-dca/market-context/preview": 1,
+  "403 /api/backups": 1,
+  "403 /api/config": 2,
+  "403 /api/ai/diagnostic": 1,
+  "403 /api/admin/retention-status": 1,
+  "403 /api/ai/status": 1,
+  "403 /api/telegram/global-config": 1,
+  "403 /api/telegram/chats": 1,
+  "403 /api/config/api": 2
+ },
+ "pageerrors": [],
+ "mutations": [
+  "POST 403",
+  "PUT 403",
+  "DELETE 403"
+ ]
+}
