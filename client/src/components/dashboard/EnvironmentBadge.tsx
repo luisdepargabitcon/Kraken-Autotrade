@@ -4,7 +4,7 @@ import { Server, TestTube, AlertTriangle, Cloud } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EnvironmentData {
-  env: "REPLIT/DEV" | "VPS/STG" | "NAS/PROD";
+  env: "REPLIT/DEV" | "VPS/STG" | "NAS/PROD" | "LOCAL/QA";
   instanceId: string;
   version: string;
   isReplit: boolean;
@@ -19,6 +19,8 @@ function getEnvColors(env: EnvironmentData["env"]) {
       return { bg: "bg-green-500", border: "border-green-500", text: "text-green-500" };
     case "VPS/STG":
       return { bg: "bg-cyan-500", border: "border-cyan-500", text: "text-cyan-500" };
+    case "LOCAL/QA":
+      return { bg: "bg-slate-500", border: "border-slate-500", text: "text-slate-400" };
     case "REPLIT/DEV":
     default:
       return { bg: "bg-yellow-500", border: "border-yellow-500", text: "text-yellow-500" };

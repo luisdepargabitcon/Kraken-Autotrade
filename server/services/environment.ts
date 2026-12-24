@@ -3,8 +3,14 @@ import { hostname } from "os";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { spawnSync } from "child_process";
+import { isSafeProfile } from "../config/safeProfile";
 
-type EnvTag = "REPLIT/DEV" | "VPS/STG" | "NAS/PROD";
+type EnvTag = "REPLIT/DEV" | "VPS/STG" | "NAS/PROD" | "LOCAL/QA";
+
+// NEXA_ENV_LABEL (orden 8013600848): etiqueta opcional honrada SOLO bajo
+// perfil seguro (isSafeProfile) y limitada a una lista blanca — la vista QA
+// local no debe mostrar "NAS/PROD". Sin la variable nada cambia.
+const ENV_LABEL_WHITELIST = new Set<EnvTag>(["LOCAL/QA", "VPS/STG"]);
 
 function getPackageVersion(): string {
   try {
@@ -61,6 +67,11 @@ class EnvironmentService {
       this._envTag = "VPS/STG";
     } else {
       this._envTag = "NAS/PROD";
+    }
+
+    const envLabel = (process.env.NEXA_ENV_LABEL ?? "").trim() as EnvTag;
+    if (isSafeProfile() && ENV_LABEL_WHITELIST.has(envLabel)) {
+      this._envTag = envLabel;
     }
     
     this._instanceId = `${hostname().slice(0, 12)}-${process.pid}`;

@@ -68,38 +68,15 @@ function diffBaseline(a, b) {
   return [...keys].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : d; };
-  const isLocal = args.includes("--local");
-  const dbUrl = opt("--db", "");
-  const outFile = opt("--out", path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_synthetic_db_baseline.json"));
-  const sessionOut = opt("--session-out", path.join(os.tmpdir(), "nexa-qa-session.json"));
-  const roName = opt("--ro-role", "nexa_qa_ro");
-  // Password del rol RO: se genera en runtime (openssl rand -hex 16) y se
-  // pasa por parámetro — nunca en el repo/logs (el print la enmascara).
-  const roPw = opt("--ro-password", `${roName}_qa`);
-  assert.match(roName, /^[A-Za-z_][A-Za-z0-9_]*$/, "--ro-role inválido");
-  assert.match(roPw, /^[A-Za-z0-9_]+$/, "--ro-password debe ser alfanumérica/_ (se interpola en SQL)");
-  const ttlMin = parseFloat(opt("--ttl-min", "85"));
-
+// Núcleo reutilizable (orden 8013600848): el lanzador qa_local_view.cjs lo
+// importa con una dbUrl externa en vez de duplicar lógica.
+async function buildSyntheticDb({ dbUrl, outFile, sessionOut, roName, roPw, ttlMin }) {
   const report = { started: new Date().toISOString(), steps: [] };
   const step = (n, d) => { report.steps.push({ name: n, ...d }); console.log("STEP", n, JSON.stringify(d).slice(0, 400)); };
-
   const Client = loadClient();
-  let pg = null, pgDir = null, c, dbUrlEff = dbUrl;
+  let c;
   try {
-    if (isLocal) {
-      const _EPM = require(path.join(PG16_MODULES, "embedded-postgres", "dist", "index.js"));
-      const EmbeddedPostgres = _EPM.default || _EPM;
-      const port = 38600 + (process.pid % 150);
-      pgDir = path.join(os.tmpdir(), `fase2syn-${process.pid}`);
-      pg = new EmbeddedPostgres({ databaseDir: pgDir, port, user: "fase2", password: "fase2", persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
-      await pg.initialise(); await pg.start();
-      dbUrlEff = `postgres://fase2:fase2@127.0.0.1:${port}/postgres`;
-    }
-    if (!dbUrlEff) { console.error("--db <url> o --local requerido"); process.exit(1); }
-    c = new Client({ connectionString: dbUrlEff });
+    c = new Client({ connectionString: dbUrl });
     c.on("error", () => {});
     await c.connect();
     const q = async (s, p) => (await c.query(s, p)).rows;
@@ -183,18 +160,52 @@ async function main() {
     report.result = "PASS";
     fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
     console.log("SYNTHETIC_DB_BUILD PASS — baseline:", outFile);
-    const roUrl = dbUrlEff.replace(/^(postgres(?:ql)?:\/\/)[^@]+@/, `$1${roName}:${roPw}@`);
-    console.log("RO_URL:", roUrl.replace(`${roName}:${roPw}@`, `${roName}:***@`));
+    const roUrl = dbUrl.replace(/^(postgres(?:ql)?:\/\/)[^@]+@/, `$1${roName}:${roPw}@`);
+    return { ok: true, report, roUrl };
   } catch (e) {
     report.result = "FAIL"; report.error = String(e && e.message || e).slice(0, 500);
     try { fs.mkdirSync(path.dirname(outFile), { recursive: true }); fs.writeFileSync(outFile, JSON.stringify(report, null, 2)); } catch {}
     console.error("SYNTHETIC_DB_BUILD FAIL:", e.message);
-    process.exitCode = 1;
+    return { ok: false, report };
   } finally {
     try { c && (await c.end()); } catch {}
+  }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : d; };
+  const isLocal = args.includes("--local");
+  const dbUrl = opt("--db", "");
+  const outFile = opt("--out", path.resolve("AUDITORIAS/TANGO_7457906744/INTEGRAL_TRIAL/FASE2/fase2_synthetic_db_baseline.json"));
+  const sessionOut = opt("--session-out", path.join(os.tmpdir(), "nexa-qa-session.json"));
+  const roName = opt("--ro-role", "nexa_qa_ro");
+  // Password del rol RO: se genera en runtime (openssl rand -hex 16) y se
+  // pasa por parámetro — nunca en el repo/logs (el print la enmascara).
+  const roPw = opt("--ro-password", `${roName}_qa`);
+  assert.match(roName, /^[A-Za-z_][A-Za-z0-9_]*$/, "--ro-role inválido");
+  assert.match(roPw, /^[A-Za-z0-9_]+$/, "--ro-password debe ser alfanumérica/_ (se interpola en SQL)");
+  const ttlMin = parseFloat(opt("--ttl-min", "85"));
+
+  let pg = null, pgDir = null, dbUrlEff = dbUrl;
+  try {
+    if (isLocal) {
+      const _EPM = require(path.join(PG16_MODULES, "embedded-postgres", "dist", "index.js"));
+      const EmbeddedPostgres = _EPM.default || _EPM;
+      const port = 38600 + (process.pid % 150);
+      pgDir = path.join(os.tmpdir(), `fase2syn-${process.pid}`);
+      pg = new EmbeddedPostgres({ databaseDir: pgDir, port, user: "fase2", password: "fase2", persistent: false, initdbFlags: ["--encoding=UTF8", "--locale=C"] });
+      await pg.initialise(); await pg.start();
+      dbUrlEff = `postgres://fase2:fase2@127.0.0.1:${port}/postgres`;
+    }
+    if (!dbUrlEff) { console.error("--db <url> o --local requerido"); process.exit(1); }
+    const r = await buildSyntheticDb({ dbUrl: dbUrlEff, outFile, sessionOut, roName, roPw, ttlMin });
+    if (!r.ok) { process.exitCode = 1; return; }
+    console.log("RO_URL:", r.roUrl.replace(`${roName}:${roPw}@`, `${roName}:***@`));
+  } finally {
     if (pg) { try { await pg.stop(); } catch {} try { fs.rmSync(pgDir, { recursive: true, force: true }); } catch {} }
   }
 }
 
 if (require.main === module) main();
-module.exports = { canonicalSnapshot, diffBaseline };
+module.exports = { canonicalSnapshot, diffBaseline, buildSyntheticDb };

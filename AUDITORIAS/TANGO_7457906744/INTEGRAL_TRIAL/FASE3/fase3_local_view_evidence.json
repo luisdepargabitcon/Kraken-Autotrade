@@ -1,0 +1,527 @@
+{
+  "startedAt": "2026-12-24T04:43:28.185Z",
+  "base": "http://127.0.0.1:3020",
+  "routes": {
+    "/": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/dca": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/spot": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/grid-isolated": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/ama": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/fiscal": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/wallet": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/monitor": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/backups": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/settings": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/notifications": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/integrations": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    },
+    "/trading": {
+      "ok": true,
+      "banner": true,
+      "authed": true,
+      "gate": false
+    }
+  },
+  "pageerrors": [],
+  "consoleErrors": [
+    {
+      "route": "http://127.0.0.1:3020/",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/dca",
+      "msg": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/backups",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/backups",
+      "msg": "Error loading backups: JSHandle@error"
+    },
+    {
+      "route": "http://127.0.0.1:3020/settings",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/settings",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/settings",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/settings",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/settings",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/telegram",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/telegram",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/telegram",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/telegram",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/integrations",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "route": "http://127.0.0.1:3020/spot",
+      "msg": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "apiResponses": {
+    "/api/environment": [
+      401,
+      403
+    ],
+    "/api/fisco/meta": [
+      200
+    ],
+    "/api/open-positions": [
+      200
+    ],
+    "/api/dashboard": [
+      200,
+      304
+    ],
+    "/api/health": [
+      200
+    ],
+    "/api/institutional-dca/summary": [
+      200
+    ],
+    "/api/institutional-dca/controls": [
+      200
+    ],
+    "/api/institutional-dca/config": [
+      200,
+      403
+    ],
+    "/api/institutional-dca/asset-configs": [
+      200
+    ],
+    "/api/institutional-dca/health": [
+      200
+    ],
+    "/api/institutional-dca/entry-diagnostics": [
+      200
+    ],
+    "/api/institutional-dca/market-context/preview": [
+      503
+    ],
+    "/api/institutional-dca/performance": [
+      200
+    ],
+    "/api/institutional-dca/market-data-health": [
+      200
+    ],
+    "/api/spot/status": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/audit": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/activity": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/context": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/pairs": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/history": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/intents": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/positions": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/summary": [
+      200,
+      304,
+      401
+    ],
+    "/api/grid-isolated/config": [
+      200,
+      403
+    ],
+    "/api/grid-isolated/status": [
+      200
+    ],
+    "/api/grid-isolated/monitor/audit": [
+      200
+    ],
+    "/api/ama/market-view": [
+      200
+    ],
+    "/api/ama/status": [
+      200
+    ],
+    "/api/ama/portfolio": [
+      200
+    ],
+    "/api/ama/readiness": [
+      200
+    ],
+    "/api/fisco/pending-changes": [
+      200
+    ],
+    "/api/fisco/annual-report": [
+      200
+    ],
+    "/api/fisco/finalization-status": [
+      200
+    ],
+    "/api/fisco/inventory-snapshot": [
+      200
+    ],
+    "/api/balances/all": [
+      200
+    ],
+    "/api/prices/portfolio": [
+      200
+    ],
+    "/api/backups": [
+      403
+    ],
+    "/api/config": [
+      403
+    ],
+    "/api/ai/status": [
+      403
+    ],
+    "/api/ai/diagnostic": [
+      403
+    ],
+    "/api/admin/retention-status": [
+      403
+    ],
+    "/api/telegram/global-config": [
+      403
+    ],
+    "/api/config/api": [
+      403
+    ],
+    "/api/telegram/chats": [
+      403
+    ],
+    "/api/trading/start": [
+      403
+    ],
+    "/api/settings": [
+      403
+    ]
+  },
+  "mutations": [
+    {
+      "m": "POST",
+      "u": "/api/grid-isolated/config",
+      "status": 403
+    },
+    {
+      "m": "POST",
+      "u": "/api/trading/start",
+      "status": 403
+    },
+    {
+      "m": "PUT",
+      "u": "/api/settings",
+      "status": 403
+    },
+    {
+      "m": "DELETE",
+      "u": "/api/institutional-dca/config",
+      "status": 403
+    }
+  ],
+  "renewals": [
+    {
+      "forced": true,
+      "tokenRotated": true,
+      "newExpiresAt": 1798091056188,
+      "uiAuthedAfter": true
+    }
+  ],
+  "bannerMisses": [],
+  "reloads": 2,
+  "result": "PASS",
+  "nonOkEndpoints": {
+    "/api/environment": [
+      401,
+      403
+    ],
+    "/api/institutional-dca/config": [
+      200,
+      403
+    ],
+    "/api/institutional-dca/market-context/preview": [
+      503
+    ],
+    "/api/spot/status": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/audit": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/activity": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/context": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/pairs": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/history": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/intents": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/positions": [
+      200,
+      304,
+      401
+    ],
+    "/api/spot/summary": [
+      200,
+      304,
+      401
+    ],
+    "/api/grid-isolated/config": [
+      200,
+      403
+    ],
+    "/api/backups": [
+      403
+    ],
+    "/api/config": [
+      403
+    ],
+    "/api/ai/status": [
+      403
+    ],
+    "/api/ai/diagnostic": [
+      403
+    ],
+    "/api/admin/retention-status": [
+      403
+    ],
+    "/api/telegram/global-config": [
+      403
+    ],
+    "/api/config/api": [
+      403
+    ],
+    "/api/telegram/chats": [
+      403
+    ],
+    "/api/trading/start": [
+      403
+    ],
+    "/api/settings": [
+      403
+    ]
+  },
+  "finishedAt": "2026-12-24T04:44:20.314Z",
+  "lifecycle": {
+    "start_seconds_first_run": 29,
+    "url_first": "http://127.0.0.1:3020",
+    "port_busy_test": {
+      "dummy_on": 3020,
+      "chosen": 3021,
+      "dummy_alive_after_start": true,
+      "dummy_alive_after_stop": true,
+      "dummy_killed_manually": true
+    },
+    "stop": {
+      "leftover_listeners": [],
+      "datadir_deleted": true,
+      "session_file_deleted": true,
+      "state_running": false
+    },
+    "egress_attempts": 0,
+    "health": {
+      "env": "LOCAL/QA",
+      "profile": "qa_readonly",
+      "build": "1.0.0-fd1ff9c1-dirty"
+    },
+    "launcher_left_stopped": true
+  }
+}

@@ -68,6 +68,18 @@ function readSessionViaSsh() {
 function readSessionLocal() {
   return loadSessionFromJson(fs.readFileSync(LOCAL_SESSION, "utf8"));
 }
+
+// Recarga barata por petición (modo laboratorio): si el lanzador reescribió
+// session.json (renovación automática), el proxy debe inyectar la sesión
+// nueva sin reiniciarse. Solo statSync + parse si cambió el mtime.
+let sessionMtime = 0;
+function maybeReloadSessionFile() {
+  if (!LOCAL_SESSION) return;
+  try {
+    const m = fs.statSync(LOCAL_SESSION).mtimeMs;
+    if (m !== sessionMtime) { readSessionLocal(); sessionMtime = m; }
+  } catch { /* fichero ausente transitoriamente: conserva la sesión en memoria */ }
+}
 function sessionValidNow() {
   return !!session && Date.now() < session.expiresAt;
 }
@@ -140,6 +152,7 @@ const server = http.createServer((req, res) => {
     proxyRes.on("end", () => {
       let body = Buffer.concat(chunks).toString("utf8");
       let injected = false;
+      maybeReloadSessionFile();
       if (sessionValidNow()) {
         const headClose = body.match(/<head[^>]*>/i);
         if (headClose) {

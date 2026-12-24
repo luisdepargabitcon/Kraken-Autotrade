@@ -66,6 +66,12 @@ function writeSessionFile(file, sess) {
     token: sess.token, csrf: sess.csrf, expiresAt: sess.expiresAtMs, roles: sess.roles,
   }) + "\n", { mode: 0o600 });
   try { fs.chmodSync(file, 0o600); } catch { /* windows: best-effort */ }
+  if (process.platform === "win32") {
+    // NTFS: quita herencia y deja solo al usuario actual (best-effort).
+    try {
+      require("child_process").execFileSync("icacls", [file, "/inheritance:r", "/grant:r", `${process.env.USERNAME || process.env.USER}:F`], { stdio: "ignore" });
+    } catch { /* best-effort */ }
+  }
 }
 
 /** Revoca la sesión indicada por session-file (rol OWNER de la copia). */
