@@ -193,9 +193,13 @@ check_topology() {
 # solo afectan a tráfico de OTRA bridge y no pueden eludir la nuestra. Cualquier
 # otra regla previa (RETURN/ACCEPT/salto ajeno) sigue contando como primera.
 _first_rule_impl() { # $1=iptables|ip6tables $2=cadena
-  "$1" -S "$2" 2>/dev/null | grep "^-A $2 " | awk -v own="-A $2 -i $IFACE " '{
+  "$1" -S "$2" 2>/dev/null | grep "^-A $2 " | awk -v own="-A $2 -i $IFACE " -v iface="$IFACE" '{
     if (index($0, own)==1) { print; exit }
-    if ($0 ~ /^-A [^ ]+ -i [^ ]+ -j NEXA-[A-Za-z0-9-]*EGRESS6?$/) next
+    # Salto NEXA-*EGRESS de OTRA iface: ignorable. De la MISMA iface (o sin
+    # iface) NO lo es — un salto NEXA propio previo puede eludir la barrera.
+    if ($0 ~ /^-A [^ ]+ -i [^ ]+ -j NEXA-[A-Za-z0-9-]*EGRESS6?$/) {
+      for (i=1; i<=NF; i++) if ($i=="-i" && $(i+1)!=iface) next
+    }
     print; exit }'
 }
 first_rule()  { _first_rule_impl iptables "$1"; }

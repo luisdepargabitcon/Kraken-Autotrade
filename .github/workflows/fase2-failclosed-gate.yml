@@ -19,6 +19,7 @@ on:
       - .github/workflows/fase2-failclosed-gate.yml
       - scripts/staging_egress_guard.mjs
       - scripts/staging_barrier_apply.sh
+      - scripts/staging_barrier_peer_test.sh
       - scripts/fase2_safe_boot_trial.cjs
       - scripts/fase2_guard_negative_tests.cjs
       - scripts/fase2_orion_migrations_trial.cjs
@@ -252,6 +253,18 @@ jobs:
           NEXA_BARRIER_CONNTRACK_SNAPSHOT=fake_conntrack.txt \
             sudo -E bash scripts/staging_barrier_apply.sh verify "$BR_IF" "$PG_IP" 5432 "$EV" \
             2>&1 | tee -a gate_evidence_conntrack.txt
+
+      - name: Barreras PARES por interfaz — coexistencia, tampers no ignorables, aislamiento
+        run: |
+          set -euo pipefail
+          # Dos barreras NEXA-*EGRESS en dos bridges simulados (ip link type
+          # bridge): coexisten cuando el salto de la otra va delante (v4+v6);
+          # tampers (misma iface NEXA, genérico sin -i, iface par a no-NEXA,
+          # equivalentes v6 FORWARD/INPUT) DEBEN romper el verify; remove de A
+          # no altera la cadena de B. Trap interno limpia todo lo suyo.
+          sudo -E bash scripts/staging_barrier_peer_test.sh 2>&1 | tee gate_evidence_peer_barriers.txt
+          grep -q "PEER_TEST_FAIL" gate_evidence_peer_barriers.txt && exit 1
+          grep -q "PEER_TEST_SUMMARY fails=0" gate_evidence_peer_barriers.txt
 
       - name: Simulación reboot — marca ANTIGUA + barrera retirada => deniega POR EGRESS
         id: reboot
